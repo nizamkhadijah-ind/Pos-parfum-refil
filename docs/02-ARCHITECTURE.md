@@ -1,0 +1,831 @@
+# 02 — SYSTEM ARCHITECTURE
+# POS-PARFUM-REFILL & SHARED PLATFORM
+
+**Status:** Draft arsitektur Fase 2 — menunggu penyelesaian Database Schema dan konsistensi lintas dokumen  
+**Repository referensi:** `zaraparfumbwi/POS-Parfum-refill`  
+**Branch:** `main`  
+**Dokumen induk:** `docs/01-PRD.md`  
+**Cakupan:** POS Parfum, Platform Administrator App, Shared License Core, dan evolusi Shared Backend Platform  
+**Prinsip utama:** Offline-first, server-optional pada tahap awal, multi-product-ready, domain terisolasi
+
+---
+
+## 1. Tujuan dan Keputusan Arsitektur
+
+Dokumen ini menetapkan arsitektur untuk POS Parfum sekaligus mendefinisikan standar platform bersama yang akan menjadi rujukan integrasi Laundry Management dan produk lain pada masa depan.
+
+Arsitektur mencakup dua aplikasi Android yang berbeda:
+
+1. **POS Parfum App** — aplikasi operasional milik tenant/toko.
+2. **Platform Administrator App** — aplikasi privat milik pemilik platform untuk mendaftarkan produk/tenant, mengelola paket, mencatat pembayaran, dan menerbitkan lisensi.
+
+Keduanya bukan satu APK dan tidak berbagi hak akses administratif. Keduanya berkomunikasi pada tahap awal melalui pertukaran QR bertanda tangan secara langsung, tanpa server pusat.
+
+Dokumen ini berada di repository POS Parfum sebagai rujukan arsitektur bersama. Hal tersebut tidak berarti kode POS Parfum dan Platform Administrator App harus digabung menjadi satu aplikasi atau satu basis kode. Implementasi, package ID, database, distribusi APK, dan siklus rilis kedua aplikasi harus terpisah. Penempatan repository kode masing-masing ditetapkan saat roadmap implementasi; dokumen platform tetap menjadi kontrak bersama.
+
+### 1.1 Keputusan yang sudah disepakati
+
+- Tahap awal berjalan tanpa server pusat dan tanpa biaya VPS wajib.
+- Operasional POS bersifat offline-first.
+- Aktivasi, demo, pembayaran terverifikasi manual, perpanjangan, dan pemindahan perangkat memakai alur QR langsung antara pelanggan dan administrator.
+- Platform Administrator App hanya digunakan pada satu perangkat Android utama pada tahap awal.
+- Perangkat administrator pengganti ditangani melalui prosedur pemulihan, bukan multi-admin aktif.
+- Satu Platform Administrator App melayani POS Parfum, Laundry Management, dan produk masa depan.
+- Pendaftaran produk baru hanya dilakukan manual oleh pemilik platform.
+- Setiap produk mempunyai `product_id` permanen dan unik.
+- Setiap toko mempunyai `tenant_id` terpisah untuk setiap produk, walaupun pemiliknya sama.
+- MVP POS Parfum membatasi satu perangkat aktif per tenant.
+- Lisensi terikat pada produk, tenant, perangkat, paket, entitlement, dan masa berlaku.
+- Perpanjangan sebelum kedaluwarsa menambahkan durasi ke sisa masa aktif.
+- QR lisensi harus idempotent: pemindaian ulang tidak boleh menggandakan masa aktif.
+- Pencabutan lisensi pada sistem offline tidak menjamin penghentian seketika pada perangkat yang tidak menerima informasi pencabutan.
+- Perubahan waktu perangkat yang mencurigakan mengunci transaksi baru sementara; data dan ekspor tetap tersedia.
+- Pembayaran langganan diverifikasi manual oleh administrator; tidak ada payment gateway pada tahap awal.
+- Paket, harga, durasi, dan entitlement dikelola per produk. Kebijakan POS Parfum tidak otomatis berlaku untuk Laundry atau produk lain.
+- Backup database administrator dibuat otomatis secara lokal setelah perubahan administratif penting; ekspor terenkripsi ke media eksternal tetap diperlukan.
+- Root Signing Key disimpan offline dan terpisah; tidak digunakan untuk penandatanganan lisensi harian.
+- Administrator Signing Key digunakan aplikasi administrator dan dilindungi Android Keystore.
+- Aplikasi pelanggan hanya memegang public key untuk verifikasi; private signing key tidak pernah ditanam pada aplikasi pelanggan.
+
+### 1.2 Keputusan yang belum final
+
+Hal berikut tidak boleh dianggap sudah diputuskan hanya karena muncul sebagai rekomendasi:
+
+- Framework backend masa depan.
+- Provider VPS/hosting dan spesifikasi server.
+- Struktur fisik database masa depan (satu cluster atau beberapa cluster).
+- Detail protokol sinkronisasi dan API final.
+- Format final payload QR dan algoritme tanda tangan setelah tinjauan implementasi keamanan.
+- Kebijakan final fitur Paket Biasa dan Premium; pemetaan fitur ditentukan menjelang finalisasi produk.
+- Kebijakan anti-abuse demo yang memerlukan identitas lintas perangkat/tenant lebih kuat.
+- Package ID, nama aplikasi final, dan repository kode Platform Administrator App.
+
+---
+
+## 2. Peta Ekosistem
+
+```text
+                  SHARED PLATFORM STANDARDS
+       (identity, product registry, license, entitlement,
+        signing trust, tenant/device identity, audit contract)
+                              |
+             +----------------+----------------+
+             |                |                |
+        POS PARFUM         LAUNDRY          PRODUCT N
+        Android App       Android App       Future App
+             |                |                |
+             +------- QR / License Contract --+
+                              |
+                 PLATFORM ADMINISTRATOR APP
+                   (one platform owner app)
+                              |
+                Local encrypted admin database
+                Offline signing and QR issuance
+                              |
+                  Future Shared Backend API
+                   (optional later evolution)
+```
+
+Platform Administrator App bukan dashboard pelanggan dan bukan aplikasi kasir. Ia adalah alat administrasi privat pemilik platform.
+
+Shared platform menyediakan kontrak dan mekanisme bersama. Setiap produk tetap memiliki domain bisnis, data transaksi, paket, entitlement, dan aturan operasional sendiri.
+
+### 2.1 Batas tanggung jawab
+
+| Komponen | Tanggung jawab | Tidak boleh mengambil alih |
+|---|---|---|
+| POS Parfum App | Transaksi, katalog toko, pengguna toko, data operasional POS | Penerbitan private signing key platform |
+| Platform Administrator App | Registrasi produk/tenant, paket, pembayaran manual, penerbitan/pencabutan lisensi, pemulihan, audit platform | Transaksi harian dan data operasional toko |
+| Shared License Core | Kontrak identitas, format lisensi, verifikasi, entitlement, aturan perangkat | Logika transaksi parfum atau laundry |
+| Product Adapter | Pemetaan paket/entitlement dan integrasi per produk | Mengubah identitas atau kebijakan produk lain |
+| Shared Backend masa depan | Sinkronisasi, otoritas status pusat, distribusi katalog/konfigurasi, administrasi terpusat | Menggabungkan domain transaksi produk menjadi satu domain campuran |
+
+---
+
+## 3. Arsitektur Aplikasi POS Parfum
+
+### 3.1 Pola aplikasi
+
+Gunakan Android native dengan pola berlapis yang sederhana dan dapat diuji:
+
+- **Presentation:** Jetpack Compose, screen, UI state, navigation.
+- **Domain:** use case, aturan transaksi, entitlement, validasi, dan model bisnis.
+- **Data:** repository, Room DAO, local data source, QR/license data source, dan kelak remote data source.
+- **Platform:** Android Keystore, kamera/QR, Bluetooth printing, file export, dan backup.
+
+UI tidak boleh mengakses Room DAO secara langsung. Aturan bisnis penting tidak boleh hanya ditempatkan di ViewModel atau disembunyikan melalui UI.
+
+### 3.2 Stack yang ditetapkan
+
+| Area | Teknologi/keputusan |
+|---|---|
+| Bahasa | Kotlin |
+| UI | Jetpack Compose |
+| Arsitektur UI | MVVM/UDF dengan state yang eksplisit |
+| Database lokal | Room di atas SQLite |
+| Background work | WorkManager bila ada pekerjaan terjadwal/tertunda; jangan dipakai untuk pekerjaan sinkron yang harus selesai saat itu juga |
+| Dependency injection | Pilih implementasi sederhana dan konsisten saat bootstrap; jangan menambah framework tanpa kebutuhan |
+| QR | Android camera/QR scanning dan generator QR yang mendukung payload terstruktur |
+| Keamanan kunci perangkat | Android Keystore |
+| File/struk | Android Storage Access Framework dan mekanisme share/print platform |
+| Jaringan masa depan | HTTPS API; tidak diwajibkan untuk operasi MVP offline |
+| Format uang | Integer Rupiah (bukan floating point) |
+| Kuantitas volume | Presisi desimal yang ditetapkan schema; hindari floating point biner untuk nilai yang harus akurat |
+
+Versi dependency dan konfigurasi build ditetapkan ketika proyek kode dibuat. Dokumen ini tidak mengunci nomor versi library yang dapat cepat usang.
+
+### 3.3 Lapisan dan alur data
+
+1. Compose mengirim intent pengguna ke ViewModel.
+2. ViewModel memanggil use case.
+3. Use case memvalidasi aturan bisnis dan hak akses.
+4. Repository membaca/menulis database lokal melalui transaksi Room.
+5. UI menerima state hasil operasi.
+6. Operasi yang mengubah data penting harus tersimpan secara atomik dan menghasilkan audit record sesuai kebutuhan.
+7. Jika nanti server tersedia, repository dapat menggunakan remote data source dan outbox tanpa mengubah aturan domain inti secara menyeluruh.
+
+### 3.4 Offline-first
+
+- Database lokal adalah sumber operasional utama POS pada tahap awal.
+- Transaksi tidak boleh bergantung pada koneksi internet.
+- Semua perubahan transaksi penting disimpan lokal secara transaksional.
+- Status lisensi dan entitlement terakhir yang diterima disimpan lokal bersama metadata validasi.
+- Data katalog pusat yang dipilih dan diunduh secara sah disimpan lokal untuk penggunaan offline sesuai entitlement.
+- Tidak perlu mengunduh seluruh katalog pusat sekitar 140.000 data ke perangkat.
+- Ketika jaringan tidak tersedia, aplikasi tidak boleh menampilkan seolah-olah validasi server baru saja berhasil.
+- Fitur yang memang membutuhkan server pada masa depan harus memiliki state offline, retry, dan pesan kegagalan yang eksplisit.
+- Jangan menghapus data toko ketika lisensi, demo, atau langganan berakhir.
+
+### 3.5 Penyimpanan dan isolasi tenant
+
+MVP awal hanya satu tenant dan satu perangkat aktif per instalasi, tetapi setiap record domain toko tetap harus membawa konteks tenant yang relevan atau terikat secara konsisten pada database tenant.
+
+Ketentuan:
+- Tenant ID dibuat/ditetapkan melalui alur registrasi administrator dan aktivasi QR.
+- Tenant ID tidak boleh berasal dari nama toko atau nomor WhatsApp.
+- Query dan operasi repository harus dibatasi ke tenant aktif.
+- Pergantian tenant tidak boleh sekadar mengganti label UI; konteks database dan sesi harus dibersihkan/dikunci dengan aman.
+- Identitas transaksi harus stabil dan tidak bergantung pada nomor urut lokal saja.
+- Fondasi record harus siap untuk sinkronisasi multi-perangkat di MVP Lanjutan.
+- Tidak boleh ada query lintas tenant tanpa otorisasi eksplisit.
+
+### 3.6 Hak akses pengguna toko
+
+- Pemilik toko dan kasir adalah aktor berbeda.
+- Pemeriksaan izin dilakukan pada use case/domain, bukan hanya dengan menyembunyikan tombol.
+- Pembatalan transaksi mengikuti aturan PRD: persetujuan pemilik, PIN pemilik, dan alasan wajib.
+- PIN tidak disimpan sebagai teks biasa.
+- Aktivitas sensitif dicatat pada audit trail.
+- Hak administrator platform tidak boleh tersedia di aplikasi POS.
+
+---
+
+## 4. Arsitektur Platform Administrator App
+
+### 4.1 Peran dan batas aplikasi
+
+Platform Administrator App adalah aplikasi Android privat untuk pemilik platform. Aplikasi ini menjadi alat administrasi lintas produk, bukan aplikasi khusus POS Parfum.
+
+Satu aplikasi ini mengelola:
+- Registry produk.
+- Registrasi tenant per produk.
+- Perangkat yang terdaftar.
+- Paket dan harga per produk.
+- Kebijakan subscription dan entitlement per produk.
+- Pencatatan pembayaran manual.
+- Penerbitan demo dan lisensi berbayar.
+- Perpanjangan, pencabutan, dan pemindahan perangkat.
+- Riwayat penerbitan dan audit.
+- Backup dan prosedur pemulihan.
+
+Aplikasi Laundry dan produk berikutnya menggunakan mekanisme bersama yang sama, tetapi tetap memiliki Product Adapter serta kebijakan produk masing-masing.
+
+### 4.2 Stack
+
+| Area | Teknologi/keputusan |
+|---|---|
+| Bahasa | Kotlin |
+| UI | Jetpack Compose |
+| Database | Room/SQLite |
+| Penyimpanan kunci perangkat | Android Keystore |
+| Autentikasi utama | PIN administrator |
+| Autentikasi tambahan | Biometrik opsional jika perangkat mendukung |
+| Komunikasi awal | QR dua arah, tanpa internet |
+| Backup | Backup lokal otomatis terenkripsi dan ekspor eksternal terenkripsi |
+| Audit | Catatan append-oriented untuk aktivitas administratif penting |
+
+### 4.3 Perangkat administrator
+
+- Tahap awal hanya satu perangkat Android utama.
+- Aplikasi tidak mengaktifkan beberapa administrator independen.
+- Akses aplikasi memerlukan PIN.
+- Biometrik adalah opsi tambahan, bukan syarat wajib.
+- Tindakan sensitif meminta autentikasi ulang.
+- Percobaan PIN salah dibatasi dan memicu penguncian sementara.
+- PIN tidak disimpan dalam bentuk teks biasa.
+- Database administrator harus dilindungi saat tersimpan.
+- Kehilangan perangkat ditangani melalui pemulihan terotorisasi memakai Root Signing Key dan backup data.
+- Penggantian perangkat administrator tidak boleh membuat identitas platform atau product_id berubah.
+
+### 4.4 Modul logis
+
+- **Admin Access:** PIN, biometrik opsional, session lock.
+- **Product Registry:** identitas dan metadata produk.
+- **Tenant Registry:** toko dan identitas tenant per produk.
+- **Device Registry:** perangkat aktif, riwayat perangkat, dan status pencabutan.
+- **Plan & Entitlement Manager:** konfigurasi per produk.
+- **Payment Ledger:** pembayaran yang sudah diverifikasi manual.
+- **License Issuer:** membuat payload dan tanda tangan lisensi.
+- **QR Exchange:** membaca request QR dan menampilkan response QR.
+- **Revocation & Transfer:** pencabutan dan pemindahan perangkat.
+- **Audit Ledger:** riwayat tindakan administratif.
+- **Backup & Recovery:** backup terenkripsi, ekspor, dan pemulihan.
+- **Product Adapters:** aturan spesifik POS Parfum, Laundry, dan produk masa depan.
+
+### 4.5 Backup dan pemulihan
+
+Backup database lokal dibuat otomatis setelah perubahan penting, minimal:
+- Registrasi produk/tenant.
+- Penerbitan demo/lisensi.
+- Perpanjangan.
+- Pencabutan.
+- Pemindahan perangkat.
+- Perubahan paket/entitlement.
+- Perubahan konfigurasi keamanan.
+
+Ketentuan:
+- Backup internal pada perangkat yang sama bukan perlindungan jika perangkat hilang/rusak.
+- Administrator harus dapat mengekspor backup terenkripsi ke USB/media offline.
+- Kode/frasa pemulihan tidak boleh disimpan bersama backup.
+- Material Root Signing Key disimpan terpisah dari backup database.
+- Prosedur pemulihan diuji sebelum aplikasi administrator dianggap siap produksi.
+- Android Keystore key yang non-exportable tidak dapat diasumsikan ikut pulih hanya dengan menyalin database.
+- Perangkat pengganti membuat Administrator Signing Key baru dan memperoleh sertifikat/otorisasi baru dari Root Signing Key.
+- Riwayat penerbitan lisensi harus dapat dipulihkan dari backup; bila ada gap backup, sistem harus menandai ketidakpastian dan tidak mengarang status.
+
+---
+
+## 5. Shared Platform Core dan Multi-Product Model
+
+Shared Platform Core adalah standar bersama, bukan gabungan semua logika bisnis aplikasi.
+
+### 5.1 Identitas platform
+
+Setiap instalasi platform memiliki identitas platform yang stabil. Identitas ini tidak sama dengan identitas pemilik, produk, tenant, perangkat, atau lisensi.
+
+### 5.2 Product Registry
+
+Setiap produk harus didaftarkan manual oleh pemilik platform sebelum dapat menerbitkan lisensi.
+
+Setiap produk mempunyai:
+- `product_id` permanen dan unik.
+- Nama produk dan metadata.
+- Identitas aplikasi/versi yang diizinkan sebagai metadata kompatibilitas.
+- Product Adapter.
+- Daftar paket dan entitlement milik produk.
+- Versi kontrak lisensi yang didukung.
+
+Contoh ID konseptual:
+- `POS_PARFUM`
+- `LAUNDRY_MANAGEMENT`
+- `PRODUCT_<UNIQUE_CODE>`
+
+Contoh di atas adalah pola identitas, bukan perintah untuk menggunakan nama tersebut sebagai package ID Android. Mengubah nama tampilan atau package name tidak otomatis mengubah product_id. Migrasi identitas produk harus menjadi operasi terotorisasi dan tercatat.
+
+### 5.3 Tenant Registry
+
+- Tenant adalah satu entitas usaha dalam satu produk.
+- Satu pemilik dapat mempunyai beberapa tenant.
+- Pemilik yang sama pada POS Parfum dan Laundry tetap memiliki tenant berbeda.
+- Tenant ID adalah UUID/ID acak stabil, bukan nomor telepon atau nama toko.
+- Data tenant satu produk tidak boleh bercampur dengan tenant produk lain.
+- Tidak ada asumsi cabang lintas produk.
+
+### 5.4 Device Registry
+
+- Device ID adalah identitas instalasi/perangkat yang didaftarkan, bukan IMEI atau serial hardware yang sensitif.
+- Identitas instalasi dibuat secara acak dan disimpan dengan perlindungan yang sesuai.
+- Lisensi terikat pada device identity yang didaftarkan.
+- Reset data/reinstall dapat mengubah identitas instalasi dan memerlukan prosedur pemindahan/pemulihan.
+- Satu tenant POS Parfum hanya memiliki satu perangkat aktif pada MVP Utama.
+- Dukungan beberapa perangkat per tenant masuk MVP Lanjutan; skema dan kontrak tidak boleh menghalangi ekspansi tersebut.
+
+### 5.5 Product Adapter
+
+Product Adapter menerjemahkan kontrak bersama menjadi aturan tiap produk, meliputi:
+- Kode dan versi produk.
+- Daftar paket produk.
+- Feature entitlement produk.
+- Aturan masa berlaku dan grace/recovery.
+- Batas perangkat.
+- Kebijakan migrasi versi lisensi.
+
+Adapter POS Parfum tidak boleh mengasumsikan paket atau aturan Laundry. Product Adapter Laundry dapat memiliki model credit, quota, atau subscription yang berbeda selama tetap memenuhi kontrak identitas, tanda tangan, audit, dan verifikasi bersama.
+
+---
+
+## 6. Shared License Core
+
+### 6.1 Tujuan
+
+Shared License Core menangani penerbitan dan verifikasi bukti lisensi yang dapat dipakai oleh banyak produk tanpa mencampur domain transaksi.
+
+### 6.2 Data konseptual lisensi
+
+Lisensi minimal mengikat:
+- `license_id`
+- `platform_id`
+- `product_id`
+- `tenant_id`
+- `device_id`
+- `plan_id`
+- `license_sequence`
+- `issued_at`
+- `valid_from`
+- `valid_until`
+- `entitlement_version` atau referensi entitlement
+- `request_id` / `redemption_id`
+- `key_id`
+- `license_schema_version`
+- `signature`
+
+Payload lisensi harus kanonis sebelum ditandatangani. Implementasi harus menggunakan format serialisasi yang deterministik agar perubahan urutan properti tidak mengubah makna atau menggagalkan verifikasi.
+
+Jangan memasukkan data pribadi berlebihan ke QR. QR hanya membawa data minimum untuk verifikasi dan proses aktivasi.
+
+### 6.3 Tanda tangan digital
+
+- Gunakan algoritme tanda tangan digital modern yang tersedia dan teruji pada Android serta implementasi backend masa depan.
+- Algoritme dan parameter final ditetapkan saat implementasi security design; jangan membuat algoritme kriptografi sendiri.
+- POS hanya memerlukan public key untuk memverifikasi signature.
+- Private signing key tidak boleh berada pada APK pelanggan.
+- Verifikasi harus memeriksa signature, product_id, tenant_id, device_id, periode berlaku, sequence, versi skema, dan key_id.
+- Lisensi yang signature-nya gagal harus ditolak.
+- Lisensi produk lain harus ditolak walaupun signature valid.
+- Lisensi tenant/perangkat lain harus ditolak.
+- Error verifikasi tidak boleh menghapus data pengguna.
+
+### 6.4 Hierarki kunci
+
+**Root Signing Key**
+- Otoritas kepercayaan tertinggi.
+- Dibuat dan disimpan secara offline pada media/perangkat terpisah.
+- Tidak digunakan untuk menandatangani setiap lisensi harian.
+- Digunakan untuk mengotorisasi Administrator Signing Key, rotasi, dan pemulihan.
+- Backup Root Signing Key dienkripsi dan disimpan terpisah; recovery secret tidak disimpan bersama media backup.
+- Akses dibatasi kepada pemilik platform.
+
+**Administrator Signing Key**
+- Digunakan Platform Administrator App untuk menandatangani lisensi.
+- Dibuat pada perangkat administrator dan dilindungi Android Keystore.
+- Sebisa mungkin non-exportable.
+- Memiliki sertifikat/otorisasi yang ditandatangani Root Signing Key.
+- Memiliki key_id dan masa/versi otorisasi.
+- Dapat diganti melalui prosedur pemulihan.
+
+**Product Verification Public Keys**
+- Public key/chain yang diperlukan untuk memverifikasi tanda tangan disediakan kepada aplikasi pelanggan.
+- Public key dapat ditanam pada build awal dan diperbarui melalui mekanisme rotasi yang tervalidasi.
+- Tidak ada private key penerbit di aplikasi pelanggan.
+
+### 6.5 Rotasi dan pencabutan kunci
+
+- Setiap kunci memiliki key_id unik.
+- Aplikasi pelanggan dapat mengenali lebih dari satu public key selama masa transisi.
+- Rotasi harus menyediakan periode kompatibilitas agar lisensi sah yang sudah diterbitkan tidak langsung rusak.
+- Pencabutan key dicatat dan didistribusikan melalui QR atau sinkronisasi masa depan.
+- Pada mode offline, perangkat yang tidak menerima daftar pencabutan tidak dapat mengetahui pencabutan baru secara instan.
+- Root key compromise adalah insiden kritis yang memerlukan prosedur pemulihan trust; tidak cukup dengan mengganti satu file konfigurasi.
+
+### 6.6 Batas keamanan offline
+
+Tanda tangan digital membuktikan bahwa lisensi diterbitkan oleh pihak tepercaya dan payload tidak diubah. Tanda tangan digital **tidak** membuktikan bahwa jam perangkat benar, bahwa pembayaran benar-benar diterima, atau bahwa lisensi belum dicabut di tempat lain.
+
+Karena tidak ada server pusat pada tahap awal:
+- Status pencabutan tidak dapat dipaksakan secara real-time ke perangkat offline.
+- Penggunaan ulang trial oleh identitas berbeda tidak dapat dicegah sempurna secara global.
+- Pemilik perangkat yang memanipulasi jam sistem dapat meningkatkan risiko penyalahgunaan.
+- Backup database tenant yang dipulihkan ke instalasi lain harus tetap ditolak jika device binding tidak cocok.
+- Keamanan offline adalah mitigasi berlapis, bukan jaminan anti-pembajakan mutlak.
+
+---
+
+## 7. QR Exchange dan Alur Lisensi Offline
+
+### 7.1 Pola dua arah
+
+QR digunakan sebagai media pertukaran data, bukan sebagai bukti pembayaran.
+
+**Aplikasi pelanggan → Administrator**
+- POS membuat QR request berisi challenge acak, request_id, product_id, tenant_id, device_id, jenis permintaan, versi aplikasi/kontrak, dan metadata lisensi saat ini yang diperlukan.
+- Administrator memindai QR.
+- Administrator memeriksa kecocokan produk, tenant, perangkat, status, serta riwayat.
+- Administrator memverifikasi pembayaran secara manual jika permintaan berbayar.
+- Administrator membuat QR response yang berisi lisensi atau instruksi status bertanda tangan.
+
+**Administrator → Aplikasi pelanggan**
+- POS memindai response QR.
+- POS memverifikasi signature dan semua binding.
+- POS memeriksa sequence dan request_id.
+- POS menyimpan perubahan lisensi secara atomik.
+- POS menampilkan hasil aktivasi/perpanjangan.
+
+QR request bukan otorisasi. QR response hanya diterima jika signature dan konteksnya valid.
+
+### 7.2 Registrasi tenant dan aktivasi awal
+
+1. Administrator mendaftarkan produk terlebih dahulu.
+2. Administrator mencatat data toko: nama toko, nama pemilik, WhatsApp, alamat opsional.
+3. Platform membuat tenant_id permanen untuk produk tersebut.
+4. POS menghasilkan request QR untuk aktivasi perangkat.
+5. Administrator memindai request, menghubungkannya dengan tenant yang didaftarkan, dan mengotorisasi device_id.
+6. Administrator menerbitkan QR aktivasi.
+7. POS memverifikasi dan menyimpan identitas tenant/perangkat serta lisensi.
+8. Registrasi dan penerbitan dicatat pada audit administrator.
+
+Tenant POS Parfum dan tenant Laundry selalu terpisah walaupun data pemiliknya sama.
+
+### 7.3 Demo gratis 14 hari
+
+- Demo diterbitkan manual melalui Platform Administrator App.
+- Demo memberikan entitlement Premium penuh selama 14 hari.
+- Demo tidak otomatis berubah menjadi langganan berbayar.
+- Waktu mulai dan berakhir ditetapkan administrator dan disimpan dalam lisensi.
+- POS menampilkan sisa masa demo berdasarkan waktu/status yang tersedia.
+- Setelah demo berakhir, entitlement Premium dari demo dihentikan jika tidak ada langganan Premium berbayar aktif.
+- Data tidak dihapus.
+- Riwayat demo dicatat untuk mengurangi penerbitan berulang.
+
+Tanpa server pusat, pencegahan demo berulang lintas perangkat atau lintas identitas tidak dapat dijamin sempurna. Administrator harus memeriksa riwayat lokal dan identitas toko sebelum menerbitkan demo.
+
+### 7.4 Pembayaran dan penerbitan lisensi
+
+1. Pelanggan membayar tunai atau transfer.
+2. Administrator memeriksa penerimaan pembayaran secara manual.
+3. Administrator memilih produk, tenant, paket, dan durasi.
+4. Administrator mencatat nominal, tanggal, metode, dan referensi pembayaran bila ada.
+5. Administrator menerbitkan QR lisensi.
+6. POS memindai, memverifikasi, dan menerapkan lisensi.
+7. Payment record dan license issuance record disimpan terpisah serta saling direferensikan.
+
+Penerbitan lisensi tidak boleh dianggap sebagai bukti otomatis bahwa transfer bank sudah diterima. Konfirmasi pembayaran adalah tanggung jawab administrator.
+
+### 7.5 Perpanjangan
+
+- Jika lisensi masih aktif, durasi baru ditambahkan pada valid_until yang sedang berlaku.
+- Jika sudah kedaluwarsa, durasi baru dihitung dari waktu mulai baru yang ditetapkan administrator.
+- Administrator harus membaca status lisensi saat ini melalui QR request sebelum menentukan tanggal akhir baru.
+- Response membawa valid_until absolut dan license_sequence baru; jangan mengirim instruksi relatif “tambah 30 hari” yang dapat dieksekusi berulang.
+- POS menerapkan response secara idempotent.
+- Pemindaian ulang QR yang sama tidak boleh memperpanjang lagi.
+- Sequence yang lebih rendah atau sama dengan sequence aktif ditolak atau diperlakukan sebagai replay identik tanpa efek samping.
+- Administrator mencatat request_id/redemption_id yang sudah diproses.
+
+Jika administrator tidak memperoleh status lisensi terbaru dari perangkat pelanggan, administrator tidak boleh mengasumsikan sisa masa aktif. Proses harus meminta request QR baru atau melakukan verifikasi manual yang terdokumentasi.
+
+### 7.6 Pemindahan perangkat
+
+- Satu tenant POS Parfum hanya memiliki satu perangkat aktif pada MVP Utama.
+- Perangkat lama yang masih tersedia membuat request pemindahan melalui QR.
+- Jika perangkat lama hilang/rusak, administrator melakukan verifikasi pemilik toko.
+- Administrator mencatat pencabutan perangkat lama dan menerbitkan lisensi untuk perangkat baru.
+- Device ID lama masuk status revoked pada database administrator.
+- Perangkat baru memperoleh device binding baru.
+- Perangkat lama yang offline mungkin tetap berjalan sampai lisensi berakhir atau menerima informasi pencabutan saat kembali berkomunikasi.
+- Administrator tidak boleh mengklaim pencabutan real-time pada perangkat yang tidak terhubung.
+
+### 7.7 Penanganan QR gagal
+
+Kasus yang harus ditangani:
+- QR rusak/tidak terbaca.
+- QR kedaluwarsa.
+- Request ID tidak dikenal.
+- QR untuk produk lain.
+- Tenant atau device tidak cocok.
+- Signature tidak valid.
+- Sequence lama/replay.
+- Lisensi sudah dicabut menurut data yang tersedia.
+- Versi kontrak tidak didukung.
+- Data request tidak cocok dengan catatan administrator.
+
+Kegagalan harus menampilkan alasan yang aman dan dapat dipahami, tidak mengubah lisensi aktif, dan tidak menghapus data toko.
+
+---
+
+## 8. Subscription dan Entitlement per Produk
+
+### 8.1 Shared mechanism, separate policy
+
+Platform menyediakan mekanisme umum:
+- Product registry.
+- Plan registry.
+- Subscription/license record.
+- Entitlement evaluation.
+- Device binding.
+- Masa berlaku.
+- Audit dan pembayaran.
+
+Setiap produk menentukan kebijakan sendiri melalui Product Adapter. Jangan hardcode paket POS Parfum sebagai aturan global platform.
+
+### 8.2 POS Parfum
+
+Ketentuan dari PRD dan keputusan lanjutan:
+- Paket Biasa dan Premium berbayar.
+- Masing-masing dapat memiliki periode bulanan/tahunan.
+- Demo Premium 14 hari.
+- Harga dan konfigurasi paket dikelola melalui Platform Administrator App.
+- Perubahan harga/paket tidak mengubah lisensi yang sudah diterbitkan.
+- Daftar final fitur Biasa/Premium ditentukan pada finalisasi produk.
+- Feature entitlement bersifat granular dan dapat berubah melalui konfigurasi yang kompatibel.
+- Langganan berakhir: transaksi baru dikunci.
+- Grace period 30 hari: lihat dan ekspor riwayat/laporan.
+- Setelah itu Recovery Mode: perpanjangan dan ekspor backup.
+- Data tidak dihapus.
+- Katalog pusat dan fitur Premium dikunci ketika Premium tidak aktif, termasuk offline.
+
+### 8.3 Laundry dan produk masa depan
+
+- Laundry dapat menggunakan model subscription, credit/quota, atau mekanisme lain sesuai dokumen produknya.
+- Shared core tidak boleh memaksa semua produk memakai model paket POS Parfum.
+- Product Adapter menentukan cara entitlement dihitung dan diterapkan.
+- Produk baru harus memiliki product_id, adapter, skema paket, entitlement, dan versi kontrak yang disetujui sebelum diterbitkan lisensinya.
+
+---
+
+## 9. Perlindungan Waktu dan Status Offline
+
+Tanpa server, tidak ada sumber waktu tepercaya yang selalu tersedia. Karena itu, sistem menerapkan mitigasi dan menyatakan keterbatasannya.
+
+### 9.1 Data waktu
+
+POS menyimpan:
+- Waktu issued_at/valid_from/valid_until dari lisensi bertanda tangan.
+- Waktu valid terakhir yang diamati.
+- Metadata pemeriksaan waktu terakhir.
+- Status anomali waktu.
+- License sequence terakhir.
+
+### 9.2 Deteksi anomali
+
+- Perubahan jam mundur yang tidak wajar dibanding catatan terakhir ditandai.
+- Jika tersedia, gunakan monotonic clock selama boot yang sama sebagai sinyal tambahan; jangan menganggapnya tetap valid setelah reboot.
+- Ketika perangkat kembali online pada fase masa depan, waktu/status dapat divalidasi server.
+- Deteksi anomali tidak boleh menghapus transaksi atau data.
+- Jika manipulasi waktu dicurigai, transaksi baru dikunci sementara sampai lisensi diverifikasi ulang melalui QR administrator.
+- Riwayat, ekspor data, dan proses pemulihan tetap tersedia.
+
+### 9.3 Batas jaminan
+
+Pengguna yang mengendalikan perangkat dan memiliki kemampuan memodifikasi sistem operasi dapat mengakali sebagian pemeriksaan offline. Kebijakan ini meningkatkan biaya penyalahgunaan, tetapi bukan perlindungan absolut. Jangan memasarkan mekanisme ini sebagai lisensi anti-pembajakan yang tidak dapat ditembus.
+
+---
+
+## 10. Backup, Audit, dan Integritas Data
+
+### 10.1 POS Parfum
+
+- Backup data toko harus tersedia dan tidak bergantung pada status langganan.
+- Ekspor/backup tidak boleh menghapus data sumber.
+- Transaksi dan pembatalan harus dapat ditelusuri.
+- Perubahan data penting dicatat sesuai kebutuhan domain.
+- Restore harus memvalidasi integritas, versi schema, tenant binding, dan device/license policy.
+- Backup tenant tidak boleh menjadi jalan untuk mengkloning lisensi ke perangkat lain.
+
+### 10.2 Platform Administrator
+
+- Backup lokal otomatis setelah perubahan administratif penting.
+- Ekspor eksternal terenkripsi ke media offline.
+- Recovery secret dan Root Signing Key disimpan terpisah.
+- Audit mencatat aktor, waktu, tindakan, target, alasan bila diperlukan, request ID, dan hasil.
+- Pembayaran dan penerbitan lisensi adalah record berbeda.
+- Perubahan paket tidak boleh menulis ulang histori pembelian lama.
+- Penghapusan record audit tidak boleh menjadi operasi normal.
+
+---
+
+## 11. Evolusi ke Shared Backend Platform
+
+### 11.1 Prinsip migrasi
+
+Tahap awal tidak membutuhkan server pusat. Arsitektur tetap disiapkan agar server dapat ditambahkan ketika jumlah produk, tenant, perangkat, atau kebutuhan sinkronisasi meningkat.
+
+Penambahan server tidak boleh mengharuskan desain ulang total aplikasi, tetapi tetap mungkin memerlukan migrasi data, perubahan protokol, dan pembaruan aplikasi yang terencana.
+
+### 11.2 Tahapan
+
+**Tahap A — Offline platform**
+- POS Parfum berjalan lokal.
+- Platform Administrator App menyimpan registry dan ledger lokal.
+- Aktivasi/perpanjangan melalui QR.
+- Tidak ada biaya server wajib.
+
+**Tahap B — Shared backend diperkenalkan**
+- Deploy API pusat.
+- Sinkronisasi registry produk, tenant, perangkat, subscription, entitlement, audit, dan status pencabutan.
+- Validasi waktu dan status lisensi online.
+- QR offline tetap dapat menjadi fallback sesuai kebijakan.
+- Data transaksi produk tetap berada dalam domain produk.
+
+**Tahap C — Multi-device dan multi-product scale**
+- Sinkronisasi beberapa perangkat per tenant.
+- Konflik data ditangani berdasarkan aturan domain.
+- Monitoring, backup server, observability, dan kapasitas ditingkatkan.
+- Batas domain tetap dijaga.
+
+### 11.3 Rekomendasi backend masa depan
+
+Rekomendasi awal adalah **modular monolith API-first**, bukan microservices sejak awal.
+
+Alasan:
+- Lebih mudah dioperasikan dan dipantau oleh tim kecil.
+- Shared core dapat dipisahkan sebagai modul.
+- Product domain tetap memiliki batas yang tegas.
+- Deployment dan debugging lebih sederhana.
+- Dapat dipisah menjadi layanan tersendiri jika skala dan kebutuhan nyata membenarkannya.
+
+Kandidat teknologi database server adalah PostgreSQL. Ini rekomendasi arsitektur, bukan keputusan final implementasi sampai kebutuhan operasional dan hosting ditetapkan.
+
+### 11.4 Pemisahan domain dan database
+
+- Platform Core menyimpan registry produk, tenant, subscription, entitlement, lisensi, perangkat, pembayaran, dan audit platform.
+- Product Domain POS Parfum menyimpan data operasional parfum.
+- Product Domain Laundry menyimpan data operasional laundry.
+- Tidak boleh ada foreign key lintas database.
+- Relasi antar-domain menggunakan ID stabil dan API/kontrak.
+- Pada tahap awal, database lokal setiap aplikasi terpisah.
+- Pada backend masa depan, pemisahan dapat dimulai secara logis dalam satu cluster PostgreSQL, dengan database/schema dan kredensial sesuai kebutuhan isolasi.
+- Jangan memecah menjadi banyak server/database fisik sebelum ada kebutuhan kapasitas, keamanan, atau operasi yang nyata.
+
+### 11.5 Hosting dan biaya
+
+- Tidak ada biaya VPS wajib pada Tahap A karena server belum digunakan.
+- Ketika Tahap B dimulai, hosting/server akan menimbulkan biaya operasional sesuai provider, spesifikasi, backup, domain, trafik, dan pemeliharaan.
+- Self-managed VPS adalah kandidat target yang direkomendasikan untuk kontrol jangka panjang, tetapi provider dan ukuran belum diputuskan.
+- Desain harus menghindari ketergantungan yang tidak perlu pada satu provider agar migrasi memungkinkan.
+- Jangan membeli VPS sebelum ada kebutuhan server yang jelas dan anggaran operasional disetujui.
+
+### 11.6 API dan sinkronisasi masa depan
+
+- API harus versioned, misalnya prefix `/v1`.
+- HTTPS wajib.
+- Autentikasi perangkat dan otorisasi tenant harus eksplisit.
+- Request mutasi yang dapat diulang harus mendukung idempotency key.
+- Operasi offline disimpan melalui pola outbox lokal bila sinkronisasi diperlukan.
+- Retry menggunakan backoff dan tidak membuat transaksi ganda.
+- Server harus memvalidasi product_id, tenant_id, device_id, subscription, entitlement, dan hak akses.
+- API contract final disusun pada dokumen `05-API-CONTRACT.md`; jangan mengarang endpoint final di tahap ini.
+
+---
+
+## 12. Keamanan Minimum dan Ancaman Utama
+
+| Ancaman | Mitigasi arsitektur | Batas yang harus dipahami |
+|---|---|---|
+| Lisensi dipalsukan | Digital signature dan public-key verification | Kunci penerbit yang bocor tetap insiden kritis |
+| Lisensi dipakai produk lain | product_id binding | Implementasi harus memeriksa binding di domain |
+| Lisensi dipindah tenant/perangkat | tenant_id dan device_id binding | Reset/reinstall memerlukan recovery |
+| QR diputar ulang | request_id, redemption ledger, sequence, valid_until absolut | Restore database lama dapat mengurangi jaminan lokal |
+| Jam perangkat dimundurkan | last-known time, anomali, QR revalidation | Tidak ada waktu tepercaya sempurna tanpa server |
+| Tablet administrator hilang | backup terenkripsi dan root recovery | Backup yang tidak pernah diekspor tetap ikut hilang |
+| Root key bocor | penyimpanan offline, akses terbatas, backup terpisah | Root compromise memerlukan rotasi trust |
+| Database admin diubah | proteksi penyimpanan, audit, backup | Offline local admin tidak kebal manipulasi perangkat |
+| Tenant data bocor | tenant scoping dan isolasi repository | Wajib diuji, tidak cukup hanya mengandalkan UI |
+| Private key masuk APK | larangan private key pada client app | Build/repository harus diperiksa |
+| Trial diterbitkan berulang | riwayat admin dan kebijakan manual | Tanpa server tidak ada deduplikasi global sempurna |
+| Pencabutan tidak sampai | status revoked lokal dan sinkronisasi/QR berikutnya | Perangkat offline tidak menerima revocation instan |
+
+---
+
+## 13. Prinsip Struktur Kode
+
+Struktur berikut adalah batas logis, bukan kewajiban membuat banyak Gradle module sejak hari pertama. Mulai dari modul/package yang sederhana; pecah menjadi Gradle module hanya jika dependensi dan build membutuhkan.
+
+### 13.1 POS Parfum App
+
+```text
+app/
+  presentation/
+    navigation/
+    screens/
+    components/
+    state/
+  domain/
+    model/
+    usecase/
+    repository/
+    entitlement/
+  data/
+    local/
+      database/
+      dao/
+      entity/
+    repository/
+    license/
+    backup/
+  platform/
+    security/
+    qr/
+    printing/
+    export/
+```
+
+### 13.2 Platform Administrator App
+
+```text
+admin-app/
+  presentation/
+  domain/
+    product/
+    tenant/
+    subscription/
+    license/
+    payment/
+    recovery/
+  data/
+    local/
+    repository/
+    audit/
+    backup/
+  platform/
+    security/
+    keystore/
+    qr/
+    signing/
+  adapters/
+    pos-parfum/
+    laundry/
+```
+
+Folder tersebut adalah gambaran logis untuk codebase masing-masing. Jangan menggabungkan dua aplikasi menjadi satu APK hanya karena ditampilkan dalam satu dokumen arsitektur.
+
+### 13.3 Kontrak bersama
+
+Kontrak bersama perlu mempunyai versi dan test vector yang konsisten:
+- Product ID registry rules.
+- Tenant/device identity rules.
+- License payload schema.
+- Signature verification rules.
+- QR request/response schema.
+- Entitlement contract.
+- Error code contract.
+- Key rotation/recovery contract.
+
+Kontrak dapat dipublikasikan sebagai spesifikasi dan test vector bersama. Hindari menyalin implementasi kriptografi secara manual ke banyak produk tanpa pengujian kompatibilitas.
+
+---
+
+## 14. Environment dan Konfigurasi
+
+Tahap offline tidak membutuhkan konfigurasi server untuk menjalankan POS.
+
+Variabel berikut hanya relevan saat backend masa depan diperkenalkan dan merupakan nama konseptual yang perlu diselaraskan dengan implementasi:
+
+| Variabel | Fungsi | Tahap |
+|---|---|---|
+| `PLATFORM_API_BASE_URL` | Base URL Shared Backend API | Future server |
+| `PLATFORM_API_VERSION` | Versi API yang digunakan | Future server |
+| `PLATFORM_ENVIRONMENT` | Identitas environment | Future server |
+| `PLATFORM_PRODUCT_ID` | Identitas produk build/adapter | Build configuration |
+| `LICENSE_SCHEMA_VERSION` | Versi payload lisensi | Offline dan server |
+| `LICENSE_PUBLIC_KEY_SET_VERSION` | Versi kumpulan public key | Offline dan server |
+
+Ketentuan:
+- Tidak ada private signing key dalam `.env`, source code, atau APK pelanggan.
+- Secret server tidak boleh masuk repository.
+- `.env.example` hanya berisi placeholder non-rahasia bila backend mulai dibuat.
+- Product ID bukan rahasia, tetapi harus ditetapkan dan divalidasi.
+- Environment offline tidak boleh gagal hanya karena `PLATFORM_API_BASE_URL` belum tersedia.
+
+---
+
+## 15. Keputusan yang Harus Diturunkan ke Dokumen Lain
+
+Dokumen berikutnya harus mengikuti arsitektur ini:
+
+- `03-DATABASE-SCHEMA.md`: pisahkan tabel lokal POS Parfum dan data konseptual Platform Administrator/Shared Core; tandai mana yang benar-benar masuk database POS, database Admin, dan backend masa depan. Jangan mencampur tabel transaksi produk dengan tabel platform.
+- `04-UI-UX-DESIGN.md`: desain layar POS Parfum; layar Platform Administrator dapat dijelaskan sebagai aplikasi terpisah/rujukan platform, dengan prioritas implementasi ditetapkan pada roadmap.
+- `05-API-CONTRACT.md`: tahap offline QR contract dan API masa depan harus dibedakan; jangan membuat endpoint seolah server sudah ada.
+- `06-AI-CODING-RULES.md`: larangan private key di client, tenant scoping, idempotensi, audit, dan batas file.
+- `07-TASK-ROADMAP.md`: urutan implementasi harus memasukkan integrasi lisensi dan kebutuhan minimal Platform Administrator sebelum aktivasi pelanggan dapat diuji end-to-end.
+- `08-TEST-CHECKLIST.md`: uji QR valid/tidak valid/replay, product/tenant/device mismatch, expiry, time rollback, backup/recovery, offline, dan migrasi.
+
+---
+
+## 16. Risiko dan Catatan Keputusan Terbuka
+
+1. **Konflik alur PRD:** PRD bagian 8.1 masih menggambarkan pendaftaran tenant dan aktivasi demo seolah dilakukan otomatis oleh aplikasi. Keputusan terbaru menetapkan registrasi tenant dan penerbitan demo melalui Platform Administrator App dengan QR. PRD perlu diselaraskan sebelum Consistency Gate.
+2. **Demo anti-abuse:** satu kali demo per tenant dapat dicatat administrator, tetapi tanpa server tidak ada pencegahan global sempurna terhadap tenant/identitas palsu.
+3. **Waktu offline:** penguncian transaksi karena manipulasi waktu harus dirancang agar tidak menyebabkan kehilangan data atau lockout permanen.
+4. **Root key recovery:** prosedur pembuatan, backup, pemulihan, rotasi, dan uji pemulihan adalah prasyarat sebelum penerbitan lisensi produksi.
+5. **QR kapasitas:** payload QR harus dijaga tetap ringkas; bila data terlalu besar, gunakan encoding/kompresi yang teruji atau pecah alur, tanpa mengorbankan signature dan integritas.
+6. **Administrator App dependency:** aktivasi pelanggan memerlukan administrator app. Roadmap harus mengembangkan jalur minimum admin lebih awal agar alur end-to-end dapat diuji, walaupun fitur administrasi lanjutan dapat menyusul.
+7. **Katalog pusat:** hak distribusi dan kualitas data harus diselesaikan sebelum katalog dikomersialkan.
+8. **Server masa depan:** backend dan VPS belum dibangun atau dibeli. Jangan membuat klaim bahwa validasi server sudah tersedia pada tahap offline.
+
+---
+
+## 17. Status Dokumen
+
+Dokumen ini menetapkan baseline arsitektur konseptual dan keputusan lintas produk. Dokumen belum menjadi izin untuk mulai coding.
+
+Status Fase 2 tetap berjalan sampai `03-DATABASE-SCHEMA.md` selesai. Setelah seluruh delapan dokumen baku tersedia, lakukan tepat satu Consistency Gate sesuai aturan proyek. Setiap konflik antara PRD dan arsitektur harus diperbaiki pada dokumen sumber terkait sebelum Gate dinyatakan lulus.
