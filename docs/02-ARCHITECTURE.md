@@ -1,7 +1,7 @@
 # 02 — SYSTEM ARCHITECTURE
 # POS-PARFUM-REFILL & SHARED PLATFORM
 
-**Status:** Draft arsitektur Fase 2 — menunggu penyelesaian Database Schema dan konsistensi lintas dokumen  
+**Status:** Draft arsitektur Fase 2 — desain Platform Administrator App telah dibahas dan keputusan disimpan; arsitektur POS Parfum masih harus dilanjutkan. Belum final dan belum boleh masuk Database Schema.  
 **Repository referensi:** `zaraparfumbwi/POS-Parfum-refill`  
 **Branch:** `main`  
 **Dokumen induk:** `docs/01-PRD.md`  
@@ -829,3 +829,190 @@ Dokumen berikutnya harus mengikuti arsitektur ini:
 Dokumen ini menetapkan baseline arsitektur konseptual dan keputusan lintas produk. Dokumen belum menjadi izin untuk mulai coding.
 
 Status Fase 2 tetap berjalan sampai `03-DATABASE-SCHEMA.md` selesai. Setelah seluruh delapan dokumen baku tersedia, lakukan tepat satu Consistency Gate sesuai aturan proyek. Setiap konflik antara PRD dan arsitektur harus diperbaiki pada dokumen sumber terkait sebelum Gate dinyatakan lulus.
+
+
+---
+
+## 18. Keputusan Terperinci Platform Administrator App — Disepakati
+
+Bagian ini merekam keputusan rinci yang disepakati setelah baseline awal dokumen. Jika ada uraian umum sebelumnya yang berbeda, keputusan rinci pada bagian ini menjadi acuan terbaru. Bagian ini **bukan** pernyataan bahwa seluruh arsitektur telah selesai.
+
+### 18.1 Identitas administrator dan inisialisasi
+
+- MVP hanya memiliki satu akun Administrator Utama dan satu perangkat administrator aktif.
+- Tidak ada pendaftaran administrator mandiri atau multi-admin pada MVP; multi-admin masuk Backlog V2.
+- Identitas administrator dibuat melalui inisialisasi pertama yang dikendalikan pemilik platform.
+- PIN adalah autentikasi utama; biometrik opsional sebagai kemudahan tambahan, bukan pengganti pemulihan.
+- Perangkat administrator terdaftar sebagai perangkat tepercaya.
+- Public Key Root ditanam sebagai trust anchor awal dalam aplikasi Administrator App. Private Root Signing Key tidak ditanam di aplikasi.
+- Administrator App tidak boleh menerbitkan lisensi sebelum perangkat administrator memperoleh otorisasi Root yang valid.
+- Root Key baru hanya dapat dipercaya melalui prosedur rotasi/pemulihan yang tervalidasi.
+
+### 18.2 Root Signing Key dan pemulihan perangkat administrator
+
+- Root Signing Key dibuat dan disimpan offline, terpisah dari perangkat administrator harian.
+- Disediakan dua salinan cadangan Root Signing Key terenkripsi pada media penyimpanan yang berbeda.
+- Kata sandi/recovery secret disimpan terpisah dari media cadangan.
+- Root Signing Key tidak disimpan pada POS pelanggan, tidak dikirim melalui QR, dan tidak digunakan untuk penandatanganan lisensi harian.
+- Penggunaan Root Signing Key dibatasi untuk otorisasi perangkat administrator pengganti, penerbitan/pengesahan Administrator Signing Key baru, rotasi/pemulihan otoritas kunci administrator, dan pemulihan ketika kunci administrator utama bermasalah.
+- Jika perangkat administrator hilang/rusak, perangkat pengganti memasang Administrator App, membuat Administrator Signing Key baru, memperoleh otorisasi Root, lalu memulihkan backup database terenkripsi.
+- Kunci administrator lama dicabut melalui prosedur rotasi/pencabutan. Private key harian lama tidak diekspor atau dipindahkan.
+- Root Key lama menandatangani sertifikat Root Key baru. Aplikasi memverifikasi menggunakan trust anchor yang saat itu dipercaya, memperbarui trust anchor aktif, dan menyimpan riwayat versi/status kunci.
+- Root Key lama dipertahankan selama masa transisi. Jika Root Key lama hilang atau dicurigai bocor sehingga rotasi berantai tidak dapat dipercaya, pemulihan darurat harus melalui prosedur khusus dan pembaruan APK resmi yang diverifikasi. Jangan menganggap pemulihan darurat dapat dilakukan hanya dengan QR biasa.
+
+### 18.3 Administrator Signing Key dan autentikasi
+
+- Administrator Signing Key dibuat langsung pada Android Keystore di perangkat administrator.
+- Private key harus non-exportable bila didukung; hardware-backed Keystore diprioritaskan jika tersedia.
+- Private key tidak boleh disimpan dalam database, backup, QR, source code, atau APK pelanggan.
+- Penerbitan lisensi memerlukan autentikasi PIN administrator. Pemindahan perangkat dan penerbitan ulang lisensi memerlukan autentikasi ulang.
+- PIN minimal 6 digit. Verifier disimpan sebagai hash/KDF dengan salt dan parameter yang sesuai, bukan teks biasa.
+- Lima kegagalan PIN berturut-turut memicu lockout sementara. Durasi lockout meningkat jika kesalahan berulang.
+- Lockout harus memiliki jalur pemulihan sah dan tidak boleh membuat pemilik terkunci permanen.
+- Tindakan sensitif selalu meminta autentikasi ulang sesuai tingkat risikonya.
+
+### 18.4 Database administrator, kunci enkripsi, backup, dan restore
+
+- Database lokal Administrator App dienkripsi saat tersimpan (*encryption at rest*). Kunci enkripsi database dilindungi Android Keystore pada perangkat aktif.
+- Kunci enkripsi database dibuat acak dan tidak menggunakan Root Signing Key secara langsung.
+- Untuk pemulihan lintas perangkat, tersedia salinan kunci database yang dienkripsi melalui mekanisme recovery key terpisah. Recovery key disimpan offline dan dilindungi kata sandi pemulihan yang disimpan terpisah.
+- Perangkat baru hanya boleh membuka kunci pemulihan setelah otorisasi Root Signing Key yang valid.
+- Backup dienkripsi sebelum disimpan ke media eksternal dan tidak memuat private signing key.
+- Backup internal pada perangkat yang sama bukan pengganti ekspor ke media eksternal.
+- Setiap backup memiliki ID unik, waktu pembuatan, versi aplikasi, dan versi skema database.
+- Integritas backup diperiksa menggunakan authenticated encryption dan checksum yang sesuai.
+- Simpan minimal tiga generasi backup terakhir. Pembuatan backup baru tidak boleh menimpa satu-satunya backup sebelumnya.
+- Sebelum restore, validasi integritas dan kompatibilitas versi wajib dilakukan. Backup yang gagal verifikasi ditolak seluruhnya.
+- Restore dilakukan secara atomik. Jika gagal, database aktif sebelumnya harus tetap utuh. Aplikasi tidak boleh diam-diam mengganti database rusak dengan database kosong.
+- Backup menyertakan audit log beserta status/hash-chain-nya.
+- Prosedur pemulihan harus diuji sebelum Administrator App dinyatakan siap produksi.
+
+### 18.5 Payment Ledger dan License Issuance Ledger
+
+- Catatan pembayaran dan catatan penerbitan lisensi adalah dua record terpisah yang saling terhubung melalui ID referensi.
+- Satu pembayaran tidak boleh menghasilkan perpanjangan lisensi ganda.
+- Penerbitan ulang lisensi memiliki catatan issuance tersendiri.
+- Metode pembayaran manual MVP: tunai, transfer bank, QRIS, dan metode lain dengan keterangan manual. Tidak ada payment gateway.
+- Catatan pembayaran memuat nominal, tanggal/waktu, metode, paket, durasi, dan nomor referensi/bukti bila tersedia. Administrator memverifikasi pembayaran secara langsung.
+- Pembayaran terverifikasi tidak boleh dihapus. Kesalahan input diperbaiki melalui catatan koreksi dengan alasan wajib.
+- Pembatalan/refund menggunakan catatan reversal yang merujuk pembayaran awal.
+- Reversal pembayaran tidak otomatis menghapus lisensi yang sudah diterbitkan. Pencabutan atau penyesuaian lisensi merupakan tindakan terpisah, memerlukan autentikasi ulang, dan dicatat di audit log.
+- Perubahan paket/harga tidak menulis ulang histori pembelian lama.
+
+### 18.6 Product Registry, Tenant Registry, Plan Registry
+
+**Product Registry**
+- Produk didaftarkan manual oleh pemilik platform; produk tidak dapat mendaftarkan dirinya sendiri.
+- Setiap produk memiliki Product ID unik permanen, nama, kode produk unik, versi kontrak lisensi, identitas/kunci verifikasi sesuai mekanisme, status aktif/nonaktif, dan tanggal registrasi otomatis.
+- Product ID tidak boleh digunakan ulang.
+- Produk nonaktif tidak menerima tenant baru atau penerbitan lisensi baru; riwayat lama tetap disimpan.
+- Identitas/kunci verifikasi terikat pada produk dan versi kontraknya. Kebijakan lisensi produk tidak boleh diasumsikan seragam.
+
+**Tenant Registry**
+- Pendaftaran tenant dilakukan melalui Administrator App.
+- Data wajib: Tenant ID otomatis permanen, Product ID, nama toko, nama pemilik, nomor WhatsApp, dan tanggal registrasi otomatis. Alamat opsional.
+- Satu pemilik pada produk berbeda mempunyai Tenant ID terpisah.
+- Status tenant dipisahkan dari status lisensi:
+  - Aktif: tenant terdaftar dan dapat menggunakan produk sesuai lisensi.
+  - Dinonaktifkan: penerbitan/perpanjangan lisensi baru diblokir; data dan histori tidak dihapus.
+  - Diarsipkan: tidak digunakan lagi; seluruh histori tetap disimpan.
+- Lisensi kedaluwarsa tidak otomatis menonaktifkan tenant.
+
+**Package & Plan Registry**
+- Paket dikelola per produk; setiap plan memiliki Plan ID, Product ID, nama, harga, durasi, entitlement, status aktif/nonaktif, dan tanggal berlaku.
+- Produk dapat memiliki struktur paket berbeda.
+- Perubahan harga, durasi, atau entitlement menghasilkan versi paket baru; versi lama tidak dihapus.
+- Lisensi menyimpan snapshot ketentuan paket saat diterbitkan.
+- Pembelian baru menggunakan versi aktif. Perpanjangan menggunakan versi yang dipilih administrator pada transaksi.
+- Paket nonaktif tidak dapat dipilih untuk pembelian baru; histori tetap dipertahankan.
+
+### 18.7 Device Registry dan pemindahan perangkat tenant
+
+- Setiap perangkat memiliki Device ID unik stabil, Tenant ID, Product ID, identitas instalasi/aplikasi, waktu aktivasi pertama, waktu verifikasi lisensi terakhir, status aktif/diganti/dicabut, dan riwayat pemindahan.
+- MVP Utama POS Parfum membatasi satu perangkat aktif per tenant.
+- Perangkat baru memerlukan otorisasi administrator.
+- Jika perangkat lama tersedia, POS lama dapat membuat QR permintaan pemindahan.
+- Jika perangkat lama hilang/rusak, administrator memverifikasi langsung identitas pemilik dan nomor WhatsApp terdaftar; tidak memerlukan OTP/server pada MVP.
+- Setelah verifikasi, perangkat lama dicabut/diganti dan perangkat baru diotorisasi. Seluruh proses masuk audit log.
+- Identitas perangkat untuk produk berbeda tidak boleh saling berbagi.
+- Perangkat lama yang offline mungkin tetap beroperasi sampai menerima status pencabutan atau lisensinya berakhir. Jangan mengklaim revocation instan pada perangkat offline.
+
+### 18.8 Protokol QR lintas produk
+
+- Semua produk menggunakan pemisahan QR Request (dibuat aplikasi produk) dan QR Response (dibuat Administrator App).
+- QR Request memuat identitas produk, tenant, perangkat, jenis permintaan, Request ID unik, dan challenge acak. Request bukan otorisasi.
+- QR Response memuat sekurangnya: schema_version, request_id, license_id, product_id, tenant_id, device_id, plan_id dan versinya, issued_at, valid_from, valid_until, entitlements, sequence_number, key_id, dan signature.
+- Response ditandatangani Administrator Signing Key. Aplikasi produk memverifikasi dengan public key tepercaya.
+- Signature valid saja tidak cukup: binding produk, tenant, perangkat, request, versi skema, masa berlaku, dan sequence juga harus cocok.
+- Request ID hanya diproses satu kali. Respons identik yang telah tercatat ditangani idempoten tanpa efek samping; sequence tidak boleh mundur atau dipakai untuk payload berbeda.
+- Penerapan lisensi dilakukan atomik. Kegagalan tidak boleh mengubah lisensi aktif sebelumnya.
+- QR berversi, deterministik/kanonis untuk signature, dan memiliki batas ukuran.
+- Request kedaluwarsa dibuat ulang. Masa berlaku request direkomendasikan 10 menit; implementasi harus menggunakan waktu pembuatan/expiry yang eksplisit dan tervalidasi.
+- Request dibatalkan tidak dapat digunakan kembali.
+- Jika response gagal dipindai, Administrator App boleh menampilkan ulang response identik selama masih valid.
+- Status proses yang ditampilkan: Menunggu, Berhasil, Gagal, Kedaluwarsa, Dibatalkan.
+- Pemindaian response yang telah berhasil diterapkan tidak boleh mengulang transaksi atau memperpanjang lisensi lagi.
+- Daftar jenis request standar:
+  - `REGISTER_TENANT`
+  - `ACTIVATE_TRIAL`
+  - `ACTIVATE_LICENSE`
+  - `RENEW_LICENSE`
+  - `TRANSFER_DEVICE`
+  - `REVOKE_DEVICE`
+  - `RECOVER_LICENSE`
+  - `SYNC_LICENSE_STATUS`
+- `REGISTER_TENANT` tetap dikendalikan Administrator App; QR hanya media pertukaran data, bukan pendaftaran mandiri.
+- Tidak semua request menghasilkan lisensi baru.
+
+### 18.9 Dashboard, Audit Log, ekspor
+
+**Dashboard Administrator**
+- Menampilkan jumlah tenant per produk dan status tenant; demo berjalan; lisensi aktif/mendekati kedaluwarsa/kedaluwarsa/grace period; status perangkat; pembayaran belum diverifikasi; serta aktivitas penerbitan dan pemindahan lisensi terbaru.
+- Dashboard bersifat pemantauan dan pintasan. Perubahan tetap melalui prosedur otorisasi.
+- Karena Tahap A offline, dashboard hanya mengetahui data yang tercatat pada perangkat administrator; status POS yang offline tidak dapat diketahui real-time.
+
+**Audit Log**
+- Mencatat login berhasil/gagal; perubahan tenant; perubahan produk/paket; verifikasi/koreksi/reversal pembayaran; penerbitan/perpanjangan/pencabutan lisensi; aktivasi/pemindahan/pencabutan perangkat; backup/restore; dan rotasi kunci.
+- Setiap record berisi waktu, jenis tindakan, objek terkait, hasil, dan alasan jika diperlukan.
+- Audit log tidak dapat diedit/dihapus melalui aplikasi; dapat difilter dan diekspor.
+- Integritas menggunakan hash chaining dan nomor urut meningkat. Hash record memasukkan hash record sebelumnya.
+- Pemeriksaan mendeteksi perubahan/penghapusan; kerusakan rantai memicu peringatan dan pencatatan insiden integritas.
+- Backup menyertakan audit log dan status rantai hash.
+- Hash chaining adalah deteksi manipulasi, bukan jaminan mutlak terhadap pihak yang menguasai perangkat dan kunci.
+
+**Ekspor**
+- Tenant, produk, paket: CSV/XLSX.
+- Pembayaran: CSV/XLSX/PDF.
+- Lisensi dan perangkat: CSV/XLSX.
+- Audit Log: CSV/JSON, termasuk informasi integritas hash chain.
+- Laporan aktivitas: PDF.
+- Ekspor tidak mengubah data sumber. Data sensitif harus dilindungi.
+- Ekspor laporan bukan pengganti backup database terenkripsi. Tidak ada sinkronisasi cloud pada MVP.
+
+### 18.10 Pembaruan aplikasi administrator
+
+- Pembaruan melalui APK resmi pemilik platform dengan versi dan tanda tangan aplikasi yang konsisten.
+- Periksa kompatibilitas skema sebelum migrasi; siapkan backup terenkripsi sebelum migrasi berisiko.
+- Pembaruan tidak boleh menghapus tenant, pembayaran, lisensi, atau audit log.
+- Migrasi gagal harus mempertahankan database sebelumnya dan menyediakan pemulihan.
+- Pembaruan Root Trust Anchor hanya melalui rotasi tervalidasi.
+- Tidak ada pembaruan otomatis melalui server pada MVP.
+
+### 18.11 Kompatibilitas antarproduk
+
+- Setiap produk mempunyai Product Adapter terpisah dan kontrak berversi.
+- Perubahan aturan lisensi satu produk tidak boleh memengaruhi produk lain.
+- Produk yang tidak kompatibel dengan versi kontrak tidak diproses untuk penerbitan lisensi.
+- Produk baru didaftarkan dan diuji kompatibilitas oleh administrator.
+- Shared Core menangani layanan bersama; aturan bisnis khusus tetap berada di Product Domain.
+- Model subscription, credit, quota, atau entitlement produk lain tidak boleh dipaksa mengikuti POS Parfum.
+
+### 18.12 Batas penyelesaian arsitektur
+
+Keputusan pada bagian 18 menyelesaikan pembahasan rinci **Platform Administrator App** untuk saat ini dan harus dipertahankan saat dokumen ini diperbarui. Namun:
+
+- Arsitektur POS Parfum masih harus dibahas lebih lanjut, dimulai dari fondasi operasional offline-first dan modul POS.
+- Keputusan bahwa transaksi normal (termasuk tunai, transfer, QRIS, dan pembayaran campuran) harus dapat dicatat lokal tanpa internet merupakan keputusan awal yang perlu diturunkan ke desain modul POS; detail transaksi, keranjang, pembayaran, struk, pembatalan, dan alur pengguna tetap perlu dirancang konsisten dengan PRD.
+- Persetujuan atas prinsip offline-first ini **tidak** berarti desain POS selesai.
+- Jangan mulai Database Schema sebelum arsitektur POS Parfum dan Platform Administrator App benar-benar dituntaskan dan dokumen 02 diperbarui serta diverifikasi.
+- Setelah arsitektur lengkap, baru lanjut Fase 2 ke Database Schema. Consistency Gate tetap hanya satu kali setelah seluruh delapan dokumen selesai.
