@@ -1072,3 +1072,167 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Jangan mengurangi stok hanya dari perkiraan volume akhir; kurangi berdasarkan komposisi bahan aktual yang dihitung resep.
 - Jangan mengizinkan perubahan resep atau harga katalog menulis ulang histori transaksi.
 - Jangan menyelesaikan kekurangan stok, kelebihan batas, atau komposisi tidak valid dengan pembulatan, stok negatif, atau persetujuan fiktif.
+
+## 20. Siklus Transaksi, Keranjang, dan Pembayaran
+
+### 20.1 Prinsip transaksi
+- Transaksi dibuat dalam satu alur lokal dan tidak membutuhkan internet.
+- Setiap transaksi memiliki ID unik stabil, nomor tampilan yang mudah dibaca, waktu perangkat, identitas kasir, sesi kasir, tenant, dan snapshot seluruh item/harga/aturan yang dipakai.
+- Nomor tampilan bukan primary identity dan tidak boleh menjadi satu-satunya kunci relasi.
+- Perhitungan uang menggunakan integer Rupiah. Perhitungan kuantitas menggunakan integer unit terkecil yang ditetapkan schema; tidak menggunakan floating-point.
+- Penyimpanan transaksi, detail item, snapshot harga, pembayaran awal, dan perubahan stok terkait harus atomik sejauh berada pada satu database lokal.
+- Jika proses simpan gagal, tidak boleh ada transaksi setengah jadi atau stok terpotong tanpa transaksi yang dapat ditelusuri.
+
+### 20.2 Keranjang dan harga
+- Keranjang dapat memuat beberapa jenis item yang didukung: refill/racikan, bibit murni, produk parfum jadi, dan botol/perlengkapan.
+- Setiap baris menyimpan jenis item, referensi katalog, deskripsi snapshot, kuantitas, satuan, harga dasar, diskon baris bila diizinkan, dan subtotal.
+- Harga refill dihitung dari volume bibit × harga per ml aroma. Jika toko mengaktifkan harga khusus ukuran/volume, aturan tersebut harus berupa price rule eksplisit dan dipilih deterministik; jangan menebak harga dari label ukuran.
+- Harga katalog yang berubah setelah transaksi disimpan tidak mengubah transaksi lama.
+- Diskon nominal/persentase hanya dapat diberikan sesuai batas dan izin yang dikonfigurasi pemilik. Nilai diskon tidak boleh membuat subtotal negatif.
+- Diskon transaksi dan diskon item harus memiliki dasar hitung yang jelas; jangan menerapkan diskon yang sama dua kali.
+- Biaya tambahan hanya ditambahkan sebagai baris/komponen eksplisit agar alasan dan dampaknya pada total dapat ditelusuri.
+
+### 20.3 Penyimpanan dan status transaksi
+- Transaksi yang telah disimpan tidak diedit langsung.
+- Koreksi dilakukan melalui permintaan perubahan yang menyimpan nilai sebelum/sesudah, alasan, pemohon, pemberi persetujuan, waktu, dan dampak pada tagihan/pembayaran/stok.
+- Status transaksi dan status pembayaran adalah dua hal terpisah.
+- Status transaksi minimal: DRAFT (belum disimpan), TERSIMPAN, DIBATALKAN.
+- Status pelunasan minimal: BELUM_LUNAS, SEBAGIAN, LUNAS.
+- Transaksi tersimpan yang belum lunas tetap merupakan transaksi sah dan memiliki piutang tersisa.
+- Pembatalan tidak menghapus transaksi, pembayaran, atau ledger stok asal.
+
+### 20.4 Pembayaran bertahap dan verifikasi non-tunai
+- Satu transaksi dapat menerima beberapa pembayaran pada waktu berbeda.
+- Setiap pembayaran adalah payment event terpisah dan tidak boleh ditimpa.
+- Metode pembayaran MVP: tunai, transfer, QRIS, dan metode lain dengan keterangan.
+- Tunai dicatat sebagai diterima ketika kasir menyimpan pembayaran tunai.
+- Transfer/QRIS harus berstatus MENUNGGU_VERIFIKASI sampai kasir benar-benar memeriksa bukti/mutasi dan mengonfirmasi penerimaan. Jika belum yakin, jangan dihitung sebagai pembayaran terkonfirmasi.
+- Foto bukti transfer/QRIS opsional; setiap pembayaran dapat memiliki catatan dan lampiran sendiri.
+- Status pembayaran: MENUNGGU_VERIFIKASI, DIKONFIRMASI, DITOLAK, atau DIBALIKKAN sesuai alur. Pembayaran yang belum dikonfirmasi tidak mengurangi piutang.
+- Total pembayaran terkonfirmasi tidak boleh melebihi nilai tagihan tanpa mekanisme pencatatan kelebihan bayar yang eksplisit.
+- Sisa tagihan dihitung dari nilai tagihan efektif dikurangi pembayaran terkonfirmasi dan dikurangi reversal/refund yang relevan; formula final harus diturunkan secara konsisten di API dan schema.
+- Tanggal jatuh tempo piutang opsional, ditentukan toko. Piutang lewat jatuh tempo ditandai TERLAMBAT tanpa denda otomatis atau pemblokiran pelanggan.
+
+### 20.5 Pembatalan, koreksi, dan pengembalian dana
+- Pembatalan transaksi oleh kasir memerlukan persetujuan pemilik; pemilik dapat membatalkan sendiri dengan PIN dan alasan wajib.
+- Transaksi yang dibatalkan tetap tersimpan dan ditandai DIBATALKAN.
+- Status refund terpisah dari status pembatalan: TIDAK_ADA, MENUNGGU, SEBAGIAN, SELESAI.
+- Refund hanya dianggap selesai setelah dana benar-benar dikembalikan dan dicatat sebagai refund event.
+- Nilai refund kumulatif tidak boleh melebihi pembayaran yang benar-benar diterima dan dikonfirmasi, setelah memperhitungkan refund sebelumnya.
+- Metode refund boleh berbeda dari metode pembayaran awal dan wajib dicatat.
+- Koreksi tagihan yang lebih rendah dari pembayaran terkonfirmasi menimbulkan kewajiban kelebihan bayar kepada pelanggan; jangan otomatis menyatakan dana telah dikembalikan.
+- Koreksi tagihan yang lebih tinggi menambah piutang. Semua koreksi memerlukan alasan dan persetujuan pemilik.
+
+## 21. Sesi Kasir dan Kas Fisik
+
+### 21.1 Pembukaan sesi
+- Kasir wajib membuka sesi sebelum transaksi.
+- Satu perangkat hanya boleh memiliki satu sesi kas aktif pada satu waktu.
+- Sesi diikat pada identitas kasir; kasir berikutnya tidak dapat mulai sebelum sesi sebelumnya ditutup.
+- Saldo awal dimasukkan dan dikonfirmasi kasir; nilai nol diperbolehkan.
+- Saldo awal tidak dapat diedit setelah sesi dimulai.
+- Sesi tetap aktif setelah aplikasi ditutup, crash, perangkat restart, atau baterai habis. Tidak ada auto-close.
+- Pemulihan sesi memerlukan validasi pengguna dan izin yang sesuai.
+
+### 21.2 Pergerakan kas
+- Pembayaran tunai terkonfirmasi menambah kas fisik.
+- Transfer/QRIS/non-tunai tidak menambah laci kas fisik, tetapi tetap dicatat dalam rekap penerimaan sesi.
+- Pengeluaran kas laci selama sesi harus diajukan kasir dan disetujui pemilik sebelum uang keluar.
+- Pengeluaran menunggu persetujuan tidak mengurangi saldo kas resmi.
+- Persetujuan pengeluaran menggunakan PIN pemilik pada perangkat POS; PIN pemilik tidak boleh dibagikan kepada kasir.
+- Setiap pengeluaran menyimpan nominal, kategori, alasan, pemohon, penyetuju, waktu, dan sesi terkait.
+
+### 21.3 Penutupan sesi
+- Sistem menghitung saldo kas yang diharapkan berdasarkan saldo awal + penerimaan tunai terkonfirmasi - pengeluaran kas yang disetujui.
+- Kasir memasukkan jumlah fisik hasil hitung.
+- Selisih wajib disertai alasan sebelum sesi ditutup.
+- Selisih dicatat sebagai hasil rekonsiliasi, bukan otomatis dianggap kecurangan.
+- Penutupan sesi tidak boleh mengubah payment event atau transaksi sumber.
+
+## 22. Katalog, Pengguna, dan Konfigurasi Toko
+
+### 22.1 Katalog lokal
+- Katalog lokal menyimpan aroma/bibit, produk jadi, botol/perlengkapan, dan item lain yang memang dijual.
+- Data katalog yang dinonaktifkan tidak dihapus jika pernah direferensikan transaksi.
+- Harga jual per aroma dan aturan harga khusus merupakan konfigurasi toko.
+- Data pusat yang dipilih untuk digunakan disimpan sebagai referensi katalog terpilih; toko tidak boleh mengubah sumber pusat, tetapi boleh mengatur harga jual toko sesuai hak paket.
+- Katalog pusat yang tidak tersedia offline tidak boleh disamarkan seolah-olah sudah terunduh.
+
+### 22.2 Pengguna dan hak akses
+- Aktor utama: OWNER dan CASHIER.
+- Pemilik dapat beroperasi sendiri tanpa membuat akun kasir.
+- Izin kasir diberikan per pengguna dengan prinsip default-deny untuk tindakan sensitif.
+- Kasir tidak boleh mengubah harga pokok, resep, batas pemakaian bahan, saldo stok, konfigurasi lisensi, atau persetujuan yang menjadi hak pemilik.
+- PIN kasir dan PIN pemilik berbeda; PIN pemilik tidak pernah dibagikan.
+- Pemilik dapat mereset PIN kasir melalui prosedur autentikasi pemilik.
+- Pemeriksaan hak akses dilakukan pada use case/domain dan repository boundary, bukan hanya menyembunyikan kontrol UI.
+- Semua tindakan sensitif menyimpan aktor dan waktu.
+
+### 22.3 Konfigurasi toko
+- Konfigurasi toko mencakup identitas/tampilan struk, format nomor transaksi, aturan harga, batas diskon, profil resep, satuan inventori, ambang pemakaian bahan, dan preferensi operasional.
+- Perubahan konfigurasi yang berdampak pada transaksi berikutnya tidak mengubah snapshot transaksi lama.
+- Perubahan konfigurasi sensitif hanya dapat dilakukan pemilik dan masuk audit log.
+
+## 23. Inventori, Penerimaan, Pemakaian, dan Stock Opname
+
+### 23.1 Katalog bahan inventori
+- Bahan inventori merupakan entitas terpisah dari barang jual dan dapat memiliki kategori buatan pemilik.
+- Item inventori menyimpan nama, kategori, fungsi/deskripsi, satuan dasar, informasi keselamatan, dan catatan.
+- Contoh kategori: bibit parfum, pelarut, bahan tambahan, pembersih, kemasan, dan perlengkapan.
+- Alkohol, DPG/fixative, methanol pembersih, bibit, botol, tutup, dan sprayer harus dapat dicatat sebagai item berbeda.
+- Methanol hanya dicatat sesuai fungsi pembersih dan tidak boleh diperlakukan sebagai bahan parfum atau bahan yang aman untuk kulit.
+- Satuan pembelian dapat berbeda dari satuan dasar stok (misalnya liter ke ml atau kilogram ke gram); konversi harus eksplisit dan tervalidasi.
+
+### 23.2 Ledger stok
+- Saldo stok dihitung dari saldo awal dan seluruh pergerakan ledger; tidak boleh diedit langsung.
+- Jenis pergerakan minimal: saldo awal, penerimaan disetujui, pemakaian resep, penjualan barang, pengeluaran lain disetujui, koreksi hasil opname, dan reversal.
+- Setiap pergerakan menyimpan item, kuantitas, satuan dasar, waktu, aktor, alasan/tujuan, saldo sebelum/sesudah atau informasi yang cukup untuk merekonstruksinya, serta referensi sumber.
+- Ledger inventori adalah sumber otoritatif pergerakan stok. Audit log umum hanya mereferensikan peristiwa penting dan tidak menggandakan ledger.
+- Pergerakan yang sudah diposting tidak dihapus; kesalahan ditangani dengan reversal/koreksi beralasan.
+
+### 23.3 Saldo awal dan penerimaan stok
+- Saldo awal item baru harus dicatat dan disetujui pemilik sebelum item dapat digunakan.
+- Pegawai boleh mengajukan penerimaan fisik beserta item, jumlah, satuan, sumber, waktu, dan foto bukti opsional.
+- Penerimaan yang belum disetujui berstatus MENUNGGU dan tidak menambah stok resmi atau dapat digunakan.
+- Hanya persetujuan pemilik yang mem-posting penerimaan ke ledger resmi.
+- Catat pengaju/penerima dan pemberi persetujuan secara terpisah.
+
+### 23.4 Pemakaian bahan
+- Pemakaian resep dalam batas otomatis yang ditetapkan pemilik dapat diposting saat transaksi berhasil disimpan.
+- Setiap bahan diperiksa sendiri terhadap stok tersedia dan batas pemakaian. Lolosnya satu bahan tidak berarti bahan lain otomatis lolos.
+- Jika stok tidak cukup atau pemakaian melewati batas, pengisian/transaksi terkait ditahan; permintaan menunggu keputusan pemilik. Tidak ada pengurangan stok resmi ketika menunggu.
+- Kasir tidak dapat mengubah batas atau membuat pemakaian manual untuk menghindari kontrol.
+- Pemakaian non-resep/keperluan lain memerlukan permintaan dan persetujuan pemilik sebelum stok berkurang.
+- Pemakaian yang ditolak tidak boleh menghasilkan pergerakan stok.
+
+### 23.5 Stock opname dan penyesuaian
+- Stock opname dapat dilakukan kapan saja oleh pemilik atau pegawai.
+- Pegawai boleh memasukkan hasil hitung fisik; koreksi saldo resmi hanya diposting setelah persetujuan pemilik.
+- Selisih wajib memiliki alasan dan menyimpan jumlah sistem, jumlah fisik, selisih, pemeriksa, waktu, penyetuju, serta referensi koreksi.
+- Penghitungan fisik tidak langsung mengubah saldo stok.
+- Riwayat opname dan koreksi tidak dapat dihapus.
+
+## 24. Backup, Pemulihan, dan Batas Operasi Offline POS
+
+### 24.1 Backup POS
+- Backup POS harus mencakup data tenant, katalog lokal, pengguna/konfigurasi yang diperlukan, transaksi, payment event, sesi kasir, ledger inventori, audit log, dan lampiran yang termasuk kebijakan backup.
+- Backup harus terenkripsi, memiliki metadata versi aplikasi/skema/waktu/tenant, dan pemeriksaan integritas.
+- Ekspor laporan tidak dianggap sebagai backup.
+- Restore harus memvalidasi tenant, integritas, dan kompatibilitas skema sebelum mengganti data aktif.
+- Restore dilakukan atomik; jika gagal, data aktif sebelumnya tetap utuh.
+- Jangan membuat database kosong otomatis ketika database utama gagal dibuka.
+- Jadwal, jumlah generasi, dan lokasi backup POS ditetapkan pada desain implementasi setelah mempertimbangkan kapasitas perangkat dan media eksternal.
+
+### 24.2 Batas offline
+- Transaksi, pembayaran lokal, sesi kasir, dan inventori yang sudah tersedia harus tetap berjalan offline sesuai entitlement.
+- Aktivasi/perpanjangan lisensi menggunakan QR offline; tidak memerlukan server.
+- Status pencabutan lisensi tidak dapat dijamin instan pada perangkat yang offline.
+- Perubahan jam sistem yang mencurigakan dapat mengunci transaksi baru sementara, tetapi tidak boleh menghapus atau menyembunyikan data.
+- Data yang membutuhkan sinkronisasi masa depan harus memiliki ID stabil dan metadata perubahan; jangan mengimplementasikan sinkronisasi multi-device pada MVP Utama.
+- Satu perangkat aktif per tenant mengurangi konflik operasional awal. Multi-device tetap menjadi fase terpisah.
+
+### 24.3 Penanganan kegagalan
+- Kegagalan penyimpanan, stok tidak cukup, resep tidak valid, pembayaran non-tunai belum terverifikasi, sesi kasir tidak aktif, atau entitlement tidak mengizinkan transaksi harus menghasilkan status dan pesan yang eksplisit.
+- Retry tidak boleh menggandakan transaksi, pembayaran, pergerakan stok, atau penggunaan QR.
+- Operasi yang memerlukan persetujuan tidak boleh ditampilkan sebagai berhasil sebelum pemilik menyetujuinya.
+- Data lokal yang sudah tersimpan tidak boleh hilang hanya karena jaringan putus, lisensi berakhir, atau proses aplikasi dihentikan.
