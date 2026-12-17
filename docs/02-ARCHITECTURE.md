@@ -1236,3 +1236,45 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Retry tidak boleh menggandakan transaksi, pembayaran, pergerakan stok, atau penggunaan QR.
 - Operasi yang memerlukan persetujuan tidak boleh ditampilkan sebagai berhasil sebelum pemilik menyetujuinya.
 - Data lokal yang sudah tersimpan tidak boleh hilang hanya karena jaringan putus, lisensi berakhir, atau proses aplikasi dihentikan.
+
+## 25. Batas Implementasi Arsitektur: MVP Utama dan MVP Lanjutan
+
+### 25.1 Prinsip pemisahan
+- Arsitektur boleh menetapkan fondasi untuk pengembangan jangka panjang, tetapi implementasi harus mengikuti prioritas MVP pada PRD.
+- Fondasi yang wajib agar transaksi refill akurat tidak boleh ditunda jika penundaannya menyebabkan harga, konsumsi bahan, atau histori transaksi tidak dapat dipertanggungjawabkan.
+- Fitur analitik dan otomasi lanjutan tidak boleh menghambat POS dasar selesai dan diuji.
+
+### 25.2 Wajib MVP Utama
+- Tenant lokal, aktivasi/demo/langganan melalui QR, entitlement, dan satu perangkat aktif per tenant.
+- Pengguna OWNER/CASHIER, autentikasi PIN, hak akses dasar, serta sesi kasir.
+- Katalog lokal minimal untuk aroma/bibit, produk jadi, dan botol/perlengkapan.
+- Transaksi refill/racikan, bibit murni, produk jadi, dan barang perlengkapan sesuai konfigurasi katalog.
+- Harga per ml bibit per aroma, snapshot harga, keranjang, diskon sesuai batas, pembayaran tunai/non-tunai/campuran, pembayaran bertahap, status piutang, dan struk digital.
+- Resep campuran yang dikonfigurasi pemilik, snapshot komposisi, kalkulasi volume, validasi kapasitas, dan pemakaian bahan aktual.
+- Ledger inventori minimum untuk merekam saldo awal yang disetujui, penerimaan yang disetujui, konsumsi resep, dan saldo bahan agar transaksi refill tidak mengurangi stok secara tersembunyi atau tidak terlacak.
+- Kontrol batas pemakaian bahan dan antrean persetujuan pemilik ketika batas/stok terlampaui.
+- Pembatalan dan koreksi dengan otorisasi, alasan, dan audit trail.
+- Backup/restore minimum yang aman, operasi offline, serta ekspor/berbagi struk.
+
+### 25.3 MVP Lanjutan
+- Manajemen inventori lengkap dengan kategori kustom yang lebih luas, batch/lot, tanggal kedaluwarsa, stok minimum, rekomendasi pembelian ulang, dan analisis nilai modal tertahan.
+- Stock opname terjadwal/berulang, laporan selisih historis, dan analisis pola pemakaian.
+- Laporan penjualan/keuangan/operasional yang lebih lengkap dan dashboard analitik.
+- Manajemen pelanggan/member dan riwayat pembelian yang lebih lengkap.
+- Katalog parfum pusat skala besar dan pencarian lanjutan.
+- Multi-perangkat satu tenant beserta sinkronisasi dan resolusi konflik.
+- Promosi/loyalitas dan assistant eksplorasi aroma/essential oil sesuai batas keselamatan serta validasi data.
+- Produksi batch parfum jadi dengan BOM produksi, bila kebutuhan toko tervalidasi. Penjualan SKU produk jadi tetap dapat dilakukan pada MVP Utama jika stok produk dimasukkan secara manual/tercatat.
+
+### 25.4 Batas penting untuk inventori MVP Utama
+- Ledger minimum bukan modul inventori lengkap. Tujuannya menjamin setiap konsumsi bahan refill dapat ditelusuri dan saldo bahan tidak dimanipulasi lewat edit langsung.
+- Fitur penerimaan stok harus memiliki persetujuan pemilik sebelum menambah saldo resmi; stok yang menunggu tidak boleh digunakan.
+- Pemakaian resep dalam batas pemilik diposting otomatis bersama transaksi. Pemakaian di luar batas atau stok kurang menahan proses dan memerlukan keputusan pemilik.
+- Jangan membangun laporan stok kompleks, forecasting, atau rekomendasi pembelian pada MVP Utama.
+- Jika toko belum memasukkan saldo awal/penerimaan bahan, sistem tidak boleh menganggap stok tersedia tanpa batas. Pemilik harus menginisialisasi saldo melalui proses yang disetujui.
+
+### 25.5 Keputusan implementasi yang ditunda
+- Backend, VPS, sinkronisasi cloud, dan multi-device tidak dibangun pada MVP Utama.
+- Payment gateway dan verifikasi transfer/QRIS otomatis tidak dibangun; konfirmasi dilakukan manual oleh kasir.
+- Integrasi WhatsApp API/otomatisasi pesan tidak dibangun; gunakan share intent dan template pesan.
+- Akuntansi penuh, hutang pemasok, payroll, shift/absensi, cabang, dan portal pelanggan tidak masuk MVP Utama.
