@@ -1016,3 +1016,59 @@ Keputusan pada bagian 18 menyelesaikan pembahasan rinci **Platform Administrator
 - Persetujuan atas prinsip offline-first ini **tidak** berarti desain POS selesai.
 - Jangan mulai Database Schema sebelum arsitektur POS Parfum dan Platform Administrator App benar-benar dituntaskan dan dokumen 02 diperbarui serta diverifikasi.
 - Setelah arsitektur lengkap, baru lanjut Fase 2 ke Database Schema. Consistency Gate tetap hanya satu kali setelah seluruh delapan dokumen selesai.
+
+## 19. Model Penjualan Parfum, Resep Racikan, dan Konsumsi Bahan
+
+### 19.1 Prinsip desain
+- POS harus mengakomodasi toko parfum dengan pola operasi berbeda tanpa memaksakan satu resep universal.
+- Gunakan model katalog + tipe penjualan + resep/Bill of Materials (BOM) yang dikonfigurasi pemilik.
+- Harga, stok barang jual, dan konsumsi bahan adalah aspek terpisah. Satu transaksi dapat menghitung harga dari bibit, tetapi mengurangi beberapa bahan inventori.
+- Nama resep/label persentase adalah label bebas milik toko. Sistem tidak boleh menafsirkan angka pada nama sebagai komposisi.
+- Semua komposisi dan kuantitas harus eksplisit, tervalidasi, dan tersimpan sebagai snapshot pada transaksi.
+
+### 19.2 Tipe penjualan MVP
+1. **Refill/racikan:** kasir memilih aroma bibit, memasukkan volume bibit (ml), memilih profil campuran yang disetujui pemilik, lalu memasukkan total volume campuran tambahan (ml). Sistem menghitung volume akhir dan konsumsi setiap bahan.
+2. **Bibit murni:** penjualan bibit tanpa bahan campuran; volume bibit menjadi dasar harga dan stok bibit berkurang.
+3. **Produk parfum jadi/kemasan:** produk SKU dengan varian ukuran bila diperlukan; harga dan stok produk mengikuti katalog. Tidak otomatis menggunakan alur harga refill per ml.
+4. **Botol/perlengkapan:** barang terpisah dengan SKU, satuan, harga, dan stok sendiri. Botol toko mengurangi stok kemasan; botol milik pelanggan tidak mengurangi stok botol toko.
+
+Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari nama barang.
+
+### 19.3 Profil resep campuran
+- Pemilik dapat membuat, mengubah, menonaktifkan, dan memilih profil resep.
+- Setiap profil berisi nama/label, status, basis volume campuran, serta daftar bahan dan kuantitas eksplisit (contoh: 18 ml alkohol + 2 ml DPG untuk 20 ml campuran).
+- Toko tanpa DPG menggunakan profil alkohol saja (misalnya 20 ml alkohol untuk 20 ml campuran). Toko dengan DPG dapat memiliki beberapa profil dengan pembagian bahan yang berbeda.
+- Bibit murni adalah pilihan tanpa campuran tambahan; bahan campuran bernilai nol.
+- Sistem tidak mengunci jumlah bahan pada alkohol/DPG saja. Profil dapat memuat bahan inventori lain yang diizinkan sebagai bahan racikan.
+- Kasir memilih profil yang telah diaktifkan pemilik; kasir tidak dapat mengubah komposisi, menambah bahan bebas, atau mengganti batas pemakaian.
+- Profil resep yang berubah tidak mengubah transaksi yang telah disimpan. Transaksi menyimpan snapshot versi/nama resep dan kuantitas aktual setiap bahan.
+
+### 19.4 Perhitungan volume, harga, dan HPP
+- Volume akhir = volume bibit + total volume campuran tambahan. Validasi kapasitas botol tetap berlaku.
+- Harga refill = volume bibit × harga jual per ml untuk aroma yang dipilih, ditambah item/biaya lain hanya jika secara eksplisit ditambahkan pada keranjang. Volume alkohol/DPG tidak menjadi dasar harga refill.
+- HPP menghitung biaya bibit, alkohol, DPG, bahan lain, dan kemasan yang benar-benar digunakan berdasarkan biaya per satuan inventori.
+- Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.
+- Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
+- Volume input penjualan menggunakan bilangan bulat ml pada MVP.
+- Perhitungan resep wajib menghasilkan kuantitas bahan yang kompatibel dengan presisi satuan inventori yang disepakati. Tidak boleh melakukan pembulatan diam-diam yang mengubah komposisi. Pemilik harus mengatur basis/kelipatan volume resep yang menghasilkan kuantitas valid; volume yang tidak kompatibel ditolak dengan pesan yang menjelaskan batas/kelipatan yang dapat digunakan.
+- Jangan memakai floating-point untuk nilai uang atau kuantitas inventori. Gunakan representasi integer/unit terkecil yang ditetapkan schema.
+
+### 19.5 Batas pemakaian dan kontrol stok
+- Setiap bahan dalam resep diperiksa secara individual terhadap stok tersedia dan batas pemakaian otomatis yang ditetapkan pemilik.
+- Pemakaian dalam batas yang diizinkan dapat dicatat otomatis saat transaksi disimpan, dengan identitas kasir, resep, jumlah, waktu, dan referensi transaksi.
+- Jika salah satu bahan melewati batas atau stok tidak mencukupi, proses pengisian dihentikan dan dibuat permintaan persetujuan pemilik sesuai kebijakan stok. Tidak boleh mengurangi stok resmi sebelum persetujuan.
+- Kasir tidak dapat mengubah profil resep, batas, saldo stok, atau melakukan pengurangan manual untuk melewati kontrol.
+- Setiap konsumsi bahan harus menghasilkan catatan pada ledger inventori terpisah; transaksi penjualan hanya mereferensikan pergerakan tersebut.
+
+### 19.6 Jenis produk jadi dan produksi
+- Penjualan produk jadi/kemasan pada MVP menggunakan stok SKU/varian produk jadi dan tidak dipaksa melalui kalkulator refill.
+- Jika toko memproduksi stok parfum jadi terlebih dahulu, pencatatan produksi batch dan BOM produksi dapat ditambahkan sebagai modul terpisah setelah kebutuhan MVP divalidasi; jangan mencampur transaksi produksi dengan penjualan refill langsung.
+- Produk bibit yang dijual sebagai barang tersendiri dapat dikonfigurasi sebagai SKU/penjualan bahan, dengan aturan stok dan harga yang eksplisit.
+
+### 19.7 Larangan dan edge cases
+- Jangan menganggap semua toko menggunakan DPG/fixative.
+- Jangan mengasumsikan label resep seperti 70%, 50%, atau 30% memiliki arti komposisi universal.
+- Jangan menghitung harga refill dari total volume akhir jika kebijakan harga toko adalah harga berdasarkan bibit.
+- Jangan mengurangi stok hanya dari perkiraan volume akhir; kurangi berdasarkan komposisi bahan aktual yang dihitung resep.
+- Jangan mengizinkan perubahan resep atau harga katalog menulis ulang histori transaksi.
+- Jangan menyelesaikan kekurangan stok, kelebihan batas, atau komposisi tidak valid dengan pembulatan, stok negatif, atau persetujuan fiktif.
