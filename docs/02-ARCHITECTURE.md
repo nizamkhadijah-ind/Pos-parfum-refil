@@ -348,7 +348,6 @@ Lisensi minimal mengikat:
 - `key_id`
 - `license_schema_version`
 - `signature`
-
 Payload lisensi harus kanonis sebelum ditandatangani. Implementasi harus menggunakan format serialisasi yang deterministik agar perubahan urutan properti tidak mengubah makna atau menggagalkan verifikasi.
 
 Jangan memasukkan data pribadi berlebihan ke QR. QR hanya membawa data minimum untuk verifikasi dan proses aktivasi.
@@ -697,7 +696,6 @@ Kandidat teknologi database server adalah PostgreSQL. Ini rekomendasi arsitektur
 ---
 
 ## 13. Prinsip Struktur Kode
-
 Struktur berikut adalah batas logis, bukan kewajiban membuat banyak Gradle module sejak hari pertama. Mulai dari modul/package yang sederhana; pecah menjadi Gradle module hanya jika dependensi dan build membutuhkan.
 
 ### 13.1 POS Parfum App
@@ -1047,8 +1045,7 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Volume akhir = volume bibit + total volume campuran tambahan. Validasi kapasitas botol tetap berlaku.
 - Harga refill = volume bibit × harga jual per ml untuk aroma yang dipilih, ditambah item/biaya lain hanya jika secara eksplisit ditambahkan pada keranjang. Volume alkohol/DPG tidak menjadi dasar harga refill.
 - HPP menghitung biaya bibit, alkohol, DPG, bahan lain, dan kemasan yang benar-benar digunakan berdasarkan biaya per satuan inventori.
-- Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.
-- Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
+- Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.- Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
 - Volume input penjualan menggunakan bilangan bulat ml pada MVP.
 - Perhitungan resep wajib menghasilkan kuantitas bahan yang kompatibel dengan presisi satuan inventori yang disepakati. Tidak boleh melakukan pembulatan diam-diam yang mengubah komposisi. Pemilik harus mengatur basis/kelipatan volume resep yang menghasilkan kuantitas valid; volume yang tidak kompatibel ditolak dengan pesan yang menjelaskan batas/kelipatan yang dapat digunakan.
 - Jangan memakai floating-point untuk nilai uang atau kuantitas inventori. Gunakan representasi integer/unit terkecil yang ditetapkan schema.
@@ -1397,8 +1394,7 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 ### 29.5 Stempel, poin, dan reward
 - Reward personal harus dicatat dalam ledger append-oriented, bukan hanya penghitung yang dapat diedit.
 - Contoh program: setiap refill yang memenuhi syarat menambah satu stempel; setelah mencapai jumlah yang ditentukan (misalnya 10), pelanggan memperoleh satu hak refill gratis sesuai batas yang ditentukan pemilik.
-- Aturan jumlah stempel, transaksi yang memenuhi syarat, aroma/volume yang dikecualikan, benefit penukaran, masa berlaku, dan batas pemakaian dapat dikonfigurasi.
-- Penukaran reward harus membuat catatan redemption yang terhubung dengan transaksi.
+- Aturan jumlah stempel, transaksi yang memenuhi syarat, aroma/volume yang dikecualikan, benefit penukaran, masa berlaku, dan batas pemakaian dapat dikonfigurasi.- Penukaran reward harus membuat catatan redemption yang terhubung dengan transaksi.
 - Pembatalan atau koreksi transaksi harus membuat reversal/adjustment reward; jangan menghapus histori reward.
 - Kasir tidak boleh mengubah saldo poin, stempel, voucher, atau hak reward secara langsung.
 - Transaksi anonim tetap dapat menerima promosi langsung, tetapi reward personal seperti stempel/poin memerlukan identitas pelanggan yang dapat dikenali secara konsisten.
@@ -1479,10 +1475,10 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 
 ### 31.7 Perubahan pelanggan setelah transaksi
 - Sebelum transaksi disimpan, CASHIER boleh mengganti atau menghapus pelanggan yang dipilih tanpa persetujuan.
-- Setelah transaksi tersimpan, perubahan relasi pelanggan harus diajukan CASHIER dan disetujui OWNER menggunakan PIN OWNER.
-- Simpan identitas lama, identitas baru, alasan, pengaju, penyetuju, dan waktu perubahan.
+- Setelah transaksi tersimpan, setiap perubahan relasi pelanggan hanya boleh dilakukan langsung oleh OWNER dengan autentikasi OWNER dan alasan wajib; CASHIER tidak memiliki kewenangan untuk mengubah relasi pelanggan pada transaksi tersimpan.
+- Simpan identitas pelanggan lama, identitas pelanggan baru (atau status Pelanggan Umum), alasan, OWNER pelaksana, dan waktu perubahan.
 - Dampak terhadap promosi, poin, stempel, dan reward dihitung melalui mekanisme koreksi/adjustment yang tercatat; jangan memindahkan saldo atau histori reward secara diam-diam.
-- Transaksi asli dan snapshot awal tetap dapat ditelusuri.
+- Transaksi asli, snapshot awal, dan seluruh jejak perubahan tetap dapat ditelusuri.
 
 ### 31.8 Pembuatan dan format struk
 - Setelah transaksi berhasil commit, sistem membuat data struk dari snapshot transaksi yang tersimpan; struk bukan sumber data transaksi yang berdiri sendiri.
@@ -1509,3 +1505,115 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 - Riwayat koreksi memuat alasan, perubahan sebelum/sesudah, pengaju, penyetuju, dan waktu.
 - Perubahan pembayaran, stok, promosi, atau reward akibat koreksi harus direpresentasikan dengan payment adjustment/refund/reversal/ledger adjustment yang sesuai, bukan mengedit histori secara diam-diam.
 
+
+## 32. Profil Pelanggan, Identitas, dan Siklus Hidup CRM
+
+Bagian ini menetapkan arsitektur pelanggan POS Parfum. Implementasi dilakukan bertahap sesuai MVP Utama, MVP Lanjutan, dan Backlog V2. Fondasi relasi dan identitas disiapkan tanpa memaksakan seluruh fitur CRM masuk ke MVP Utama.
+
+### 32.1 Identitas dan nomor pelanggan
+- Setiap profil pelanggan memiliki `customer_id` internal yang stabil dan menjadi identitas relasional permanen untuk transaksi, pembayaran terkait, histori, preferensi, formula, serta program pelanggan.
+- Nomor pelanggan adalah identifier tampilan yang dibuat otomatis oleh sistem dan wajib unik dalam tenant.
+- OWNER dapat mengatur format penomoran global untuk nomor baru: prefix/kode, nomor awal/urutan awal, dan jumlah digit.
+- Tidak tersedia input nomor bebas atau custom per pelanggan. CASHIER dan OWNER tidak mengisi nomor pelanggan satu per satu.
+- Perubahan konfigurasi format hanya memengaruhi pelanggan yang dibuat setelah perubahan. Nomor yang sudah diterbitkan tidak diubah atau diterbitkan ulang.
+- Generator nomor harus aman terhadap pembuatan bersamaan, retry, dan crash; keunikan dijamin constraint database, bukan hanya pemeriksaan UI atau penghitung di memori.
+- Jika konfigurasi baru berpotensi menghasilkan nomor yang sudah pernah dipakai, sistem harus menolak konfigurasi atau melanjutkan urutan secara aman; nomor lama tidak boleh diduplikasi.
+- Perubahan konfigurasi penomoran dilakukan OWNER dan dicatat dalam audit log.
+
+### 32.2 Registrasi dan deteksi duplikasi
+- Nama pelanggan wajib; nomor WhatsApp opsional.
+- Pelanggan dapat bertransaksi sebagai Pelanggan Umum tanpa membuat profil.
+- Registrasi pelanggan baru dapat dilakukan dari menu pelanggan maupun langsung dari alur transaksi (quick registration) pada MVP Utama.
+- Setelah registrasi berhasil, profil langsung tersedia untuk dipilih pada transaksi yang sedang berjalan.
+- Jika WhatsApp yang dimasukkan sudah terdaftar, sistem memberi peringatan dan menawarkan penggunaan profil yang sudah ada; sistem tidak membuat profil kedua secara diam-diam.
+- Nama yang sama saja tidak cukup untuk menyimpulkan dua profil adalah orang yang sama. Sistem tidak boleh menggabungkan profil otomatis hanya berdasarkan nama atau nomor WhatsApp.
+- Pendaftaran cepat tidak boleh memaksa pelanggan memberikan WhatsApp atau menyetujui pemasaran.
+
+### 32.3 Profil dan hak pengelolaan
+- Profil dasar mencakup nomor pelanggan, nama, WhatsApp opsional, tanggal bergabung, dan status aktif/nonaktif.
+- OWNER dan CASHIER dapat mengubah nama serta WhatsApp pelanggan untuk mendukung pelayanan; seluruh perubahan mencatat nilai sebelum/sesudah, aktor, dan waktu.
+- Catatan bebas pelanggan dipisahkan dari preferensi aroma terstruktur. Catatan bebas dapat menyimpan informasi pelayanan, tetapi tidak menjadi sumber mesin rekomendasi atau dasar asumsi otomatis.
+- Fondasi domain disiapkan untuk catatan, preferensi, favorit, riwayat pembelian, dan formula racikan pelanggan tanpa harus mengimplementasikan semua UI/fitur tersebut pada MVP Utama.
+- Preferensi tidak boleh disimpulkan sebagai fakta hanya dari satu pembelian. Riwayat pembelian dan preferensi eksplisit adalah dua jenis data yang berbeda.
+- Data WhatsApp dan informasi pribadi hanya ditampilkan kepada peran yang memerlukannya untuk pelayanan. Ekspor seluruh data pelanggan hanya boleh dilakukan OWNER.
+
+### 32.4 Preferensi aroma dan formula pelanggan
+- MVP Lanjutan dapat menyediakan preferensi aroma terstruktur, termasuk keluarga/karakter aroma, intensitas, konteks penggunaan, aroma yang disukai, dan aroma yang dihindari.
+- Pelanggan dapat memiliki beberapa formula racikan tersimpan untuk pemesanan ulang.
+- Formula pelanggan harus terhubung ke identitas aroma/produk dan versi resep yang valid pada saat formula dibuat.
+- Formula menyimpan snapshot komposisi dan versi; perubahan resep katalog atau resep toko tidak boleh diam-diam mengubah formula lama.
+- Formula tersimpan bukan transaksi dan tidak otomatis mengurangi stok. Pemakaian formula untuk transaksi baru tetap menjalani validasi harga, stok, resep aktif, dan otorisasi yang berlaku.
+- Aroma Finder dasar dapat dikembangkan bertahap pada MVP Lanjutan; rekomendasi prediktif/canggih masuk Backlog V2.
+
+### 32.5 Kategori dan segmentasi pelanggan
+- OWNER dapat membuat dan mengelola kategori/segmen pelanggan sesuai kebutuhan toko; kategori tidak dikunci pada daftar tetap.
+- Satu pelanggan dapat memiliki lebih dari satu kategori jika diperlukan.
+- Penetapan kategori oleh CASHIER hanya diperbolehkan jika OWNER memberikan izin.
+- Kategori pelanggan, status aktif/nonaktif, dan keikutsertaan program loyalitas adalah tiga konsep terpisah dan tidak boleh digabung menjadi satu field/status.
+- Kategori dapat digunakan Promotion Engine sebagai kondisi kelayakan promosi, tetapi penetapan kategori tidak otomatis memberi diskon atau benefit.
+- Pengelolaan kategori dan penetapan pelanggan ditargetkan pada MVP Lanjutan; fondasi relasinya disiapkan sejak desain.
+- Segmentasi otomatis berdasarkan pola transaksi/perilaku, termasuk kampanye yang dipicu otomatis, masuk Backlog V2.
+
+### 32.6 Program, promosi, dan loyalitas pelanggan
+- Profil pelanggan memiliki bagian tampilan Program & Loyalitas untuk memperlihatkan program yang diikuti, status keikutsertaan, progres stempel, saldo poin, voucher yang tersedia/kedaluwarsa, hadiah, penukaran, dan riwayat aktivitas yang relevan.
+- Profil hanya menampilkan status dan hasil program; aturan, periode, kelayakan, kuota, benefit, dan kombinasi promosi tetap dimiliki Promotion Engine.
+- Pelanggan tidak otomatis terdaftar pada semua program. Keikutsertaan dan kelayakan mengikuti aturan masing-masing program.
+- Stempel, poin, voucher, dan reward personal menggunakan ledger/record transaksi append-oriented; saldo ringkasan bukan satu-satunya sumber kebenaran.
+- Penerbitan, penukaran, kedaluwarsa, koreksi, dan pembatalan reward harus dapat ditelusuri. Pembatalan/koreksi transaksi sumber menghasilkan reversal/adjustment, bukan menghapus histori.
+- Fitur program loyalitas penuh, poin dan penukaran, voucher pelanggan, member bertingkat, referral, serta analitik promosi ditempatkan bertahap pada MVP Lanjutan sesuai prioritas Promotion Engine.
+
+### 32.7 Riwayat transaksi dan analisis nilai pelanggan
+- Riwayat pelanggan mengambil data dari transaksi resmi dan menampilkan status transaksi, detail item/aroma/volume/racikan, promosi, pembayaran, piutang, refund, dan pembatalan sesuai hak akses.
+- Snapshot transaksi tetap mempertahankan identitas tampilan pelanggan pada saat transaksi dibuat; pembaruan profil tidak menulis ulang bukti historis.
+- Ringkasan pelanggan dapat mencakup jumlah transaksi yang memenuhi syarat, nilai pembayaran terealisasi bersih, rata-rata nilai transaksi, pembelian terakhir, aroma yang sering dibeli, dan total volume refill.
+- Historical Customer Value dihitung dari nilai pembayaran yang benar-benar diterima setelah koreksi dan refund; transaksi batal tidak dihitung. Untuk transaksi belum lunas/parsial, hanya pembayaran yang telah diterima masuk metrik kas terealisasi. Piutang harus ditampilkan terpisah dan tidak dianggap sebagai kas diterima.
+- Jangan menyebut metrik kas terealisasi sebagai total nilai penjualan atau laba. Pendapatan penjualan, kas diterima, piutang, refund, dan laba adalah metrik berbeda.
+- Predictive Customer Lifetime Value (CLV), prediksi pelanggan berhenti membeli, dan rekomendasi promo berdasarkan perilaku masuk Backlog V2.
+
+### 32.8 Impor dan ekspor pelanggan
+- Impor pelanggan dari XLSX dan CSV ditargetkan pada MVP Lanjutan.
+- Impor menyediakan pemetaan kolom, pratinjau, validasi, deteksi duplikasi, ringkasan hasil, dan laporan baris gagal.
+- Baris valid dapat diproses tanpa memaksa seluruh file gagal akibat satu baris invalid; hasil tiap baris harus dapat ditelusuri dan retry tidak menggandakan profil.
+- Nomor pelanggan hasil impor tetap dibuat oleh generator otomatis toko; nomor dari file sumber tidak menjadi nomor pelanggan resmi kecuali kelak ada kebijakan migrasi terpisah yang disetujui.
+- Ekspor seluruh data pelanggan hanya boleh dilakukan OWNER dan harus melalui izin/konfirmasi yang sesuai.
+- Aktivitas impor/ekspor mencatat aktor, waktu, ringkasan hasil, dan referensi file/proses tanpa menyimpan data pribadi berlebihan ke log.
+
+### 32.9 Persetujuan komunikasi WhatsApp
+- Nomor WhatsApp untuk komunikasi operasional transaksi dipisahkan dari persetujuan pemasaran.
+- Memberikan nomor WhatsApp tidak berarti pelanggan menyetujui promosi.
+- Pada registrasi, pilihan persetujuan promosi ditampilkan sebagai opsi terpisah dan secara default tidak dicentang.
+- Penolakan atau tidak mengisi persetujuan tidak menghalangi registrasi maupun transaksi.
+- Status persetujuan, waktu, sumber/peristiwa perubahan, dan pencabutan dicatat. Pelanggan dapat mencabut persetujuan kapan saja.
+- Sistem tidak boleh mengirim kampanye pemasaran kepada pelanggan yang tidak memiliki persetujuan aktif.
+- Pengiriman kampanye tetap bertahap pada MVP Lanjutan/Backlog V2; pada tahap awal, komunikasi yang memang tersedia harus mengikuti mekanisme berbagi yang diprakarsai pengguna dan tidak mengklaim WhatsApp API/otomasi yang belum dibangun.
+
+### 32.10 Penggabungan, penghapusan, dan aktivasi profil
+- Penggabungan profil duplikat hanya boleh dilakukan OWNER dengan konfirmasi eksplisit dan alasan wajib.
+- Penggabungan mempertahankan seluruh relasi transaksi, pembayaran, ledger stok/reward, voucher, preferensi, formula, dan audit. Tidak ada transaksi historis yang dibuat ulang atau dihapus.
+- Nomor pelanggan profil sumber yang digabung tidak boleh dipakai ulang; nomor lama tetap dapat ditelusuri melalui histori/audit dan identitas internal yang dipertahankan sebagai alias/rekam penggabungan.
+- Proses penggabungan harus atomik atau menggunakan prosedur pemulihan yang mencegah profil setengah tergabung. Jika ada konflik data/ledger yang tidak dapat direkonsiliasi dengan aman, proses ditolak dan memerlukan penyelesaian OWNER.
+- Profil tanpa transaksi/relasi keuangan atau reward dapat dihapus permanen oleh OWNER sesuai validasi dependensi dan kebijakan retensi. Jika profil memiliki transaksi, pembayaran, reward, atau jejak historis yang wajib dipertahankan, profil tidak dihapus; gunakan penonaktifan.
+- Profil nonaktif tetap dapat dicari untuk kebutuhan histori tetapi tidak dapat dipilih pada transaksi baru.
+- OWNER atau CASHIER dengan izin dapat mengaktifkan kembali profil nonaktif. Nomor pelanggan dan relasi historis tetap sama; aktor dan waktu aktivasi dicatat.
+- Penghapusan, penonaktifan, aktivasi kembali, dan penggabungan harus tercatat dalam audit log.
+
+### 32.11 Pencarian pelanggan
+- MVP Utama mendukung pencarian offline berdasarkan nomor pelanggan, nama, dan nomor WhatsApp.
+- Hasil pencarian menampilkan informasi minimum untuk menghindari salah pilih: nomor pelanggan, nama, dan status aktif/nonaktif.
+- Kasir dapat membuka ringkasan profil sebelum memilih pelanggan untuk transaksi.
+- Profil nonaktif dapat ditemukan untuk melihat histori tetapi tidak dapat dipilih untuk transaksi baru.
+- Pencarian WhatsApp harus mengikuti normalisasi format nomor agar variasi penulisan nomor yang sama tidak menghasilkan profil ganda.
+
+### 32.12 Menghubungkan transaksi anonim dan koreksi relasi pelanggan
+- Transaksi yang dibuat sebagai Pelanggan Umum dapat dihubungkan ke profil pelanggan setelah transaksi selesai hanya oleh OWNER; fitur masuk MVP Lanjutan.
+- Transaksi yang telah terhubung ke profil pelanggan yang salah hanya dapat dipindahkan ke profil yang benar oleh OWNER; fitur masuk MVP Lanjutan.
+- Setiap pengaitan/perubahan wajib mencatat alasan, transaksi, identitas pelanggan sebelumnya/status anonim, identitas pelanggan tujuan, OWNER pelaksana, dan waktu.
+- Pengaitan tidak membuat ulang transaksi dan tidak mengubah nilai tagihan, payment event, refund, stok, atau snapshot historis transaksi.
+- Dampak terhadap kelayakan promosi dan reward harus dievaluasi melalui adjustment eksplisit. Sistem tidak boleh otomatis memberi reward retroaktif atau memindahkan reward tanpa aturan dan jejak yang sah.
+- Transaksi dan relasi sebelumnya tetap dapat ditelusuri melalui audit trail; operasi harus idempotent dan tidak boleh membuat transaksi ganda.
+
+### 32.13 Tahap implementasi
+- **MVP Utama:** identitas pelanggan dasar, nomor otomatis dengan format yang dapat diatur OWNER, registrasi cepat dari transaksi, nama wajib/WhatsApp opsional, deteksi duplikasi WhatsApp, pencarian offline berdasarkan nomor/nama/WhatsApp, relasi pelanggan opsional pada transaksi, persetujuan pemasaran default tidak dicentang, serta fondasi identitas/relasi yang stabil.
+- **MVP Lanjutan:** catatan pelanggan, preferensi aroma, formula tersimpan dan pemesanan ulang, kategori/segmen yang dikelola OWNER, tampilan Program & Loyalitas, program stempel/poin/voucher, riwayat dan analitik pelanggan, impor XLSX/CSV, ekspor OWNER, penggabungan profil, pengaitan transaksi anonim, serta koreksi relasi pelanggan.
+- **Backlog V2:** segmentasi otomatis, predictive CLV, prediksi pelanggan tidak aktif/churn, rekomendasi aroma/promo prediktif, Aroma Passport, dan kampanye personal otomatis.
+- Tahap implementasi final harus diselaraskan dengan PRD, Database Schema, UI/UX, API Contract, Roadmap, dan Test Checklist pada Consistency Gate sebelum coding dimulai.
