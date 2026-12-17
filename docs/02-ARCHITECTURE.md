@@ -1,7 +1,7 @@
 # 02 — SYSTEM ARCHITECTURE
 # POS-PARFUM-REFILL & SHARED PLATFORM
 
-**Status:** Draft arsitektur Fase 2 — desain Platform Administrator App telah dibahas dan keputusan disimpan; arsitektur POS Parfum masih harus dilanjutkan. Belum final dan belum boleh masuk Database Schema.  
+**Status:** Draft arsitektur Fase 2 — desain Platform Administrator App dan sebagian arsitektur POS Parfum telah dibahas dan dibackup; arsitektur POS Parfum masih harus dilanjutkan. Belum final dan belum boleh masuk Database Schema.  
 **Repository referensi:** `zaraparfumbwi/POS-Parfum-refill`  
 **Branch:** `main`  
 **Dokumen induk:** `docs/01-PRD.md`  
@@ -1278,3 +1278,149 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Payment gateway dan verifikasi transfer/QRIS otomatis tidak dibangun; konfirmasi dilakukan manual oleh kasir.
 - Integrasi WhatsApp API/otomatisasi pesan tidak dibangun; gunakan share intent dan template pesan.
 - Akuntansi penuh, hutang pemasok, payroll, shift/absensi, cabang, dan portal pelanggan tidak masuk MVP Utama.
+
+---
+
+## 26. Onboarding Tenant POS Parfum
+
+### 26.1 Alur registrasi awal yang disepakati
+1. Pemilik memasang dan membuka POS Parfum.
+2. Pemilik mengisi nama toko, nama pemilik, nomor WhatsApp, dan alamat opsional.
+3. POS menyimpan data tersebut sebagai registrasi sementara lokal; data ini belum menjadi tenant resmi.
+4. POS membuat QR permintaan registrasi.
+5. Administrator memindai QR dan melakukan pemeriksaan.
+6. Administrator membuat `tenant_id` permanen dan mengotorisasi perangkat.
+7. Administrator menerbitkan demo Premium 14 hari melalui QR response bertanda tangan.
+8. POS memverifikasi response, lalu menerapkan identitas tenant dan lisensi secara atomik.
+9. Pemilik melanjutkan konfigurasi toko: katalog, resep, bahan, pengguna, dan pengaturan.
+10. Transaksi baru hanya dibuka setelah tenant, lisensi, dan persyaratan kesiapan toko terpenuhi.
+
+### 26.2 Ketahanan alur
+- Data registrasi sementara harus tetap tersimpan jika aplikasi ditutup, QR gagal dibaca, atau proses perlu diulang.
+- Registrasi sementara tidak boleh dianggap sebagai tenant aktif.
+- POS tidak boleh mengizinkan transaksi sebelum identitas tenant dan lisensi sah diterapkan.
+- QR response harus terikat pada request, product, tenant, dan device yang benar; pemindaian ulang bersifat idempotent.
+- Kegagalan aktivasi tidak boleh menghapus data registrasi atau konfigurasi lokal.
+- Registrasi tenant dan penerbitan demo tetap dikendalikan administrator; tidak ada aktivasi otomatis tanpa otorisasi.
+
+## 27. Akun Pengguna Toko, PIN, dan Pemulihan Akses
+
+### 27.1 Model akun dan peran MVP
+- Peran awal adalah OWNER dan CASHIER.
+- Satu toko boleh memiliki beberapa akun CASHIER; setiap akun mempunyai identitas dan PIN unik.
+- OWNER boleh mengoperasikan toko tanpa membuat akun CASHIER.
+- Setiap transaksi, sesi kasir, pengajuan, persetujuan, dan aktivitas stok harus merekam identitas akun pelaku.
+- Akun CASHIER yang dinonaktifkan tidak dapat login, tetapi histori aktivitasnya tetap dipertahankan.
+- Akun yang sudah memiliki histori transaksi tidak boleh dihapus permanen; gunakan penonaktifan.
+- OWNER dapat membuat, menonaktifkan, dan mereset PIN CASHIER.
+
+### 27.2 Otorisasi
+- Terapkan prinsip default-deny: izin harus diberikan secara eksplisit.
+- Pemeriksaan hak akses wajib dilakukan pada lapisan domain/use case, bukan hanya dengan menyembunyikan tombol UI.
+- CASHIER tidak boleh menyetujui tindakan yang menjadi kewenangan OWNER, mengubah konfigurasi resep/harga dasar, atau mengedit saldo stok secara langsung.
+- Tindakan sensitif yang memerlukan persetujuan OWNER harus meminta autentikasi OWNER secara terpisah; PIN OWNER tidak boleh dibagikan kepada CASHIER.
+- Setiap persetujuan, penolakan, reset PIN, penonaktifan akun, dan tindakan sensitif dicatat dengan aktor dan waktu.
+- Hak administrator platform tidak boleh tersedia pada aplikasi POS.
+
+### 27.3 Kebijakan PIN
+- PIN minimal 6 digit.
+- PIN tidak boleh disimpan sebagai teks biasa; gunakan password KDF/hash yang sesuai dengan salt unik per akun dan parameter yang dapat diperbarui.
+- Terapkan pembatasan percobaan gagal dan penguncian sementara bertahap.
+- Jangan menyediakan PIN universal, PIN bawaan yang tetap, atau backdoor.
+- Sesi pengguna harus tetap terikat pada identitas akun dan divalidasi kembali saat melanjutkan sesi kasir setelah aplikasi ditutup/restart.
+
+### 27.4 Pemulihan OWNER
+- WhatsApp terdaftar dapat menjadi salah satu faktor verifikasi pemulihan, tetapi tidak boleh menjadi satu-satunya bukti kepemilikan.
+- Pemulihan harus menggunakan prosedur terotorisasi tambahan yang ditetapkan pada desain keamanan implementasi.
+- Pemulihan tidak boleh menghapus data toko, transaksi, ledger, maupun histori audit.
+- Perubahan kredensial dan hasil pemulihan harus dicatat dalam audit trail.
+- Tidak boleh ada mekanisme pemulihan melalui PIN universal atau akses tersembunyi.
+
+## 28. Mesin Harga dan Snapshot Transaksi
+
+### 28.1 Prinsip harga
+- Harga refill/racikan dihitung dari volume bibit yang digunakan dikalikan harga per ml untuk aroma/varian terkait, bukan otomatis dari total volume campuran akhir.
+- Alkohol, DPG/fixative, dan bahan campuran lain tetap dihitung sebagai konsumsi inventori dan komponen HPP sesuai kebijakan biaya; bahan tersebut tidak otomatis menjadi dasar harga jual bibit.
+- Bibit murni tidak menggunakan kalkulator campuran.
+- Produk jadi, botol, dan aksesori menggunakan aturan harga masing-masing; jangan memaksakan semua tipe barang melalui rumus refill.
+- Harga khusus ukuran/volume harus berupa aturan harga eksplisit dan deterministik, bukan perkiraan dari label ukuran.
+- Harga uang menggunakan integer Rupiah. Hindari floating-point untuk uang dan kuantitas yang harus akurat.
+- Diskon dan biaya tambahan harus dicatat sebagai komponen eksplisit; hasil akhir tidak boleh negatif.
+- Urutan perhitungan, basis diskon, serta kebijakan pembulatan harus konsisten dan ditetapkan sebelum implementasi.
+
+### 28.2 Snapshot dan otorisasi harga
+- Saat transaksi disimpan, simpan snapshot harga dasar, kuantitas/volume, komponen biaya, diskon, biaya tambahan, dan total.
+- Perubahan harga katalog atau aturan promosi tidak boleh mengubah transaksi lama.
+- CASHIER tidak boleh mengubah harga dasar katalog.
+- Penyesuaian harga manual, bila diaktifkan untuk peran tertentu, harus memiliki alasan, batas, otorisasi, dan audit; jangan menyediakan jalur edit harga tanpa jejak.
+- Diskon yang melebihi batas kewenangan CASHIER harus menunggu persetujuan OWNER sesuai aturan toko.
+
+## 29. Promotion Engine
+
+### 29.1 Tujuan dan model
+Promotion Engine adalah mesin aturan promosi terpusat pada domain POS. Promosi tidak dibatasi menjadi diskon nominal/persentase; sistem harus dapat mengevaluasi kondisi pemicu dan menghasilkan satu atau lebih benefit yang telah diotorisasi.
+
+Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kondisi pemicu, cakupan item/pelanggan/transaksi, benefit, batas penggunaan, kuota, prioritas, aturan kombinasi, dan kebijakan ketika hadiah tidak tersedia. Aturan promosi yang telah dipakai harus disimpan sebagai snapshot pada transaksi.
+
+### 29.2 Kondisi pemicu yang perlu didukung
+- Nilai subtotal atau total belanja minimum/maksimum.
+- Volume refill minimum/maksimum.
+- Jumlah item atau kuantitas pembelian.
+- Item, aroma/varian, kategori, atau kombinasi produk tertentu.
+- Jenis transaksi atau layanan yang memenuhi syarat.
+- Pelanggan baru, pelanggan terdaftar, atau kelompok/tingkat member.
+- Jumlah kunjungan/transaksi yang memenuhi syarat.
+- Hari, tanggal, rentang waktu, jam, atau periode kampanye.
+- Kode voucher atau sumber referral pada fase yang mendukungnya.
+
+### 29.3 Benefit yang perlu didukung
+- Diskon persentase dan nominal.
+- Harga khusus item/aroma/varian/kategori/volume.
+- Diskon per item atau seluruh transaksi.
+- Buy X Get Y, termasuk gratis item atau aroma lain.
+- Bonus volume atau refill gratis dengan batas volume/jenis yang ditentukan.
+- Hadiah barang seperti sampel parfum, botol, kantong, aksesori, atau merchandise.
+- Paket/bundling dengan harga khusus.
+- Voucher untuk transaksi berikutnya.
+- Stempel kunjungan/refill, poin, dan reward pelanggan.
+- Benefit member dan referral sebagai kemampuan perluasan.
+
+### 29.4 Aturan evaluasi dan kombinasi
+- Promosi harus memiliki periode, status, kuota, batas penggunaan per transaksi/pelanggan, dan aturan pengulangan yang eksplisit.
+- Promosi dapat dibatasi pada aroma/item tertentu, termasuk kampanye untuk aroma yang lambat terjual atau produk baru.
+- Pemilik dapat menentukan apakah benefit boleh digabung dengan promosi lain.
+- Dua diskon harga yang bertabrakan pada item/basis yang sama tidak boleh dijumlahkan secara otomatis.
+- Gunakan prioritas dan aturan konflik yang deterministik; jangan memilih atau menggabungkan promosi secara acak.
+- Jika hadiah habis, ikuti kebijakan yang dikonfigurasi: hentikan benefit, tawarkan alternatif yang telah disetujui, atau tandai tidak memenuhi syarat. Jangan membuat stok negatif atau mengganti hadiah tanpa otorisasi.
+- Kasir tidak boleh mengubah aturan promosi atau memaksa benefit yang tidak memenuhi syarat.
+
+### 29.5 Stempel, poin, dan reward
+- Reward personal harus dicatat dalam ledger append-oriented, bukan hanya penghitung yang dapat diedit.
+- Contoh program: setiap refill yang memenuhi syarat menambah satu stempel; setelah mencapai jumlah yang ditentukan (misalnya 10), pelanggan memperoleh satu hak refill gratis sesuai batas yang ditentukan pemilik.
+- Aturan jumlah stempel, transaksi yang memenuhi syarat, aroma/volume yang dikecualikan, benefit penukaran, masa berlaku, dan batas pemakaian dapat dikonfigurasi.
+- Penukaran reward harus membuat catatan redemption yang terhubung dengan transaksi.
+- Pembatalan atau koreksi transaksi harus membuat reversal/adjustment reward; jangan menghapus histori reward.
+- Kasir tidak boleh mengubah saldo poin, stempel, voucher, atau hak reward secara langsung.
+- Transaksi anonim tetap dapat menerima promosi langsung, tetapi reward personal seperti stempel/poin memerlukan identitas pelanggan yang dapat dikenali secara konsisten.
+
+### 29.6 Dampak inventori dan laporan
+- Hadiah barang dan refill gratis harus mencatat konsumsi bahan/kemasan pada ledger inventori sesuai pemakaian aktual.
+- Barang hadiah yang keluar dicatat sebagai penggunaan promosi, bukan penjualan normal.
+- Benefit gratis tetap mempunyai biaya/HPP untuk laporan profitabilitas promosi.
+- Reward yang diterbitkan, digunakan, kedaluwarsa, dibatalkan, atau dikoreksi harus dapat ditelusuri.
+- Kegagalan menyimpan transaksi tidak boleh meninggalkan reward atau pengurangan stok yang terpisah dari transaksi sumber.
+
+### 29.7 Tahap implementasi
+- Fondasi Promotion Engine dan model aturan generik disiapkan dalam arsitektur sejak awal.
+- MVP Utama memprioritaskan diskon nominal/persentase, diskon item/aroma dan minimum belanja/volume, harga khusus yang sederhana, serta hadiah langsung atau bonus refill dengan syarat yang eksplisit.
+- Program stempel sederhana dapat dimasukkan MVP Utama hanya jika identitas pelanggan dan ledger reward minimum siap tanpa menghambat transaksi dasar; bila tidak, implementasinya masuk MVP Lanjutan.
+- MVP Lanjutan mencakup program loyalitas penuh, poin dan penukaran, voucher kampanye, member bertingkat, referral, aturan kombinasi kompleks, dan analitik efektivitas promosi.
+- Otomasi promosi berbasis perilaku pelanggan dan personalisasi lanjutan masuk Backlog V2.
+- Pembagian paket Basic/Premium tidak dikunci pada tahap ini; Promotion Engine harus mendukung entitlement per produk/paket tanpa menanam aturan paket secara permanen di mesin inti.
+
+## 30. Ketergantungan Desain Katalog
+
+- Pembahasan struktur katalog pusat ditunda sampai pengguna mengunggah daftar katalog pusat yang sedang dirapikan.
+- Jangan mengunci model final identitas aroma, varian/grade, kategori, atribut, kode, atau pemetaan impor sebelum sampel katalog dianalisis.
+- Arsitektur tetap membedakan katalog barang yang dijual dari item bahan inventori; keduanya dapat terhubung melalui referensi yang eksplisit tetapi tidak dipaksa menjadi satu entitas.
+- Keputusan katalog pusat harus mempertimbangkan skala sekitar 140.000 entri, pencarian, pemilihan data untuk toko, dan operasi offline tanpa mengunduh seluruh katalog ke perangkat.
