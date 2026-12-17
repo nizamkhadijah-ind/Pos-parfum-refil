@@ -1424,3 +1424,88 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 - Jangan mengunci model final identitas aroma, varian/grade, kategori, atribut, kode, atau pemetaan impor sebelum sampel katalog dianalisis.
 - Arsitektur tetap membedakan katalog barang yang dijual dari item bahan inventori; keduanya dapat terhubung melalui referensi yang eksplisit tetapi tidak dipaksa menjadi satu entitas.
 - Keputusan katalog pusat harus mempertimbangkan skala sekitar 140.000 entri, pencarian, pemilihan data untuk toko, dan operasi offline tanpa mengunduh seluruh katalog ke perangkat.
+
+## 31. Keranjang, Penyelesaian Transaksi, dan Struk
+
+### 31.1 Model keranjang multi-item
+- Satu transaksi dapat berisi beberapa baris item dalam satu struk.
+- Satu keranjang boleh mencampur beberapa kali refill/racikan, bibit murni, parfum jadi, botol, aksesori/perlengkapan, dan hadiah promosi yang sah.
+- Setiap pengisian refill/racikan adalah baris tersendiri dan menyimpan aroma/varian yang dipilih, volume bibit, profil resep, komposisi bahan, volume hasil, harga, diskon, serta snapshot aturan yang relevan.
+- Setiap jenis item tetap menggunakan aturan harga, stok, dan validasi domainnya sendiri; jangan menyatukan semua jenis item ke satu rumus refill.
+- Satu transaksi memiliki satu nomor transaksi, satu total tagihan, dan dapat memiliki beberapa payment event.
+
+### 31.2 Siklus hidup keranjang
+- Keranjang sebelum disimpan hanya berada di memori sesi aktif.
+- Keranjang tidak disimpan otomatis sebagai draft dan tidak dipulihkan setelah aplikasi tertutup, crash, restart, atau perangkat kehabisan daya.
+- Kasir dapat mengubah/menghapus item atau mengosongkan keranjang sebelum transaksi disimpan tanpa PIN atau persetujuan OWNER.
+- Mengosongkan keranjang bukan pembatalan transaksi karena belum ada transaksi resmi; tindakan ini tidak membuat catatan pembatalan, payment event, atau pergerakan stok.
+- Tidak ada pembayaran, pemakaian stok, penerbitan reward, atau pencatatan transaksi resmi sebelum proses penyimpanan berhasil.
+
+### 31.3 Penyimpanan atomik dan idempotensi
+- Penyimpanan transaksi menerapkan prinsip all-or-nothing melalui satu transaksi database lokal untuk seluruh perubahan yang saling terkait.
+- Minimal mencakup header transaksi, detail item, snapshot harga/promosi/resep, payment event yang dikonfirmasi, perubahan ledger stok, dan penerbitan/pemakaian/reversal reward yang terkait.
+- Jika salah satu bagian gagal, seluruh perubahan dalam operasi tersebut harus rollback; tidak boleh ada transaksi tanpa detail, pembayaran parsial yang tidak sah, stok terpotong tanpa transaksi, atau reward yatim.
+- Kegagalan penyimpanan menampilkan pesan yang jelas dan tidak mengklaim transaksi berhasil. Kasir harus memeriksa riwayat sebelum mencoba ulang untuk mencegah duplikasi.
+- Retry operasi yang sama tidak boleh menggandakan transaksi, pembayaran, stok, maupun reward. Gunakan identitas operasi/idempotency yang stabil untuk proses commit.
+- Nomor transaksi baru hanya dianggap terpakai ketika transaksi berhasil commit. Kegagalan sebelum commit tidak boleh menghasilkan nomor transaksi yang tampak sebagai transaksi resmi.
+- Kegagalan database/storage tidak boleh ditangani dengan menyimpan sebagian data lalu menyelesaikannya diam-diam di latar belakang.
+
+### 31.4 Nomor transaksi
+- Nomor transaksi dibuat otomatis oleh sistem; kasir tidak menginput atau mengubahnya.
+- Prefix nomor transaksi adalah `TRX`; contoh format tampilan: `TRX-20261217-000123`.
+- Format contoh bukan satu-satunya mekanisme jaminan keunikan. Database wajib menjamin constraint unik dan generator harus aman terhadap crash serta percobaan simpan bersamaan.
+- Nomor yang sama dipakai pada seluruh salinan struk, cetak ulang, pembagian ulang, dan versi struk hasil koreksi.
+- Transaksi baru memperoleh nomor baru. Koreksi atau pembatalan tidak mengubah identitas transaksi asal.
+- Jangan menggunakan penghitung di memori sebagai satu-satunya sumber nomor urut.
+
+### 31.5 Pembatalan keranjang, transaksi, dan refund
+- Keranjang yang belum disimpan boleh dibuang oleh CASHIER atau OWNER tanpa persetujuan tambahan.
+- Setelah transaksi berhasil disimpan, CASHIER hanya boleh mengajukan pembatalan; persetujuan/penolakan dilakukan OWNER menggunakan autentikasi PIN OWNER.
+- OWNER dapat membatalkan transaksi secara langsung dengan autentikasi PIN OWNER.
+- Alasan pembatalan wajib dicatat bersama aktor, waktu, status keputusan, dan referensi transaksi.
+- Transaksi asli tidak dihapus. Dampak terhadap stok, pembayaran, dan reward ditangani melalui catatan reversal/adjustment yang dapat ditelusuri.
+- Pembatalan transaksi dan pengembalian uang (refund) adalah dua proses berbeda. Pembatalan tidak otomatis berarti uang sudah dikembalikan; refund hanya dinyatakan selesai setelah dana benar-benar dikembalikan dan dicatat.
+- Jangan menerapkan otorisasi pembatalan transaksi tersimpan pada tindakan membuang keranjang yang belum pernah disimpan.
+
+### 31.6 Identitas pelanggan pada transaksi dan struk
+- Pelanggan/member bersifat opsional untuk transaksi; kasir dapat memilih pelanggan terdaftar atau Pelanggan Umum.
+- Jika pelanggan terdaftar dipilih, transaksi menyimpan referensi stabil ke identitas pelanggan (`customer_id` konseptual), bukan hanya menyalin nama sebagai identitas relasional.
+- Struk untuk pelanggan terdaftar menampilkan minimal nomor member dan nama pelanggan.
+- Nomor WhatsApp tidak wajib ditampilkan pada struk; pertimbangkan privasi.
+- Untuk transaksi anonim, identitas member tidak ditampilkan dan transaksi dapat diberi label Pelanggan Umum.
+- Promosi umum dapat berlaku untuk transaksi anonim. Promosi yang mensyaratkan status/identitas member hanya berlaku jika pelanggan teridentifikasi dan memenuhi syarat.
+- Poin/stempel/reward personal hanya diberikan kepada pelanggan yang teridentifikasi secara konsisten. Transaksi anonim tetap dapat menerima benefit langsung yang tidak memerlukan akun pelanggan.
+- Riwayat transaksi menyimpan snapshot identitas tampilan pelanggan saat transaksi dibuat agar bukti historis tidak berubah ketika profil pelanggan diperbarui.
+
+### 31.7 Perubahan pelanggan setelah transaksi
+- Sebelum transaksi disimpan, CASHIER boleh mengganti atau menghapus pelanggan yang dipilih tanpa persetujuan.
+- Setelah transaksi tersimpan, perubahan relasi pelanggan harus diajukan CASHIER dan disetujui OWNER menggunakan PIN OWNER.
+- Simpan identitas lama, identitas baru, alasan, pengaju, penyetuju, dan waktu perubahan.
+- Dampak terhadap promosi, poin, stempel, dan reward dihitung melalui mekanisme koreksi/adjustment yang tercatat; jangan memindahkan saldo atau histori reward secara diam-diam.
+- Transaksi asli dan snapshot awal tetap dapat ditelusuri.
+
+### 31.8 Pembuatan dan format struk
+- Setelah transaksi berhasil commit, sistem membuat data struk dari snapshot transaksi yang tersimpan; struk bukan sumber data transaksi yang berdiri sendiri.
+- MVP Utama mendukung struk thermal Bluetooth ukuran 58 mm dan 80 mm serta struk PDF digital.
+- Format pesan/chat WhatsApp yang menyerupai percakapan masuk MVP Lanjutan.
+- Semua format memakai sumber data dan aturan pemformatan nominal yang sama agar total, item, pelanggan, diskon, dan pembayaran konsisten.
+- Isi minimal struk: identitas/kontak toko, nomor dan tanggal transaksi, identitas pelanggan (nomor member dan nama jika tersedia), daftar item dan rincian refill yang relevan, harga, diskon/promosi, total tagihan, rincian pembayaran, sisa piutang jika ada, dan nama kasir.
+- Struk menampilkan promosi/benefit yang benar-benar diterapkan pada transaksi, bukan daftar promosi yang sekadar tersedia.
+- Format thermal boleh lebih ringkas daripada PDF, tetapi tidak boleh mengubah makna atau nominal.
+- Template pesan WhatsApp pada fase MVP Lanjutan tetap menggunakan mekanisme berbagi oleh pengguna; tidak mengasumsikan WhatsApp API atau pengiriman otomatis.
+
+### 31.9 Kegagalan cetak, ekspor, dan pembagian
+- Keberhasilan transaksi ditentukan oleh commit database, bukan keberhasilan printer, pembuatan file PDF, atau aplikasi berbagi.
+- Kegagalan/putus koneksi printer Bluetooth, kertas habis, kegagalan ekspor PDF, atau kegagalan membuka aplikasi berbagi tidak membatalkan transaksi.
+- Kasir dapat membuka kembali transaksi dari riwayat dan mencoba mencetak/mengekspor/membagikan struk lagi.
+- Pengulangan cetak/bagi tidak boleh membuat transaksi atau payment event baru.
+- Setelah transaksi berhasil disimpan, aplikasi menampilkan halaman hasil transaksi. Jika aplikasi tertutup sebelum struk dicetak/dibagikan, transaksi tetap dapat ditemukan dari riwayat.
+
+### 31.10 Koreksi transaksi dan versi struk
+- Struk yang telah diterbitkan tidak boleh diedit langsung.
+- Koreksi transaksi mengikuti prosedur koreksi yang memerlukan otorisasi OWNER sebagaimana aturan transaksi tersimpan.
+- Setelah koreksi berhasil, sistem menghasilkan versi struk terbaru yang diberi penanda "Telah Dikoreksi".
+- Struk versi sebelumnya tetap tersimpan dan dapat ditelusuri; nomor transaksi asal tetap sama.
+- Riwayat koreksi memuat alasan, perubahan sebelum/sesudah, pengaju, penyetuju, dan waktu.
+- Perubahan pembayaran, stok, promosi, atau reward akibat koreksi harus direpresentasikan dengan payment adjustment/refund/reversal/ledger adjustment yang sesuai, bukan mengedit histori secara diam-diam.
+
