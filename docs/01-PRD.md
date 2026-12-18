@@ -58,6 +58,7 @@ Ketentuan katalog yang sudah disepakati:
 - Paket Biasa menggunakan katalog aroma yang dibuat toko sendiri.
 - Premium dapat menggunakan katalog pusat dan tetap boleh menambahkan katalog sendiri.
 - Pemilik toko menentukan harga jual sendiri, termasuk untuk parfum dari katalog pusat.
+- Setiap toko dapat mengisi dan mengubah sendiri harga bibit per ml pada data parfum di katalog tokonya. Nilai ini bersifat harga toko, bukan harga baku katalog pusat.
 
 ### 4.3 Demo Gratis 14 Hari
 - Setiap toko memperoleh demo gratis selama 14 hari.
@@ -100,10 +101,11 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Transaksi POS
 - Membuat transaksi penjualan dan mengelola keranjang.
-- **Parfum refill:** harga parfum dihitung berdasarkan harga bibit per ml untuk aroma yang dipilih dan volume bibit yang digunakan sesuai resep/persentase racikan. Ukuran botol menentukan volume racikan yang dibuat, bukan skema harga khusus parfum.
+- **Parfum refill:** setiap aroma memiliki harga bibit per ml yang diisi bebas oleh pemilik toko pada katalog tokonya. Sistem menghitung volume bibit berdasarkan resep/persentase racikan dan volume botol yang dipilih, kemudian menghitung harga parfum dengan rumus: `volume bibit hasil resep (ml) × harga bibit per ml pada katalog toko`. Tidak ada harga khusus parfum berdasarkan ukuran botol.
 - **Barang pendukung:** botol, kantong parfum, dan barang/aksesori toko lainnya merupakan item produk terpisah dengan harga jual per unit; harga tidak dihitung menggunakan harga bibit per ml.
 - Barang pendukung dapat dijual tersendiri tanpa pembelian parfum refill atau ditambahkan ke transaksi refill yang sama.
-- Setiap baris item transaksi harus menyimpan jenis item, kuantitas/satuan, harga saat transaksi, dan subtotal agar riwayat tidak berubah ketika katalog atau harga diperbarui.
+- Diskon nominal atau persentase yang diizinkan diterapkan sebagai pengurang total transaksi.
+- Setiap baris item transaksi menyimpan jenis item, kuantitas/satuan, harga saat transaksi, dan subtotal agar riwayat tidak berubah ketika katalog atau harga diperbarui.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
 - Total nilai metode pembayaran harus sama dengan tagihan.
 - Diskon nominal dan persentase dengan batas/izin yang ditentukan pemilik.
@@ -149,17 +151,21 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Provenance/tingkat verifikasi harus jelas; data yang belum diverifikasi tidak boleh ditampilkan seolah-olah pasti.
 
 #### B. Manajemen Stok
-- Stok bahan parfum/bibit, botol, kantong parfum, dan barang pendukung lain yang dikelola toko.
-- Stok masuk/keluar dan penyesuaian dengan alasan.
-- Penjualan barang pendukung, baik tersendiri maupun bersama transaksi refill, mengurangi stok item terkait sesuai pencatatan inventori.
+- Stok bahan bibit parfum dikelola terpisah berdasarkan aroma/bahan; stok botol, kantong parfum, dan barang pendukung dikelola sebagai stok item masing-masing.
+- Stok masuk/keluar dan penyesuaian dicatat dengan alasan.
+- Pembuatan parfum refill mengurangi stok bibit sesuai volume bibit yang dihitung dari resep.
+- Penjualan botol, kantong parfum, atau barang pendukung mengurangi stok item terkait, baik dijual tersendiri maupun bersama transaksi refill.
+- Pengurangan stok tidak boleh terjadi ganda untuk satu item/transaksi.
 - Batch/lot dan tanggal kedaluwarsa jika diketahui.
 - Laporan: aroma lambat laku, stok berlebih, mendekati/kedaluwarsa, rekomendasi pembelian ulang, dan nilai modal tertahan.
 - Tanggal pembelian saja tidak cukup untuk menyimpulkan tanggal kedaluwarsa.
 
 #### C. Laporan dan Analisis
-- Laporan penjualan dan keuangan.
+- Laporan penjualan dan keuangan mencakup seluruh item transaksi, termasuk parfum refill dan barang pendukung.
+- Nilai diskon diperhitungkan sebagai pengurang total penjualan.
 - Analisis produk/aroma terlaris.
 - Ringkasan performa penjualan dan operasional.
+- Data harga dan biaya item yang tersedia digunakan dalam perhitungan laporan terkait; rincian formula laba/modal akan ditetapkan pada desain data dan laporan tanpa mengubah aturan harga jual yang telah ditetapkan.
 
 #### D. Manajemen Pelanggan
 - Data pelanggan dan riwayat pembelian.
@@ -253,7 +259,7 @@ Aturan integritas:
 ### 8.3 Transaksi Penjualan
 1. Kasir membuka POS.
 2. Kasir dapat menambahkan item parfum refill atau barang pendukung ke keranjang.
-3. Untuk parfum refill, kasir memilih aroma, resep/persentase racikan, volume/ukuran botol, dan jumlah; sistem menghitung kebutuhan bibit berdasarkan resep serta harga berdasarkan harga bibit per ml dan volume bibit yang digunakan.
+3. Untuk parfum refill, kasir memilih aroma, resep/persentase racikan, volume/ukuran botol, dan jumlah; sistem menghitung volume bibit dari resep, lalu mengalikan volume bibit tersebut dengan harga bibit per ml yang diisi pemilik toko pada katalog.
 4. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
 5. Kasir dapat menggabungkan parfum refill dan barang pendukung dalam satu transaksi.
 6. Sistem menghitung total dan diskon yang diizinkan.
