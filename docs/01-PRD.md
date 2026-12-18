@@ -116,6 +116,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Pemilik dapat menetapkan batas pemakaian/komposisi yang boleh diproses kasir. Penggunaan yang masih dalam batas tersebut dapat dicatat atas kewenangan kasir; penggunaan yang melampaui batas harus menunggu persetujuan OWNER. Selama menunggu persetujuan, pemakaian belum mengurangi saldo stok resmi.
 - Alkohol dan DPG/fixative tidak dikenakan harga tambahan kepada pelanggan dalam model harga refill yang disepakati, tetapi pemakaiannya tetap mengurangi stok dan dicatat sebagai biaya internal.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
+- Pembayaran non-tunai pada MVP dicatat secara manual oleh kasir, meliputi metode pembayaran, nominal, dan referensi/keterangan transaksi pembayaran jika tersedia. Sistem tidak melakukan verifikasi otomatis ke rekening/bank/penyedia QRIS dan tidak menggunakan integrasi payment gateway pada MVP.
 - Total nilai metode pembayaran harus sama dengan tagihan; seluruh tagihan wajib lunas pada saat checkout.
 - MVP tidak mendukung piutang pelanggan, pembayaran nanti, saldo tagihan terbuka, maupun pembayaran cicilan. Pembayaran campuran tetap diperbolehkan, tetapi seluruh metode pembayaran harus diselesaikan saat transaksi dan jumlah akhirnya harus sama dengan total tagihan.
 - **Kas harian:** MVP Utama mendukung pencatatan modal kas awal saat kas dibuka dan penghitungan kas fisik saat tutup kas harian.
