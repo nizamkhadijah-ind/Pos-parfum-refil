@@ -129,8 +129,9 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Sesi kas yang sudah ditutup tidak boleh diubah diam-diam; koreksi harus melalui catatan penyesuaian yang memiliki alasan dan audit trail.
 
 #### B. Pembatalan Transaksi
-- Kasir berwenang membatalkan transaksi tanpa harus menunggu kehadiran atau persetujuan langsung OWNER dan tanpa PIN OWNER.
-- OWNER juga dapat membatalkan transaksi melalui autentikasi akunnya sendiri.
+- Kasir berwenang membatalkan transaksi yang belum berhasil checkout/settlement tanpa harus menunggu kehadiran atau persetujuan langsung OWNER dan tanpa PIN OWNER.
+- Transaksi yang sudah berhasil dibayar/settled tidak dapat dibatalkan melalui fungsi pembatalan kasir. Koreksi pengembalian uang untuk transaksi tersebut wajib melalui prosedur Refund oleh OWNER.
+- OWNER dapat membatalkan transaksi yang belum settled melalui autentikasi akunnya sendiri.
 - Setiap pembatalan wajib mencatat alasan, identitas pelaku, waktu, transaksi asal, serta rincian dampak terhadap pembayaran dan stok.
 - Sistem memberi pemberitahuan kepada OWNER mengenai pembatalan yang dilakukan kasir. Jika perangkat sedang offline, pemberitahuan dikirim setelah koneksi/sinkronisasi tersedia; catatan pembatalan tetap tersimpan lokal.
 - Dampak pembatalan terhadap stok dan catatan pembayaran harus diproses secara konsisten dan tidak boleh terjadi pengembalian stok atau pembalikan transaksi ganda.
@@ -351,13 +352,14 @@ Aturan integritas:
 6. Sistem menyimpan ringkasan sesi kas, nilai pembukaan, nilai penutupan, selisih, pelaku, waktu, dan alasan untuk audit serta laporan.
 
 ### 8.5 Pembatalan
-1. Kasir atau OWNER memilih transaksi dan menjalankan pembatalan sesuai hak aksesnya.
+1. Kasir atau OWNER memilih transaksi yang belum berhasil checkout/settled dan menjalankan pembatalan sesuai hak aksesnya.
 2. Kasir dapat menyelesaikan pembatalan tanpa persetujuan langsung maupun PIN OWNER; OWNER menggunakan autentikasi akunnya sendiri.
-3. Alasan pembatalan wajib dicatat sebelum pembatalan diselesaikan.
-4. Sistem mencatat identitas pelaku, waktu, transaksi asal, alasan, serta dampak pembayaran dan stok dalam audit trail.
-5. Sistem memberi pemberitahuan kepada OWNER. Jika toko/perangkat sedang offline, pemberitahuan dikirim setelah koneksi/sinkronisasi tersedia.
-6. Sistem menerapkan pembalikan dampak transaksi secara konsisten dan idempoten; stok tidak boleh dikembalikan dua kali.
-7. Laporan diperbarui tanpa menghapus transaksi asal.
+3. Transaksi yang sudah berhasil dibayar/settled tidak dapat dibatalkan melalui fungsi ini; pengembalian uang untuk transaksi tersebut mengikuti prosedur Refund oleh OWNER.
+4. Alasan pembatalan wajib dicatat sebelum pembatalan diselesaikan.
+5. Sistem mencatat identitas pelaku, waktu, transaksi asal, alasan, serta dampak pembayaran dan stok dalam audit trail.
+6. Sistem memberi pemberitahuan kepada OWNER. Jika toko/perangkat sedang offline, pemberitahuan dikirim setelah koneksi/sinkronisasi tersedia.
+7. Sistem menerapkan pembalikan dampak transaksi secara konsisten dan idempoten; stok tidak boleh dikembalikan dua kali.
+8. Laporan diperbarui tanpa menghapus transaksi asal.
 
 ### 8.6 Pengembalian Dana (Refund)
 1. OWNER membuka transaksi asal yang telah dibayar dan memilih proses refund.
