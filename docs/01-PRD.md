@@ -236,7 +236,19 @@ Aturan integritas:
 - Modul dapat diaktifkan atau dinonaktifkan oleh pemilik toko.
 - Hindari AI generatif bebas pada tahap awal; prioritaskan data terstruktur dan rule-based recommendation.
 
-### 5.3 Aturan Resep dan Komposisi Refill
+#### 5.4 Pengembalian Dana (Refund)
+- MVP mendukung refund penuh maupun sebagian untuk transaksi yang sudah dibayar.
+- Refund wajib terhubung ke transaksi asal; refund tidak boleh dibuat sebagai transaksi lepas.
+- Refund memerlukan persetujuan OWNER dan alasan yang wajib dicatat.
+- Sistem mencatat nilai refund, metode pengembalian dana, waktu, pelaksana, pemberi persetujuan, dan alasan dalam riwayat serta audit trail.
+- Nilai refund dicatat sebagai arus uang keluar dan diperhitungkan dalam laporan agar nilai penjualan bersih tidak keliru.
+- Refund sebagian tidak boleh melebihi sisa nilai pembayaran transaksi asal yang belum pernah dikembalikan.
+- Stok hanya dikembalikan jika barang benar-benar diterima kembali dan dinyatakan layak dijual; barang yang tidak kembali atau tidak layak jual tidak menambah stok.
+- Untuk bahan refill yang telah dicampur/digunakan, pengembalian stok tidak dilakukan secara otomatis. Penyesuaian stok harus mengikuti kondisi fisik bahan dan dicatat dengan alasan serta otorisasi OWNER.
+- Transaksi asal dan seluruh detail historisnya tidak dihapus atau ditimpa. Refund disimpan sebagai catatan koreksi yang merujuk transaksi asal.
+- Sistem harus mencegah refund ganda atau total refund kumulatif yang melebihi pembayaran transaksi asal.
+
+## 5.3 Aturan Resep dan Komposisi Refill
 - Pemilik toko membuat dan mengelola resep racikan dengan menentukan komposisi bahan secara eksplisit.
 - Penjualan yang dicakup sistem meliputi refill/racikan, bibit parfum murni, botol, kantong parfum, dan perlengkapan/aksesori. Masing-masing menggunakan aturan harga dan stok sesuai jenisnya.
 - Label seperti 70%, 50%, 30%, 10%, atau 100%/murni adalah nama/menu resep, bukan rumus universal yang otomatis menentukan komposisi.
@@ -307,27 +319,36 @@ Aturan integritas:
 4. Sistem mencatat pembatalan dan audit trail.
 5. Laporan diperbarui tanpa menghapus transaksi asal.
 
-### 8.5 Penggunaan Katalog Pusat
+### 8.5 Pengembalian Dana (Refund)
+1. OWNER membuka transaksi asal yang telah dibayar dan memilih proses refund.
+2. OWNER memilih refund penuh atau sebagian, menentukan nilai, metode pengembalian dana, dan alasan.
+3. Sistem memvalidasi bahwa nilai refund tidak melebihi sisa pembayaran transaksi asal yang belum dikembalikan.
+4. Sistem mencatat refund yang terhubung ke transaksi asal beserta pelaksana, waktu, persetujuan, dan audit trail.
+5. Nilai refund dicatat sebagai arus uang keluar dan diperhitungkan dalam laporan.
+6. Jika barang dikembalikan secara fisik, OWNER menentukan apakah barang layak dijual kembali; hanya barang yang diterima dan layak jual yang boleh menambah stok.
+7. Transaksi asal tetap utuh dan tidak dihapus.
+
+### 8.6 Penggunaan Katalog Pusat
 1. Toko memiliki entitlement Premium aktif (termasuk demo yang masih berlaku).
 2. Pengguna mencari parfum pusat berdasarkan nama, notes, keluarga aroma, atau kata kunci.
 3. Pengguna memilih data yang akan dimasukkan ke Koleksi/Katalog Aktif Toko.
 4. Data terpilih disimpan secara lokal dan dapat digunakan offline selama entitlement dan kebijakan offline mengizinkan.
 5. Perubahan lokal toko tetap terpisah dari sumber katalog pusat dan tidak dikirim sebagai perubahan ke katalog pusat.
 
-### 8.6 Penerimaan Stok
+### 8.7 Penerimaan Stok
 1. Pegawai mengajukan penerimaan stok dengan item, jumlah, satuan, waktu, dan keterangan sumber.
 2. Pengajuan berstatus menunggu persetujuan dan belum menambah stok resmi.
 3. OWNER memeriksa lalu menyetujui atau menolak pengajuan.
 4. Hanya pengajuan yang disetujui yang menambah saldo stok resmi.
 5. Sistem mencatat pengaju/penerima, pemberi persetujuan, waktu, dan hasil keputusan.
 
-### 8.7 Menghubungkan Transaksi ke Pelanggan
+### 8.8 Menghubungkan Transaksi ke Pelanggan
 1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum).
 2. OWNER dapat memilih transaksi historis Pelanggan Umum dan menghubungkannya ke profil pelanggan yang benar.
 3. Sistem mencatat pelaku dan waktu pengaitan dalam audit log.
 4. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
 
-### 8.8 Demo/Langganan Berakhir
+### 8.9 Demo/Langganan Berakhir
 1. Sistem mendeteksi berakhirnya demo/langganan berdasarkan status dan waktu tervalidasi.
 2. Sistem menghitung entitlement efektif.
 3. Fitur Premium yang tidak lagi berhak diakses dikunci.
