@@ -161,8 +161,12 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Katalog Parfum Pusat
 - Target katalog pusat yang digunakan aplikasi adalah 3.000 data parfum.
-- Informasi dapat mencakup nama, top/middle/base notes, keluarga aroma, dan keterangan lain.
-- Pencarian katalog berdasarkan nama, notes, keluarga aroma, dan kata kunci.
+- Struktur data katalog pusat mengikuti 18 kolom pada workbook katalog yang menjadi sumber data: ID parfum, brand, nama parfum, nama alternatif/alias, nama tampilan, tahun rilis, gender, karakter/keluarga aroma, top notes, middle notes, base notes, keseluruhan notes, rekomendasi musim, waktu pemakaian, potensi refill, tingkat keyakinan, sumber data, dan status verifikasi data.
+- Kolom yang belum memiliki nilai, seperti alias atau sumber data pada dataset saat ini, tetap boleh kosong; kekosongan data opsional tidak boleh menggagalkan impor atau penayangan entri katalog.
+- Pencarian katalog berdasarkan nama parfum, brand, alias yang tersedia, notes, keluarga aroma, dan kata kunci.
+- Potensi refill dan tingkat keyakinan merupakan metadata indikatif untuk membantu penyortiran/kurasi dataset, bukan bukti bahwa bibit parfum tersedia, cocok, atau telah diverifikasi. Status verifikasi data disimpan secara terpisah dan tidak boleh otomatis dianggap terverifikasi hanya karena nilai potensi refill atau tingkat keyakinan tersedia.
+- Dataset awal berisi 3.000 entri. Pada saat baseline katalog ini disusun, seluruh entri berstatus Belum diverifikasi; 324 entri tambahan juga berstatus Potensi Refill: Belum diverifikasi dan Tingkat Keyakinan: Belum dinilai. Status ini harus dipertahankan sampai proses verifikasi data tersendiri dilakukan.
+- Proses sortir, kurasi, atau verifikasi dataset merupakan proses pengelolaan data katalog, bukan fitur pencocokan parfum di dalam alur transaksi POS.
 - Premium dapat memilih parfum tertentu untuk diunduh dan dimasukkan ke Koleksi/Katalog Aktif Toko; seluruh dataset tidak wajib diunduh ke perangkat.
 - Data terpilih disimpan lokal dan dapat digunakan offline sesuai entitlement.
 - Katalog pusat adalah sumber terpusat yang tidak dapat diedit pemilik toko. Pemilik dapat membuat/mengubah data lokal miliknya sendiri, termasuk harga bibit per ml.
