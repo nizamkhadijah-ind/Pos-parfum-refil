@@ -103,6 +103,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Transaksi POS
 - Membuat transaksi penjualan dan mengelola keranjang.
+- Sebelum checkout, kasir boleh mengubah atau menghapus item pada keranjang, termasuk memperbaiki pilihan aroma/resep dan volume bibit atau volume total campuran. Perubahan keranjang hanya berlaku pada transaksi yang belum checkout dan belum menimbulkan settlement/pencatatan transaksi final.
 - Kasir memilih aroma dari daftar katalog lokal toko dengan fasilitas pencarian berdasarkan nama dan alias/sinonim yang disimpan pada data katalog lokal; nama aroma untuk transaksi dipilih dari data katalog, bukan diketik bebas sebagai jalur utama.
 - Pencarian alias/sinonim hanya membantu menemukan entri aroma yang sama dan tidak membuat entri katalog atau aroma baru secara otomatis. Hasil pilihan tetap merujuk pada satu identitas aroma di katalog lokal.
 - Sistem mendukung penjualan parfum refill/racikan, bibit parfum murni, serta barang pendukung berupa botol, kantong parfum, dan perlengkapan/aksesori. Masing-masing mengikuti aturan harga, satuan, dan pemakaian stok yang sesuai.
@@ -337,7 +338,8 @@ Aturan integritas:
 4. Untuk bibit parfum murni, sistem menggunakan harga per ml aroma dan volume yang dijual; stok aroma berkurang sesuai volume tersebut.
 5. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
 6. Kasir dapat menggabungkan berbagai jenis item dalam satu transaksi.
-7. Sistem menghitung total dan diskon yang diizinkan.
+7. Sebelum checkout, kasir dapat meninjau, mengubah, atau menghapus item keranjang serta memperbaiki input aroma/resep dan volume. Setelah checkout berhasil, detail transaksi tidak dapat diedit atau dihapus langsung; koreksi wajib mengikuti pembatalan untuk transaksi yang belum settled atau prosedur Refund oleh OWNER untuk transaksi yang sudah dibayar/settled.
+8. Sistem menghitung total dan diskon yang diizinkan.
 8. Kasir memilih metode pembayaran.
 9. Sistem memvalidasi jumlah pembayaran.
 10. Transaksi disimpan dan struk dibuat.
