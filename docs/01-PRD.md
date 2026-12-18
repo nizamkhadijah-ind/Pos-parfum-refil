@@ -103,7 +103,8 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Transaksi POS
 - Membuat transaksi penjualan dan mengelola keranjang.
-- Kasir memilih aroma dari daftar katalog lokal toko dengan fasilitas pencarian berdasarkan nama; nama aroma untuk transaksi dipilih dari data katalog, bukan diketik bebas sebagai jalur utama.
+- Kasir memilih aroma dari daftar katalog lokal toko dengan fasilitas pencarian berdasarkan nama dan alias/sinonim yang disimpan pada data katalog lokal; nama aroma untuk transaksi dipilih dari data katalog, bukan diketik bebas sebagai jalur utama.
+- Pencarian alias/sinonim hanya membantu menemukan entri aroma yang sama dan tidak membuat entri katalog atau aroma baru secara otomatis. Hasil pilihan tetap merujuk pada satu identitas aroma di katalog lokal.
 - Sistem mendukung penjualan parfum refill/racikan, bibit parfum murni, serta barang pendukung berupa botol, kantong parfum, dan perlengkapan/aksesori. Masing-masing mengikuti aturan harga, satuan, dan pemakaian stok yang sesuai.
 - **Parfum refill:** setiap aroma memiliki harga bibit per ml yang diisi bebas oleh pemilik toko pada katalog tokonya. Input harga per ml menggunakan nilai bulat Rupiah. Harga jual refill hanya dihitung dengan rumus: `volume bibit hasil resep (ml) × harga bibit per ml pada katalog toko`. Tidak ada harga khusus parfum berdasarkan ukuran botol. Kapasitas botol menjadi batas wadah; perhitungan menggunakan volume bibit dan volume total campuran yang dimasukkan pada transaksi.
 - **Bibit parfum murni:** dijual berdasarkan volume yang dipilih dan harga per ml aroma yang ditetapkan toko; stok bibit aroma berkurang sesuai volume terjual.
