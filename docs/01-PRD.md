@@ -366,7 +366,7 @@ Aturan integritas:
 4. Alasan pembatalan wajib dicatat sebelum pembatalan diselesaikan.
 5. Sistem mencatat identitas pelaku, waktu, transaksi asal, alasan, serta dampak pembayaran dan stok dalam audit trail.
 6. Sistem memberi pemberitahuan kepada OWNER. Jika toko/perangkat sedang offline, pemberitahuan dikirim setelah koneksi/sinkronisasi tersedia.
-7. Sistem menerapkan pembalikan dampak transaksi secara konsisten dan idempoten; stok tidak boleh dikembalikan dua kali.
+7. Karena transaksi yang boleh dibatalkan belum berhasil checkout/settled, pembatalan normal tidak membuat pengembalian stok atau pembalikan pembayaran final. Jika status checkout masih `PROCESSING / NEEDS_VERIFICATION`, pembatalan ditahan sampai status dipastikan. Jika pemeriksaan membuktikan checkout gagal dan seluruh perubahan telah di-rollback, pembatalan menutup transaksi tanpa pergerakan stok. Jika ternyata checkout berhasil/settled, jalurnya bukan pembatalan, melainkan Refund oleh OWNER. Setiap koreksi stok yang memang telah tercatat harus idempoten dan tidak boleh diterapkan dua kali.
 8. Laporan diperbarui tanpa menghapus transaksi asal.
 
 ### 8.6 Pengembalian Dana (Refund)
