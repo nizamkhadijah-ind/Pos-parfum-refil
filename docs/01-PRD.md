@@ -34,7 +34,7 @@ Pengembangan dilakukan bertahap. MVP Utama membangun fondasi POS. MVP Lanjutan m
 Mengelola toko, konfigurasi POS, harga, katalog lokal, hak akses kasir, langganan, dan laporan; menyetujui pembatalan yang diajukan kasir.
 
 ### 3.2 Kasir
-Membuat transaksi, memilih parfum/ukuran, memproses pembayaran, dan membuat atau membagikan struk sesuai hak akses.
+Membuat transaksi, memilih aroma dan resep refill, memasukkan volume bibit serta volume total campuran, menambahkan barang pendukung bila diperlukan, memproses pembayaran, dan membuat atau membagikan struk sesuai hak akses.
 
 ### 3.3 Administrator Platform
 Aktor terpisah dari pemilik toko. Mengelola toko terdaftar, paket/langganan, katalog pusat, dan operasional platform. Bukan pengelola cabang toko.
