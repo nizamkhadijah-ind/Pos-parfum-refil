@@ -106,7 +106,7 @@ Ketentuan katalog yang sudah disepakati:
 Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Transaksi POS
-- Membuat transaksi penjualan dan mengelola keranjang.
+- Membuat transaksi penjualan dan mengelola keranjang. Transaksi dapat dilakukan tanpa memilih profil pelanggan (Pelanggan Umum); nama pelanggan dan nomor telepon/WhatsApp bersifat opsional dan bukan syarat checkout. Jika nomor diisi, sistem memvalidasi formatnya dan dapat menggunakannya untuk berbagi struk serta kebutuhan CRM. OWNER dapat melengkapi data pelanggan kemudian tanpa mengubah detail historis transaksi.
 - Sebelum checkout, kasir boleh mengubah atau menghapus item pada keranjang, termasuk memperbaiki pilihan aroma/resep dan volume bibit atau volume total campuran. Perubahan keranjang hanya berlaku pada transaksi yang belum checkout dan belum menimbulkan settlement/pencatatan transaksi final.
 - Kasir memilih aroma dari daftar katalog lokal toko dengan fasilitas pencarian berdasarkan nama dan alias/sinonim yang disimpan pada data katalog lokal; nama aroma untuk transaksi dipilih dari data katalog, bukan diketik bebas sebagai jalur utama.
 - Form pencarian POS menyediakan kolom kata kunci/filter aroma agar kasir dapat mencari berdasarkan deskripsi kebutuhan pelanggan, bukan hanya nama parfum. Contoh: pelanggan meminta aroma green tea, kasir memasukkan `green tea` sebagai kata kunci; sistem mencari kecocokan pada nama, alias, karakter/keluarga aroma, Top Notes, Middle Notes, Base Notes, dan Keseluruhan Notes dari data katalog yang tersedia. Hasil tetap berupa entri parfum katalog yang dapat dipilih, bukan pembuatan aroma baru.
@@ -148,7 +148,9 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Transaksi tidak dihapus; pembatalan dicatat dalam audit trail dan laporan dikoreksi.
 
 #### C. Struk
+- Setiap transaksi yang berhasil memperoleh nomor transaksi yang dibuat otomatis dan unik dalam lingkup setiap toko/tenant. Nomor transaksi bersifat tetap dan tidak dapat diubah setelah transaksi berhasil.
 - Struk digital tersedia di aplikasi, dapat dibagikan melalui WhatsApp, dicetak menggunakan printer Bluetooth, dan diekspor sebagai PDF.
+- Struk dapat dibuka kembali dari riwayat transaksi dan dicetak/diekspor ulang tanpa membuat transaksi baru atau mengubah data transaksi, pembayaran, maupun stok. Setiap hasil cetak/ekspor ulang diberi penanda **SALINAN** yang terlihat jelas.
 - Struk memuat identitas toko, nomor transaksi, tanggal/waktu transaksi, nama kasir, rincian setiap item, kuantitas dan satuan, harga satuan, subtotal item, diskon, rincian metode serta nominal pembayaran, dan total tagihan/pembayaran.
 - Untuk item parfum refill/racikan, struk menampilkan aroma, resep yang dipilih, volume bibit (ml), dan volume total campuran (ml). Informasi volume bibit dan volume campuran harus dibedakan dengan jelas.
 - Untuk bibit murni, struk menampilkan aroma dan volume yang dijual. Untuk botol, kantong, dan aksesori, struk menampilkan nama item, kuantitas, serta harga satuan.
@@ -359,8 +361,8 @@ Aturan integritas:
 10. Sistem mengambil konfigurasi diskon aktif dari halaman Diskon yang dikelola OWNER dan menerapkannya otomatis jika syarat terpenuhi. KASIR tidak mengatur atau memasukkan diskon secara manual; hasil diskon ditampilkan pada Checkout.
 11. Kasir memilih metode pembayaran.
 12. Sistem memvalidasi jumlah pembayaran.
-13. Setelah pembayaran lunas dan checkout berhasil, transaksi disimpan dan struk dibuat.
-14. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
+13. Setelah pembayaran lunas dan checkout berhasil, transaksi disimpan dengan nomor transaksi otomatis yang unik dalam lingkup toko dan bersifat tetap; struk dibuat dari snapshot transaksi.
+14. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF. Dari riwayat transaksi, struk dapat dibuka dan dicetak/diekspor ulang sebagai **SALINAN** tanpa membuat transaksi baru atau mengubah transaksi, pembayaran, maupun stok.
 
 ### 8.4 Buka dan Tutup Kas Harian
 1. KASIR membuka sesi kas dengan memasukkan modal kas awal; identitas KASIR pembuka menjadi penanggung jawab sesi.
@@ -415,10 +417,11 @@ Aturan integritas:
 10. Jika sebagian atau seluruh stok dari nota asal sudah terpakai, sistem tidak boleh mengubah atau menulis ulang riwayat pemakaian/penjualan yang telah terjadi. Sistem menghitung dan mencatat dampak koreksi terhadap sisa stok dan batch terkait secara terpisah sehingga saldo, nilai persediaan, dan HPP tetap dapat direkonsiliasi.
 
 ### 8.9 Menghubungkan Transaksi ke Pelanggan
-1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum).
-2. OWNER dapat memilih transaksi historis Pelanggan Umum dan menghubungkannya ke profil pelanggan yang benar.
-3. Sistem mencatat pelaku dan waktu pengaitan dalam audit log.
-4. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
+1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum); nama pelanggan dan nomor telepon/WhatsApp bersifat opsional dan bukan syarat transaksi.
+2. Jika nomor telepon/WhatsApp diisi, sistem memvalidasi formatnya dan dapat menggunakannya untuk berbagi struk serta kebutuhan CRM.
+3. OWNER dapat melengkapi data pelanggan kemudian tanpa mengubah detail historis transaksi, atau memilih transaksi historis Pelanggan Umum dan menghubungkannya ke profil pelanggan yang benar.
+4. Sistem mencatat pelaku dan waktu pelengkapan/pengaitan dalam audit log.
+5. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
 
 ### 8.10 Demo/Langganan Berakhir
 1. Sistem mendeteksi berakhirnya demo/langganan berdasarkan status dan waktu tervalidasi.
