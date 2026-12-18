@@ -117,6 +117,11 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Alkohol dan DPG/fixative tidak dikenakan harga tambahan kepada pelanggan dalam model harga refill yang disepakati, tetapi pemakaiannya tetap mengurangi stok dan dicatat sebagai biaya internal.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
 - Total nilai metode pembayaran harus sama dengan tagihan.
+- **Kas harian:** MVP Utama mendukung pencatatan modal kas awal saat kas dibuka dan penghitungan kas fisik saat tutup kas harian.
+- Sistem menghitung kas tunai yang seharusnya tersedia dari modal kas awal, penerimaan pembayaran tunai, dan pengeluaran/refund tunai yang tercatat selama sesi kas. Pembayaran non-tunai tidak dihitung sebagai saldo kas fisik.
+- Saat tutup kas, pengguna memasukkan jumlah uang tunai fisik hasil penghitungan. Sistem menampilkan saldo kas yang seharusnya, saldo fisik, dan selisih lebih/kurang.
+- Jika terdapat selisih, alasan wajib dicatat. Hasil buka/tutup kas, nilai modal awal, perhitungan, pelaku, waktu, dan alasan selisih disimpan serta dapat ditelusuri.
+- Sesi kas yang sudah ditutup tidak boleh diubah diam-diam; koreksi harus melalui catatan penyesuaian yang memiliki alasan dan audit trail.
 
 #### B. Pembatalan Transaksi
 - Kasir harus memperoleh persetujuan pemilik.
@@ -313,14 +318,22 @@ Aturan integritas:
 10. Transaksi disimpan dan struk dibuat.
 11. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
 
-### 8.4 Pembatalan
+### 8.4 Buka dan Tutup Kas Harian
+1. Pengguna membuka sesi kas dan mencatat modal kas awal.
+2. Selama sesi berjalan, sistem mengakumulasi penerimaan tunai dan pengeluaran/refund tunai yang tercatat; transaksi non-tunai tidak menambah saldo kas fisik.
+3. Saat tutup kas, pengguna menghitung dan memasukkan jumlah uang tunai fisik.
+4. Sistem menghitung saldo kas yang seharusnya dan membandingkannya dengan jumlah fisik.
+5. Jika ada selisih lebih atau kurang, alasan wajib dicatat.
+6. Sistem menyimpan ringkasan sesi kas, nilai pembukaan, nilai penutupan, selisih, pelaku, waktu, dan alasan untuk audit serta laporan.
+
+### 8.5 Pembatalan
 1. Kasir mengajukan pembatalan atau pemilik memulai pembatalan.
 2. Persetujuan dan autentikasi PIN pemilik dilakukan sesuai aktor.
 3. Alasan wajib dicatat.
 4. Sistem mencatat pembatalan dan audit trail.
 5. Laporan diperbarui tanpa menghapus transaksi asal.
 
-### 8.5 Pengembalian Dana (Refund)
+### 8.6 Pengembalian Dana (Refund)
 1. OWNER membuka transaksi asal yang telah dibayar dan memilih proses refund.
 2. OWNER memilih refund penuh atau sebagian, menentukan nilai, metode pengembalian dana, dan alasan.
 3. Sistem memvalidasi bahwa nilai refund tidak melebihi sisa pembayaran transaksi asal yang belum dikembalikan.
@@ -329,27 +342,27 @@ Aturan integritas:
 6. Jika barang dikembalikan secara fisik, OWNER menentukan apakah barang layak dijual kembali; hanya barang yang diterima dan layak jual yang boleh menambah stok.
 7. Transaksi asal tetap utuh dan tidak dihapus.
 
-### 8.6 Penggunaan Katalog Pusat
+### 8.7 Penggunaan Katalog Pusat
 1. Toko memiliki entitlement Premium aktif (termasuk demo yang masih berlaku).
 2. Pengguna mencari parfum pusat berdasarkan nama, notes, keluarga aroma, atau kata kunci.
 3. Pengguna memilih data yang akan dimasukkan ke Koleksi/Katalog Aktif Toko.
 4. Data terpilih disimpan secara lokal dan dapat digunakan offline selama entitlement dan kebijakan offline mengizinkan.
 5. Perubahan lokal toko tetap terpisah dari sumber katalog pusat dan tidak dikirim sebagai perubahan ke katalog pusat.
 
-### 8.7 Penerimaan Stok
+### 8.8 Penerimaan Stok
 1. Pegawai mengajukan penerimaan stok dengan item, jumlah, satuan, waktu, dan keterangan sumber.
 2. Pengajuan berstatus menunggu persetujuan dan belum menambah stok resmi.
 3. OWNER memeriksa lalu menyetujui atau menolak pengajuan.
 4. Hanya pengajuan yang disetujui yang menambah saldo stok resmi.
 5. Sistem mencatat pengaju/penerima, pemberi persetujuan, waktu, dan hasil keputusan.
 
-### 8.8 Menghubungkan Transaksi ke Pelanggan
+### 8.9 Menghubungkan Transaksi ke Pelanggan
 1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum).
 2. OWNER dapat memilih transaksi historis Pelanggan Umum dan menghubungkannya ke profil pelanggan yang benar.
 3. Sistem mencatat pelaku dan waktu pengaitan dalam audit log.
 4. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
 
-### 8.9 Demo/Langganan Berakhir
+### 8.10 Demo/Langganan Berakhir
 1. Sistem mendeteksi berakhirnya demo/langganan berdasarkan status dan waktu tervalidasi.
 2. Sistem menghitung entitlement efektif.
 3. Fitur Premium yang tidak lagi berhak diakses dikunci.
