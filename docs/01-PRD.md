@@ -252,6 +252,16 @@ Aturan integritas:
 - Modul dapat diaktifkan atau dinonaktifkan oleh pemilik toko.
 - Hindari AI generatif bebas pada tahap awal; prioritaskan data terstruktur dan rule-based recommendation.
 
+## 5.3 Aturan Resep dan Komposisi Refill
+- Pemilik toko membuat dan mengelola resep racikan dengan menentukan komposisi bahan secara eksplisit.
+- Penjualan yang dicakup sistem meliputi refill/racikan, bibit parfum murni, botol, kantong parfum, dan perlengkapan/aksesori. Masing-masing menggunakan aturan harga dan stok sesuai jenisnya.
+- Label seperti 70%, 50%, 30%, 10%, atau 100%/murni adalah nama/menu resep, bukan rumus universal yang otomatis menentukan komposisi.
+- Komposisi bibit, alkohol, dan DPG/fixative ditentukan pemilik untuk setiap resep. Resep dapat menggunakan alkohol tanpa DPG, alkohol bersama DPG, atau bibit murni tanpa alkohol dan DPG.
+- Kasir memilih aroma/resep yang sesuai serta memasukkan volume bibit dan volume total campuran secara terpisah. Sistem menghitung kebutuhan alkohol/DPG sesuai komposisi resep yang ditetapkan pemilik, memvalidasi batas kewenangan kasir, dan menghitung tagihan dari komponen bibit serta komponen alkohol/DPG yang kebijakan tokonya tetapkan untuk ditagihkan.
+- Alkohol dan DPG/fixative masing-masing memiliki form harga modal pembelian (harga beli dan volume kemasan) dan form harga jual per ml yang dapat ditetapkan pemilik toko; keduanya tidak boleh otomatis dianggap bernilai Rp0. Sistem menghitung harga modal per ml untuk biaya internal/nilai persediaan. Kebijakan penagihan ditentukan toko untuk masing-masing bahan: jika ditagihkan, biaya pemakaian aktual ditambahkan ke tagihan refill memakai harga jual per ml; jika gratis, tidak ditambahkan ke tagihan tetapi tetap mengurangi stok dan dicatat sebagai biaya internal.
+- Pemakaian dalam batas kewenangan kasir dapat diproses dan dicatat atas akun kasir. Jika melewati batas yang ditetapkan pemilik, proses menunggu persetujuan OWNER dan belum mengurangi stok resmi.
+- Perubahan resep hanya berlaku untuk transaksi berikutnya. Transaksi lama mempertahankan snapshot komposisi yang digunakan saat transaksi.
+
 #### 5.4 Pengembalian Dana (Refund)
 - MVP mendukung refund penuh maupun sebagian untuk transaksi yang sudah dibayar.
 - Refund wajib terhubung ke transaksi asal; refund tidak boleh dibuat sebagai transaksi lepas.
@@ -263,16 +273,6 @@ Aturan integritas:
 - Untuk bahan refill yang telah dicampur/digunakan, pengembalian stok tidak dilakukan secara otomatis. Penyesuaian stok harus mengikuti kondisi fisik bahan dan dicatat dengan alasan serta otorisasi OWNER.
 - Transaksi asal dan seluruh detail historisnya tidak dihapus atau ditimpa. Refund disimpan sebagai catatan koreksi yang merujuk transaksi asal.
 - Sistem harus mencegah refund ganda atau total refund kumulatif yang melebihi pembayaran transaksi asal.
-
-## 5.3 Aturan Resep dan Komposisi Refill
-- Pemilik toko membuat dan mengelola resep racikan dengan menentukan komposisi bahan secara eksplisit.
-- Penjualan yang dicakup sistem meliputi refill/racikan, bibit parfum murni, botol, kantong parfum, dan perlengkapan/aksesori. Masing-masing menggunakan aturan harga dan stok sesuai jenisnya.
-- Label seperti 70%, 50%, 30%, 10%, atau 100%/murni adalah nama/menu resep, bukan rumus universal yang otomatis menentukan komposisi.
-- Komposisi bibit, alkohol, dan DPG/fixative ditentukan pemilik untuk setiap resep. Resep dapat menggunakan alkohol tanpa DPG, alkohol bersama DPG, atau bibit murni tanpa alkohol dan DPG.
-- Kasir memilih aroma/resep yang sesuai serta memasukkan volume bibit dan volume total campuran secara terpisah. Sistem menghitung kebutuhan alkohol/DPG sesuai komposisi resep yang ditetapkan pemilik, memvalidasi batas kewenangan kasir, dan menghitung tagihan dari komponen bibit serta komponen alkohol/DPG yang kebijakan tokonya tetapkan untuk ditagihkan.
-- Alkohol dan DPG/fixative masing-masing memiliki form harga modal pembelian (harga beli dan volume kemasan) dan form harga jual per ml yang dapat ditetapkan pemilik toko; keduanya tidak boleh otomatis dianggap bernilai Rp0. Sistem menghitung harga modal per ml untuk biaya internal/nilai persediaan. Kebijakan penagihan ditentukan toko untuk masing-masing bahan: jika ditagihkan, biaya pemakaian aktual ditambahkan ke tagihan refill memakai harga jual per ml; jika gratis, tidak ditambahkan ke tagihan tetapi tetap mengurangi stok dan dicatat sebagai biaya internal.
-- Pemakaian dalam batas kewenangan kasir dapat diproses dan dicatat atas akun kasir. Jika melewati batas yang ditetapkan pemilik, proses menunggu persetujuan OWNER dan belum mengurangi stok resmi.
-- Perubahan resep hanya berlaku untuk transaksi berikutnya. Transaksi lama mempertahankan snapshot komposisi yang digunakan saat transaksi.
 
 ## 6. Prinsip Offline dan Data
 1. POS dasar harus dapat digunakan tanpa internet selama entitlement mengizinkan.
@@ -360,11 +360,13 @@ Aturan integritas:
 5. Perubahan lokal toko tetap terpisah dari sumber katalog pusat dan tidak dikirim sebagai perubahan ke katalog pusat.
 
 ### 8.8 Penerimaan Stok
-1. Pegawai mengajukan penerimaan stok dengan item, jumlah, satuan, waktu, dan keterangan sumber.
-2. Pengajuan berstatus menunggu persetujuan dan belum menambah stok resmi.
-3. OWNER memeriksa lalu menyetujui atau menolak pengajuan.
-4. Hanya pengajuan yang disetujui yang menambah saldo stok resmi.
-5. Sistem mencatat pengaju/penerima, pemberi persetujuan, waktu, dan hasil keputusan.
+1. Pegawai mengajukan penerimaan dengan rincian setiap item/batch: jumlah, satuan, harga beli total, volume kemasan untuk bibit/alkohol/DPG atau jumlah unit/kemasan untuk barang pendukung, waktu, dan keterangan sumber.
+2. Pegawai mencatat biaya tambahan yang berkaitan langsung dengan perolehan stok, seperti ongkos kirim atau bongkar muat, secara terpisah dari harga beli item. Biaya operasional yang tidak terkait langsung dengan perolehan stok tidak dimasukkan ke harga modal batch.
+3. Jika penerimaan berisi beberapa item/batch, sistem mengalokasikan biaya tambahan terkait secara proporsional berdasarkan nilai pembelian masing-masing item/batch; jika hanya satu item/batch, seluruh biaya tambahan terkait dialokasikan ke item/batch tersebut. Sistem menghitung harga modal batch dan harga modal per ml/per unit setelah alokasi.
+4. Pengajuan berstatus menunggu persetujuan dan belum menambah stok resmi atau dapat digunakan.
+5. OWNER memeriksa item, jumlah, satuan, harga beli, biaya tambahan, serta hasil alokasi biaya, lalu menyetujui atau menolak pengajuan.
+6. Hanya pengajuan yang disetujui yang menambah saldo stok resmi dan membentuk batch persediaan.
+7. Sistem mencatat pengaju/penerima, pemberi persetujuan, waktu, rincian biaya, hasil alokasi, dan hasil keputusan.
 
 ### 8.9 Menghubungkan Transaksi ke Pelanggan
 1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum).
