@@ -134,10 +134,12 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Transaksi tidak dihapus; pembatalan dicatat dalam audit trail dan laporan dikoreksi.
 
 #### C. Struk
-- Struk digital di aplikasi.
-- Berbagi melalui WhatsApp.
-- Cetak printer Bluetooth.
-- Ekspor PDF.
+- Struk digital tersedia di aplikasi, dapat dibagikan melalui WhatsApp, dicetak menggunakan printer Bluetooth, dan diekspor sebagai PDF.
+- Struk memuat identitas toko, nomor transaksi, tanggal/waktu transaksi, nama kasir, rincian setiap item, kuantitas dan satuan, harga satuan, subtotal item, diskon, rincian metode serta nominal pembayaran, dan total tagihan/pembayaran.
+- Untuk item parfum refill/racikan, struk menampilkan aroma, resep yang dipilih, volume bibit (ml), dan volume total campuran (ml). Informasi volume bibit dan volume campuran harus dibedakan dengan jelas.
+- Untuk bibit murni, struk menampilkan aroma dan volume yang dijual. Untuk botol, kantong, dan aksesori, struk menampilkan nama item, kuantitas, serta harga satuan.
+- Jika pembayaran campuran digunakan, setiap metode dan nominalnya ditampilkan terpisah; total seluruh pembayaran harus sama dengan total tagihan.
+- Informasi yang tampil pada struk harus berasal dari snapshot transaksi agar struk historis tidak berubah ketika data katalog atau harga diperbarui.
 
 #### D. Katalog Lokal
 - Toko dapat membuat/mengelola katalog sendiri.
