@@ -103,13 +103,15 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Transaksi POS
 - Membuat transaksi penjualan dan mengelola keranjang.
-- Sistem mendukung beberapa jenis item yang dibedakan secara eksplisit agar aturan harga dan pemakaian stok tidak tercampur: parfum refill/racikan, serta barang pendukung seperti botol, kantong parfum, dan aksesori. Jenis produk lain yang belum ditetapkan sebagai scope final tidak boleh diasumsikan.
+- Sistem mendukung jenis penjualan toko parfum: parfum refill/racikan, bibit parfum murni, parfum jadi/produk kemasan, botol, kantong parfum, dan perlengkapan/aksesori. Setiap jenis memiliki aturan harga, satuan, dan pemakaian stok yang sesuai; jenis-jenis tersebut tidak boleh diperlakukan dengan satu rumus harga atau pengurangan stok yang sama.
 - **Parfum refill:** setiap aroma memiliki harga bibit per ml yang diisi bebas oleh pemilik toko pada katalog tokonya. Input harga per ml menggunakan nilai bulat Rupiah. Harga jual refill hanya dihitung dengan rumus: `volume bibit hasil resep (ml) × harga bibit per ml pada katalog toko`. Tidak ada harga khusus parfum berdasarkan ukuran botol. Ukuran/volume botol menentukan skala komposisi resep, bukan tarif harga tetap.
 - **Barang pendukung:** botol, kantong parfum, dan barang/aksesori toko lainnya merupakan item produk terpisah dengan harga jual per unit; harga tidak dihitung menggunakan harga bibit per ml.
 - Barang pendukung dapat dijual tersendiri tanpa pembelian parfum refill atau ditambahkan ke transaksi refill yang sama.
 - Diskon nominal atau persentase yang diizinkan diterapkan sebagai pengurang total transaksi.
 - Setiap baris item transaksi menyimpan jenis item, kuantitas/satuan, harga saat transaksi, dan subtotal agar riwayat tidak berubah ketika katalog atau harga diperbarui.
 - Untuk item refill, transaksi juga menyimpan snapshot resep dan komposisi bahan yang benar-benar digunakan agar perubahan resep di kemudian hari tidak mengubah transaksi historis.
+- Pada transaksi refill, kasir memasukkan volume bibit dan volume total campuran secara terpisah. Sistem menghitung kebutuhan alkohol/DPG berdasarkan resep dan komposisi yang ditetapkan pemilik.
+- Pemilik dapat menetapkan batas pemakaian/komposisi yang boleh diproses kasir. Penggunaan yang masih dalam batas tersebut dapat dicatat atas kewenangan kasir; penggunaan yang melampaui batas harus menunggu persetujuan OWNER. Selama menunggu persetujuan, pemakaian belum mengurangi saldo stok resmi.
 - Alkohol dan DPG/fixative tidak dikenakan harga tambahan kepada pelanggan dalam model harga refill yang disepakati, tetapi pemakaiannya tetap mengurangi stok dan dicatat sebagai biaya internal.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
 - Total nilai metode pembayaran harus sama dengan tagihan.
@@ -235,10 +237,12 @@ Aturan integritas:
 
 ### 5.3 Aturan Resep dan Komposisi Refill
 - Pemilik toko membuat dan mengelola resep racikan dengan menentukan komposisi bahan secara eksplisit.
+- Jenis penjualan yang dicakup sistem meliputi refill/racikan, bibit parfum murni, parfum jadi/produk kemasan, botol, kantong parfum, dan perlengkapan/aksesori. Masing-masing menggunakan aturan harga dan stok sesuai jenisnya.
 - Label seperti 70%, 50%, 30%, 10%, atau 100%/murni adalah nama/menu resep, bukan rumus universal yang otomatis menentukan komposisi.
 - Komposisi bibit, alkohol, dan DPG/fixative ditentukan pemilik untuk setiap resep. Resep dapat menggunakan alkohol tanpa DPG, alkohol bersama DPG, atau bibit murni tanpa alkohol dan DPG.
-- Kasir memilih aroma, resep/menu racikan, dan ukuran/volume botol. Sistem menskalakan komposisi resep sesuai volume produksi yang dipilih, menghitung kebutuhan setiap bahan, dan menghitung harga jual hanya dari volume bibit dikalikan harga bibit per ml aroma tersebut.
+- Kasir memilih aroma/resep yang sesuai serta memasukkan volume bibit dan volume total campuran secara terpisah. Sistem menghitung kebutuhan alkohol/DPG sesuai komposisi resep yang ditetapkan pemilik, memvalidasi batas kewenangan kasir, dan menghitung harga jual hanya dari volume bibit dikalikan harga bibit per ml aroma tersebut.
 - Alkohol dan DPG/fixative tidak menambah harga jual refill kepada pelanggan pada model harga yang disepakati, tetapi tetap dihitung sebagai pemakaian inventori dan biaya internal.
+- Pemakaian dalam batas kewenangan kasir dapat diproses dan dicatat atas akun kasir. Jika melewati batas yang ditetapkan pemilik, proses menunggu persetujuan OWNER dan belum mengurangi stok resmi.
 - Perubahan resep hanya berlaku untuk transaksi berikutnya. Transaksi lama mempertahankan snapshot komposisi yang digunakan saat transaksi.
 
 ## 6. Prinsip Offline dan Data
@@ -285,7 +289,7 @@ Aturan integritas:
 ### 8.3 Transaksi Penjualan
 1. Kasir membuka POS.
 2. Kasir dapat menambahkan item parfum refill atau barang pendukung ke keranjang.
-3. Untuk parfum refill, kasir memilih aroma, resep/persentase racikan, volume/ukuran botol, dan jumlah; sistem menghitung volume bibit dari resep, lalu mengalikan volume bibit tersebut dengan harga bibit per ml yang diisi pemilik toko pada katalog.
+3. Untuk parfum refill, kasir memilih aroma/resep yang berlaku lalu memasukkan volume bibit dan volume total campuran secara terpisah; sistem menghitung kebutuhan alkohol/DPG sesuai resep pemilik, memeriksa batas kewenangan kasir, lalu menghitung harga jual dari volume bibit × harga bibit per ml. Jika penggunaan melewati batas kasir, proses menunggu persetujuan OWNER dan stok resmi belum dikurangi.
 4. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
 5. Kasir dapat menggabungkan parfum refill dan barang pendukung dalam satu transaksi.
 6. Sistem menghitung total dan diskon yang diizinkan.
