@@ -115,7 +115,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Untuk item refill, transaksi juga menyimpan snapshot resep dan komposisi bahan yang benar-benar digunakan agar perubahan resep di kemudian hari tidak mengubah transaksi historis.
 - Pada transaksi refill, kasir memasukkan volume bibit dan volume total campuran secara terpisah. Sistem menghitung kebutuhan alkohol/DPG berdasarkan resep dan komposisi yang ditetapkan pemilik.
 - Pemilik dapat menetapkan batas pemakaian/komposisi yang boleh diproses kasir. Penggunaan yang masih dalam batas tersebut dapat dicatat atas kewenangan kasir; penggunaan yang melampaui batas harus menunggu persetujuan OWNER. Selama menunggu persetujuan, pemakaian belum mengurangi saldo stok resmi.
-- Alkohol dan DPG/fixative tidak dikenakan harga tambahan kepada pelanggan dalam model harga refill yang disepakati, tetapi pemakaiannya tetap mengurangi stok dan dicatat sebagai biaya internal.
+- Alkohol dan DPG/fixative masing-masing wajib memiliki form input harga yang diisi oleh pemilik toko; nilainya tidak boleh otomatis diisi Rp0. Harga tersebut menjadi dasar pencatatan biaya internal dan nilai persediaan sesuai satuan stok yang digunakan. Harga alkohol/DPG tidak ditambahkan sebagai tagihan terpisah kepada pelanggan refill; harga jual refill tetap dihitung hanya dari volume bibit × harga bibit per ml.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
 - Pembayaran non-tunai pada MVP dicatat secara manual oleh kasir, meliputi metode pembayaran, nominal, dan referensi/keterangan transaksi pembayaran jika tersedia. Sistem tidak melakukan verifikasi otomatis ke rekening/bank/penyedia QRIS dan tidak menggunakan integrasi payment gateway pada MVP.
 - Total nilai metode pembayaran harus sama dengan tagihan; seluruh tagihan wajib lunas pada saat checkout.
@@ -175,7 +175,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Penerimaan stok baru wajib melalui pengajuan dan persetujuan OWNER. Pegawai dapat mengajukan penerimaan dengan rincian item, jumlah, satuan, waktu, pengaju/penerima, dan keterangan sumber. Stok belum menjadi saldo resmi dan belum boleh digunakan sebelum disetujui OWNER. Persetujuan/penolakan dicatat.
 - Stok resmi hanya berubah setelah penerimaan disetujui; pengajuan yang ditolak tidak menambah stok.
 - Stok masuk/keluar dan penyesuaian dicatat dengan alasan.
-- Pembuatan parfum refill mengurangi stok bibit sesuai volume bibit yang digunakan serta alkohol/DPG sesuai komposisi resep.
+- Pembuatan parfum refill mengurangi stok bibit sesuai volume bibit yang digunakan serta alkohol/DPG sesuai komposisi resep. Jika stok salah satu bahan atau item yang dibutuhkan tidak mencukupi, sistem menolak penyelesaian transaksi dan menampilkan nama item serta jumlah kekurangannya; stok tidak boleh menjadi negatif.
 - Penjualan bibit parfum murni mengurangi stok aroma sesuai volume yang dijual.
 - Penjualan botol, kantong parfum, atau barang pendukung mengurangi stok item terkait, baik dijual tersendiri maupun bersama transaksi refill.
 - Pengurangan stok tidak boleh terjadi ganda untuk satu item/transaksi.
@@ -267,7 +267,7 @@ Aturan integritas:
 - Label seperti 70%, 50%, 30%, 10%, atau 100%/murni adalah nama/menu resep, bukan rumus universal yang otomatis menentukan komposisi.
 - Komposisi bibit, alkohol, dan DPG/fixative ditentukan pemilik untuk setiap resep. Resep dapat menggunakan alkohol tanpa DPG, alkohol bersama DPG, atau bibit murni tanpa alkohol dan DPG.
 - Kasir memilih aroma/resep yang sesuai serta memasukkan volume bibit dan volume total campuran secara terpisah. Sistem menghitung kebutuhan alkohol/DPG sesuai komposisi resep yang ditetapkan pemilik, memvalidasi batas kewenangan kasir, dan menghitung harga jual hanya dari volume bibit dikalikan harga bibit per ml aroma tersebut.
-- Alkohol dan DPG/fixative tidak menambah harga jual refill kepada pelanggan pada model harga yang disepakati, tetapi tetap dihitung sebagai pemakaian inventori dan biaya internal.
+- Alkohol dan DPG/fixative masing-masing memiliki form input harga yang wajib diisi pemilik toko dan tidak boleh otomatis dianggap bernilai Rp0. Harga tersebut dipakai untuk pencatatan biaya internal serta nilai persediaan sesuai satuan stok. Keduanya tidak ditagihkan terpisah kepada pelanggan refill; harga jual refill tetap hanya berasal dari volume bibit × harga bibit per ml.
 - Pemakaian dalam batas kewenangan kasir dapat diproses dan dicatat atas akun kasir. Jika melewati batas yang ditetapkan pemilik, proses menunggu persetujuan OWNER dan belum mengurangi stok resmi.
 - Perubahan resep hanya berlaku untuk transaksi berikutnya. Transaksi lama mempertahankan snapshot komposisi yang digunakan saat transaksi.
 
