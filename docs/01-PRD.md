@@ -45,9 +45,10 @@ Aktor terpisah dari pemilik toko. Mengelola toko terdaftar, paket/langganan, kat
 - Setiap toko merupakan tenant independen; toko bukan cabang satu sama lain.
 - Data setiap tenant wajib terisolasi.
 - Administrator platform memiliki hak administrasi terpisah dari pemilik toko.
-- MVP Utama: satu perangkat aktif per toko.
-- MVP Lanjutan: beberapa perangkat per toko.
-- Fondasi data dan transaksi harus memungkinkan multi-perangkat tanpa membangun ulang sistem.
+- MVP Utama: satu perangkat aktif per toko. Sistem harus mencegah dua perangkat mengklaim status perangkat utama aktif secara bersamaan.
+- Jika perangkat utama diganti atau rusak, OWNER dapat memindahkan aktivasi ke perangkat baru melalui proses pemulihan/pergantian perangkat yang terautentikasi dan tercatat. Perangkat lama harus dinonaktifkan atau kehilangan hak sebagai perangkat aktif sebelum perangkat baru diaktifkan.
+- MVP Lanjutan: beberapa perangkat aktif untuk satu toko dengan sinkronisasi data dan penanganan konflik.
+- Fondasi data dan transaksi harus memungkinkan multi-perangkat tanpa membangun ulang sistem; aturan teknis sinkronisasi dan pemulihan ditetapkan pada Fase 2.
 
 ### 4.2 Paket Berbayar
 Terdapat dua paket berbayar:
@@ -173,7 +174,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - PIN minimal 6 digit dan tidak boleh disimpan sebagai teks biasa; penyimpanan menggunakan mekanisme hash/KDF dengan salt. Tidak boleh ada PIN universal atau PIN bawaan.
 - Percobaan PIN salah dibatasi dengan penguncian bertahap. Pemulihan akses kasir dilakukan oleh OWNER melalui proses reset PIN yang tercatat dalam audit log.
 - Hak akses ditolak secara default; akun kasir yang dinonaktifkan tidak dapat masuk atau melakukan operasi.
-- Satu perangkat aktif per toko pada MVP Utama.
+- Satu perangkat aktif per toko pada MVP Utama; pergantian perangkat oleh OWNER wajib melalui proses pemulihan terautentikasi, menonaktifkan/mencabut status aktif perangkat lama, dan mencatat aktivitasnya.
 - Manajemen status demo/langganan dan hak akses.
 - Hak akses pemilik/kasir.
 - Fondasi sinkronisasi yang dapat dikembangkan untuk multi-perangkat.
