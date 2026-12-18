@@ -83,6 +83,20 @@
 
 PIN plaintext tidak pernah disimpan/log/backup sebagai teks terbaca. Tidak ada akun atau PIN bersama.
 
+### user_permission
+| Kolom | Tipe | Aturan |
+|---|---|---|
+| id | TEXT | PK |
+| tenant_id | TEXT | FK tenant |
+| user_id | TEXT | FK app_user |
+| permission_code | TEXT | NOT NULL |
+| is_allowed | INTEGER | 0/1 |
+| updated_by_user_id | TEXT | FK OWNER |
+| updated_at | INTEGER | NOT NULL |
+| UNIQUE | (tenant_id,user_id,permission_code) | |
+
+Izin kasir bersifat deny-by-default. Role menyediakan baseline, lalu OWNER dapat mengatur izin individual melalui tabel ini. Aksi sensitif yang ditetapkan OWNER-only tidak dapat diberikan kepada CASHIER melalui override.
+
 ### license_state
 | Kolom | Tipe | Aturan |
 |---|---|---|
@@ -597,7 +611,7 @@ Hanya metadata lokal non-rahasia, misalnya versi migrasi.
 - purchase 1—N purchase_line; setiap purchase_line yang diposting membuat satu inventory_batch.
 - refill_recipe 1—N recipe_component.
 - cart 1—N cart_line dan checkout_attempt.
-- checkout_attempt 1—0..1 sale_transaction.
+- checkout_attempt 1—0..1 sale_transaction melalui sale_transaction.checkout_attempt_id (satu arah; tidak ada FK balik agar tidak membentuk siklus).
 - sale_transaction 1—N sale_line dan payment; sale_line 1—N sale_line_component.
 - sale_transaction 1—N refund; refund 1—N refund_line.
 - stock_batch_allocation menghubungkan konsumsi ke batch FIFO.
@@ -665,7 +679,7 @@ Dalam satu transaksi Room:
 
 ## 13. Tahap Implementasi
 
-**MVP Utama:** tenant, store_profile, app_user, user_credential, license_state, product_catalog, product_alias, local_fragrance_profile, inventory_item, item_pricing, material_pricing_policy, refill_recipe, recipe_component, cashier_usage_limit, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, payment, discount_policy, cash_session, cash_movement, refund, refund_line, audit_log, app_metadata.
+**MVP Utama:** tenant, store_profile, app_user, user_credential, user_permission, license_state, product_catalog, product_alias, local_fragrance_profile, inventory_item, item_pricing, material_pricing_policy, refill_recipe, recipe_component, cashier_usage_limit, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, payment, discount_policy, cash_session, cash_movement, refund, refund_line, audit_log, app_metadata.
 
 **MVP Lanjutan:** customer_profile dan perluasan CRM. Tabel promosi/loyalitas, Blend Assistant, Essential Oil Assistant, dan katalog pusat penuh hanya dirancang ketika aturan modul terkait sudah ditetapkan; jangan membuat tabel placeholder.
 
