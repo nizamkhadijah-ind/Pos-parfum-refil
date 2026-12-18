@@ -1,7 +1,7 @@
 # 01 — PRODUCT REQUIREMENTS DOCUMENT (PRD)
 # POS-PARFUM-REFILL
 
-**Status:** Baseline kebutuhan produk — audit kelengkapan Fase 1 berlangsung  
+**Status:** Baseline kebutuhan produk — Fase 1 selesai  
 **Fase:** 1 — Requirement & Product Definition  
 **Platform awal:** Android  
 **Target pasar:** Toko parfum refill independen di Indonesia  
@@ -453,4 +453,8 @@ Pemasaran/komersialisasi hanya setelah seluruh MVP Lanjutan yang disepakati sele
 - Dilarang membuat dokumen proyek tambahan di luar delapan nama baku.
 
 ## 13. Status Persetujuan
-PRD ini telah disetujui pengguna sebagai baseline kebutuhan Fase 1, termasuk tambahan demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah demo berakhir. Pembagian final fitur paket Biasa/Premium ditunda hingga tahap finalisasi produk di akhir proyek.
+PRD ini menjadi baseline kebutuhan produk Fase 1 dan telah diaudit terhadap keputusan pengguna yang tersedia. Cakupan MVP Utama, MVP Lanjutan, aturan transaksi, harga, stok, pembelian OWNER-only, hak akses kasir, pembatalan, refund, katalog, serta alur utama dicatat sebagai kebutuhan produk.
+
+Detail yang bergantung pada desain teknis atau baru diperlukan ketika modul terkait dikerjakan diselesaikan pada fase yang tepat, bukan dengan mengulang wawancara Fase 1: metode alokasi batch/HPP pada desain database dan laporan; konflik multi-perangkat pada arsitektur sinkronisasi; kontrol teknis anti-penyalahgunaan demo pada desain pendaftaran/entitlement; formula poin dan prioritas promosi sebelum implementasi modul promosi; serta sumber data dan batas rekomendasi keselamatan Essential Oil Assistant sebelum modul tersebut diaktifkan. Detail tersebut tidak boleh diasumsikan atau diimplementasikan sebelum spesifikasinya ditetapkan.
+
+Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah demo berakhir telah disepakati. Pembagian final fitur paket Biasa/Premium tetap ditunda hingga finalisasi produk sebelum komersialisasi.
