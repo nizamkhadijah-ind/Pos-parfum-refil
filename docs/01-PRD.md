@@ -116,7 +116,8 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Pemilik dapat menetapkan batas pemakaian/komposisi yang boleh diproses kasir. Penggunaan yang masih dalam batas tersebut dapat dicatat atas kewenangan kasir; penggunaan yang melampaui batas harus menunggu persetujuan OWNER. Selama menunggu persetujuan, pemakaian belum mengurangi saldo stok resmi.
 - Alkohol dan DPG/fixative tidak dikenakan harga tambahan kepada pelanggan dalam model harga refill yang disepakati, tetapi pemakaiannya tetap mengurangi stok dan dicatat sebagai biaya internal.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
-- Total nilai metode pembayaran harus sama dengan tagihan.
+- Total nilai metode pembayaran harus sama dengan tagihan; seluruh tagihan wajib lunas pada saat checkout.
+- MVP tidak mendukung piutang pelanggan, pembayaran nanti, saldo tagihan terbuka, maupun pembayaran cicilan. Pembayaran campuran tetap diperbolehkan, tetapi seluruh metode pembayaran harus diselesaikan saat transaksi dan jumlah akhirnya harus sama dengan total tagihan.
 - **Kas harian:** MVP Utama mendukung pencatatan modal kas awal saat kas dibuka dan penghitungan kas fisik saat tutup kas harian.
 - Sistem menghitung kas tunai yang seharusnya tersedia dari modal kas awal, penerimaan pembayaran tunai, dan pengeluaran/refund tunai yang tercatat selama sesi kas. Pembayaran non-tunai tidak dihitung sebagai saldo kas fisik.
 - Saat tutup kas, pengguna memasukkan jumlah uang tunai fisik hasil penghitungan. Sistem menampilkan saldo kas yang seharusnya, saldo fisik, dan selisih lebih/kurang.
@@ -372,6 +373,7 @@ Aturan integritas:
 7. Data tidak dihapus otomatis.
 
 ## 9. Backlog V2 dan Kandidat yang Belum Menjadi Komitmen
+- Piutang pelanggan: transaksi bayar nanti, pencatatan saldo tagihan terbuka, pembayaran cicilan, dan pelacakan sisa tagihan. Fitur ini tidak termasuk MVP; MVP mewajibkan pelunasan penuh saat checkout.
 - Aroma Finder berdasarkan preferensi pelanggan.
 - Aroma Passport/QR pelanggan.
 - Rekomendasi aroma serupa/alternatif.
