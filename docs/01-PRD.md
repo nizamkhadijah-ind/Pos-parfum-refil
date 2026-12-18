@@ -300,7 +300,7 @@ Aturan integritas:
 - Refund memerlukan persetujuan OWNER dan alasan yang wajib dicatat.
 - Sistem mencatat nilai refund, metode pengembalian dana, waktu, pelaksana, pemberi persetujuan, dan alasan dalam riwayat serta audit trail.
 - Nilai refund dicatat sebagai arus uang keluar dan diperhitungkan dalam laporan agar nilai penjualan bersih tidak keliru.
-- Refund sebagian tidak boleh melebihi sisa nilai pembayaran transaksi asal yang belum pernah dikembalikan.
+- **Refund sebagian berbasis item dan kuantitas:** OWNER memilih item transaksi asal yang dikembalikan serta jumlah/kuantitasnya. Sistem menghitung nilai refund berdasarkan snapshot harga dan diskon pada transaksi asal; OWNER tidak memasukkan nominal refund bebas untuk menggantikan pemilihan item/kuantitas. Nilai refund tidak boleh melebihi nilai item/kuantitas yang masih dapat dikembalikan dan sisa pembayaran transaksi asal yang belum pernah direfund. Sistem mencegah kuantitas refund kumulatif melebihi kuantitas item asal dan mencegah total refund kumulatif melebihi pembayaran transaksi asal.
 - Stok hanya dikembalikan jika barang benar-benar diterima kembali dan dinyatakan layak dijual; barang yang tidak kembali atau tidak layak jual tidak menambah stok.
 - Untuk bahan refill yang telah dicampur/digunakan, pengembalian stok tidak dilakukan secara otomatis. Penyesuaian stok harus mengikuti kondisi fisik bahan dan dicatat dengan alasan serta otorisasi OWNER.
 - Transaksi asal dan seluruh detail historisnya tidak dihapus atau ditimpa. Refund disimpan sebagai catatan koreksi yang merujuk transaksi asal.
@@ -388,7 +388,7 @@ Aturan integritas:
 
 ### 8.6 Pengembalian Dana (Refund)
 1. OWNER membuka transaksi asal yang telah dibayar dan memilih proses refund.
-2. OWNER memilih refund penuh atau sebagian, menentukan nilai, metode pengembalian dana, dan alasan.
+2. Untuk refund penuh, OWNER memilih pengembalian seluruh transaksi. Untuk refund sebagian, OWNER memilih item dan kuantitas yang dikembalikan; sistem menghitung nominal refund berdasarkan snapshot harga dan diskon transaksi asal. OWNER memilih metode pengembalian dana dan mengisi alasan wajib. Nominal refund tidak dimasukkan sebagai angka bebas.
 3. Sistem memvalidasi bahwa nilai refund tidak melebihi sisa pembayaran transaksi asal yang belum dikembalikan.
 4. Sistem mencatat refund yang terhubung ke transaksi asal beserta pelaksana, waktu, persetujuan, dan audit trail.
 5. Nilai refund dicatat sebagai arus uang keluar dan diperhitungkan dalam laporan.
