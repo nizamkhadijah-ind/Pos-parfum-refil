@@ -1,7 +1,7 @@
 # 02 — SYSTEM ARCHITECTURE
 # POS-PARFUM-REFILL & SHARED PLATFORM
 
-**Status:** Draft arsitektur Fase 2 — desain Platform Administrator App dan sebagian arsitektur POS Parfum telah dibahas dan dibackup; arsitektur POS Parfum masih harus dilanjutkan. Belum final dan belum boleh masuk Database Schema.  
+**Status:** Fase 2 — baseline arsitektur POS telah dilengkapi dengan ketentuan penyelarasan pada Bagian 33. Detail Platform Administrator App dan Shared License Core tetap menjadi desain terpisah; Database Schema POS disusun berdasarkan PRD dan Bagian 33.  
 **Repository referensi:** `zaraparfumbwi/POS-Parfum-refill`  
 **Branch:** `main`  
 **Dokumen induk:** `docs/01-PRD.md`  
@@ -1617,3 +1617,99 @@ Bagian ini menetapkan arsitektur pelanggan POS Parfum. Implementasi dilakukan be
 - **MVP Lanjutan:** catatan pelanggan, preferensi aroma, formula tersimpan dan pemesanan ulang, kategori/segmen yang dikelola OWNER, tampilan Program & Loyalitas, program stempel/poin/voucher, riwayat dan analitik pelanggan, impor XLSX/CSV, ekspor OWNER, penggabungan profil, pengaitan transaksi anonim, serta koreksi relasi pelanggan.
 - **Backlog V2:** segmentasi otomatis, predictive CLV, prediksi pelanggan tidak aktif/churn, rekomendasi aroma/promo prediktif, Aroma Passport, dan kampanye personal otomatis.
 - Tahap implementasi final harus diselaraskan dengan PRD, Database Schema, UI/UX, API Contract, Roadmap, dan Test Checklist pada Consistency Gate sebelum coding dimulai.
+
+
+## 33. Baseline Arsitektur POS yang Berlaku — Penyelarasan terhadap PRD
+
+Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acuan ketika bagian sebelumnya memuat istilah/keputusan lama yang tidak lagi sesuai PRD. Bagian ini tidak menghapus desain Platform Administrator App dan Shared License Core, tetapi membatasi dampaknya pada aplikasi POS.
+
+### 33.1 Prioritas dokumen dan batas produk
+1. docs/01-PRD.md adalah sumber kebutuhan bisnis. Bagian 33 ini adalah baseline teknis POS yang menurunkan kebutuhan tersebut.
+2. Jika bagian 1–32 dokumen ini bertentangan dengan PRD terbaru atau Bagian 33, gunakan PRD/Bagian 33. Ketidaksesuaian lama harus diperbaiki saat penyelarasan akhir dokumen, bukan diteruskan ke implementasi.
+3. Aplikasi POS dan Platform Administrator App adalah dua aplikasi Android, dua codebase/build, serta dua database lokal yang terpisah. POS tidak memegang private signing key platform.
+4. Tahap MVP berjalan tanpa backend/VPS wajib. Operasional POS menggunakan database lokal; pertukaran lisensi dengan Platform Administrator App melalui QR bertanda tangan.
+5. Satu tenant toko independen, bukan cabang. MVP Utama membatasi satu perangkat aktif per tenant. Multi-device/sinkronisasi cloud masuk MVP Lanjutan.
+
+### 33.2 Stack POS dan struktur aplikasi
+- Kotlin + Android native + Jetpack Compose.
+- MVVM/UDF; UI hanya mengirim intent dan merender state.
+- Domain/use case menjadi tempat aturan bisnis, kalkulasi, validasi izin, checkout, dan entitlement.
+- Repository menjadi batas akses data; Room/SQLite menjadi penyimpanan operasional lokal.
+- WorkManager hanya untuk pekerjaan tertunda/terjadwal yang aman diulang, bukan untuk transaksi checkout sinkron.
+- Android Keystore untuk kunci perangkat; PIN disimpan memakai KDF/hash dengan salt, bukan plaintext.
+- Dependency injection dibuat sesederhana mungkin pada bootstrap; hindari penambahan framework yang tidak diperlukan.
+- Struktur package logis: presentation, domain, data/local, data/repository, platform/security, platform/qr, platform/backup, platform/printing, platform/export. Jangan membuat banyak Gradle module sebelum ada kebutuhan nyata.
+
+### 33.3 Data lokal, tenant, dan operasi offline
+- Database POS lokal hanya berisi satu tenant aktif pada MVP, tetapi setiap tabel domain menyimpan tenant_id atau terikat ke tenant melalui FK lokal yang wajib.
+- Seluruh repository/use case mengambil tenant aktif dari session context tepercaya; jangan menerima tenant_id bebas dari input UI.
+- Gunakan UUID untuk identitas record yang perlu stabil lintas perangkat/migrasi. Nomor transaksi yang mudah dibaca adalah nomor tampilan terpisah, bukan primary key.
+- Operasi transaksi, pembayaran, konsumsi stok, ledger, dan audit yang saling bergantung wajib berada dalam satu transaksi database atomik.
+- Operasi POS dasar tidak boleh memerlukan internet. Data lisensi/entitlement terakhir disimpan lokal dengan metadata validasi dan sequence.
+- Data katalog pusat hanya dapat dipakai jika entitlement Premium sah; salinan terpilih disimpan lokal. Target katalog pusat adalah 3.000 record, bukan 140.000.
+- Tidak ada sinkronisasi multi-device pada MVP Utama. Jangan menambahkan antrean sinkronisasi kompleks sebelum backend dan kebijakan konflik disetujui.
+
+### 33.4 Keamanan, peran, dan otorisasi
+- Peran minimum toko: OWNER dan CASHIER; administrator platform berada di aplikasi terpisah.
+- Setiap kasir memiliki akun dan PIN individual. PIN minimal 6 digit, disimpan dengan KDF/hash + salt; ada lockout progresif untuk kegagalan berulang.
+- OWNER membuat, menonaktifkan, dan mereset PIN kasir. Tidak ada akun/PIN bersama atau PIN universal.
+- Default deny. CASHIER hanya dapat mencari/memilih katalog dan menjalankan transaksi sesuai izin; harga jual POS hanya-baca. CASHIER tidak dapat membuka/mengubah harga, modal, pembelian, atau inventori.
+- OWNER mengelola harga, modal, katalog lokal, pembelian, penerimaan batch, stok, penyesuaian, refund, dan konfigurasi.
+- Otorisasi ditegakkan pada use case/domain/repository, bukan hanya dengan menyembunyikan tombol.
+- Pembatalan oleh CASHIER untuk transaksi yang belum checkout/settled tidak membutuhkan PIN/persetujuan OWNER. Alasan dan identitas pelaku wajib dicatat; OWNER diberi notifikasi lokal/tertunda. OWNER membatalkan menggunakan autentikasi akunnya.
+- Transaksi PROCESSING / NEEDS_VERIFICATION tidak boleh dibatalkan sebelum status checkout dipastikan. Transaksi settled hanya melalui refund OWNER.
+
+### 33.5 Mesin harga dan angka
+- Semua nilai uang disimpan sebagai integer Rupiah (INTEGER); jangan gunakan REAL, FLOAT, atau DOUBLE untuk uang.
+- Volume disimpan sebagai integer unit dasar presisi tetap (microliter; 1 ml = 1.000 µl) agar kalkulasi tidak memakai floating point biner.
+- Kuantitas barang satuan disimpan sebagai integer unit dasar. Satuan dan faktor konversi dicatat eksplisit.
+- Harga jual bibit per ml adalah harga toko; harga modal dihitung dari batch pembelian. Keduanya tidak boleh saling menimpa.
+- Harga jual alkohol dan DPG ditentukan OWNER secara terpisah dari harga modal. Kebijakan tagih/gratis disimpan per bahan. Gratis berarti tidak ditagihkan kepada pelanggan, tetapi tetap mengurangi stok dan dicatat sebagai HPP.
+- Resep menyimpan komposisi eksplisit per bahan. Label resep bukan rumus universal. Transaksi menyimpan snapshot komposisi, volume, harga, dan kebijakan penagihan pada saat checkout.
+- Perubahan katalog, harga, atau resep tidak mengubah transaksi historis.
+
+### 33.6 Pembelian, batch, dan valuasi persediaan
+- Pembelian dicatat melalui satu form/nota OWNER-only dengan banyak baris. Pemasok dan nomor/catatan nota opsional; tidak ada kolom diskon pemasok terpisah.
+- Harga beli per baris adalah harga aktual setelah negosiasi/potongan. Biaya tambahan langsung bersifat opsional dan dialokasikan proporsional terhadap nilai barang; bila hanya satu baris, seluruh biaya tambahan masuk ke baris itu.
+- Setiap baris penerimaan menghasilkan batch/lot baru. Harga modal batch lama tidak pernah ditimpa oleh pembelian baru.
+- Metode valuasi MVP: FIFO per item/bahan. Konsumsi mengalokasikan kuantitas ke batch tertua yang masih memiliki saldo. Setiap alokasi menyimpan batch, kuantitas, biaya satuan, dan total biaya. Metode ini dipilih karena sistem sudah membutuhkan histori batch dan keterlacakan biaya aktual; jangan mencampur FIFO dengan moving average.
+- Jika jumlah batch tidak mencukupi, checkout ditolak secara utuh. Tidak ada saldo negatif atau konsumsi parsial.
+- Penyesuaian stok dilakukan OWNER melalui form terpisah dengan alasan wajib dan ledger; saldo tidak boleh diedit langsung.
+
+### 33.7 Checkout, pembayaran, dan idempotensi
+- Checkout membuat ID unik sebelum proses dan menyimpan hash payload. ID yang sama dengan payload berbeda ditolak.
+- Validasi stok terbaru, penyimpanan transaksi final, pembayaran lunas, konsumsi batch/ledger stok, dan audit dilakukan atomik.
+- Pembayaran tunai, non-tunai manual (transfer/QRIS), atau campuran diperbolehkan; total metode pembayaran harus tepat sama dengan total tagihan dan lunas saat checkout.
+- Tidak ada payment gateway, verifikasi bank otomatis, piutang, cicilan, atau pembayaran bertahap.
+- Jika hasil checkout tidak pasti, simpan status PROCESSING / NEEDS_VERIFICATION; setelah aplikasi dibuka kembali, periksa menggunakan ID yang sama. Jangan mengirim checkout baru untuk keranjang yang sama sebelum hasil dipastikan.
+- Retry idempotent tidak boleh membuat transaksi, pembayaran, pengurangan stok, atau audit finansial ganda.
+
+### 33.8 Pembatalan, refund, dan audit
+- Keranjang sebelum checkout dapat diubah/dihapus tanpa ledger stok.
+- Pembatalan transaksi belum settled tidak membuat pengembalian stok karena stok belum dikurangi.
+- Refund hanya untuk transaksi settled, dilakukan OWNER, wajib alasan, terhubung ke transaksi asal, dan dibatasi sisa nilai yang belum dikembalikan.
+- Refund tidak mengubah atau menghapus transaksi asal. Stok hanya kembali jika barang benar-benar diterima dan layak jual; bahan refill yang sudah digunakan tidak otomatis dikembalikan.
+- Record finansial dan ledger tidak dihapus/ditimpa. Koreksi menggunakan reversal/adjustment yang merujuk record asal.
+- Audit minimal menyimpan tenant, actor, action, entity, entity ID, waktu, alasan bila wajib, dan ringkasan perubahan yang aman (tanpa PIN/secret).
+
+### 33.9 Lisensi, waktu, dan konfigurasi
+- Tahap offline tidak membutuhkan PLATFORM_API_BASE_URL.
+- Lisensi QR bertanda tangan diverifikasi dengan public key yang tertanam/terkelola di POS. Private key hanya berada di Platform Administrator App/keystore yang sesuai; root key offline terpisah.
+- Waktu lisensi yang diterbitkan administrator menjadi dasar validitas; simpan waktu validasi terakhir, sequence, dan sinyal anomali jam perangkat.
+- Perubahan jam mundur yang mencurigakan dapat mengunci transaksi baru sementara, tetapi riwayat, ekspor, dan pemulihan data tetap tersedia. Mitigasi offline bukan jaminan anti-tamper absolut.
+- .env bukan tempat menyimpan private key atau secret. Android build memakai konfigurasi build/manifest placeholder untuk nilai non-rahasia; secret server hanya diperlukan ketika backend masa depan dibuat.
+- Nama konfigurasi future-server yang diizinkan: PLATFORM_API_BASE_URL, PLATFORM_API_VERSION, PLATFORM_ENVIRONMENT. PLATFORM_PRODUCT_ID, LICENSE_SCHEMA_VERSION, dan LICENSE_PUBLIC_KEY_SET_VERSION adalah konfigurasi build/runtime non-secret, bukan secret .env.
+
+### 33.10 Batas MVP dan keputusan yang tidak boleh dibawa ke implementasi
+Ketentuan berikut tidak termasuk MVP Utama dan tidak boleh diaktifkan hanya karena tercantum di bagian lama:
+- SKU parfum jadi/produk jadi sebagai jenis penjualan.
+- Pembayaran bertahap, cicilan, piutang, atau saldo tagihan terbuka.
+- Payment gateway atau verifikasi transfer/QRIS otomatis.
+- Multi-device, sinkronisasi cloud, backend, VPS, atau resolusi konflik.
+- Produksi batch parfum jadi/BOM produksi.
+- Fitur paket Biasa/Premium final yang belum diputuskan.
+- Katalog pusat dengan target 140.000 record; target aktif adalah 3.000 record.
+- Kewajiban PIN/persetujuan OWNER untuk pembatalan kasir atas transaksi belum settled.
+
+### 33.11 Status penyelesaian arsitektur POS
+Arsitektur POS untuk Fase 2 dinyatakan sebagai baseline teknis untuk penyusunan Database Schema. Bagian 33 menyelesaikan keputusan stack, offline-first, tenant, akses, angka, harga, batch/FIFO, checkout, idempotensi, refund, lisensi, konfigurasi, dan batas MVP. Detail endpoint diselesaikan di 05-API-CONTRACT.md; layout layar di 04-UI-UX-DESIGN.md; seluruh delapan dokumen tetap akan diperiksa pada satu Consistency Gate setelah lengkap.
