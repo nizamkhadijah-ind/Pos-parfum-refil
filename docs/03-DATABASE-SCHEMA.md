@@ -182,6 +182,7 @@ Tidak ada gambar pada MVP. Harga jual/modal tidak disimpan pada katalog pusat.
 | central_catalog_item_id | TEXT | nullable FK central_catalog_item |
 | local_name | TEXT | NOT NULL |
 | local_aliases_json | TEXT | nullable |
+| inventory_item_id | TEXT | FK inventory_item, NOT NULL |
 | selling_price_per_ml_idr | INTEGER | NOT NULL, >= 0 |
 | is_active | INTEGER | 0/1 |
 | created_at | INTEGER | NOT NULL |
@@ -383,6 +384,7 @@ Saldo item/batch dihitung dari ledger, bukan diedit langsung. Pembelian yang dip
 | tenant_id | TEXT | FK tenant |
 | cart_id | TEXT | FK cart |
 | product_catalog_id | TEXT | FK product_catalog |
+| fragrance_profile_id | TEXT | nullable FK local_fragrance_profile; wajib untuk refill/pure seed berbasis aroma |
 | quantity_base_units | INTEGER | NOT NULL, > 0 |
 | seed_volume_ul | INTEGER | nullable |
 | total_mixture_volume_ul | INTEGER | nullable, khusus refill |
@@ -402,7 +404,6 @@ Saldo item/batch dihitung dari ledger, bukan diedit langsung. Pembelian yang dip
 | cart_id | TEXT | FK cart |
 | payload_hash | TEXT | NOT NULL |
 | status | TEXT | CREATED, PROCESSING, NEEDS_VERIFICATION, SUCCEEDED, FAILED |
-| transaction_id | TEXT | nullable FK sale_transaction |
 | failure_code | TEXT | nullable |
 | failure_message | TEXT | nullable, tanpa data rahasia |
 | created_at | INTEGER | NOT NULL |
@@ -434,6 +435,7 @@ Saldo item/batch dihitung dari ledger, bukan diedit langsung. Pembelian yang dip
 | tenant_id | TEXT | FK tenant |
 | transaction_id | TEXT | FK sale_transaction |
 | product_catalog_id | TEXT | nullable FK product_catalog |
+| fragrance_profile_id | TEXT | nullable FK local_fragrance_profile |
 | product_type_snapshot | TEXT | lima jenis produk PRD saja |
 | item_name_snapshot | TEXT | NOT NULL |
 | quantity_base_units | INTEGER | NOT NULL, > 0 |
