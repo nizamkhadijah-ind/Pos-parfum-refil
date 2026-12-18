@@ -292,13 +292,13 @@ Aturan integritas:
 2. Kasir dapat menambahkan item refill/racikan, bibit parfum murni, botol, kantong parfum, atau aksesori ke keranjang.
 3. Untuk parfum refill, kasir memilih aroma/resep yang berlaku lalu memasukkan volume bibit dan volume total campuran secara terpisah; sistem menghitung kebutuhan alkohol/DPG sesuai resep pemilik, memeriksa batas kewenangan kasir, lalu menghitung harga jual dari volume bibit × harga bibit per ml. Jika penggunaan melewati batas kasir, proses menunggu persetujuan OWNER dan stok resmi belum dikurangi.
 4. Untuk bibit parfum murni, sistem menggunakan harga per ml aroma dan volume yang dijual; stok aroma berkurang sesuai volume tersebut.
-6. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
-7. Kasir dapat menggabungkan berbagai jenis item dalam satu transaksi.
-8. Sistem menghitung total dan diskon yang diizinkan.
-9. Kasir memilih metode pembayaran.
-10. Sistem memvalidasi jumlah pembayaran.
-11. Transaksi disimpan dan struk dibuat.
-12. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
+5. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
+6. Kasir dapat menggabungkan berbagai jenis item dalam satu transaksi.
+7. Sistem menghitung total dan diskon yang diizinkan.
+8. Kasir memilih metode pembayaran.
+9. Sistem memvalidasi jumlah pembayaran.
+10. Transaksi disimpan dan struk dibuat.
+11. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
 
 ### 8.4 Pembatalan
 1. Kasir mengajukan pembatalan atau pemilik memulai pembatalan.
