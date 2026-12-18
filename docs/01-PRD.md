@@ -31,7 +31,7 @@ Pengembangan dilakukan bertahap. MVP Utama membangun fondasi POS. MVP Lanjutan m
 ## 3. Target Pengguna dan Aktor
 
 ### 3.1 Pemilik Toko
-Mengelola toko, konfigurasi POS, harga, katalog lokal, hak akses kasir, langganan, dan laporan; menyetujui pembatalan yang diajukan kasir.
+Mengelola toko, konfigurasi POS, harga, katalog lokal, hak akses kasir, langganan, dan laporan; menerima pemberitahuan aktivitas pembatalan yang dilakukan kasir.
 
 ### 3.2 Kasir
 Membuat transaksi, memilih aroma dan resep refill, memasukkan volume bibit serta volume total campuran, menambahkan barang pendukung bila diperlukan, memproses pembayaran, dan membuat atau membagikan struk sesuai hak akses.
@@ -129,9 +129,11 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Sesi kas yang sudah ditutup tidak boleh diubah diam-diam; koreksi harus melalui catatan penyesuaian yang memiliki alasan dan audit trail.
 
 #### B. Pembatalan Transaksi
-- Kasir harus memperoleh persetujuan pemilik.
-- Pemilik dapat membatalkan sendiri menggunakan PIN.
-- Alasan pembatalan wajib.
+- Kasir berwenang membatalkan transaksi tanpa harus menunggu kehadiran atau persetujuan langsung OWNER dan tanpa PIN OWNER.
+- OWNER juga dapat membatalkan transaksi melalui autentikasi akunnya sendiri.
+- Setiap pembatalan wajib mencatat alasan, identitas pelaku, waktu, transaksi asal, serta rincian dampak terhadap pembayaran dan stok.
+- Sistem memberi pemberitahuan kepada OWNER mengenai pembatalan yang dilakukan kasir. Jika perangkat sedang offline, pemberitahuan dikirim setelah koneksi/sinkronisasi tersedia; catatan pembatalan tetap tersimpan lokal.
+- Dampak pembatalan terhadap stok dan catatan pembayaran harus diproses secara konsisten dan tidak boleh terjadi pengembalian stok atau pembalikan transaksi ganda.
 - Transaksi tidak dihapus; pembatalan dicatat dalam audit trail dan laporan dikoreksi.
 
 #### C. Struk
@@ -300,6 +302,7 @@ Aturan integritas:
 - Aktivitas sensitif memiliki audit trail.
 - Transaksi tidak dihapus untuk menyembunyikan aktivitas.
 - Perubahan harga dan pembatalan dapat ditelusuri.
+- Kasir memiliki kewenangan membatalkan transaksi tanpa PIN OWNER; setiap pembatalan wajib beralasan, tercatat, dan diberitahukan kepada OWNER ketika koneksi tersedia.
 - Hak akses diperiksa pada lapisan domain/data/API, bukan hanya menyembunyikan tombol UI.
 - OWNER memiliki hak mengelola katalog lokal, harga jual, harga modal, pembelian, dan persediaan.
 - KASIR hanya memiliki hak mencari/memilih katalog dan menjalankan transaksi sesuai kewenangannya. Harga jual pada POS hanya-baca; kasir tidak dapat mengubah harga atau mengakses data harga modal, pembelian, dan pengelolaan persediaan.
@@ -348,11 +351,13 @@ Aturan integritas:
 6. Sistem menyimpan ringkasan sesi kas, nilai pembukaan, nilai penutupan, selisih, pelaku, waktu, dan alasan untuk audit serta laporan.
 
 ### 8.5 Pembatalan
-1. Kasir mengajukan pembatalan atau pemilik memulai pembatalan.
-2. Persetujuan dan autentikasi PIN pemilik dilakukan sesuai aktor.
-3. Alasan wajib dicatat.
-4. Sistem mencatat pembatalan dan audit trail.
-5. Laporan diperbarui tanpa menghapus transaksi asal.
+1. Kasir atau OWNER memilih transaksi dan menjalankan pembatalan sesuai hak aksesnya.
+2. Kasir dapat menyelesaikan pembatalan tanpa persetujuan langsung maupun PIN OWNER; OWNER menggunakan autentikasi akunnya sendiri.
+3. Alasan pembatalan wajib dicatat sebelum pembatalan diselesaikan.
+4. Sistem mencatat identitas pelaku, waktu, transaksi asal, alasan, serta dampak pembayaran dan stok dalam audit trail.
+5. Sistem memberi pemberitahuan kepada OWNER. Jika toko/perangkat sedang offline, pemberitahuan dikirim setelah koneksi/sinkronisasi tersedia.
+6. Sistem menerapkan pembalikan dampak transaksi secara konsisten dan idempoten; stok tidak boleh dikembalikan dua kali.
+7. Laporan diperbarui tanpa menghapus transaksi asal.
 
 ### 8.6 Pengembalian Dana (Refund)
 1. OWNER membuka transaksi asal yang telah dibayar dan memilih proses refund.
