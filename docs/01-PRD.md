@@ -1,7 +1,7 @@
 # 01 — PRODUCT REQUIREMENTS DOCUMENT (PRD)
 # POS-PARFUM-REFILL
 
-**Status:** Disetujui sebagai baseline kebutuhan produk  
+**Status:** Baseline kebutuhan produk — audit kelengkapan Fase 1 berlangsung  
 **Fase:** 1 — Requirement & Product Definition  
 **Platform awal:** Android  
 **Target pasar:** Toko parfum refill independen di Indonesia  
@@ -109,7 +109,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - **Parfum jadi/produk kemasan:** dikelola sebagai SKU/produk tersendiri dengan harga jual per unit yang ditetapkan toko; stok produk berkurang sesuai kuantitas terjual.
 - **Barang pendukung:** botol, kantong parfum, dan barang/aksesori toko lainnya merupakan item produk terpisah dengan harga jual per unit; harga tidak dihitung menggunakan harga bibit per ml.
 - Barang pendukung dapat dijual tersendiri tanpa pembelian parfum refill atau ditambahkan ke transaksi refill yang sama.
-- Diskon nominal atau persentase yang diizinkan diterapkan sebagai pengurang total transaksi.
+- Diskon nominal atau persentase diterapkan sebagai pengurang total transaksi, sesuai batas dan izin yang ditetapkan pemilik.
 - Setiap baris item transaksi menyimpan jenis item, kuantitas/satuan, harga saat transaksi, dan subtotal agar riwayat tidak berubah ketika katalog atau harga diperbarui.
 - Untuk item refill, transaksi juga menyimpan snapshot resep dan komposisi bahan yang benar-benar digunakan agar perubahan resep di kemudian hari tidak mengubah transaksi historis.
 - Pada transaksi refill, kasir memasukkan volume bibit dan volume total campuran secara terpisah. Sistem menghitung kebutuhan alkohol/DPG berdasarkan resep dan komposisi yang ditetapkan pemilik.
@@ -117,7 +117,6 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Alkohol dan DPG/fixative tidak dikenakan harga tambahan kepada pelanggan dalam model harga refill yang disepakati, tetapi pemakaiannya tetap mengurangi stok dan dicatat sebagai biaya internal.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
 - Total nilai metode pembayaran harus sama dengan tagihan.
-- Diskon nominal dan persentase dengan batas/izin yang ditentukan pemilik.
 
 #### B. Pembatalan Transaksi
 - Kasir harus memperoleh persetujuan pemilik.
@@ -292,17 +291,17 @@ Aturan integritas:
 
 ### 8.3 Transaksi Penjualan
 1. Kasir membuka POS.
-2. Kasir dapat menambahkan item parfum refill atau barang pendukung ke keranjang.
+2. Kasir dapat menambahkan jenis item yang didukung—refill/racikan, bibit parfum murni, parfum jadi/produk kemasan, botol, kantong, atau aksesori—ke keranjang.
 3. Untuk parfum refill, kasir memilih aroma/resep yang berlaku lalu memasukkan volume bibit dan volume total campuran secara terpisah; sistem menghitung kebutuhan alkohol/DPG sesuai resep pemilik, memeriksa batas kewenangan kasir, lalu menghitung harga jual dari volume bibit × harga bibit per ml. Jika penggunaan melewati batas kasir, proses menunggu persetujuan OWNER dan stok resmi belum dikurangi.
 4. Untuk bibit parfum murni, sistem menggunakan harga per ml aroma dan volume yang dijual; stok aroma berkurang sesuai volume tersebut.
 5. Untuk parfum jadi/produk kemasan, sistem menggunakan harga per unit SKU dan kuantitas; stok SKU berkurang sesuai jumlah terjual.
 6. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
 7. Kasir dapat menggabungkan berbagai jenis item dalam satu transaksi.
-6. Sistem menghitung total dan diskon yang diizinkan.
-7. Kasir memilih metode pembayaran.
-8. Sistem memvalidasi jumlah pembayaran.
-9. Transaksi disimpan dan struk dibuat.
-10. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
+8. Sistem menghitung total dan diskon yang diizinkan.
+9. Kasir memilih metode pembayaran.
+10. Sistem memvalidasi jumlah pembayaran.
+11. Transaksi disimpan dan struk dibuat.
+12. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
 
 ### 8.4 Pembatalan
 1. Kasir mengajukan pembatalan atau pemilik memulai pembatalan.
@@ -331,7 +330,7 @@ Aturan integritas:
 3. Sistem mencatat pelaku dan waktu pengaitan dalam audit log.
 4. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
 
-### 8.6 Demo/Langganan Berakhir
+### 8.8 Demo/Langganan Berakhir
 1. Sistem mendeteksi berakhirnya demo/langganan berdasarkan status dan waktu tervalidasi.
 2. Sistem menghitung entitlement efektif.
 3. Fitur Premium yang tidak lagi berhak diakses dikunci.
