@@ -338,18 +338,20 @@ Aturan integritas:
 5. Toko dapat bertransaksi jika status mengizinkan.
 
 ### 8.3 Transaksi Penjualan
-1. Kasir membuka POS.
-2. Kasir dapat menambahkan item refill/racikan, bibit parfum murni, botol, kantong parfum, atau aksesori ke keranjang.
-3. Untuk parfum refill, kasir memilih aroma dari daftar katalog lokal toko melalui pencarian nama, memilih resep yang berlaku, lalu memasukkan volume bibit dan volume total campuran secara terpisah; sistem menghitung kebutuhan alkohol/DPG sesuai resep pemilik, memeriksa batas kewenangan kasir, lalu menghitung tagihan berdasarkan komponen bibit dan biaya alkohol/DPG yang ditagihkan sesuai kebijakan toko. Jika penggunaan melewati batas kasir, proses menunggu persetujuan OWNER dan stok resmi belum dikurangi.
-4. Untuk bibit parfum murni, sistem menggunakan harga per ml aroma dan volume yang dijual; stok aroma berkurang sesuai volume tersebut.
-5. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
-6. Kasir dapat menggabungkan berbagai jenis item dalam satu transaksi.
-7. Sebelum checkout, kasir dapat meninjau, mengubah, atau menghapus item keranjang serta memperbaiki input aroma/resep dan volume. Setelah checkout berhasil, detail transaksi tidak dapat diedit atau dihapus langsung; koreksi wajib mengikuti pembatalan untuk transaksi yang belum settled atau prosedur Refund oleh OWNER untuk transaksi yang sudah dibayar/settled.
-8. Sistem menghitung total dan diskon yang diizinkan.
-9. Kasir memilih metode pembayaran.
-10. Sistem memvalidasi jumlah pembayaran.
-11. Transaksi disimpan dan struk dibuat.
-12. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
+1. Kasir membuka POS dan menggunakan pencarian katalog lokal toko untuk membantu menjawab pertanyaan pelanggan mengenai ketersediaan parfum.
+2. Kasir mencari parfum berdasarkan nama dan atribut pencarian katalog yang telah ditetapkan. Hasil pencarian hanya menampilkan parfum yang tersedia/aktif dalam katalog toko; informasi ketersediaan stok fisik harus mengikuti data persediaan aktual dan tidak boleh disimpulkan hanya dari keberadaan entri katalog.
+3. Kasir memilih salah satu hasil pencarian, misalnya Parfum A. Aplikasi membuka halaman keterangan/detail parfum yang menampilkan informasi parfum dan informasi operasional yang memang boleh dilihat kasir; harga jual ditampilkan hanya-baca dan data harga modal/pembelian tetap tidak boleh diakses kasir.
+4. Pada halaman keterangan/detail parfum terdapat tombol **Cek Out**. Dalam konteks halaman ini, tombol tersebut berfungsi untuk memasukkan parfum yang dipilih ke keranjang, bukan menyelesaikan checkout atau pembayaran.
+5. Setelah item masuk, kasir dapat membuka keranjang dan menambahkan item lain, termasuk parfum refill/racikan, bibit parfum murni, botol, kantong parfum, atau aksesori. Berbagai jenis item dapat digabungkan dalam satu keranjang/transaksi.
+6. Untuk parfum refill, kasir memilih resep yang berlaku, lalu memasukkan volume bibit dan volume total campuran secara terpisah; sistem menghitung kebutuhan alkohol/DPG sesuai resep pemilik, memeriksa batas kewenangan kasir, lalu menghitung tagihan berdasarkan komponen bibit dan biaya alkohol/DPG yang ditagihkan sesuai kebijakan toko. Jika penggunaan melewati batas kasir, proses menunggu persetujuan OWNER dan stok resmi belum dikurangi.
+7. Untuk bibit parfum murni, sistem menggunakan harga per ml aroma dan volume yang dijual; stok aroma berkurang sesuai volume tersebut.
+8. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
+9. Sebelum checkout final, kasir dapat meninjau, mengubah, atau menghapus item keranjang serta memperbaiki input aroma/resep dan volume. Setelah checkout berhasil, detail transaksi tidak dapat diedit atau dihapus langsung; koreksi wajib mengikuti pembatalan untuk transaksi yang belum settled atau prosedur Refund oleh OWNER untuk transaksi yang sudah dibayar/settled.
+10. Sistem menghitung total dan diskon yang diizinkan.
+11. Kasir memilih metode pembayaran.
+12. Sistem memvalidasi jumlah pembayaran.
+13. Setelah pembayaran lunas dan checkout berhasil, transaksi disimpan dan struk dibuat.
+14. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
 
 ### 8.4 Buka dan Tutup Kas Harian
 1. Pengguna membuka sesi kas dan mencatat modal kas awal.
