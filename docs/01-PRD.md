@@ -23,7 +23,7 @@ Pengembangan dilakukan bertahap. MVP Utama membangun fondasi POS. MVP Lanjutan m
 2. Toko juga menjual barang pendukung seperti botol, kantong parfum, dan aksesori dengan harga satuan terpisah.
 3. Operasional membutuhkan pencatatan pemakaian bibit, alkohol, DPG/fixative, dan stok barang pendukung secara akurat.
 4. POS generik belum tentu mendukung kebutuhan katalog aroma dan informasi fragrance.
-5. Katalog parfum besar membutuhkan pencarian, pencocokan nama, dan penyimpanan lokal yang efisien.
+5. Katalog parfum terkurasi membutuhkan pencarian dan penyimpanan lokal yang efisien.
 6. Operasional dasar perlu tetap berjalan ketika internet terputus.
 7. Pemilik membutuhkan kontrol harga, diskon, pembatalan, penerimaan stok, dan aktivitas kasir.
 8. Toko membutuhkan pengelolaan stok, pelanggan, promosi, loyalitas, serta analisis penjualan.
@@ -145,17 +145,14 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 ### 5.2 MVP Lanjutan
 
 #### A. Katalog Parfum Pusat
-- Target dataset katalog pusat adalah sekitar 140.228 baris data parfum.
+- Target katalog pusat yang digunakan aplikasi adalah 3.000 data parfum.
 - Informasi dapat mencakup nama, top/middle/base notes, keluarga aroma, dan keterangan lain.
-- Pencarian berdasarkan nama, notes, keluarga aroma, dan kata kunci.
-- Pencocokan parfum bibit/refill dengan parfum inspirasi tidak boleh bergantung pada kesamaan nama persis. Sistem perlu mendukung pencocokan fuzzy/inferensial dengan mempertimbangkan kemiripan ejaan, token, urutan kata, alias, merek, dan konteks varian. Nama bibit yang tidak mencantumkan nama inspirasi secara lengkap tetap dapat memiliki kandidat kecocokan.
-- Hasil pencocokan harus dibedakan menurut tingkat keyakinan/verifikasi; kandidat inferensial tidak boleh disajikan sebagai fakta yang telah terverifikasi.
+- Pencarian katalog berdasarkan nama, notes, keluarga aroma, dan kata kunci.
 - Premium dapat memilih parfum tertentu untuk diunduh dan dimasukkan ke Koleksi/Katalog Aktif Toko; seluruh dataset tidak wajib diunduh ke perangkat.
 - Data terpilih disimpan lokal dan dapat digunakan offline sesuai entitlement.
 - Katalog pusat adalah sumber terpusat yang tidak dapat diedit pemilik toko. Pemilik dapat membuat/mengubah data lokal miliknya sendiri, termasuk harga bibit per ml.
 - Pembaruan katalog pusat tidak boleh menimpa perubahan lokal toko secara diam-diam; identitas sumber pusat dan data/kustomisasi lokal harus tetap dapat dibedakan.
 - Tidak ada fitur pengajuan koreksi katalog pusat dalam scope saat ini.
-- Provenance/tingkat verifikasi harus jelas; data yang belum diverifikasi tidak boleh ditampilkan seolah-olah pasti.
 
 #### B. Manajemen Stok
 - Stok bahan bibit parfum dikelola terpisah berdasarkan aroma/bahan; stok alkohol dan DPG/fixative dicatat sebagai bahan inventori tersendiri; stok botol, kantong parfum, dan barang pendukung dikelola sebagai stok item masing-masing.
@@ -306,7 +303,7 @@ Aturan integritas:
 
 ### 8.5 Penggunaan Katalog Pusat
 1. Toko memiliki entitlement Premium aktif (termasuk demo yang masih berlaku).
-2. Pengguna mencari parfum pusat berdasarkan nama, notes, keluarga aroma, kata kunci, atau kandidat pencocokan.
+2. Pengguna mencari parfum pusat berdasarkan nama, notes, keluarga aroma, atau kata kunci.
 3. Pengguna memilih data yang akan dimasukkan ke Koleksi/Katalog Aktif Toko.
 4. Data terpilih disimpan secara lokal dan dapat digunakan offline selama entitlement dan kebijakan offline mengizinkan.
 5. Perubahan lokal toko tetap terpisah dari sumber katalog pusat dan tidak dikirim sebagai perubahan ke katalog pusat.
@@ -351,7 +348,7 @@ Daftar ini bukan komitmen implementasi. Setiap usulan baru dievaluasi berdasarka
 | Kebocoran data tenant | Isolasi tenant menyeluruh |
 | Konflik multi-perangkat | Fondasi sinkronisasi dan aturan konflik |
 | Katalog pusat besar | Pencarian dan unduh selektif |
-| Kualitas data aroma | Provenance dan tingkat verifikasi |
+| Kualitas data katalog | Kurasi katalog pusat sebelum dipublikasikan |
 | Hak distribusi katalog | Validasi lisensi sebelum komersialisasi |
 | Klaim keselamatan formula | Bukti dan data keselamatan relevan |
 | Penyalahgunaan pembatalan | PIN, alasan wajib, audit trail |
