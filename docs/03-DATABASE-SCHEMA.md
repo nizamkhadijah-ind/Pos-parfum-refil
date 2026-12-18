@@ -1,7 +1,7 @@
 # 03 — DATABASE SCHEMA
 # POS-PARFUM-REFILL
 
-**Status:** Draft Fase 2 — baseline skema POS berdasarkan PRD Fase 1 dan Bagian 33 docs/02-ARCHITECTURE.md.  
+**Status:** Fase 2 — baseline skema POS selesai disusun; menunggu Consistency Gate lintas delapan dokumen.  
 **Database MVP:** SQLite melalui Room pada aplikasi POS Android.  
 **Cakupan:** Database POS lokal. Database Platform Administrator terpisah.
 
