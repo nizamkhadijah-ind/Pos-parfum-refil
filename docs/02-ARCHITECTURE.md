@@ -1,7 +1,7 @@
 # 02 — SYSTEM ARCHITECTURE
 # POS-PARFUM-REFILL & SHARED PLATFORM
 
-**Status:** Fase 2 — baseline arsitektur POS telah dilengkapi dengan ketentuan penyelarasan pada Bagian 33. Detail Platform Administrator App dan Shared License Core tetap menjadi desain terpisah; Database Schema POS disusun berdasarkan PRD dan Bagian 33.  
+**Status:** Fase 2 — baseline arsitektur POS selesai disusun pada Bagian 33 dan menunggu Consistency Gate lintas delapan dokumen. Detail Platform Administrator App dan Shared License Core tetap menjadi desain terpisah; Database Schema POS disusun berdasarkan PRD dan Bagian 33.  
 **Repository referensi:** `zaraparfumbwi/POS-Parfum-refill`  
 **Branch:** `main`  
 **Dokumen induk:** `docs/01-PRD.md`  
@@ -1655,6 +1655,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - OWNER membuat, menonaktifkan, dan mereset PIN kasir. Tidak ada akun/PIN bersama atau PIN universal.
 - Default deny. CASHIER hanya dapat mencari/memilih katalog dan menjalankan transaksi sesuai izin; harga jual POS hanya-baca. CASHIER tidak dapat membuka/mengubah harga, modal, pembelian, atau inventori.
 - OWNER mengelola harga, modal, katalog lokal, pembelian, penerimaan batch, stok, penyesuaian, refund, dan konfigurasi.
+- Hak akses kasir dapat dikonfigurasi per akun oleh OWNER; baseline role ditambah permission override individual dengan prinsip deny-by-default. Aksi OWNER-only tidak dapat diberikan kepada CASHIER melalui override.
 - Otorisasi ditegakkan pada use case/domain/repository, bukan hanya dengan menyembunyikan tombol.
 - Pembatalan oleh CASHIER untuk transaksi yang belum checkout/settled tidak membutuhkan PIN/persetujuan OWNER. Alasan dan identitas pelaku wajib dicatat; OWNER diberi notifikasi lokal/tertunda. OWNER membatalkan menggunakan autentikasi akunnya.
 - Transaksi PROCESSING / NEEDS_VERIFICATION tidak boleh dibatalkan sebelum status checkout dipastikan. Transaksi settled hanya melalui refund OWNER.
