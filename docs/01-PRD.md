@@ -19,12 +19,14 @@ Pengembangan dilakukan bertahap. MVP Utama membangun fondasi POS. MVP Lanjutan m
 
 ## 2. Masalah yang Ingin Diselesaikan
 
-1. Toko parfum refill membutuhkan POS yang menghitung harga parfum refill berdasarkan harga bibit per ml dan volume bibit dalam resep, serta mendukung penjualan barang pendukung seperti botol dan kantong parfum dengan harga satuan terpisah.
-2. POS generik belum tentu mendukung kebutuhan katalog aroma dan informasi fragrance.
-3. Katalog parfum besar membutuhkan pencarian dan penyimpanan lokal yang efisien.
-4. Operasional dasar perlu tetap berjalan ketika internet terputus.
-5. Pemilik membutuhkan kontrol harga, diskon, pembatalan, dan aktivitas kasir.
-6. Toko membutuhkan pengelolaan stok, pelanggan, promosi, serta analisis penjualan.
+1. Toko parfum refill membutuhkan POS yang menghitung harga parfum refill berdasarkan volume bibit hasil resep dan harga bibit per ml yang ditetapkan toko.
+2. Toko juga menjual barang pendukung seperti botol, kantong parfum, dan aksesori dengan harga satuan terpisah.
+3. Operasional membutuhkan pencatatan pemakaian bibit, alkohol, DPG/fixative, dan stok barang pendukung secara akurat.
+4. POS generik belum tentu mendukung kebutuhan katalog aroma dan informasi fragrance.
+5. Katalog parfum besar membutuhkan pencarian, pencocokan nama, dan penyimpanan lokal yang efisien.
+6. Operasional dasar perlu tetap berjalan ketika internet terputus.
+7. Pemilik membutuhkan kontrol harga, diskon, pembatalan, penerimaan stok, dan aktivitas kasir.
+8. Toko membutuhkan pengelolaan stok, pelanggan, promosi, loyalitas, serta analisis penjualan.
 
 ## 3. Target Pengguna dan Aktor
 
@@ -101,11 +103,14 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Transaksi POS
 - Membuat transaksi penjualan dan mengelola keranjang.
-- **Parfum refill:** setiap aroma memiliki harga bibit per ml yang diisi bebas oleh pemilik toko pada katalog tokonya. Sistem menghitung volume bibit berdasarkan resep/persentase racikan dan volume botol yang dipilih, kemudian menghitung harga parfum dengan rumus: `volume bibit hasil resep (ml) × harga bibit per ml pada katalog toko`. Tidak ada harga khusus parfum berdasarkan ukuran botol.
+- Sistem mendukung beberapa jenis item yang dibedakan secara eksplisit agar aturan harga dan pemakaian stok tidak tercampur: parfum refill/racikan, serta barang pendukung seperti botol, kantong parfum, dan aksesori. Jenis produk lain yang belum ditetapkan sebagai scope final tidak boleh diasumsikan.
+- **Parfum refill:** setiap aroma memiliki harga bibit per ml yang diisi bebas oleh pemilik toko pada katalog tokonya. Input harga per ml menggunakan nilai bulat Rupiah. Harga jual refill hanya dihitung dengan rumus: `volume bibit hasil resep (ml) × harga bibit per ml pada katalog toko`. Tidak ada harga khusus parfum berdasarkan ukuran botol. Ukuran/volume botol menentukan skala komposisi resep, bukan tarif harga tetap.
 - **Barang pendukung:** botol, kantong parfum, dan barang/aksesori toko lainnya merupakan item produk terpisah dengan harga jual per unit; harga tidak dihitung menggunakan harga bibit per ml.
 - Barang pendukung dapat dijual tersendiri tanpa pembelian parfum refill atau ditambahkan ke transaksi refill yang sama.
 - Diskon nominal atau persentase yang diizinkan diterapkan sebagai pengurang total transaksi.
 - Setiap baris item transaksi menyimpan jenis item, kuantitas/satuan, harga saat transaksi, dan subtotal agar riwayat tidak berubah ketika katalog atau harga diperbarui.
+- Untuk item refill, transaksi juga menyimpan snapshot resep dan komposisi bahan yang benar-benar digunakan agar perubahan resep di kemudian hari tidak mengubah transaksi historis.
+- Alkohol dan DPG/fixative tidak dikenakan harga tambahan kepada pelanggan dalam model harga refill yang disepakati, tetapi pemakaiannya tetap mengurangi stok dan dicatat sebagai biaya internal.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
 - Total nilai metode pembayaran harus sama dengan tagihan.
 - Diskon nominal dan persentase dengan batas/izin yang ditentukan pemilik.
@@ -124,6 +129,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### D. Katalog Lokal
 - Toko dapat membuat/mengelola katalog sendiri.
+- Harga bibit per ml merupakan data milik toko dan dapat diisi atau diubah pemilik toko, termasuk untuk parfum yang berasal dari katalog pusat.
 - Katalog lokal dapat digunakan untuk transaksi.
 - Menghapus aroma dari katalog aktif tidak menghapus referensi/riwayat transaksi lama.
 
@@ -139,7 +145,13 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 ### 5.2 MVP Lanjutan
 
 #### A. Katalog Parfum Pusat
-- Target katalog sekitar 140.000 data parfum.
+- Target dataset katalog pusat adalah sekitar 140.228 baris data parfum.
+- Katalog pusat menjadi sumber data terpusat; pemilik toko tidak dapat mengedit data pusat atau mengirim usulan koreksi ke database pusat.
+- Pemilik memilih data parfum tertentu untuk diunduh/ditambahkan ke Koleksi atau Katalog Aktif Toko; seluruh dataset tidak wajib diunduh ke perangkat.
+- Data yang sudah dipilih disimpan sebagai data/koleksi toko. Pemilik dapat mengelola informasi lokal dan harga toko tanpa mengubah sumber katalog pusat.
+- Pembaruan katalog pusat tidak boleh menimpa perubahan lokal toko secara diam-diam; identitas sumber pusat dan data/kustomisasi lokal harus tetap dapat dibedakan.
+- Pencocokan parfum bibit/refill dengan parfum inspirasi tidak boleh bergantung pada kesamaan nama persis. Sistem perlu mendukung pencocokan fuzzy/inferensial dengan mempertimbangkan kemiripan ejaan, token, urutan kata, alias, merek, dan konteks varian. Nama bibit yang tidak mencantumkan nama inspirasi secara lengkap tetap dapat memiliki kandidat kecocokan.
+- Hasil pencocokan harus dibedakan menurut tingkat keyakinan/verifikasi; kandidat inferensial tidak boleh disajikan sebagai fakta yang telah terverifikasi.
 - Informasi dapat mencakup nama, top/middle/base notes, keluarga aroma, dan keterangan lain.
 - Pencarian berdasarkan nama, notes, keluarga aroma, dan kata kunci.
 - Premium memilih parfum tertentu untuk dimasukkan ke Koleksi/Katalog Aktif Toko.
@@ -151,7 +163,10 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Provenance/tingkat verifikasi harus jelas; data yang belum diverifikasi tidak boleh ditampilkan seolah-olah pasti.
 
 #### B. Manajemen Stok
-- Stok bahan bibit parfum dikelola terpisah berdasarkan aroma/bahan; stok botol, kantong parfum, dan barang pendukung dikelola sebagai stok item masing-masing.
+- Stok bahan bibit parfum dikelola terpisah berdasarkan aroma/bahan; stok alkohol dan DPG/fixative dicatat sebagai bahan inventori tersendiri; stok botol, kantong parfum, dan barang pendukung dikelola sebagai stok item masing-masing.
+- Pemakaian bibit, alkohol, dan DPG/fixative untuk produksi refill dihitung dari snapshot komposisi resep. Alkohol/DPG yang gratis kepada pelanggan tetap mengurangi stok.
+- Penerimaan stok baru wajib melalui pengajuan dan persetujuan OWNER. Pegawai dapat mengajukan penerimaan dengan rincian item, jumlah, satuan, waktu, pengaju/penerima, dan keterangan sumber. Stok belum menjadi saldo resmi dan belum boleh digunakan sebelum disetujui OWNER. Persetujuan/penolakan dicatat.
+- Stok resmi hanya berubah setelah penerimaan disetujui; pengajuan yang ditolak tidak menambah stok.
 - Stok masuk/keluar dan penyesuaian dicatat dengan alasan.
 - Pembuatan parfum refill mengurangi stok bibit sesuai volume bibit yang dihitung dari resep.
 - Penjualan botol, kantong parfum, atau barang pendukung mengurangi stok item terkait, baik dijual tersendiri maupun bersama transaksi refill.
@@ -162,6 +177,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### C. Laporan dan Analisis
 - Laporan penjualan dan keuangan mencakup seluruh item transaksi, termasuk parfum refill dan barang pendukung.
+- Laporan operasional stok mencakup penerimaan yang diajukan/disetujui/ditolak, pemakaian bahan untuk refill, penjualan item stok, dan penyesuaian stok.
 - Nilai diskon diperhitungkan sebagai pengurang total penjualan.
 - Analisis produk/aroma terlaris.
 - Ringkasan performa penjualan dan operasional.
@@ -170,6 +186,8 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 #### D. Manajemen Pelanggan
 - Data pelanggan dan riwayat pembelian.
 - Fondasi loyalitas berbasis member/pelanggan masing-masing toko.
+- Transaksi yang awalnya dicatat sebagai Pelanggan Umum dapat kemudian dihubungkan ke profil pelanggan oleh OWNER melalui tindakan khusus yang tercatat dalam audit log.
+- Pengaitan tersebut tidak membuat transaksi baru dan tidak boleh mengubah/menghilangkan detail transaksi, pembayaran, stok, promosi, maupun histori asal.
 
 #### E. Multi-Perangkat
 - Beberapa perangkat untuk satu toko.
@@ -184,15 +202,19 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 #### G. Promosi dan Loyalitas
 Promosi dikelola independen oleh masing-masing toko dan berbasis member/pelanggan toko. Tidak ada promosi lintas toko dan administrator platform tidak mengatur promosi toko.
 
-Jenis yang direncanakan:
-- Buy X Get Y.
-- Diskon nominal/persentase.
-- Merchandise.
+Jenis promosi yang perlu dapat diakomodasi:
+- Diskon nominal atau persentase.
+- Promosi untuk aroma/produk tertentu, termasuk produk yang ingin ditingkatkan penjualannya.
+- Gratis refill atau parfum.
+- Bonus aroma/parfum.
+- Hadiah berdasarkan minimum isi ulang atau nilai pembelian, termasuk kantong dan merchandise.
 - Bundling.
-- Poin loyalitas.
+- Poin dan program loyalitas serta penukaran reward.
 
 Konfigurasi yang perlu didukung:
-- Periode, produk/aroma, minimal transaksi/jumlah, batas per pelanggan, kuota hadiah, dan aturan penggabungan promosi.
+- Periode aktif, produk/aroma sasaran, syarat minimum isi ulang atau nilai/jumlah transaksi, batas penggunaan per pelanggan, kuota hadiah, dan aturan penggabungan promosi.
+- Promosi dikelola secara independen oleh masing-masing toko dan berbasis pelanggan/member toko tersebut; tidak ada promosi lintas toko dan administrator platform tidak mengelola promosi toko.
+- Detail formula poin, nilai penukaran, masa berlaku, prioritas konflik antar-promosi, serta prosedur koreksi reward harus ditetapkan sebelum implementasi modul promosi.
 
 Aturan integritas:
 - Cegah hadiah/poin ganda.
@@ -207,6 +229,7 @@ Aturan integritas:
 - Satu pelanggan dapat menyimpan banyak formula.
 - Formula dapat dipesan/dibuat ulang.
 - Simpan komposisi, volume/persentase, tanggal, versi formula, dan catatan uji.
+- Formula yang disimpan harus dapat dibedakan per pelanggan dan memiliki riwayat versi agar formula lama tetap dapat direproduksi.
 
 #### I. Essential Oil Assistant
 - Modul terpisah dan dapat diaktif/nonaktifkan pemilik toko.
@@ -214,8 +237,17 @@ Aturan integritas:
 - Rekomendasi wajib mempertimbangkan bukti ilmiah, data keselamatan bahan, tujuan penggunaan, konsentrasi, rute paparan, dan standar relevan.
 - Sumber dapat mencakup SDS pemasok dan standar IFRA yang relevan.
 - Jika data tidak cukup, jangan memberikan formula dengan klaim aman.
-- Layering dan blending bukan konsep yang sama.
+- Layering dan blending bukan konsep yang sama dan harus dijelaskan/diperlakukan sebagai aktivitas berbeda.
+- Modul dapat diaktifkan atau dinonaktifkan oleh pemilik toko.
 - Hindari AI generatif bebas pada tahap awal; prioritaskan data terstruktur dan rule-based recommendation.
+
+### 5.3 Aturan Resep dan Komposisi Refill
+- Pemilik toko membuat dan mengelola resep racikan dengan menentukan komposisi bahan secara eksplisit.
+- Label seperti 70%, 50%, 30%, 10%, atau 100%/murni adalah nama/menu resep, bukan rumus universal yang otomatis menentukan komposisi.
+- Komposisi bibit, alkohol, dan DPG/fixative ditentukan pemilik untuk setiap resep. Resep dapat menggunakan alkohol tanpa DPG, alkohol bersama DPG, atau bibit murni tanpa alkohol dan DPG.
+- Kasir memilih aroma, resep/menu racikan, dan ukuran/volume botol. Sistem menskalakan komposisi resep sesuai volume produksi yang dipilih, menghitung kebutuhan setiap bahan, dan menghitung harga jual hanya dari volume bibit dikalikan harga bibit per ml aroma tersebut.
+- Alkohol dan DPG/fixative tidak menambah harga jual refill kepada pelanggan pada model harga yang disepakati, tetapi tetap dihitung sebagai pemakaian inventori dan biaya internal.
+- Perubahan resep hanya berlaku untuk transaksi berikutnya. Transaksi lama mempertahankan snapshot komposisi yang digunakan saat transaksi.
 
 ## 6. Prinsip Offline dan Data
 1. POS dasar harus dapat digunakan tanpa internet selama entitlement mengizinkan.
@@ -225,6 +257,8 @@ Aturan integritas:
 5. Berakhirnya demo/langganan tidak menghapus data.
 6. Fondasi sinkronisasi mendukung pengembangan multi-perangkat.
 7. Riwayat transaksi harus dapat ditelusuri.
+
+- Setiap pengaitan transaksi Pelanggan Umum ke profil pelanggan dilakukan oleh OWNER dan dicatat dalam audit trail; transaksi asal tidak dibuat ulang atau dihapus.
 
 ## 7. Prinsip Keamanan dan Integritas
 - Isolasi tenant pada seluruh lapisan.
@@ -277,9 +311,23 @@ Aturan integritas:
 
 ### 8.5 Penggunaan Katalog Pusat
 1. Toko memiliki entitlement Premium aktif (termasuk demo yang masih berlaku).
-2. Pengguna mencari dan memilih parfum pusat.
-3. Data terpilih disimpan ke Koleksi/Katalog Aktif Toko.
-4. Data dapat digunakan offline selama entitlement dan kebijakan offline mengizinkan.
+2. Pengguna mencari parfum pusat berdasarkan nama, notes, keluarga aroma, kata kunci, atau kandidat pencocokan.
+3. Pengguna memilih data yang akan dimasukkan ke Koleksi/Katalog Aktif Toko.
+4. Data terpilih disimpan secara lokal dan dapat digunakan offline selama entitlement dan kebijakan offline mengizinkan.
+5. Perubahan lokal toko tetap terpisah dari sumber katalog pusat dan tidak dikirim sebagai perubahan ke katalog pusat.
+
+### 8.6 Penerimaan Stok
+1. Pegawai mengajukan penerimaan stok dengan item, jumlah, satuan, waktu, dan keterangan sumber.
+2. Pengajuan berstatus menunggu persetujuan dan belum menambah stok resmi.
+3. OWNER memeriksa lalu menyetujui atau menolak pengajuan.
+4. Hanya pengajuan yang disetujui yang menambah saldo stok resmi.
+5. Sistem mencatat pengaju/penerima, pemberi persetujuan, waktu, dan hasil keputusan.
+
+### 8.7 Menghubungkan Transaksi ke Pelanggan
+1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum).
+2. OWNER dapat memilih transaksi historis Pelanggan Umum dan menghubungkannya ke profil pelanggan yang benar.
+3. Sistem mencatat pelaku dan waktu pengaitan dalam audit log.
+4. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
 
 ### 8.6 Demo/Langganan Berakhir
 1. Sistem mendeteksi berakhirnya demo/langganan berdasarkan status dan waktu tervalidasi.
