@@ -19,7 +19,7 @@ Pengembangan dilakukan bertahap. MVP Utama membangun fondasi POS. MVP Lanjutan m
 
 ## 2. Masalah yang Ingin Diselesaikan
 
-1. Toko parfum refill membutuhkan POS yang mendukung penjualan berdasarkan volume maupun ukuran/paket.
+1. Toko parfum refill membutuhkan POS yang menghitung harga parfum refill berdasarkan harga bibit per ml dan volume bibit dalam resep, serta mendukung penjualan barang pendukung seperti botol dan kantong parfum dengan harga satuan terpisah.
 2. POS generik belum tentu mendukung kebutuhan katalog aroma dan informasi fragrance.
 3. Katalog parfum besar membutuhkan pencarian dan penyimpanan lokal yang efisien.
 4. Operasional dasar perlu tetap berjalan ketika internet terputus.
@@ -100,8 +100,10 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Transaksi POS
 - Membuat transaksi penjualan dan mengelola keranjang.
-- Harga per ml (contoh Rp2.000/ml × 30 ml).
-- Harga khusus per ukuran/paket (misalnya 30/50/100 ml).
+- **Parfum refill:** harga parfum dihitung berdasarkan harga bibit per ml untuk aroma yang dipilih dan volume bibit yang digunakan sesuai resep/persentase racikan. Ukuran botol menentukan volume racikan yang dibuat, bukan skema harga khusus parfum.
+- **Barang pendukung:** botol, kantong parfum, dan barang/aksesori toko lainnya merupakan item produk terpisah dengan harga jual per unit; harga tidak dihitung menggunakan harga bibit per ml.
+- Barang pendukung dapat dijual tersendiri tanpa pembelian parfum refill atau ditambahkan ke transaksi refill yang sama.
+- Setiap baris item transaksi harus menyimpan jenis item, kuantitas/satuan, harga saat transaksi, dan subtotal agar riwayat tidak berubah ketika katalog atau harga diperbarui.
 - Pembayaran tunai, non-tunai (transfer/QRIS), dan campuran.
 - Total nilai metode pembayaran harus sama dengan tagihan.
 - Diskon nominal dan persentase dengan batas/izin yang ditentukan pemilik.
@@ -147,8 +149,9 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Provenance/tingkat verifikasi harus jelas; data yang belum diverifikasi tidak boleh ditampilkan seolah-olah pasti.
 
 #### B. Manajemen Stok
-- Stok parfum dan botol.
+- Stok bahan parfum/bibit, botol, kantong parfum, dan barang pendukung lain yang dikelola toko.
 - Stok masuk/keluar dan penyesuaian dengan alasan.
+- Penjualan barang pendukung, baik tersendiri maupun bersama transaksi refill, mengurangi stok item terkait sesuai pencatatan inventori.
 - Batch/lot dan tanggal kedaluwarsa jika diketahui.
 - Laporan: aroma lambat laku, stok berlebih, mendekati/kedaluwarsa, rekomendasi pembelian ulang, dan nilai modal tertahan.
 - Tanggal pembelian saja tidak cukup untuk menyimpulkan tanggal kedaluwarsa.
@@ -249,14 +252,15 @@ Aturan integritas:
 
 ### 8.3 Transaksi Penjualan
 1. Kasir membuka POS.
-2. Memilih parfum, ukuran/volume, dan jumlah.
-3. Sistem menghitung harga.
-4. Kasir menambahkan item ke keranjang.
-5. Sistem menghitung total dan diskon yang diizinkan.
-6. Kasir memilih metode pembayaran.
-7. Sistem memvalidasi jumlah pembayaran.
-8. Transaksi disimpan dan struk dibuat.
-9. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
+2. Kasir dapat menambahkan item parfum refill atau barang pendukung ke keranjang.
+3. Untuk parfum refill, kasir memilih aroma, resep/persentase racikan, volume/ukuran botol, dan jumlah; sistem menghitung kebutuhan bibit berdasarkan resep serta harga berdasarkan harga bibit per ml dan volume bibit yang digunakan.
+4. Untuk barang pendukung seperti botol atau kantong parfum, sistem menggunakan harga jual per unit dan kuantitas item; item dapat dijual tanpa parfum refill.
+5. Kasir dapat menggabungkan parfum refill dan barang pendukung dalam satu transaksi.
+6. Sistem menghitung total dan diskon yang diizinkan.
+7. Kasir memilih metode pembayaran.
+8. Sistem memvalidasi jumlah pembayaran.
+9. Transaksi disimpan dan struk dibuat.
+10. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
 
 ### 8.4 Pembatalan
 1. Kasir mengajukan pembatalan atau pemilik memulai pembatalan.
