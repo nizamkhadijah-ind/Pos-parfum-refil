@@ -142,11 +142,13 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Jika pembayaran campuran digunakan, setiap metode dan nominalnya ditampilkan terpisah; total seluruh pembayaran harus sama dengan total tagihan.
 - Informasi yang tampil pada struk harus berasal dari snapshot transaksi agar struk historis tidak berubah ketika data katalog atau harga diperbarui.
 
-#### D. Katalog Lokal
-- Toko dapat membuat/mengelola katalog sendiri.
-- Harga bibit per ml merupakan data milik toko dan dapat diisi atau diubah pemilik toko, termasuk untuk parfum yang berasal dari katalog pusat.
-- Katalog lokal dapat digunakan untuk transaksi.
-- Menghapus aroma dari katalog aktif tidak menghapus referensi/riwayat transaksi lama.
+#### D. Katalog Lokal dan Data Operasional Toko
+- Toko dapat membuat/mengelola katalog lokal sendiri atau memilih data dari katalog pusat sesuai entitlement.
+- Identitas/informasi parfum dipisahkan dari data operasional toko. Data operasional disimpan per tenant dan dihubungkan ke identitas parfum melalui ID Parfum.
+- Harga jual bibit per ml merupakan data operasional milik toko, diatur OWNER, dan dapat berbeda antar-toko. Harga jual tidak disimpan atau dibagikan sebagai bagian dari katalog pusat.
+- OWNER dapat mengelola nama tampilan lokal, alias lokal, harga jual bibit per ml, dan status aktif aroma.
+- Kasir dapat mencari dan memilih aroma dari katalog, tetapi tidak dapat mengakses atau mengubah pengaturan harga. Harga yang relevan ditampilkan otomatis di layar POS sebagai nilai hanya-baca.
+- Menghapus/nonaktifkan aroma dari katalog aktif tidak menghapus referensi atau riwayat transaksi lama.
 
 #### E. Fondasi Aplikasi
 - Isolasi tenant.
@@ -161,11 +163,14 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Katalog Parfum Pusat
 - Target katalog pusat yang digunakan aplikasi adalah 3.000 data parfum.
-- Struktur data katalog pusat mengikuti 18 kolom pada workbook katalog yang menjadi sumber data: ID parfum, brand, nama parfum, nama alternatif/alias, nama tampilan, tahun rilis, gender, karakter/keluarga aroma, top notes, middle notes, base notes, keseluruhan notes, rekomendasi musim, waktu pemakaian, potensi refill, tingkat keyakinan, sumber data, dan status verifikasi data.
-- Kolom yang belum memiliki nilai, seperti alias atau sumber data pada dataset saat ini, tetap boleh kosong; kekosongan data opsional tidak boleh menggagalkan impor atau penayangan entri katalog.
+- Katalog pusat hanya memuat informasi identitas dan informasi parfum dengan 14 kolom: ID Parfum, Brand, Nama Parfum, Nama Alternatif/Alias, Nama Tampilan, Tahun Rilis, Gender, Karakter/Keluarga Aroma, Top Notes, Middle Notes, Base Notes, Keseluruhan Notes, Rekomendasi Musim, dan Waktu Pemakaian.
+- Kolom Potensi Refill, Tingkat Keyakinan, Sumber Data, dan Status Verifikasi Data tidak digunakan dalam struktur katalog aplikasi.
+- Keseluruhan Notes dibentuk otomatis dari Top Notes, Middle Notes, dan Base Notes; tidak perlu diinput ulang secara manual. Jika salah satu bagian notes kosong, proses impor dan penayangan tetap berjalan.
+- Kolom informasi parfum yang opsional, termasuk alias, tahun rilis, karakter/keluarga aroma, dan notes, boleh kosong tanpa menggagalkan impor atau penayangan.
+- Data operasional milik toko tidak digabungkan ke dalam katalog pusat. Data tersebut disimpan terpisah per tenant dan dihubungkan menggunakan ID Parfum, sehingga harga dan pengaturan satu toko tidak tercampur dengan toko lain.
+- Data operasional toko mencakup sekurang-kurangnya nama tampilan lokal, alias lokal, harga jual bibit per ml, dan status aktif aroma. Harga jual diatur OWNER dan bukan bagian dari data katalog pusat.
+- Kasir memiliki akses pencarian dan pemilihan data katalog, tetapi tidak memiliki akses ke pengelolaan harga jual, harga modal, pembelian, atau persediaan. Pada layar POS, harga jual ditampilkan otomatis sebagai informasi hanya-baca untuk perhitungan transaksi; kasir tidak dapat mengubahnya.
 - Pencarian katalog berdasarkan nama parfum, brand, alias yang tersedia, notes, keluarga aroma, dan kata kunci.
-- Potensi refill dan tingkat keyakinan merupakan metadata indikatif untuk membantu penyortiran/kurasi dataset, bukan bukti bahwa bibit parfum tersedia, cocok, atau telah diverifikasi. Status verifikasi data disimpan secara terpisah dan tidak boleh otomatis dianggap terverifikasi hanya karena nilai potensi refill atau tingkat keyakinan tersedia.
-- Dataset awal berisi 3.000 entri. Pada saat baseline katalog ini disusun, seluruh entri berstatus Belum diverifikasi; 324 entri tambahan juga berstatus Potensi Refill: Belum diverifikasi dan Tingkat Keyakinan: Belum dinilai. Status ini harus dipertahankan sampai proses verifikasi data tersendiri dilakukan.
 - Proses sortir, kurasi, atau verifikasi dataset merupakan proses pengelolaan data katalog, bukan fitur pencocokan parfum di dalam alur transaksi POS.
 - Premium dapat memilih parfum tertentu untuk diunduh dan dimasukkan ke Koleksi/Katalog Aktif Toko; seluruh dataset tidak wajib diunduh ke perangkat.
 - Data terpilih disimpan lokal dan dapat digunakan offline sesuai entitlement.
@@ -296,6 +301,8 @@ Aturan integritas:
 - Transaksi tidak dihapus untuk menyembunyikan aktivitas.
 - Perubahan harga dan pembatalan dapat ditelusuri.
 - Hak akses diperiksa pada lapisan domain/data/API, bukan hanya menyembunyikan tombol UI.
+- OWNER memiliki hak mengelola katalog lokal, harga jual, harga modal, pembelian, dan persediaan.
+- KASIR hanya memiliki hak mencari/memilih katalog dan menjalankan transaksi sesuai kewenangannya. Harga jual pada POS hanya-baca; kasir tidak dapat mengubah harga atau mengakses data harga modal, pembelian, dan pengelolaan persediaan.
 - Status demo/langganan/entitlement tidak boleh hanya bergantung pada jam perangkat.
 - Data katalog pusat memiliki sumber dan tingkat verifikasi.
 - Hak penggunaan/distribusi katalog pusat harus dipastikan sebelum komersialisasi.
