@@ -136,7 +136,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - OWNER dapat membatalkan transaksi yang belum settled melalui autentikasi akunnya sendiri.
 - Setiap pembatalan wajib mencatat alasan, identitas pelaku, waktu, transaksi asal, serta rincian dampak terhadap pembayaran dan stok.
 - Sistem memberi pemberitahuan kepada OWNER mengenai pembatalan yang dilakukan kasir. Jika perangkat sedang offline, pemberitahuan dikirim setelah koneksi/sinkronisasi tersedia; catatan pembatalan tetap tersimpan lokal.
-- Dampak pembatalan terhadap stok dan catatan pembayaran harus diproses secara konsisten dan tidak boleh terjadi pengembalian stok atau pembalikan transaksi ganda.
+- Karena pembatalan kasir hanya berlaku sebelum checkout/settlement berhasil, pembatalan tidak boleh membuat pembayaran final atau pengurangan stok baru. Jika belum ada pembayaran maupun pengurangan stok, keduanya tetap tidak berubah. Jika terdapat proses checkout berstatus `PROCESSING / NEEDS_VERIFICATION`, pembatalan ditahan sampai status checkout dipastikan melalui ID checkout yang sama. Pembalikan stok hanya relevan untuk perubahan stok yang benar-benar telah tercatat dan tidak boleh dilakukan dua kali.
 - Transaksi tidak dihapus; pembatalan dicatat dalam audit trail dan laporan dikoreksi.
 
 #### C. Struk
@@ -158,6 +158,11 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 #### E. Fondasi Aplikasi
 - Isolasi tenant.
 - Penyimpanan lokal dan operasional POS offline.
+- Setiap kasir memiliki akun/identitas dan PIN unik masing-masing; dilarang menggunakan satu akun atau PIN bersama.
+- OWNER dapat membuat akun kasir, menonaktifkan akun, dan mereset PIN kasir. Setiap transaksi dan aktivitas operasional wajib merekam identitas akun pelaku.
+- PIN minimal 6 digit dan tidak boleh disimpan sebagai teks biasa; penyimpanan menggunakan mekanisme hash/KDF dengan salt. Tidak boleh ada PIN universal atau PIN bawaan.
+- Percobaan PIN salah dibatasi dengan penguncian bertahap. Pemulihan akses kasir dilakukan oleh OWNER melalui proses reset PIN yang tercatat dalam audit log.
+- Hak akses ditolak secara default; akun kasir yang dinonaktifkan tidak dapat masuk atau melakukan operasi.
 - Satu perangkat aktif per toko pada MVP Utama.
 - Manajemen status demo/langganan dan hak akses.
 - Hak akses pemilik/kasir.
@@ -341,10 +346,10 @@ Aturan integritas:
 6. Kasir dapat menggabungkan berbagai jenis item dalam satu transaksi.
 7. Sebelum checkout, kasir dapat meninjau, mengubah, atau menghapus item keranjang serta memperbaiki input aroma/resep dan volume. Setelah checkout berhasil, detail transaksi tidak dapat diedit atau dihapus langsung; koreksi wajib mengikuti pembatalan untuk transaksi yang belum settled atau prosedur Refund oleh OWNER untuk transaksi yang sudah dibayar/settled.
 8. Sistem menghitung total dan diskon yang diizinkan.
-8. Kasir memilih metode pembayaran.
-9. Sistem memvalidasi jumlah pembayaran.
-10. Transaksi disimpan dan struk dibuat.
-11. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
+9. Kasir memilih metode pembayaran.
+10. Sistem memvalidasi jumlah pembayaran.
+11. Transaksi disimpan dan struk dibuat.
+12. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
 
 ### 8.4 Buka dan Tutup Kas Harian
 1. Pengguna membuka sesi kas dan mencatat modal kas awal.
@@ -426,7 +431,7 @@ Daftar ini bukan komitmen implementasi. Setiap usulan baru dievaluasi berdasarka
 | Kualitas data katalog | Kurasi katalog pusat sebelum dipublikasikan |
 | Hak distribusi katalog | Validasi lisensi sebelum komersialisasi |
 | Klaim keselamatan formula | Bukti dan data keselamatan relevan |
-| Penyalahgunaan pembatalan | PIN, alasan wajib, audit trail |
+| Penyalahgunaan pembatalan | Kewenangan kasir dibatasi pada transaksi yang belum settled; alasan wajib, identitas pelaku, audit trail, dan notifikasi OWNER |
 | Poin/hadiah ganda | Idempotensi dan pembalikan saat pembatalan |
 | Penyalahgunaan demo | Kebijakan kelayakan dan validasi aktivasi |
 | Fitur Premium tetap terbuka | Pemeriksaan entitlement pada domain/data/API |
