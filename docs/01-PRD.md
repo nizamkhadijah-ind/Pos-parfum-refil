@@ -146,19 +146,14 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 
 #### A. Katalog Parfum Pusat
 - Target dataset katalog pusat adalah sekitar 140.228 baris data parfum.
-- Katalog pusat menjadi sumber data terpusat; pemilik toko tidak dapat mengedit data pusat atau mengirim usulan koreksi ke database pusat.
-- Pemilik memilih data parfum tertentu untuk diunduh/ditambahkan ke Koleksi atau Katalog Aktif Toko; seluruh dataset tidak wajib diunduh ke perangkat.
-- Data yang sudah dipilih disimpan sebagai data/koleksi toko. Pemilik dapat mengelola informasi lokal dan harga toko tanpa mengubah sumber katalog pusat.
-- Pembaruan katalog pusat tidak boleh menimpa perubahan lokal toko secara diam-diam; identitas sumber pusat dan data/kustomisasi lokal harus tetap dapat dibedakan.
-- Pencocokan parfum bibit/refill dengan parfum inspirasi tidak boleh bergantung pada kesamaan nama persis. Sistem perlu mendukung pencocokan fuzzy/inferensial dengan mempertimbangkan kemiripan ejaan, token, urutan kata, alias, merek, dan konteks varian. Nama bibit yang tidak mencantumkan nama inspirasi secara lengkap tetap dapat memiliki kandidat kecocokan.
-- Hasil pencocokan harus dibedakan menurut tingkat keyakinan/verifikasi; kandidat inferensial tidak boleh disajikan sebagai fakta yang telah terverifikasi.
 - Informasi dapat mencakup nama, top/middle/base notes, keluarga aroma, dan keterangan lain.
 - Pencarian berdasarkan nama, notes, keluarga aroma, dan kata kunci.
-- Premium memilih parfum tertentu untuk dimasukkan ke Koleksi/Katalog Aktif Toko.
-- Tidak perlu mengunduh seluruh katalog ke perangkat.
-- Data terpilih dapat disimpan lokal dan digunakan offline sesuai entitlement.
-- Katalog pusat tidak dapat diedit pemilik toko.
-- Pemilik dapat membuat/mengubah data lokal miliknya sendiri.
+- Pencocokan parfum bibit/refill dengan parfum inspirasi tidak boleh bergantung pada kesamaan nama persis. Sistem perlu mendukung pencocokan fuzzy/inferensial dengan mempertimbangkan kemiripan ejaan, token, urutan kata, alias, merek, dan konteks varian. Nama bibit yang tidak mencantumkan nama inspirasi secara lengkap tetap dapat memiliki kandidat kecocokan.
+- Hasil pencocokan harus dibedakan menurut tingkat keyakinan/verifikasi; kandidat inferensial tidak boleh disajikan sebagai fakta yang telah terverifikasi.
+- Premium dapat memilih parfum tertentu untuk diunduh dan dimasukkan ke Koleksi/Katalog Aktif Toko; seluruh dataset tidak wajib diunduh ke perangkat.
+- Data terpilih disimpan lokal dan dapat digunakan offline sesuai entitlement.
+- Katalog pusat adalah sumber terpusat yang tidak dapat diedit pemilik toko. Pemilik dapat membuat/mengubah data lokal miliknya sendiri, termasuk harga bibit per ml.
+- Pembaruan katalog pusat tidak boleh menimpa perubahan lokal toko secara diam-diam; identitas sumber pusat dan data/kustomisasi lokal harus tetap dapat dibedakan.
 - Tidak ada fitur pengajuan koreksi katalog pusat dalam scope saat ini.
 - Provenance/tingkat verifikasi harus jelas; data yang belum diverifikasi tidak boleh ditampilkan seolah-olah pasti.
 
