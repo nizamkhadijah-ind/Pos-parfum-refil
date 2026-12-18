@@ -222,6 +222,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Nilai diskon diperhitungkan sebagai pengurang total penjualan.
 - Analisis produk/aroma terlaris.
 - Ringkasan performa penjualan dan operasional.
+- Seluruh laporan penjualan, keuangan, laba, harga modal, pembelian, dan persediaan hanya dapat diakses OWNER. KASIR tidak memiliki akses ke halaman laporan maupun nilai harga modal/nilai persediaan; KASIR tetap dapat membuka riwayat transaksi untuk mencari transaksi dan mencetak ulang struk sesuai kewenangan operasional. Administrator platform tidak otomatis memperoleh akses ke laporan keuangan tenant.
 - Data harga jual dan harga modal digunakan secara terpisah dalam laporan. Harga modal bibit, alkohol, dan DPG dihitung dari harga pembelian serta volume kemasan; biaya bahan yang terpakai dihitung berdasarkan volume aktual dan harga modal per ml. Harga jual komponen yang ditagihkan mengikuti harga jual per ml yang ditetapkan pemilik. Rincian formula laba/modal lainnya ditetapkan pada desain data dan laporan tanpa mengubah aturan harga jual yang telah disepakati.
 
 #### D. Manajemen Pelanggan
