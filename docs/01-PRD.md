@@ -128,13 +128,15 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Total nilai metode pembayaran harus sama dengan tagihan; seluruh tagihan wajib lunas pada saat checkout.
 - Stok resmi baru dikurangi ketika checkout berhasil dan pembayaran telah lunas. Selama item masih berada di keranjang dan checkout belum berhasil, stok belum dikurangi maupun direservasi. Pada saat checkout, sistem wajib memvalidasi ulang ketersediaan stok; jika satu atau lebih item tidak mencukupi, checkout ditolak, tidak ada transaksi final/pengurangan stok parsial, dan sistem menampilkan item beserta jumlah kekurangannya. Proses validasi stok, pencatatan transaksi final, pencatatan pembayaran lunas, dan pengurangan stok wajib dilakukan secara atomik/serializable pada lingkup data stok yang terdampak. Jika dua atau lebih checkout bersamaan membutuhkan stok yang sama, hanya checkout yang lebih dahulu berhasil memperoleh validasi dan menyelesaikan commit yang boleh mengurangi stok; checkout berikutnya wajib membaca saldo stok terbaru dan ditolak bila tidak lagi mencukupi. Kegagalan di tengah proses harus membatalkan seluruh perubahan (rollback), sehingga tidak boleh ada transaksi settled tanpa pengurangan stok yang sesuai, pengurangan stok tanpa transaksi settled, atau pengurangan parsial. Setiap upaya checkout wajib memiliki ID checkout unik (idempotency key) yang dibuat sebelum permintaan diproses dan dipertahankan untuk seluruh percobaan ulang dari checkout yang sama. Sistem menyimpan status serta hasil pemrosesan ID tersebut secara persisten. Jika permintaan yang sama dikirim ulang akibat aplikasi tertutup, perangkat mati, koneksi terputus, atau respons tidak diterima, sistem mengembalikan hasil transaksi yang sudah tercatat atau status proses sebelumnya tanpa membuat transaksi, pembayaran, maupun pengurangan stok duplikat. ID yang sama tidak boleh digunakan untuk payload checkout berbeda; ketidaksesuaian payload harus ditolak dan dicatat. Setelah aplikasi dibuka kembali, kasir dapat memeriksa status checkout berdasarkan ID tersebut sebelum memulai checkout baru. Jika hasil checkout belum dapat dipastikan karena aplikasi tertutup, perangkat mati, koneksi terputus, atau respons belum diterima, status checkout harus tetap `PROCESSING / NEEDS_VERIFICATION`, bukan langsung dianggap gagal. Saat aplikasi dibuka kembali, sistem wajib memeriksa status menggunakan ID checkout yang sama. Selama status belum terselesaikan, kasir tidak boleh mengirim checkout baru untuk keranjang yang sama. Jika pemeriksaan menemukan transaksi telah berhasil, aplikasi menampilkan transaksi yang sudah ada; jika sistem memastikan proses gagal dan seluruh perubahan telah di-rollback, checkout boleh dicoba kembali dengan ID yang sama atau percobaan baru setelah kegagalan definitif. Tidak boleh dibuat transaksi, pembayaran, atau pergerakan stok duplikat.
 - MVP tidak mendukung piutang pelanggan, pembayaran nanti, saldo tagihan terbuka, maupun pembayaran cicilan. Pembayaran campuran tetap diperbolehkan, tetapi seluruh metode pembayaran harus diselesaikan saat transaksi dan jumlah akhirnya harus sama dengan total tagihan.
-- **Kas harian:** MVP Utama mendukung pencatatan modal kas awal saat kas dibuka dan penghitungan kas fisik saat tutup kas harian.
-- Sistem menghitung kas tunai yang seharusnya tersedia dari modal kas awal, penerimaan pembayaran tunai, dan pengeluaran/refund tunai yang tercatat selama sesi kas. Pembayaran non-tunai tidak dihitung sebagai saldo kas fisik.
-- MVP juga mendukung pencatatan pergerakan kas tunai selain transaksi penjualan dan refund: kas masuk non-penjualan serta kas keluar operasional/pengambilan uang oleh pemilik. Setiap catatan wajib memuat jenis (masuk/keluar), kategori, nominal, waktu, pelaku, dan keterangan/alasan.
-- Pergerakan kas masuk menambah dan kas keluar mengurangi saldo kas fisik yang diharapkan pada sesi kas. Catatan kas tidak boleh mengubah nilai penjualan atau pembayaran transaksi. Pembatalan/koreksi catatan harus melalui mekanisme koreksi beralasan dan audit trail; catatan asal tidak dihapus.
-- Saat tutup kas, pengguna memasukkan jumlah uang tunai fisik hasil penghitungan. Sistem menampilkan saldo kas yang seharusnya, saldo fisik, dan selisih lebih/kurang.
-- Jika terdapat selisih, alasan wajib dicatat. Hasil buka/tutup kas, nilai modal awal, perhitungan, pelaku, waktu, dan alasan selisih disimpan serta dapat ditelusuri.
-- Sesi kas yang sudah ditutup tidak boleh diubah diam-diam; koreksi harus melalui catatan penyesuaian yang memiliki alasan dan audit trail.
+- **Kas harian:** MVP Utama menggunakan sesi kas yang dibuka dan ditutup oleh KASIR.
+- KASIR membuka sesi kas dengan memasukkan modal kas awal. Identitas KASIR pembuka melekat pada sesi dan menjadi penanggung jawab penutupan sesi tersebut.
+- Jika terjadi pergantian KASIR, sesi kas KASIR sebelumnya wajib ditutup terlebih dahulu; KASIR berikutnya kemudian membuka sesi baru dengan modal kas awalnya sendiri. Satu sesi tidak boleh berpindah kepemilikan diam-diam kepada KASIR lain.
+- OWNER dapat melihat seluruh sesi kas dan melakukan koreksi bila diperlukan melalui mekanisme penyesuaian khusus yang mencatat alasan, pelaku, waktu, nilai sebelum/sesudah, serta audit trail. OWNER tidak mengubah atau menghapus riwayat sesi secara langsung.
+- Sistem menghitung kas tunai yang seharusnya tersedia dari modal kas awal, penerimaan pembayaran tunai, kas masuk non-penjualan, serta pengeluaran/refund tunai dan kas keluar operasional/pengambilan uang pemilik selama sesi. Pembayaran non-tunai tidak dihitung sebagai saldo kas fisik.
+- Setiap pergerakan kas non-penjualan wajib memuat jenis (masuk/keluar), kategori, nominal, waktu, pelaku, dan keterangan/alasan. Catatan kas tidak boleh mengubah nilai penjualan atau pembayaran transaksi. Koreksi catatan harus melalui mekanisme beralasan dan audit trail; catatan asal tidak dihapus.
+- Saat tutup kas, KASIR yang bertanggung jawab memasukkan jumlah uang tunai fisik hasil penghitungan. Sistem menampilkan saldo yang seharusnya, saldo fisik, dan selisih lebih/kurang.
+- Jika terdapat selisih, alasan wajib dicatat. Hasil buka/tutup kas, nilai modal awal, perhitungan, identitas KASIR, waktu, dan alasan selisih disimpan serta dapat ditelusuri.
+- Sesi kas yang sudah ditutup tidak boleh diubah diam-diam; koreksi hanya melalui catatan penyesuaian OWNER yang memiliki alasan dan audit trail.
 
 #### B. Pembatalan Transaksi
 - Kasir berwenang membatalkan transaksi yang belum berhasil checkout/settlement tanpa harus menunggu kehadiran atau persetujuan langsung OWNER dan tanpa PIN OWNER.
@@ -361,12 +363,14 @@ Aturan integritas:
 14. Struk dapat dibagikan, dicetak, atau disimpan sebagai PDF.
 
 ### 8.4 Buka dan Tutup Kas Harian
-1. Pengguna membuka sesi kas dan mencatat modal kas awal.
+1. KASIR membuka sesi kas dengan memasukkan modal kas awal; identitas KASIR pembuka menjadi penanggung jawab sesi.
 2. Selama sesi berjalan, sistem mengakumulasi penerimaan tunai, kas masuk non-penjualan, pengeluaran/refund tunai, dan kas keluar operasional/pengambilan pemilik; transaksi non-tunai tidak menambah saldo kas fisik. Setiap pergerakan kas dicatat dengan jenis, kategori, nominal, waktu, pelaku, dan alasan/keterangan.
-3. Saat tutup kas, pengguna menghitung dan memasukkan jumlah uang tunai fisik.
+3. KASIR yang membuka sesi melakukan tutup kas dengan memasukkan jumlah uang tunai fisik hasil penghitungan.
 4. Sistem menghitung saldo kas yang seharusnya dan membandingkannya dengan jumlah fisik.
 5. Jika ada selisih lebih atau kurang, alasan wajib dicatat.
-6. Sistem menyimpan ringkasan sesi kas, nilai pembukaan, nilai penutupan, selisih, pelaku, waktu, dan alasan untuk audit serta laporan.
+6. Jika KASIR berganti, sesi KASIR sebelumnya harus ditutup sebelum KASIR berikutnya membuka sesi baru.
+7. OWNER dapat melihat seluruh sesi. Koreksi OWNER dilakukan melalui penyesuaian tercatat yang menyimpan alasan, pelaku, waktu, nilai sebelum/sesudah, dan audit trail; riwayat sesi tidak boleh diubah atau dihapus langsung.
+8. Sistem menyimpan ringkasan sesi kas, nilai pembukaan, nilai penutupan, selisih, identitas KASIR penanggung jawab, pelaku koreksi bila ada, waktu, dan alasan untuk audit serta laporan.
 
 ### 8.5 Pembatalan
 1. Kasir atau OWNER memilih transaksi yang belum berhasil checkout/settled dan menjalankan pembatalan sesuai hak aksesnya.
@@ -406,6 +410,9 @@ Aturan integritas:
 5. Sistem mengalokasikan biaya tambahan langsung secara proporsional terhadap nilai harga beli yang dicatat pada setiap baris item. Jika hanya ada satu baris item, seluruh biaya tambahan dialokasikan ke baris tersebut.
 6. Saat nota disimpan, sistem membuat catatan pembelian dan batch/lot baru untuk setiap baris, menghitung harga modal per ml/per unit, lalu otomatis menambah stok resmi setiap item sesuai kuantitasnya.
 7. Riwayat pembelian menyimpan rincian nota dan seluruh baris item, kuantitas, harga, harga beli dan alokasi biaya tambahan, tanggal/waktu, pemasok, dan catatan. Pembelian baru tidak mengubah harga modal batch lama.
+8. Nota pembelian yang sudah disimpan tidak boleh diedit atau dihapus langsung. Jika terdapat kesalahan, OWNER menggunakan form koreksi khusus dan wajib mengisi alasan koreksi.
+9. Koreksi menyimpan referensi nota asal, nilai sebelum dan sesudah, identitas OWNER, waktu, alasan, serta dampaknya terhadap batch dan saldo stok. Riwayat nota dan koreksi harus dapat ditelusuri; catatan asal tidak dihapus atau ditimpa.
+10. Jika sebagian atau seluruh stok dari nota asal sudah terpakai, sistem tidak boleh mengubah atau menulis ulang riwayat pemakaian/penjualan yang telah terjadi. Sistem menghitung dan mencatat dampak koreksi terhadap sisa stok dan batch terkait secara terpisah sehingga saldo, nilai persediaan, dan HPP tetap dapat direkonsiliasi.
 
 ### 8.9 Menghubungkan Transaksi ke Pelanggan
 1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum).
