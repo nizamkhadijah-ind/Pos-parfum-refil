@@ -120,6 +120,8 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - MVP tidak mendukung piutang pelanggan, pembayaran nanti, saldo tagihan terbuka, maupun pembayaran cicilan. Pembayaran campuran tetap diperbolehkan, tetapi seluruh metode pembayaran harus diselesaikan saat transaksi dan jumlah akhirnya harus sama dengan total tagihan.
 - **Kas harian:** MVP Utama mendukung pencatatan modal kas awal saat kas dibuka dan penghitungan kas fisik saat tutup kas harian.
 - Sistem menghitung kas tunai yang seharusnya tersedia dari modal kas awal, penerimaan pembayaran tunai, dan pengeluaran/refund tunai yang tercatat selama sesi kas. Pembayaran non-tunai tidak dihitung sebagai saldo kas fisik.
+- MVP juga mendukung pencatatan pergerakan kas tunai selain transaksi penjualan dan refund: kas masuk non-penjualan serta kas keluar operasional/pengambilan uang oleh pemilik. Setiap catatan wajib memuat jenis (masuk/keluar), kategori, nominal, waktu, pelaku, dan keterangan/alasan.
+- Pergerakan kas masuk menambah dan kas keluar mengurangi saldo kas fisik yang diharapkan pada sesi kas. Catatan kas tidak boleh mengubah nilai penjualan atau pembayaran transaksi. Pembatalan/koreksi catatan harus melalui mekanisme koreksi beralasan dan audit trail; catatan asal tidak dihapus.
 - Saat tutup kas, pengguna memasukkan jumlah uang tunai fisik hasil penghitungan. Sistem menampilkan saldo kas yang seharusnya, saldo fisik, dan selisih lebih/kurang.
 - Jika terdapat selisih, alasan wajib dicatat. Hasil buka/tutup kas, nilai modal awal, perhitungan, pelaku, waktu, dan alasan selisih disimpan serta dapat ditelusuri.
 - Sesi kas yang sudah ditutup tidak boleh diubah diam-diam; koreksi harus melalui catatan penyesuaian yang memiliki alasan dan audit trail.
@@ -321,7 +323,7 @@ Aturan integritas:
 
 ### 8.4 Buka dan Tutup Kas Harian
 1. Pengguna membuka sesi kas dan mencatat modal kas awal.
-2. Selama sesi berjalan, sistem mengakumulasi penerimaan tunai dan pengeluaran/refund tunai yang tercatat; transaksi non-tunai tidak menambah saldo kas fisik.
+2. Selama sesi berjalan, sistem mengakumulasi penerimaan tunai, kas masuk non-penjualan, pengeluaran/refund tunai, dan kas keluar operasional/pengambilan pemilik; transaksi non-tunai tidak menambah saldo kas fisik. Setiap pergerakan kas dicatat dengan jenis, kategori, nominal, waktu, pelaku, dan alasan/keterangan.
 3. Saat tutup kas, pengguna menghitung dan memasukkan jumlah uang tunai fisik.
 4. Sistem menghitung saldo kas yang seharusnya dan membandingkannya dengan jumlah fisik.
 5. Jika ada selisih lebih atau kurang, alasan wajib dicatat.
