@@ -59,8 +59,12 @@ Hak akses final setiap fitur pada paket Biasa dan Premium **belum ditentukan**. 
 Ketentuan katalog yang sudah disepakati:
 - Paket Biasa menggunakan katalog aroma yang dibuat toko sendiri.
 - Premium dapat menggunakan katalog pusat dan tetap boleh menambahkan katalog sendiri.
-- Pemilik toko menentukan harga jual sendiri, termasuk untuk parfum dari katalog pusat.
-- Setiap toko dapat mengisi dan mengubah sendiri harga jual bibit per ml pada data parfum di katalog tokonya. Nilai ini bersifat harga toko, bukan harga baku katalog pusat. Data bibit juga menyimpan harga modal pembelian dan volume kemasan yang dibeli; sistem menghitung harga modal per ml untuk pencatatan biaya dan analisis laba.
+- Data katalog pusat yang ditampilkan dalam hasil pencarian bersifat hanya-baca (read-only). OWNER tidak dapat mengubah, menghapus, atau menimpa data sumber katalog pusat.
+- OWNER hanya dapat memilih/memasukkan entri katalog pusat ke Katalog Aktif Toko. Data sumber pusat tetap terpisah dan tidak berubah.
+- Data operasional toko disimpan terpisah dari data sumber katalog pusat. Untuk entri yang berasal dari katalog pusat, OWNER dapat mengelola data operasional milik tokonya sendiri, termasuk harga jual per ml, status aktif, serta alias/nama tampilan lokal bila diperlukan; perubahan tersebut tidak boleh mengubah data sumber pusat.
+- Entri katalog lokal yang dibuat sendiri oleh OWNER harus ditambahkan melalui form khusus/t tersendiri, bukan dengan mengedit hasil pencarian katalog pusat. Entri lokal buatan toko dapat diedit oleh OWNER.
+- Harga jual merupakan data toko, bukan harga baku katalog pusat. OWNER menentukan harga jual sendiri, termasuk untuk parfum dari katalog pusat. Harga jual bibit per ml pada katalog toko dapat diisi dan diubah oleh OWNER. Data bibit juga menyimpan harga modal pembelian dan volume kemasan yang dibeli; sistem menghitung harga modal per ml untuk pencatatan biaya dan analisis laba.
+- KASIR hanya dapat mencari dan memilih entri katalog yang aktif serta melihat informasi harga jual yang diperlukan untuk transaksi; harga jual bersifat hanya-baca bagi KASIR. KASIR tidak dapat mengubah harga jual, data operasional toko, harga modal, pembelian, atau persediaan.
 
 ### 4.3 Demo Gratis 14 Hari
 - Setiap toko memperoleh demo gratis selama 14 hari.
@@ -384,10 +388,14 @@ Aturan integritas:
 
 ### 8.7 Penggunaan Katalog Pusat
 1. Toko memiliki entitlement Premium aktif (termasuk demo yang masih berlaku).
-2. Pengguna mencari parfum pusat berdasarkan nama, notes, keluarga aroma, atau kata kunci.
-3. Pengguna memilih data yang akan dimasukkan ke Koleksi/Katalog Aktif Toko.
-4. Data terpilih disimpan secara lokal dan dapat digunakan offline selama entitlement dan kebijakan offline mengizinkan.
-5. Perubahan lokal toko tetap terpisah dari sumber katalog pusat dan tidak dikirim sebagai perubahan ke katalog pusat.
+2. OWNER mencari parfum pusat berdasarkan nama, notes, keluarga aroma, atau kata kunci.
+3. Hasil pencarian katalog pusat ditampilkan sebagai data read-only; OWNER tidak dapat mengedit atau menghapus data sumber tersebut.
+4. OWNER memilih entri yang diperlukan untuk dimasukkan ke Katalog Aktif Toko. Entri terpilih ditautkan ke identitas sumber pusat, sedangkan data operasional toko disimpan terpisah.
+5. OWNER mengisi/mengelola data operasional toko untuk entri tersebut, seperti harga jual per ml, status aktif, serta alias/nama tampilan lokal bila diperlukan. Perubahan ini hanya berlaku pada tenant tersebut dan tidak mengubah sumber katalog pusat.
+6. Jika OWNER ingin menambahkan parfum yang tidak berasal dari katalog pusat, OWNER membuka form khusus Tambah Katalog Lokal dan mengisi data baru. Entri lokal yang dibuat sendiri oleh toko dapat diedit oleh OWNER.
+7. KASIR dapat mencari dan memilih entri katalog aktif serta melihat harga jual yang diperlukan untuk transaksi, tetapi tidak dapat mengubah data katalog atau harga.
+8. Data terpilih disimpan secara lokal dan dapat digunakan offline selama entitlement dan kebijakan offline mengizinkan.
+9. Perubahan lokal toko tetap terpisah dari sumber katalog pusat dan tidak dikirim sebagai perubahan ke katalog pusat.
 
 ### 8.8 Pembelian dan Penerimaan Stok
 1. OWNER membuka satu form/nota pembelian stok.
