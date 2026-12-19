@@ -162,7 +162,7 @@
 - Cart/draft dapat diubah/dibatalkan sebelum checkout final.
 
 ### 7.2 cart_line
-- `id`, `tenant_id`; `cart_id`; `line_order`; `item_type` TEXT CHECK REFILL/PURE_SEED/BOTTLE/PERFUME_BAG/ACCESSORY; `product_id`; `inventory_item_id` NULL; `quantity` INTEGER; `unit_type`; `unit_price_snapshot` INTEGER; `subtotal` INTEGER; `recipe_id` NULL; `container_capacity_ml` NULL; `actual_fill_ml` NULL; `customer_label` NULL; `created_at`.
+- `id`, `tenant_id`; `cart_id`; `line_order`; `item_type` TEXT CHECK REFILL/PURE_SEED/BOTTLE/PERFUME_BAG/ACCESSORY; `product_id`; `inventory_item_id` NULL; `quantity` INTEGER; `unit_type`; `unit_price_snapshot` INTEGER; `subtotal` INTEGER; `recipe_id` NULL; `container_capacity_ml` NULL; `actual_fill_ml` NULL; `methanol_wash_enabled` INTEGER DEFAULT 0; `customer_label` NULL; `created_at`.
 - Satu botol refill adalah satu sale line. Volume aktual > 0 dan tidak melebihi kapasitas. Harga yang dikunci saat masuk keranjang tidak berubah oleh update harga berikutnya. Pelanggan boleh tidak dipilih (Pelanggan Umum).
 
 ### 7.3 checkout_attempt
