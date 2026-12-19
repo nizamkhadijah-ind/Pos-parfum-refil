@@ -1656,7 +1656,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Semua volume bisnis yang dipersistenkan disimpan sebagai INTEGER ml tanpa pecahan: input volume, hasil akhir komposisi resep, konsumsi stok, dan snapshot transaksi.
 - Kalkulasi antara boleh memakai presisi lebih tinggi secara internal, tetapi sebelum disimpan hasil komponen dibulatkan ke ml bulat menggunakan metode largest remainder agar jumlah seluruh komponen tepat sama dengan volume campuran. Aturan pembulatan mengikuti PRD.
 - Kuantitas barang satuan disimpan sebagai INTEGER PCS. Satuan dan faktor konversi pembelian ke satuan dasar dicatat eksplisit.
-- Harga jual bibit per ml adalah harga toko; harga modal dihitung dari batch pembelian. Keduanya tidak boleh saling menimpa. Harga jual alkohol, DPG, dan fixative per ml dapat ditetapkan OWNER secara terpisah; nilai 0 berarti gratis, sedangkan nilai di atas 0 ditagihkan berdasarkan volume aktual.
+- Harga jual bibit per ml adalah harga toko; harga modal dihitung dari batch pembelian. Keduanya tidak boleh saling menimpa.
 - Harga jual alkohol, DPG, dan fixative ditentukan OWNER per ml secara terpisah dari harga modal. Masing-masing dapat ditagihkan atau gratis; harga jual 0 berarti gratis. Kebijakan dan harga efektif disimpan per bahan. Bahan gratis tetap mengurangi stok dan dicatat sebagai HPP.
 - Resep menyimpan komposisi eksplisit per bahan. Label resep bukan rumus universal. Transaksi menyimpan snapshot komposisi, volume, harga, dan kebijakan penagihan pada saat checkout.
 - Perubahan katalog, harga, atau resep tidak mengubah transaksi historis.
