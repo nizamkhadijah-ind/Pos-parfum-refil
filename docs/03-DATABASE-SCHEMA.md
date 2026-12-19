@@ -114,7 +114,7 @@
 
 ### 5.4 stock_usage_approval
 - `id`, `tenant_id`; `request_reference`; `inventory_item_id`; `requested_ml` INTEGER; `cashier_user_id`; `status` TEXT CHECK PENDING/APPROVED/REJECTED; `decided_by` NULL; `decided_at` NULL; `reason` TEXT NULL; `created_at`.
-- Tabel hanya digunakan jika alur persetujuan batas pemakaian disertakan dalam PRD final. Pending tidak mengurangi stok. Keputusan dicatat audit.
+- MVP Utama. Batas diperiksa per bahan per sale line refill. Pending tidak mengurangi stok; persetujuan OWNER hanya mengatasi batas kasir dan tidak mengesahkan stok kurang. Keputusan dicatat audit.
 
 ## 6. Supplier, Pembelian, Batch, dan Stok
 
@@ -195,7 +195,11 @@
 - `id`, `tenant_id`; `name`; `discount_type` TEXT CHECK FIXED/PERCENTAGE; `value` INTEGER; `conditions_json` TEXT; `starts_at`; `ends_at`; `is_active`; `created_by`; `created_at`.
 - OWNER-only. Kasir tidak memilih/mengubah promosi secara manual. Diskon tidak boleh membuat total negatif. Nilai yang diterapkan disnapshot di transaksi.
 
-### 8.2 promotion_rule / promotion_application (MVP Lanjutan)
+### 8.2 discount_application (MVP Utama)
+- `id`, `tenant_id`; `transaction_id`; `discount_policy_id` NULL; `policy_name_snapshot` TEXT; `discount_type_snapshot` TEXT CHECK FIXED/PERCENTAGE; `value_snapshot` INTEGER; `conditions_snapshot` TEXT NULL; `actual_discount` INTEGER; `created_at`.
+- Menyimpan policy dasar yang benar-benar diterapkan pada transaksi. Snapshot nama, tipe, nilai, kondisi, dan manfaat aktual tidak berubah saat OWNER mengedit/menonaktifkan policy. Diskon transaksi dialokasikan ke sale_line melalui `discount_allocated` dengan Largest Remainder.
+
+### 8.3 promotion_rule / promotion_application (MVP Lanjutan)
 - `promotion_rule`: `id`, `tenant_id`, `name`, `promotion_type`, `conditions_json`, `benefit_json`, `priority`, `stacking_policy`, `quota`, `starts_at`, `ends_at`, `is_active`.
 - `promotion_application`: `id`, `tenant_id`, `transaction_id`, `promotion_rule_id`, `promotion_name_snapshot`, `type_snapshot`, `conditions_snapshot`, `benefit_snapshot`, `actual_discount`, `reward_reference`.
 - Mengakomodasi diskon nominal/persen, produk/aroma terpilih, gratis refill/parfum, bonus aroma, hadiah minimum pembelian, bundling, poin dan reward. Default tidak ditumpuk; sistem memilih manfaat terbaik kecuali OWNER menentukan prioritas/kombinasi. Snapshot tidak berubah.
@@ -256,7 +260,7 @@
 - purchase 1:N purchase_line; purchase_line 1:1 inventory_batch.
 - inventory_batch 1:N stock_batch_allocation; inventory_ledger 1:N stock_batch_allocation.
 - cart 1:N cart_line dan checkout_attempt; checkout_attempt 0..1:1 sale_transaction.
-- sale_transaction 1:N sale_line, payment, refund; sale_line 1:N sale_line_component, sale_line_service, refund_line.
+- sale_transaction 1:N sale_line, payment, discount_application, refund; sale_line 1:N sale_line_component, sale_line_service, refund_line.
 - customer_profile 1:N sale_transaction (opsional), customer_fragrance_preference, loyalty ledger/visit.
 - Semua relasi tenant-scoped wajib memakai composite FK. Relasi polimorfik wajib divalidasi domain layer dan memiliki reference type/id yang konsisten.
 
@@ -285,7 +289,7 @@
 - UNIQUE tenant + transaction_number; tenant + checkout idempotency key; tenant + purchase_number; tenant + member_number.
 - product_alias(tenant_id, normalized_alias); local_fragrance_profile(tenant_id, product_id); central_catalog_item(tenant_id, central_catalog_id).
 - inventory_item(tenant_id, inventory_category); inventory_batch(tenant_id, inventory_item_id, received_at); inventory_ledger(tenant_id, inventory_item_id, occurred_at).
-- sale_transaction(tenant_id, settled_at); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
+- sale_transaction(tenant_id, settled_at); discount_application(tenant_id, transaction_id); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
 - cash_session(tenant_id, cashier_user_id, status); audit_log(tenant_id, occurred_at); customer_profile(tenant_id, phone).
 
 ## 13. Keamanan, Migrasi, Backup, dan Restore
@@ -305,7 +309,7 @@
 
 ## 14. Tahap Implementasi Database
 
-**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, refill_recipe, recipe_component, cashier_usage_limit (jika batas pemakaian masuk scope PRD final), supplier opsional, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
+**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cashier_usage_limit, stock_usage_approval, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
 
 **MVP Lanjutan:** central_catalog_item dan alur unduh selektif; customer_profile, customer_fragrance_preference, customer_segment, customer_segment_member; promotion_rule/application; loyalty_point_ledger, loyalty_visit; laporan lanjutan; stock opname/non-sale stock out bila PRD final menempatkannya di tahap ini; Perfume Blend Assistant dan Essential Oil Assistant memakai tabel domain khusus setelah aturan modul ditetapkan.
 
