@@ -181,9 +181,9 @@
 - `id`, `tenant_id`; `sale_line_id`; `recipe_id` NULL; `recipe_version` NULL; `inventory_item_id`; `component_name_snapshot`; `percentage_snapshot` INTEGER; `quantity_ml` INTEGER; `sell_price_per_ml_snapshot` INTEGER; `billed_amount` INTEGER; `unit_cost_scaled_snapshot` INTEGER; `cost_amount` INTEGER; `component_order`.
 - Menyimpan snapshot resep, bahan, persentase, volume bulat aktual, harga jual/ml yang berlaku, jumlah ditagihkan (0 bila gratis), dan HPP. Total volume komponen tepat sama dengan volume aktual refill. Komponen gratis tetap mengurangi stok dan masuk HPP.
 
-### 7.7 sale_line_service (hanya bila layanan cuci botol metanol tercantum pada PRD final)
-- `id`, `tenant_id`; `sale_line_id`; `service_code`; `service_name_snapshot`; `bottle_count` INTEGER; `ml_per_bottle` INTEGER; `total_ml` INTEGER; `service_price_per_bottle` INTEGER; `total_charge` INTEGER; `cost_amount` INTEGER.
-- Opsi per baris botol/refill; takaran tetap ml per botol dari konfigurasi OWNER. Metanol dicatat sebagai konsumsi stok terpisah dari resep, dengan FIFO dan validasi stok. Jika layanan ini belum masuk PRD, tabel dan alurnya ditahan, bukan diasumsikan sebagai kewajiban skema.
+### 7.7 sale_line_service (MVP Utama)
+- `id`, `tenant_id`; `sale_line_id`; `service_code`; `service_name_snapshot`; `inventory_item_id` (METANOL); `bottle_count` INTEGER; `ml_per_bottle` INTEGER; `total_ml` INTEGER; `service_price_per_bottle` INTEGER; `total_charge` INTEGER; `unit_cost_scaled_snapshot` INTEGER; `cost_amount` INTEGER.
+- Opsi per sale line botol/refill; KASIR dapat memilih botol tertentu. Takaran tetap ml per botol dan harga layanan per botol dikonfigurasi OWNER; takaran tidak mengikuti kapasitas botol. Harga 0 berarti gratis. Total metanol = ml/botol × jumlah botol terpilih. Pemakaian metanol dicatat sebagai konsumsi stok terpisah dari resep, memakai FIFO, ledger, dan validasi stok atomik saat checkout.
 
 ### 7.8 payment
 - `id`, `tenant_id`; `transaction_id`; `method` TEXT CHECK CASH/TRANSFER/QRIS; `amount` INTEGER; `reference_note` TEXT NULL; `status` TEXT CHECK RECORDED/CONFIRMED/REFUNDED/PARTIALLY_REFUNDED; `recorded_by`; `recorded_at`.
@@ -305,11 +305,11 @@
 
 ## 14. Tahap Implementasi Database
 
-**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, refill_recipe, recipe_component, cashier_usage_limit (jika batas pemakaian masuk scope PRD final), supplier opsional, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, payment, discount_policy, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
+**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, refill_recipe, recipe_component, cashier_usage_limit (jika batas pemakaian masuk scope PRD final), supplier opsional, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
 
 **MVP Lanjutan:** central_catalog_item dan alur unduh selektif; customer_profile, customer_fragrance_preference, customer_segment, customer_segment_member; promotion_rule/application; loyalty_point_ledger, loyalty_visit; laporan lanjutan; stock opname/non-sale stock out bila PRD final menempatkannya di tahap ini; Perfume Blend Assistant dan Essential Oil Assistant memakai tabel domain khusus setelah aturan modul ditetapkan.
 
-**Fitur layanan cuci botol metanol:** hanya dimasukkan dalam skema aktif jika telah tertulis eksplisit dalam PRD. Jika disetujui sebagai fitur MVP, tambahkan konfigurasi layanan, sale_line_service, dan konsumsi inventori metanol dengan FIFO; jangan menganggap persetujuan percakapan sebagai pengganti pembaruan PRD.
+**Layanan cuci botol metanol (MVP Utama):** service_pricing menyimpan harga layanan per botol; konfigurasi OWNER menyimpan takaran tetap ml/botol. sale_line_service menyimpan pilihan per botol/refill, snapshot takaran/harga, dan item inventori METANOL. Konsumsi metanol diposting melalui inventory_ledger dan stock_batch_allocation FIFO dalam checkout atomik.
 
 **Di luar MVP:** database server, HTTP API remote, payment gateway, piutang/cicilan, multi-device sync, cabang antar-tenant, parfum jadi/produksi BOM, supplier debt.
 
