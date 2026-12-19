@@ -122,3 +122,132 @@ Task hanya selesai jika:
 - Ringkasan file dan hasil verifikasi tersedia.
 
 Dokumen ini mengikat seluruh implementasi AI Studio. Jika instruksi prompt bertentangan dengan dokumen ini, hentikan dan minta klarifikasi; jangan memilih sendiri.
+
+
+## 11. Protokol Konteks Permanen dan Pindah Akun AI Studio
+
+### 11.1 Prinsip dasar
+
+1. AI Studio tidak boleh mengandalkan memory, system instruction, chat history, atau pengaturan akun untuk mengetahui konteks proyek.
+2. Percakapan AI Studio pada satu akun dianggap terpisah sepenuhnya dari akun dan percakapan lain.
+3. Sumber kebenaran lintas akun adalah repository GitHub pada branch yang ditetapkan, delapan dokumen baku di folder `docs/`, serta kondisi kode aktual pada commit terbaru.
+4. Jangan menganggap ringkasan percakapan sebagai pengganti dokumen atau kode aktual.
+5. Jangan mengklaim telah membaca repository/dokumen, menjalankan build, test, atau memeriksa Git jika tindakan tersebut tidak benar-benar dilakukan.
+6. Tidak boleh membuat file konteks, instruksi, handoff, atau dokumentasi kesembilan. Konteks kerja lintas akun disampaikan melalui prompt dan laporan estafet yang dapat disalin pengguna.
+
+### 11.2 Prosedur wajib saat memulai di akun atau chat baru
+
+Sebelum mengubah file apa pun, AI Studio wajib:
+
+1. Mengidentifikasi repository, branch, dan Task ID yang disebut dalam prompt.
+2. Membaca delapan dokumen `docs/01-PRD.md` sampai `docs/08-TEST-CHECKLIST.md` dari repository/berkas yang benar-benar tersedia.
+3. Jika akses repository tidak tersedia, meminta pengguna menyediakan dokumen dan kondisi kode yang diperlukan. Jangan menebak isi dokumen atau mulai implementasi berdasarkan asumsi.
+4. Memeriksa commit/working tree dan kode aktual; identifikasi apakah pekerjaan task tersebut sudah pernah dilakukan, sedang berlangsung, atau belum dimulai.
+5. Membandingkan kondisi aktual dengan Roadmap dan laporan estafet sebelumnya jika diberikan. Kode dan commit aktual mengalahkan klaim ringkasan yang tidak terbukti.
+6. Melaporkan secara singkat: repository/branch/commit yang diperiksa, Task ID, status awal, dokumen yang berhasil dibaca, serta hambatan akses.
+7. Jika ada perubahan lokal pengguna yang belum diamankan, jangan menimpa, membuang, reset, checkout paksa, atau membersihkannya.
+
+### 11.3 Prosedur ketika berpindah akun
+
+Saat pengguna akan melanjutkan pekerjaan pada akun Google lain:
+
+1. Selesaikan atau hentikan pekerjaan pada batas aman; jangan meninggalkan perubahan setengah jadi tanpa melaporkannya.
+2. Keluarkan **LAPORAN ESTAFET AI STUDIO** sesuai format pada bagian 11.4 di akhir respons.
+3. Sebutkan dengan tegas apakah perubahan sudah di-commit/push atau masih lokal. Jangan mengarang SHA commit.
+4. Pengguna menyalin laporan estafet tersebut ke akun baru bersama prompt tugas lanjutan.
+5. AI Studio pada akun baru wajib menjalankan prosedur 11.2 dan memverifikasi ulang repository. Laporan estafet hanya petunjuk navigasi, bukan bukti bahwa kode sudah ada.
+6. Jika pekerjaan belum di-commit, jelaskan risiko kehilangan perubahan ketika sesi/perangkat berganti dan sarankan mengamankan perubahan terlebih dahulu. Jangan melakukan commit/push tanpa izin.
+7. Jangan mengulang pekerjaan yang sudah ada. Periksa commit dan file aktual, lalu lanjutkan hanya bagian yang belum terpenuhi.
+
+### 11.4 Format wajib LAPORAN ESTAFET AI STUDIO
+
+Di akhir setiap task atau ketika pengguna meminta pindah akun, keluarkan satu blok teks/Markdown yang siap disalin dengan struktur berikut. Isi hanya fakta yang terverifikasi; tulis "belum diperiksa" atau "tidak tersedia" jika memang demikian.
+
+```text
+LAPORAN ESTAFET AI STUDIO
+Project: POS-Parfum-Refill
+Repository: zaraparfumbwi/POS-Parfum-refill
+Branch: [branch aktual]
+Task ID: [T00/T01/dst.]
+Status: [BELUM DIMULAI / BERJALAN / SELESAI MENUNGGU VERIFIKASI / GAGAL]
+Commit terakhir yang diperiksa: [SHA atau belum diperiksa]
+Commit hasil task: [SHA atau BELUM DI-COMMIT]
+Working tree: [bersih / ada perubahan lokal / tidak diperiksa]
+Dokumen yang dibaca: [daftar dokumen aktual]
+File dibuat/diubah/dihapus: [daftar dan alasan]
+Pekerjaan yang selesai: [ringkas dan faktual]
+Acceptance criteria: [terpenuhi/tidak + bukti]
+Build/test: [perintah, hasil aktual, atau tidak dijalankan]
+Masalah BLOCKER/CRITICAL: [daftar atau tidak ditemukan]
+Risiko/catatan: [daftar atau tidak ada]
+Langkah berikutnya: [satu langkah sesuai Roadmap]
+Instruksi untuk akun berikutnya: Periksa ulang repository dan dokumen terbaru sebelum mengubah kode. Jangan menganggap laporan ini sebagai bukti kondisi repository.
+```
+
+Laporan ini bukan dokumen proyek baru dan tidak boleh disimpan sebagai file tambahan di repository.
+
+## 12. Standar Penyusunan Prompt oleh ChatGPT
+
+Bagian ini mengikat ChatGPT sebagai arsitek dan penyusun prompt. Setiap prompt implementasi/perbaikan untuk AI Studio wajib mengikuti aturan berikut.
+
+### 12.1 Sumber dan persiapan prompt
+
+1. Gunakan Task ID dan urutan dari `07-TASK-ROADMAP.md`; jangan melompati prasyarat atau mengerjakan task berikutnya.
+2. Sebelum membuat prompt, periksa dokumen terkait dan kondisi repository terbaru bila akses GitHub tersedia. Jangan mengarang struktur file, status branch, commit, build, atau hasil pengujian.
+3. Jika dokumen saling bertentangan atau informasi penting tidak tersedia, hentikan dan tanyakan hal yang paling menentukan; jangan menutup kekosongan dengan asumsi.
+4. Prompt harus merujuk hanya pada dokumen dan bagian yang relevan untuk task. AI Studio tetap diwajibkan membaca dokumen lengkap sesuai bagian 11, tetapi prompt tidak perlu menyalin isi seluruh dokumen.
+5. Jangan mengubah scope atau acceptance criteria atas inisiatif sendiri. Usulan tambahan dicatat sebagai Backlog V2 melalui perubahan PRD yang disetujui pengguna.
+6. Satu prompt = satu Task ID atau satu putaran perbaikan terarah untuk task yang sama.
+
+### 12.2 Format baku setiap prompt
+
+Setiap prompt harus memiliki empat bagian wajib dan urutan tetap:
+
+1. **[KONTEKS PROYEK & REFERENSI docs/]** — nama proyek, repository, branch, Task ID, status/prasyarat, serta dokumen dan bagian yang menjadi acuan.
+2. **[TUGAS SPESIFIK]** — satu tujuan yang terukur, pekerjaan yang termasuk scope, target file dari Roadmap, dan hal yang tidak boleh disentuh.
+3. **[ATURAN KETAT (06-AI-CODING-RULES.md)]** — wajib membaca/mematuhi dokumen 06; sertakan larangan paling relevan seperti menjaga perubahan pengguna, tidak menambah scope/dependency, keamanan, migrasi, dan larangan mengarang hasil.
+4. **[KRITERIA SELESAI (07-TASK-ROADMAP.md)]** — salin/rumuskan acceptance criteria task secara setia, perintah build/test yang relevan, dan format laporan hasil.
+
+Prompt juga wajib menyatakan: jangan lanjut ke Task ID berikutnya; jangan commit/push kecuali diminta; laporkan blocker sebelum mengambil keputusan yang mengubah kontrak atau scope.
+
+### 12.3 Efisiensi token tanpa kehilangan konteks
+
+- Utamakan instruksi padat, kalimat imperatif, daftar target file, dan acceptance criteria terukur.
+- Jangan menyalin ulang seluruh PRD, schema, atau aturan umum ke setiap prompt.
+- Gunakan referensi path dokumen dan heading/section yang spesifik; minta AI Studio membaca sumber tersebut dari repository atau lampiran yang benar-benar tersedia.
+- Jangan menggunakan frasa "ikuti dokumen" sebagai satu-satunya spesifikasi. Sebutkan bagian yang relevan dan hasil yang harus dicapai.
+- Hindari pengulangan aturan yang sama. Pertahankan empat bagian wajib pada 12.2, tetapi ringkas isi tiap bagian.
+- Jika konteks tidak dapat diakses AI Studio, prompt harus menginstruksikan AI Studio berhenti dan meminta berkas yang diperlukan, bukan menebak.
+- Prompt perbaikan hanya memuat temuan Blocker/Critical yang terbukti, lokasi masalah, perilaku yang diharapkan, batas file, dan kriteria verifikasi ulang. Jangan meminta refactor luas.
+
+### 12.4 Format laporan yang wajib diminta dalam setiap prompt
+
+AI Studio harus mengakhiri pekerjaan dengan:
+- Task ID dan status: selesai / belum selesai / terhambat.
+- Ringkasan perubahan per file.
+- Acceptance criteria satu per satu beserta bukti.
+- Perintah build/test yang benar-benar dijalankan dan hasilnya.
+- Error atau blocker/critical yang tersisa.
+- Status branch, commit SHA, dan working tree hanya jika benar-benar diperiksa.
+- **LAPORAN ESTAFET AI STUDIO** sesuai bagian 11.4 agar pekerjaan dapat dilanjutkan oleh akun lain.
+
+### 12.5 Tanggung jawab ChatGPT setelah menerima hasil AI Studio
+
+1. Cocokkan hasil dengan Task ID, target file, dan acceptance criteria Roadmap.
+2. Audit hanya kegagalan acceptance criteria, crash/build error, keamanan fatal, kerusakan data, pelanggaran kontrak/schema, atau perubahan di luar scope yang berisiko. Catat isu minor tanpa menahan kelulusan.
+3. Maksimal satu putaran audit dan satu pemeriksaan perbaikan untuk setiap task.
+4. Jika LULUS, nyatakan `[LULUS]`, minta pengguna membuat Git commit sebagai checkpoint, lalu lanjut hanya setelah checkpoint/status repository jelas.
+5. Jika BLOCKER/CRITICAL, buat satu prompt perbaikan terarah dengan empat bagian baku pada 12.2. Jangan memperluas audit ke isu minor.
+6. Jangan menyatakan task lulus, commit berhasil, atau pengujian berhasil tanpa bukti yang tersedia.
+7. Pertahankan format prompt yang sama meskipun percakapan ChatGPT atau akun AI Studio berganti. Repository dan dokumen terbaru tetap menjadi acuan.
+
+## 13. Checklist Ringkas Sebelum Prompt Dikirim
+
+- [ ] Task ID benar dan prasyarat terpenuhi.
+- [ ] Dokumen dan kondisi repository terbaru telah diperiksa, atau keterbatasan akses dinyatakan.
+- [ ] Prompt memakai empat bagian baku 12.2.
+- [ ] Target file dan batas perubahan jelas.
+- [ ] Acceptance criteria sesuai Roadmap.
+- [ ] Tidak ada permintaan task tambahan atau scope creep.
+- [ ] Instruksi laporan hasil dan laporan estafet disertakan.
+- [ ] Prompt dapat digunakan pada akun AI Studio lain tanpa mengandalkan memory akun sebelumnya.
