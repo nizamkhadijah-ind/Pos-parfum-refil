@@ -105,7 +105,7 @@ Input cart line minimal:
 - `quantity` integer → `cart_line.quantity`; `unitType` → `cart_line.unit_type`
 - `actualFillMl` dan `containerCapacityMl` untuk REFILL → `cart_line.actual_fill_ml` dan `cart_line.container_capacity_ml`
 - `recipeId` untuk REFILL → `cart_line.recipe_id`
-- `methanolWashEnabled` per baris botol/refill (opsional; default false), disimpan sebagai pilihan layanan pada detail cart dan dipindahkan ke `sale_line_service` saat checkout
+- `methanolWashEnabled` per baris botol/refill (opsional; default false) → `cart_line.methanol_wash_enabled`; dipindahkan ke `sale_line_service` saat checkout
 - harga snapshot dihitung dari `item_pricing`/`service_pricing`, bukan dipercaya dari nilai UI.
 
 Aturan:
