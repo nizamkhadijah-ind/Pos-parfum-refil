@@ -179,6 +179,15 @@ Retry:
 - Checkout PROCESSING/NEEDS_VERIFICATION harus direkonsiliasi sebelum tindakan lanjutan.
 - Tidak boleh menghapus transaksi, payment, ledger, atau audit finansial.
 
+### Struk dan keluaran transaksi
+**Use cases:** `GetReceipt`, `ShareReceipt`, `PrintReceipt`, `ExportReceiptPdf`.
+
+- Struk dibangun dari snapshot `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, dan `payment`; jangan membaca ulang nama/harga terbaru dari master untuk mengubah struk historis.
+- Identitas toko memakai `store_name_snapshot`, `store_address_snapshot`, `store_phone_snapshot`; identitas kasir memakai `cashier_name_snapshot`. Jika pelanggan terdaftar, tampilkan `customer_member_number_snapshot` dan `customer_name_snapshot`.
+- Detail refill menampilkan aroma, resep, volume campuran, komposisi ml aktual, komponen yang ditagihkan, dan layanan cuci botol metanol bila dipilih.
+- Struk dapat dibagikan melalui WhatsApp/share sheet, dicetak via Bluetooth, dan diekspor sebagai PDF sesuai kemampuan perangkat.
+- Cetak/ekspor ulang memakai transaksi yang sama dan diberi penanda SALINAN. Kegagalan printer tidak membatalkan transaksi settled.
+
 ### Refund
 **Use case:** `CreateRefund`.
 
