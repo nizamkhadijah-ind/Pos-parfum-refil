@@ -1,0 +1,326 @@
+# 07 — TASK ROADMAP
+# POS-PARFUM-REFILL
+
+**Status:** Fase 4 — roadmap implementasi bottom-up.  
+**Urutan:** MVP Utama → pengujian/ketahanan → MVP Lanjutan.  
+**Larangan:** Coding belum boleh dimulai sebelum seluruh delapan dokumen selesai dan Consistency Gate menyatakan GATE PASSED.
+
+## 1. Aturan Eksekusi
+
+- Satu Task ID dikerjakan dalam satu prompt Google AI Studio.
+- Jangan melompati prasyarat atau mengerjakan task berikutnya sebagai bonus.
+- Sebelum task dimulai, periksa repository dan file aktual; target file di bawah adalah target logis. Jika struktur aktual berbeda, laporkan pemetaan sebelum mengubah.
+- Setiap task wajib melaporkan file berubah, build/test aktual, acceptance criteria, dan risiko.
+- Setelah task LULUS, buat Git commit sebagai checkpoint sebelum lanjut.
+- MVP Lanjutan hanya dimulai setelah seluruh MVP Utama stabil dan lolos pengujian E2E.
+- Komersialisasi baru setelah MVP Lanjutan lengkap, verifikasi produksi, dan persetujuan rilis.
+
+## 2. Konvensi Target File
+
+Gunakan struktur package yang ditemukan di repository; jangan mengganti namespace/applicationId yang sudah ada. Target logis:
+
+- `app/src/main/java/<package>/presentation/**`
+- `app/src/main/java/<package>/domain/**`
+- `app/src/main/java/<package>/data/local/**`
+- `app/src/main/java/<package>/data/repository/**`
+- `app/src/main/java/<package>/platform/**`
+- `app/src/test/**`
+- `app/src/androidTest/**`
+- `app/src/main/AndroidManifest.xml`
+- `app/build.gradle.kts`, root Gradle files, dan version catalog hanya bila diperlukan.
+- File migration, Room database, entity, DAO, converter, repository, use case, ViewModel, Compose screen, dan test ditempatkan mengikuti struktur aktual yang sudah ada.
+
+## 3. MVP Utama — Fondasi POS
+
+### T00 — Repository Reconnaissance dan Bootstrap
+**Prasyarat:** Delapan dokumen selesai, GATE PASSED, repository dan branch target dikonfirmasi.  
+**Target file:** Hanya file bootstrap Android yang benar-benar belum ada; `settings.gradle.kts`, root/app `build.gradle.kts`, version catalog, manifest, dan struktur source awal jika diperlukan.  
+**Target:** Memastikan baseline build Android Kotlin/Compose sesuai Architecture tanpa mengubah identitas proyek yang sudah ada.  
+**Acceptance Criteria:**
+- Struktur repository, namespace, applicationId, SDK, dependency, dan build variant didata sebelum perubahan.
+- Tidak ada package/applicationId yang diganti tanpa keputusan eksplisit.
+- Project dapat build debug pada environment yang tersedia.
+- Struktur awal tetap sederhana; tidak membuat banyak Gradle module.
+- Laporan menyebutkan keterbatasan build/device bila ada.
+
+### T01 — Domain Foundation dan Result/Error Contract
+**Prasyarat:** T00 LULUS.  
+**Target file:** `domain/model/**`, `domain/result/**`, `domain/validation/**`, `domain/session/**`, unit test terkait.  
+**Target:** Model domain inti, enum, operasi result/error, uang Rupiah, volume ml, tenant/user/session context.  
+**Acceptance Criteria:**
+- Model dan enum sesuai PRD/Schema/API Contract.
+- Nominal uang dan volume final memakai integer; tidak memakai Float/Double untuk nilai bisnis tersimpan.
+- Result success/failure konsisten dengan API Contract.
+- Validasi volume bulat, persentase 0–100, dan aturan total resep 100 tersedia sebagai fungsi domain yang dapat diuji.
+- Tidak ada aturan bisnis penting yang hanya berada di UI.
+
+### T02 — Security Foundation, PIN, dan Tenant Session
+**Prasyarat:** T01 LULUS.  
+**Target file:** `platform/security/**`, `domain/auth/**`, `data/repository/AuthRepository*`, test keamanan.  
+**Target:** KDF/hash + salt PIN, lockout progresif, sesi OWNER/CASHIER, permission default deny, Android Keystore.  
+**Acceptance Criteria:**
+- PIN minimal 6 digit; plaintext tidak pernah disimpan/log.
+- Login membedakan OWNER dan CASHIER.
+- Akun nonaktif/terkunci ditolak.
+- Permission diperiksa di domain/use case; OWNER-only tidak dapat diberikan kepada CASHIER lewat override.
+- Sesi membawa tenant/user/role/device/entitlement yang tervalidasi.
+- Uji brute-force sederhana membuktikan lockout progresif berjalan.
+
+### T03 — Database Encryption, Room Core, dan Migrasi Awal
+**Prasyarat:** T01–T02 LULUS.  
+**Target file:** `data/local/database/**`, `data/local/entity/**`, `data/local/dao/**`, `data/local/migration/**`, `platform/security/database/**`, migration tests.  
+**Target:** Database POS terenkripsi, Room schema sesuai 03-DATABASE-SCHEMA.md, FK tenant-scoped, index, metadata versi.  
+**Acceptance Criteria:**
+- Database operasional terenkripsi saat tersimpan dan kunci dilindungi Android Keystore.
+- Semua tabel MVP Utama dan relasi dibuat sesuai schema; tabel MVP Lanjutan tidak dipaksakan aktif.
+- Foreign key enforcement dan composite tenant relation bekerja.
+- Schema version berada di app_metadata, bukan tenant.
+- Migration eksplisit; destructive migration tidak digunakan.
+- Uji insert/read/update, constraint, tenant mismatch, dan migration fixture berhasil.
+
+### T04 — Tenant Onboarding, Store Profile, Device Binding, dan Lisensi QR
+**Prasyarat:** T02–T03 LULUS.  
+**Target file:** `domain/tenant/**`, `domain/license/**`, `data/repository/tenant/**`, `data/repository/license/**`, `platform/qr/**`, layar onboarding/aktivasi/login.  
+**Target:** Setup tenant/OWNER, profil toko, satu device aktif, demo 14 hari, status lisensi, QR request/response, replay protection, clock anomaly.  
+**Acceptance Criteria:**
+- Tenant ID immutable; store_profile 1:1.
+- Perangkat aktif terikat tenant; restore tidak mengaktifkan perangkat baru.
+- QR memeriksa signature, challenge, masa berlaku, product/tenant/device binding, sequence, dan replay.
+- Demo 14 hari tidak otomatis menjadi langganan berbayar.
+- Expiry, grace 30 hari, Recovery Mode, dan entitlement mengikuti PRD.
+- Clock rollback mencurigakan memblokir transaksi baru sementara tanpa menghilangkan akses view/export yang diizinkan.
+- Tidak ada private signing key di POS.
+
+### T05 — Katalog Lokal, Alias, Harga, dan Resep
+**Prasyarat:** T03–T04 LULUS.  
+**Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, screen OWNER/KASIR terkait.  
+**Target:** Katalog lokal toko, pencarian nama/alias/notes, harga jual per ml, harga bahan, resep integer persen, versi resep.  
+**Acceptance Criteria:**
+- OWNER dapat membuat/mengubah/nonaktifkan katalog lokal dan alias.
+- KASIR hanya mencari/memilih item aktif dan melihat harga jual, bukan harga modal.
+- Harga bibit per ml terpisah dari harga modal batch.
+- Alkohol, DPG, fixative dapat memiliki harga jual per ml; nilai 0 berarti gratis.
+- Resep integer 0–100 dengan total tepat 100; pure seed tidak memakai resep.
+- Largest Remainder menghasilkan total komponen ml tepat sama dengan volume aktual.
+- Perubahan harga/resep tidak mengubah transaksi historis.
+- Pencarian alias tidak menghasilkan identitas produk duplikat.
+
+### T06 — Pembelian, Supplier Opsional, Batch, FIFO, dan Ledger
+**Prasyarat:** T03 dan T05 LULUS.  
+**Target file:** `data/local/entity/Purchase*`, `InventoryBatch*`, `InventoryLedger*`, `StockBatchAllocation*`, `Supplier*`, DAO/repository, `domain/inventory/**`, screen pembelian/stok OWNER.  
+**Target:** Nota multi-item OWNER, batch baru setiap penerimaan, FIFO, HPP, koreksi stok OWNER.  
+**Acceptance Criteria:**
+- OWNER menyimpan nota multi-baris; supplier dan catatan opsional.
+- Simpan nota langsung menambah stok dan membuat batch/ledger atomik; tidak ada approval penerimaan terpisah.
+- Biaya tambahan langsung dialokasikan proporsional dan total alokasi tepat sama dengan biaya tambahan nota.
+- Harga modal batch lama tidak berubah setelah pembelian baru.
+- Konsumsi FIFO mengambil batch tertua dan mencatat alokasi kuantitas/biaya.
+- Stok tidak pernah negatif; batch habis tetap tersimpan.
+- Penyesuaian stok OWNER memerlukan kategori, alasan, aktor, waktu, dan audit; ledger append-only.
+- Metanol dan fixative dapat disimpan sebagai item inventori tersendiri.
+
+### T07 — Cart, Kalkulasi Refill, dan Layanan Cuci Botol Metanol
+**Prasyarat:** T05–T06 LULUS.  
+**Target file:** `domain/cart/**`, `domain/calculation/**`, `domain/service/**`, `data/local/entity/Cart*`, repository/DAO, ViewModel dan Compose POS/keranjang.  
+**Target:** Lima jenis item, per botol refill, resep/volume, harga komponen, dan pilihan cuci botol metanol.  
+**Acceptance Criteria:**
+- Tipe item hanya REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY.
+- Satu botol refill direpresentasikan satu cart line.
+- Volume input integer ml, >0, dan tidak melebihi kapasitas.
+- Komposisi dihitung dari resep dan Largest Remainder; jumlah ml tepat sama dengan volume aktual.
+- Harga refill menjumlahkan bibit dan bahan alkohol/DPG/fixative yang ditagihkan; bahan gratis tetap HPP/stok.
+- KASIR dapat memilih Cuci Botol dengan Metanol per baris; default nonaktif.
+- Takaran metanol tetap ml/botol dan harga layanan/botol berasal dari konfigurasi OWNER; tidak tergantung kapasitas botol.
+- Metanol dicatat terpisah dari komposisi resep; harga/takaran snapshot tidak berubah saat konfigurasi diperbarui.
+- Stok metanol tidak cukup membuat checkout tidak valid.
+
+### T08 — Diskon Dasar OWNER
+**Prasyarat:** T05 dan T07 LULUS.  
+**Target file:** `domain/discount/**`, `data/local/entity/DiscountPolicy*`, DAO/repository, screen Diskon OWNER, unit test.  
+**Target:** Diskon nominal/persentase otomatis sesuai policy OWNER.  
+**Acceptance Criteria:**
+- Hanya OWNER membuat/mengubah/menonaktifkan policy diskon.
+- KASIR tidak dapat memilih, membuat, mengubah, atau mengetik nominal diskon.
+- Sistem otomatis menerapkan policy aktif sesuai syarat.
+- Diskon mengurangi total dan tidak membuat grand total negatif.
+- Snapshot diskon tersimpan dan perubahan policy tidak mengubah transaksi lama.
+
+### T09 — Checkout Atomik, Pembayaran, dan Idempotensi
+**Prasyarat:** T03, T05–T08 LULUS.  
+**Target file:** `domain/checkout/**`, `domain/payment/**`, `data/local/entity/CheckoutAttempt*`, `SaleTransaction*`, `SaleLine*`, `Payment*`, DAO/repository, checkout UI, integration tests.  
+**Target:** Checkout final lunas, pembayaran cash/transfer/QRIS/campuran, FIFO, metanol wash, audit, idempotensi.  
+**Acceptance Criteria:**
+- Checkout memvalidasi ulang harga, recipe, diskon, stok semua item/bahan, usage approval, pembayaran, lisensi, dan role.
+- Transfer/QRIS dicatat manual oleh kasir; tidak ada verifikasi otomatis/gateway.
+- Total metode pembayaran tepat sama dengan grand total dan lunas saat checkout.
+- Sale transaction, line, component, service, payment, ledger, FIFO allocation, dan audit commit atomik.
+- Stok belum dikurangi/reservasi selama item masih cart.
+- Stok kurang termasuk metanol menolak seluruh checkout tanpa perubahan parsial.
+- Retry ID/payload sama mengembalikan transaksi yang sama; payload berbeda ditolak.
+- PROCESSING/NEEDS_VERIFICATION direkonsiliasi sebelum retry/pembatalan baru.
+- Force close/reboot tidak menghasilkan transaksi/payment/ledger ganda.
+
+### T10 — Sesi Kas Kasir
+**Prasyarat:** T09 LULUS.  
+**Target file:** `domain/cash/**`, `data/local/entity/CashSession*`, `CashMovement*`, DAO/repository, layar buka/tutup kas.  
+**Target:** Sesi kas per kasir, modal awal, pergerakan kas, tutup dan selisih.  
+**Acceptance Criteria:**
+- Setiap kasir membuka dan menutup sesi sendiri.
+- Kasir berikutnya tidak dapat mengambil alih sesi kasir sebelumnya yang belum ditutup.
+- Expected cash hanya menghitung cash, modal awal, cash in/out, dan refund tunai.
+- Transfer/QRIS tidak masuk laci kas.
+- Selisih tutup kas wajib memiliki alasan.
+- Perubahan/koreksi OWNER tercatat; histori sesi tidak dihapus.
+
+### T11 — Refund OWNER
+**Prasyarat:** T09–T10 LULUS.  
+**Target file:** `domain/refund/**`, `data/local/entity/Refund*`, `RefundLine*`, `RefundPayment*`, DAO/repository, layar detail/refund OWNER.  
+**Target:** Refund penuh/sebagian berbasis item/kuantitas.  
+**Acceptance Criteria:**
+- Hanya OWNER dapat melakukan refund; alasan wajib.
+- Nilai dihitung dari snapshot harga dan alokasi diskon transaksi asal, bukan nominal bebas.
+- Kuantitas refund kumulatif tidak melebihi kuantitas asal; nilai tidak melebihi pembayaran yang belum direfund.
+- Metode refund dan nominal tercatat; total refund payment sama dengan refund total.
+- Transaksi/payment asal tidak dihapus atau ditimpa.
+- Stok kembali hanya untuk barang yang diterima dan layak jual; refill terpakai tidak otomatis kembali.
+- Refund mengubah status transaksi dan laporan secara konsisten serta atomik.
+
+### T12 — Struk Digital, WhatsApp Share, PDF, dan Bluetooth Print
+**Prasyarat:** T09 LULUS.  
+**Target file:** `domain/receipt/**`, `platform/printing/**`, `platform/export/**`, receipt UI, printer integration tests.  
+**Target:** Struk berbasis snapshot dan cetak/ekspor ulang.  
+**Acceptance Criteria:**
+- Struk memuat identitas toko, kasir, transaksi, item, komposisi refill, layanan cuci metanol, diskon, pembayaran, dan total sesuai PRD.
+- Pelanggan terdaftar menampilkan nomor member dan nama snapshot.
+- Dapat dibuka ulang, dibagikan melalui WhatsApp/share sheet, diekspor PDF, dan dicetak Bluetooth.
+- Cetak/ekspor ulang diberi label SALINAN.
+- Printer gagal tidak membatalkan transaksi settled.
+- Perubahan profil toko/kasir/pelanggan/harga/resep tidak mengubah struk historis.
+
+### T13 — Backup, Restore, dan Recovery
+**Prasyarat:** T03–T12 LULUS.  
+**Target file:** `platform/backup/**`, `domain/backup/**`, backup UI, restore/migration tests.  
+**Target:** Backup lokal otomatis/manual terenkripsi, tiga generasi, recovery OWNER, restore staging.  
+**Acceptance Criteria:**
+- Backup otomatis maksimal sekali sehari jika ada perubahan; OWNER dapat backup manual.
+- Maksimal tiga generasi; backup valid terakhir tidak tertimpa sebelum backup baru terverifikasi.
+- Backup terenkripsi dan integrity-verified.
+- Recovery key dibuat sekali, ditampilkan sekali, tidak disimpan di database/backup.
+- Restore staging memvalidasi tenant, schema, FK, ledger, device/license binding sebelum swap atomik.
+- Restore tidak mengaktifkan perangkat baru.
+- Uji backup rusak, password/recovery salah, ruang penuh, dan migrasi gagal tidak merusak database aktif.
+
+### T14 — Laporan Dasar, Riwayat, dan Hardening MVP Utama
+**Prasyarat:** T04–T13 LULUS.  
+**Target file:** `domain/report/**`, `domain/history/**`, owner/cashier screens, tests.  
+**Target:** Riwayat transaksi, laporan dasar OWNER, status lisensi, offline, dan hardening alur utama.  
+**Acceptance Criteria:**
+- CASHIER dapat mencari riwayat dan cetak ulang sesuai izin; tidak dapat membuka laporan keuangan/modal.
+- OWNER dapat melihat penjualan, diskon, penjualan bersih, HPP FIFO, laba kotor, biaya operasional, dan laba operasional sesuai rumus PRD.
+- Status demo, langganan, grace, Recovery Mode, entitlement, dan clock anomaly sesuai PRD.
+- Operasi lokal tetap berjalan offline sesuai hak lisensi.
+- Force close, reboot, storage full, migrasi, backup/restore, dan printer failure diuji.
+- Seluruh E2E MVP Utama pada 08-TEST-CHECKLIST.md lulus sebelum MVP Lanjutan dimulai.
+
+## 4. MVP Lanjutan
+
+### T15 — Katalog Pusat Premium dan Download Selektif
+**Prasyarat:** T14 LULUS; sumber katalog pusat tersedia dan entitlement Premium terdefinisi.  
+**Target file:** `domain/centralcatalog/**`, `data/local/entity/CentralCatalogItem*`, import/download repository, katalog UI, tests.  
+**Acceptance Criteria:**
+- Katalog pusat 14 kolom sesuai PRD; field opsional boleh kosong.
+- Overall Notes dibentuk dari Top/Middle/Base Notes saat impor bila dibutuhkan.
+- Search nama, brand, alias, notes, family, keyword.
+- OWNER memilih baris untuk download; data pusat read-only.
+- Data operasional toko tetap terpisah; pembaruan sumber tidak menimpa data lokal.
+- Paket Biasa tidak dapat mengakses katalog Premium; data yang sudah diunduh mengikuti aturan entitlement PRD.
+
+### T16 — Profil Pelanggan dan Member
+**Prasyarat:** T14 LULUS.  
+**Target file:** `domain/customer/**`, `data/local/entity/Customer*`, DAO/repository, customer UI, tests.  
+**Acceptance Criteria:**
+- Nomor member otomatis; prefix/start/digit dapat diatur OWNER untuk nomor baru.
+- Nomor terbit immutable dan tidak digunakan ulang.
+- Nama wajib saat profil dibuat; kontak sesuai field PRD, opsional bila diizinkan.
+- Consent pemasaran WhatsApp default false dan terpisah dari kontak transaksi.
+- Deteksi duplikasi WhatsApp, pencarian, aktivasi/nonaktif sesuai hak.
+- Transaksi Pelanggan Umum dapat dihubungkan oleh OWNER tanpa mengubah transaksi historis.
+- Penggabungan/deletion mengikuti aturan retensi PRD dan tahap roadmap yang disetujui.
+
+### T17 — Promotion Engine dan Loyalty
+**Prasyarat:** T16 LULUS; T08 LULUS.  
+**Target file:** `domain/promotion/**`, `domain/loyalty/**`, `data/local/entity/Promotion*`, `Loyalty*`, UI OWNER/customer, tests.  
+**Acceptance Criteria:**
+- Mendukung diskon nominal/persen, produk/aroma sasaran, gratis refill/parfum, bonus aroma, hadiah minimum pembelian, bundling, poin/reward.
+- Default tidak ditumpuk; pilih benefit terbaik kecuali OWNER menetapkan prioritas/kombinasi.
+- KASIR tidak memilih/mengubah promosi manual.
+- Snapshot syarat, benefit, hasil aktual tersimpan.
+- Poin dihitung setelah diskon; satu transaksi qualifying = satu kunjungan.
+- Idempotensi mencegah reward ganda; refund/cancel membuat reversal sesuai aturan.
+- Tidak ada saldo poin yang berubah tanpa ledger.
+
+### T18 — Stock Opname dan Non-Sale Stock Out
+**Prasyarat:** T14 LULUS.  
+**Target file:** `domain/stockopname/**`, `domain/inventory/non-sale/**`, entities/DAO/repository, OWNER UI, tests.  
+**Acceptance Criteria:**
+- Stock opname menyimpan snapshot sistem, jumlah fisik, variance, pemeriksa, waktu, dan approver.
+- Selisih tidak mengubah saldo sebelum persetujuan OWNER.
+- Rekonsiliasi memperhitungkan transaksi ledger setelah snapshot; tidak menimpa transaksi baru.
+- Pengeluaran non-sale memiliki kategori/alasan dan persetujuan OWNER.
+- Semua koreksi diposting melalui ledger append-only dan audit.
+
+### T19 — CRM Lanjutan, Preferensi, Segmentasi, dan Impor/Ekspor
+**Prasyarat:** T16–T17 LULUS.  
+**Target file:** `domain/customer/preference/**`, `segment/**`, `importexport/**`, UI, tests.  
+**Acceptance Criteria:**
+- Preferensi aroma dan segmentasi OWNER dapat dikelola.
+- Impor XLSX/CSV memiliki preview, mapping, validasi per baris, laporan gagal, dan retry idempotent.
+- Ekspor pelanggan hanya OWNER dan dicatat audit.
+- Data historis tetap terhubung saat merge; nomor member tidak digunakan ulang.
+- Persetujuan pemasaran dihormati dan tidak diaktifkan otomatis.
+
+### T20 — Multi-Device dan Sinkronisasi
+**Prasyarat:** T14–T19 LULUS; backend, API, kebijakan konflik, dan keamanan sinkronisasi telah disetujui terpisah.  
+**Target file:** adapter remote/outbox, sync domain/data, backend contract, conflict tests.  
+**Acceptance Criteria:**
+- Tidak mengubah operasi offline-first.
+- Tenant isolation dan device binding tetap ditegakkan.
+- Idempotensi, retry, conflict resolution, audit, dan pemulihan diuji.
+- Task tidak dimulai sebelum desain backend dan kebijakan konflik disetujui; ini bukan bagian MVP Utama.
+
+### T21 — Perfume Blend Assistant
+**Prasyarat:** T15–T16 LULUS; data notes cukup dan aturan formula disetujui.  
+**Target file:** `domain/blendassistant/**`, formula entities/repository, UI, tests.  
+**Acceptance Criteria:**
+- Eksplorasi dua atau lebih aroma berbasis notes terstruktur.
+- Formula dapat disimpan per pelanggan, berversi, dan direproduksi.
+- Saran tidak diklaim menjamin hasil atau keselamatan.
+- Tidak menambah AI generatif bebas di luar PRD.
+
+### T22 — Essential Oil Assistant
+**Prasyarat:** T15 LULUS; sumber data keselamatan dan aturan penggunaan telah tersedia/ditinjau.  
+**Target file:** `domain/essentialoil/**`, safety data/formula entities, UI, tests.  
+**Acceptance Criteria:**
+- Modul dapat diaktif/nonaktifkan OWNER.
+- Data bahan, sumber, keselamatan, formula, komposisi, volume, tujuan, dan catatan tersimpan.
+- Formula berversi; perubahan tidak mengubah formula lama.
+- Peringatan muncul jika data keselamatan/sumber tidak lengkap.
+- Tidak mengklaim formula aman/terapeutik tanpa dasar; AI generatif bebas bukan scope.
+
+### T23 — Laporan Lanjutan dan Kesiapan Produksi
+**Prasyarat:** T14–T22 yang termasuk rilis telah LULUS.  
+**Target file:** `domain/report/advanced/**`, dashboard/report UI, performance/security tests, release configuration.  
+**Acceptance Criteria:**
+- Laporan stok, produk/aroma terlaris/lambat, kedaluwarsa, pembelian ulang, nilai modal tertahan sesuai fitur yang disepakati.
+- HPP dan laba direkonsiliasi dengan FIFO, diskon, refund, dan biaya operasional.
+- Tidak ada data dummy atau angka yang tidak dapat ditelusuri.
+- Semua checklist E2E, keamanan, offline, migrasi, backup/restore, dan uji perangkat fisik lulus.
+- Status siap produksi hanya setelah verifikasi rilis disetujui; komersialisasi tidak dilakukan sebelum seluruh MVP Lanjutan yang disepakati selesai.
+
+## 5. Aturan Penutupan Task
+
+- Status `[LULUS]` hanya jika seluruh acceptance criteria task terpenuhi.
+- Audit maksimal 1 kali dan 1 kali cek perbaikan per modul; hanya blocker/critical yang menghambat.
+- Setelah LULUS, buat Git commit checkpoint dan catat SHA sebelum task berikutnya.
+- Temuan minor dicatat tanpa memperluas scope.
+- Task yang bergantung pada keputusan belum final ditahan, bukan ditebak.
