@@ -53,6 +53,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-025 / T05** — Pencarian nama/alias/notes menghasilkan identitas parfum yang sama tanpa duplikasi.
 - [ ] **TC-026 / T05** — Harga bibit/ml dan harga modal per batch tersimpan terpisah.
 - [ ] **TC-027 / T05** — Harga jual alkohol, DPG, fixative dapat diatur; nilai 0 berarti gratis.
+- [ ] **TC-108 / T05** — OWNER menetapkan batas ml per bahan per sale line; nilai input batas hanya integer.
 - [ ] **TC-028 / T05** — Resep 0–100 integer dengan total tepat 100 dapat disimpan; total 99/101 ditolak.
 - [ ] **TC-029 / T05** — Resep bibit murni dapat dipakai tanpa alkohol/DPG.
 - [ ] **TC-030 / T05** — Largest Remainder menghasilkan total ml komponen tepat sama dengan volume aktual untuk kasus pembagian pecahan dan tie-break.
@@ -84,6 +85,8 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-050 / T08** — Hanya OWNER dapat membuat/mengubah policy diskon.
 - [ ] **TC-051 / T08** — CASHIER tidak dapat memilih atau mengubah diskon secara manual.
 - [ ] **TC-052 / T08** — Diskon nominal/persen diterapkan otomatis; grand total tidak pernah negatif.
+- [ ] **TC-109 / T08** — Snapshot policy diskon menyimpan nama, tipe, nilai, kondisi, dan manfaat aktual pada transaksi; perubahan policy tidak mengubah histori.
+- [ ] **TC-110 / T09** — Pemakaian bahan di atas batas membuat approval PENDING; pending tidak mengurangi stok, keputusan OWNER tercatat, dan stok kurang tetap menolak checkout.
 - [ ] **TC-053 / T09** — Pembayaran CASH, TRANSFER, QRIS, dan campuran; total tepat sama dengan grand total.
 - [ ] **TC-054 / T09** — Transfer/QRIS hanya dicatat manual; tidak ada klaim verifikasi bank otomatis.
 - [ ] **TC-055 / T09** — Checkout valid mengcommit transaksi, payment, stok, FIFO allocation, service, dan audit atomik.
