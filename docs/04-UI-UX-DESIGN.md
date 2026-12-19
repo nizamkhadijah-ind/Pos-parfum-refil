@@ -224,6 +224,13 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Pengaturan: profil toko, pengguna/hak akses, tema, dan preferensi yang benar-benar termasuk PRD.
 - Konfigurasi OWNER untuk layanan Cuci Botol dengan Metanol: takaran tetap ml per botol dan harga layanan per botol. Nilai harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol.
 
+### 4.13 Diskon OWNER dan batas pemakaian bahan
+- Layar Diskon OWNER: daftar policy, status aktif/periode, tipe nominal/persentase, nilai, syarat, dan form tambah/edit/nonaktif.
+- KASIR tidak melihat menu pengaturan diskon dan tidak dapat memasukkan/memilih diskon manual; hasil diskon otomatis terlihat di keranjang/checkout.
+- Pengaturan batas pemakaian: OWNER menetapkan batas integer ml per bahan untuk setiap sale line refill.
+- Antrian persetujuan pemakaian: tampilkan bahan, volume yang diminta, batas, kasir, transaksi/cart terkait, dan aksi setujui/tolak dengan autentikasi OWNER.
+- Status pending tidak mengurangi stok. Jika stok tidak cukup, checkout tetap ditolak meskipun batas pemakaian disetujui.
+
 ## 5. Komponen UI Standar
 
 Buat komponen reusable untuk:
