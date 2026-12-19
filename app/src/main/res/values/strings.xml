@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">POS Parfum</string>
+    <string name="bootstrap_title">POS Parfum Refill</string>
+    <string name="bootstrap_subtitle">Fondasi aplikasi Android siap untuk pengembangan bertahap.</string>
+    <string name="bootstrap_status_label">Status Bootstrap</string>
+    <string name="bootstrap_status_value">T00 Selesai</string>
+    <string name="bootstrap_icon_description">Ikon aplikasi POS Parfum</string>
+</resources>
