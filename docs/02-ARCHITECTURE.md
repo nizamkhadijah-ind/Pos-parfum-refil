@@ -1179,7 +1179,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 ### 23.4 Pemakaian bahan
 - Pemakaian resep dalam batas otomatis yang ditetapkan pemilik dapat diposting saat transaksi berhasil disimpan.
 - Setiap bahan diperiksa sendiri terhadap stok tersedia dan batas pemakaian. Lolosnya satu bahan tidak berarti bahan lain otomatis lolos.
-- Jika stok tidak cukup atau pemakaian melewati batas, pengisian/transaksi terkait ditahan; permintaan menunggu keputusan pemilik. Tidak ada pengurangan stok resmi ketika menunggu.
+- Jika stok fisik/batch tidak cukup, checkout langsung ditolak dan tidak ada pengurangan stok. Jika stok cukup tetapi pemakaian satu bahan melampaui batas kasir per sale line, checkout ditahan dan memerlukan persetujuan OWNER sesuai aturan batas pemakaian. Persetujuan tidak dapat mengesahkan stok negatif. Tidak ada pengurangan stok resmi selama menunggu.
 - Kasir tidak dapat mengubah batas atau membuat pemakaian manual untuk menghindari kontrol.
 - Pemakaian non-resep/keperluan lain memerlukan permintaan dan persetujuan pemilik sebelum stok berkurang.
 - Pemakaian yang ditolak tidak boleh menghasilkan pergerakan stok.
@@ -1656,7 +1656,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Semua volume bisnis yang dipersistenkan disimpan sebagai INTEGER ml tanpa pecahan: input volume, hasil akhir komposisi resep, konsumsi stok, dan snapshot transaksi.
 - Kalkulasi antara boleh memakai presisi lebih tinggi secara internal, tetapi sebelum disimpan hasil komponen dibulatkan ke ml bulat menggunakan metode largest remainder agar jumlah seluruh komponen tepat sama dengan volume campuran. Aturan pembulatan mengikuti PRD.
 - Kuantitas barang satuan disimpan sebagai INTEGER PCS. Satuan dan faktor konversi pembelian ke satuan dasar dicatat eksplisit.
-- Harga jual bibit per ml adalah harga toko; harga modal dihitung dari batch pembelian. Keduanya tidak boleh saling menimpa.
+- Harga jual bibit per ml adalah harga toko; harga modal dihitung dari batch pembelian. Keduanya tidak boleh saling menimpa. Harga jual alkohol, DPG, dan fixative per ml dapat ditetapkan OWNER secara terpisah; nilai 0 berarti gratis, sedangkan nilai di atas 0 ditagihkan berdasarkan volume aktual.
 - Harga jual alkohol, DPG, dan fixative ditentukan OWNER per ml secara terpisah dari harga modal. Masing-masing dapat ditagihkan atau gratis; harga jual 0 berarti gratis. Kebijakan dan harga efektif disimpan per bahan. Bahan gratis tetap mengurangi stok dan dicatat sebagai HPP.
 - Resep menyimpan komposisi eksplisit per bahan. Label resep bukan rumus universal. Transaksi menyimpan snapshot komposisi, volume, harga, dan kebijakan penagihan pada saat checkout.
 - Perubahan katalog, harga, atau resep tidak mengubah transaksi historis.
@@ -1666,6 +1666,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Harga beli per baris adalah harga aktual setelah negosiasi/potongan. Biaya tambahan langsung bersifat opsional dan dialokasikan proporsional terhadap nilai barang; bila hanya satu baris, seluruh biaya tambahan masuk ke baris itu.
 - Setiap baris penerimaan menghasilkan batch/lot baru. Harga modal batch lama tidak pernah ditimpa oleh pembelian baru.
 - Metode valuasi MVP: FIFO per item/bahan. Konsumsi mengalokasikan kuantitas ke batch tertua yang masih memiliki saldo. Setiap alokasi menyimpan batch, kuantitas, biaya satuan, dan total biaya. Metode ini dipilih karena sistem sudah membutuhkan histori batch dan keterlacakan biaya aktual; jangan mencampur FIFO dengan moving average.
+- Item inventori dapat mencakup bibit, alkohol, DPG, fixative, metanol untuk cuci botol, botol, kantong, dan aksesori. Metanol cuci botol adalah konsumsi layanan terpisah, bukan komponen resep parfum.
 - Jika jumlah batch tidak mencukupi, checkout ditolak secara utuh. Tidak ada saldo negatif atau konsumsi parsial.
 - Penyesuaian stok dilakukan OWNER melalui form terpisah dengan alasan wajib dan ledger; saldo tidak boleh diedit langsung.
 
@@ -1676,7 +1677,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Tidak ada payment gateway, verifikasi bank otomatis, piutang, cicilan, atau pembayaran bertahap.
 - Jika hasil checkout tidak pasti, simpan status PROCESSING / NEEDS_VERIFICATION; setelah aplikasi dibuka kembali, periksa menggunakan ID yang sama. Jangan mengirim checkout baru untuk keranjang yang sama sebelum hasil dipastikan.
 - Retry idempotent tidak boleh membuat transaksi, pembayaran, pengurangan stok, atau audit finansial ganda.
-- Untuk setiap sale line botol/refill, KASIR dapat mengaktifkan layanan Cuci Botol dengan Metanol secara independen. OWNER mengatur takaran tetap ml/botol dan harga layanan/botol; harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol. Metanol harus tersedia, dikonsumsi melalui FIFO dan ledger, masuk HPP, serta diposting atomik bersama transaksi. Jika stok metanol tidak cukup, seluruh checkout ditolak tanpa perubahan parsial.
+- Untuk setiap sale line botol/refill, KASIR dapat mengaktifkan layanan Cuci Botol dengan Metanol secara independen. OWNER mengatur takaran tetap ml/botol dan harga layanan/botol; harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol. Metanol harus tersedia, dikonsumsi melalui FIFO dan ledger, masuk HPP, serta diposting atomik bersama transaksi. Jika stok metanol tidak cukup, seluruh checkout ditolak tanpa perubahan parsial. Takaran dan harga layanan yang berlaku disimpan sebagai snapshot transaksi.
 
 ### 33.8 Pembatalan, refund, dan audit
 - Keranjang sebelum checkout dapat diubah/dihapus tanpa ledger stok.
@@ -1703,6 +1704,7 @@ Ketentuan berikut tidak termasuk MVP Utama dan tidak boleh diaktifkan hanya kare
 - Produksi batch parfum jadi/BOM produksi.
 - Fitur paket Biasa/Premium final yang belum diputuskan.
 - Katalog pusat dengan target 140.000 record; target aktif adalah 3.000 record.
+- Stock opname terstruktur dan laporan selisih historis, yang ditempatkan pada MVP Lanjutan sesuai roadmap PRD.
 - Kewajiban PIN/persetujuan OWNER untuk pembatalan kasir atas transaksi belum settled.
 
 ### 33.11 Status penyelesaian arsitektur POS
