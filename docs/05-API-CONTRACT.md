@@ -62,8 +62,8 @@ Input pencarian:
 - `pageSize` dan `continuationKey` bila paging digunakan
 
 Output:
-- daftar item dengan `product_catalog.id`, `product_type`, `local_name`, `unit_code`, status aktif, alias relevan, dan informasi harga yang boleh dilihat role.
-- Detail aroma dapat menyertakan brand, fragrance family, top/middle/base/overall notes dari profil aroma terkait.
+- daftar item dengan `product_catalog.id`, `product_type`, `product_name`, `is_active`, alias dari `product_alias.alias_text`, serta informasi harga dari `item_pricing.sell_price` sesuai role.
+- Detail aroma dapat menyertakan `local_fragrance_profile.local_display_name`, `local_alias`, `brand`, `fragrance_family`, `top_notes`, `middle_notes`, `base_notes`, `overall_notes`, `season_recommendation`, dan `time_of_day_recommendation` bila tersedia.
 - Jangan mengirim seluruh katalog ke UI sekaligus.
 
 Aturan:
@@ -100,13 +100,13 @@ Kontrak harga:
 **Use cases:** `CreateCart`, `AddCartLine`, `UpdateCartLine`, `RemoveCartLine`, `GetCart`.
 
 Input cart line minimal:
-- `productCatalogId`
-- `fragranceProfileId` bila item berbasis aroma
-- `quantityBaseUnits`
-- `seedVolumeMl` bila PURE_SEED
-- `totalMixtureVolumeMl`, `containerCapacityMl`, dan `recipeId` bila REFILL
-- `methanolWashEnabled` per baris botol/refill (opsional; default false)
-- catatan opsional
+- `productId` → `cart_line.product_id`
+- `inventoryItemId` bila item mengurangi stok langsung → `cart_line.inventory_item_id`
+- `quantity` integer → `cart_line.quantity`; `unitType` → `cart_line.unit_type`
+- `actualFillMl` dan `containerCapacityMl` untuk REFILL → `cart_line.actual_fill_ml` dan `cart_line.container_capacity_ml`
+- `recipeId` untuk REFILL → `cart_line.recipe_id`
+- `methanolWashEnabled` per baris botol/refill (opsional; default false), disimpan sebagai pilihan layanan pada detail cart dan dipindahkan ke `sale_line_service` saat checkout
+- harga snapshot dihitung dari `item_pricing`/`service_pricing`, bukan dipercaya dari nilai UI.
 
 Aturan:
 - Cart hanya berisi item yang valid dan aktif.
@@ -199,21 +199,33 @@ Aturan:
 
 ## 7. Kontrak Pembelian dan Persediaan
 
-**Use cases:** `CreatePurchaseDraft`, `UpdatePurchaseDraft`, `PostPurchase`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`.
+**Use cases:** `RecordPurchase`, `GetPurchaseDetail`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
 
 - Pembelian dan perubahan stok masuk hanya OWNER.
-- Purchase DRAFT dapat diedit; POSTED tidak diedit/ditimpa.
-- Posting pembelian membuat `inventory_batch` dan `inventory_ledger` dalam transaksi atomik.
+- OWNER menyimpan satu nota pembelian multi-baris secara langsung; penyimpanan membuat `purchase`, `purchase_line`, `inventory_batch`, dan `inventory_ledger` dalam satu transaksi atomik. Tidak ada antrean persetujuan penerimaan stok.
+- Nota yang sudah tersimpan tidak diedit/ditimpa; koreksi memakai reversal/adjustment dengan alasan dan audit.
 - Harga pembelian adalah harga aktual; biaya tambahan dialokasikan sesuai aturan schema.
 - Stok dihitung dari ledger, bukan kolom saldo yang diedit manual.
 - FIFO memakai batch tertua, lalu batch id sebagai tie-break deterministik.
 - Penyesuaian stok memerlukan tipe, jumlah integer, alasan, dan otorisasi OWNER.
+- Pemakaian di atas `cashier_usage_limit.max_ml_per_sale_line` per bahan membuat `stock_usage_approval` PENDING; OWNER dapat menyetujui/menolak. Pending tidak mengurangi stok. Persetujuan hanya mengatasi batas kasir, bukan kekurangan stok.
 - Stok tidak boleh menjadi negatif.
 - Insufficient stock harus menolak seluruh checkout tanpa transaksi atau pengurangan parsial.
 - Penerimaan stok dari nota OWNER langsung membentuk batch dan ledger dalam satu transaksi atomik; tidak ada approval penerimaan terpisah.
 - Bahan inventori dapat mencakup METANOL dan FIXATIVE. Pemakaian metanol untuk cuci botol dicatat terpisah dari komposisi resep.
 
-## 8. Kontrak Lisensi dan QR
+## 8. Kontrak Sesi Kas
+
+**Use cases:** `OpenCashSession`, `GetActiveCashSession`, `RecordCashMovement`, `CloseCashSession`, `GetCashSessionSummary`.
+
+- Setiap KASIR membuka sesi kas miliknya sendiri dengan modal awal; satu sesi aktif tidak boleh dipindahkan diam-diam ke kasir lain.
+- Sesi kasir sebelumnya wajib ditutup sebelum kasir berikutnya membuka sesi.
+- Penutupan memasukkan hitung fisik tunai dan menghitung expected cash serta selisih. Jika ada selisih, alasan wajib.
+- Hanya CASH yang memengaruhi saldo kas fisik. TRANSFER/QRIS dicatat pada pembayaran, tetapi tidak masuk laci kas.
+- Pergerakan kas non-penjualan wajib menyimpan kategori, nominal, arah, aktor, waktu, dan alasan. Koreksi tidak menghapus catatan asal.
+- OWNER dapat melakukan koreksi khusus dengan alasan dan audit; sesi tertutup tidak diubah langsung.
+
+## 9. Kontrak Lisensi dan QR
 
 ### 8.1 POS ke Platform Administrator
 
@@ -249,7 +261,7 @@ POS wajib:
 
 Format byte/canonical serialization, algoritme signature, dan final key rotation harus ditinjau keamanan pada implementasi; dokumen ini tidak mengarang algoritme yang belum ditetapkan.
 
-## 9. Backup, Restore, Migrasi, dan Perangkat Eksternal
+## 10. Backup, Restore, Migrasi, dan Perangkat Eksternal
 
 - Backup/restore mengikuti `02-ARCHITECTURE.md` dan Bagian 12 `03-DATABASE-SCHEMA.md`.
 - Backup dienkripsi, diverifikasi integritasnya, dan dibatasi maksimal tiga generasi lokal.
@@ -259,7 +271,7 @@ Format byte/canonical serialization, algoritme signature, dan final key rotation
 - Printer adalah perangkat eksternal opsional: kegagalan cetak tidak membatalkan transaksi settled.
 - Operasi tulis gagal/penyimpanan penuh harus menggagalkan transaksi secara utuh; tidak boleh menyisakan payment atau ledger parsial.
 
-## 10. Error Code
+## 11. Error Code
 
 | Kode | Kondisi | Retry |
 |---|---|---|
@@ -295,7 +307,7 @@ Format byte/canonical serialization, algoritme signature, dan final key rotation
 
 Jangan tampilkan detail teknis internal kepada pengguna. Log teknis harus menghapus credential, PIN, private key, token, dan payload rahasia.
 
-## 11. Batas Integrasi Masa Depan
+## 12. Batas Integrasi Masa Depan
 
 Bukan bagian implementasi MVP:
 - HTTP REST/GraphQL server.
@@ -306,6 +318,6 @@ Bukan bagian implementasi MVP:
 
 Ketika integrasi tersebut disetujui, tambahkan adapter remote/outbox dengan kontrak autentikasi, retry, idempotensi, konflik, dan privasi tersendiri. Jangan mengubah operasi offline menjadi bergantung internet.
 
-## 12. Status
+## 13. Status
 
 Kontrak ini menjadi acuan internal antar-layer dan QR untuk implementasi POS offline-first. Nama tabel/status/error harus diselaraskan dengan schema dan roadmap pada satu Consistency Gate setelah seluruh delapan dokumen tersedia. Dokumen ini belum menjadi izin mulai coding.
