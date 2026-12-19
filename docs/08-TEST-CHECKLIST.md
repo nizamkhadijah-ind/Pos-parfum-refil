@@ -1,0 +1,170 @@
+# 08 — TEST CHECKLIST
+# POS-PARFUM-REFILL
+
+**Status:** Fase 4 — checklist pengujian fungsional, integritas, keamanan, dan perangkat.  
+**Acuan:** PRD, Architecture, Database Schema, UI/UX, API Contract, dan Task Roadmap.  
+**Ketentuan:** Checklist ini menjadi dasar uji; hasil harus dicatat aktual. Jangan memberi status lulus tanpa bukti eksekusi.
+
+## 1. Cara Mencatat Pengujian
+
+Untuk setiap skenario, catat:
+- ID skenario dan Task ID terkait.
+- Build/version aplikasi, perangkat, Android version, dan kondisi koneksi.
+- Data awal/precondition.
+- Langkah uji.
+- Hasil aktual dan expected result.
+- Bukti (screenshot/video/log yang disanitasi) bila relevan.
+- Status PASS/FAIL/BLOCKED dan catatan defect.
+
+Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant dan data uji terisolasi.
+
+## 2. Fondasi, Login, Tenant, dan Keamanan
+
+- [ ] **TC-001 / T00** — Build debug dari repository bersih berhasil; package/applicationId tidak berubah.
+- [ ] **TC-002 / T01** — Model uang, ml, PCS, persen resep menolak nilai pecahan/negatif yang tidak sah.
+- [ ] **TC-003 / T02** — Login OWNER dan CASHIER berhasil dengan PIN individual yang benar.
+- [ ] **TC-004 / T02** — PIN salah berulang memicu lockout progresif; akun nonaktif ditolak.
+- [ ] **TC-005 / T02** — Database/log tidak menyimpan PIN plaintext, recovery key, atau private key.
+- [ ] **TC-006 / T02** — CASHIER ditolak saat memanggil use case OWNER-only walau UI dipaksa/diakses langsung.
+- [ ] **TC-007 / T03** — Database tersimpan dalam bentuk terenkripsi; tidak ada salinan plaintext tertinggal.
+- [ ] **TC-008 / T03** — Foreign key dan composite tenant key menolak relasi lintas tenant.
+- [ ] **TC-009 / T03** — Constraint unique, not-null, check, dan index inti bekerja.
+- [ ] **TC-010 / T03** — Migration dari fixture versi lama mempertahankan seluruh data dan histori.
+- [ ] **TC-011 / T03** — Migrasi gagal tidak membuat database kosong atau mengganti database aktif.
+
+## 3. Tenant, Lisensi, QR, dan Offline
+
+- [ ] **TC-012 / T04** — Setup tenant membuat tenant ID unik/immutable dan store_profile 1:1.
+- [ ] **TC-013 / T04** — Demo berlaku 14 hari, tidak otomatis menjadi langganan berbayar.
+- [ ] **TC-014 / T04** — Paket Biasa/Premium menghasilkan entitlement sesuai PRD.
+- [ ] **TC-015 / T04** — QR response dengan signature valid, challenge aktif, product/tenant/device cocok diterima.
+- [ ] **TC-016 / T04** — QR kedaluwarsa, replay, signature invalid, sequence mundur, dan binding mismatch ditolak.
+- [ ] **TC-017 / T04** — Challenge QR yang sama tidak dapat dipakai dua kali.
+- [ ] **TC-018 / T04** — Perpanjangan sebelum expiry menambah sisa masa aktif, bukan mengganti sisa durasi.
+- [ ] **TC-019 / T04** — Expiry mengunci transaksi baru; grace 30 hari hanya view/export; Recovery Mode mengikuti PRD.
+- [ ] **TC-020 / T04** — Clock rollback mencurigakan memblokir transaksi baru sementara tanpa menghilangkan akses yang diizinkan.
+- [ ] **TC-021 / T04** — Restore backup ke perangkat baru tidak mengaktifkan device binding baru.
+- [ ] **TC-022 / T04** — Operasional lokal yang diizinkan tetap berjalan tanpa internet.
+
+## 4. Katalog, Harga, Resep, dan Kalkulasi
+
+- [ ] **TC-023 / T05** — OWNER membuat, mengubah, menonaktifkan katalog lokal dan alias.
+- [ ] **TC-024 / T05** — CASHIER hanya melihat item aktif dan harga jual; harga modal tidak terlihat.
+- [ ] **TC-025 / T05** — Pencarian nama/alias/notes menghasilkan identitas parfum yang sama tanpa duplikasi.
+- [ ] **TC-026 / T05** — Harga bibit/ml dan harga modal per batch tersimpan terpisah.
+- [ ] **TC-027 / T05** — Harga jual alkohol, DPG, fixative dapat diatur; nilai 0 berarti gratis.
+- [ ] **TC-028 / T05** — Resep 0–100 integer dengan total tepat 100 dapat disimpan; total 99/101 ditolak.
+- [ ] **TC-029 / T05** — Resep bibit murni dapat dipakai tanpa alkohol/DPG.
+- [ ] **TC-030 / T05** — Largest Remainder menghasilkan total ml komponen tepat sama dengan volume aktual untuk kasus pembagian pecahan dan tie-break.
+- [ ] **TC-031 / T05** — Volume 0, negatif, pecahan, atau melebihi kapasitas ditolak.
+- [ ] **TC-032 / T05** — Perubahan harga/resep tidak mengubah snapshot transaksi lama.
+
+## 5. Pembelian, FIFO, dan Inventori
+
+- [ ] **TC-033 / T06** — OWNER menyimpan nota multi-item dengan supplier kosong; nota tetap berhasil.
+- [ ] **TC-034 / T06** — Simpan nota langsung membuat purchase, purchase_line, batch, ledger, dan menambah stok atomik.
+- [ ] **TC-035 / T06** — Biaya tambahan dialokasikan proporsional; total alokasi tepat sama dengan biaya tambahan nota.
+- [ ] **TC-036 / T06** — Pembelian baru membuat batch baru dan tidak menimpa biaya batch lama.
+- [ ] **TC-037 / T06** — Konsumsi FIFO mengambil batch tertua dan mencatat allocation/HPP.
+- [ ] **TC-038 / T06** — Batch habis tetap tersimpan; stok tidak negatif.
+- [ ] **TC-039 / T06** — Penyesuaian stok tanpa alasan/otorisasi OWNER ditolak.
+- [ ] **TC-040 / T06** — Koreksi stok membuat ledger baru; ledger asal tidak berubah.
+- [ ] **TC-041 / T06** — Metanol dan fixative dapat menjadi item inventori terpisah dengan satuan ml.
+
+## 6. Cart, Layanan Cuci Metanol, Diskon, dan Checkout
+
+- [ ] **TC-042 / T07** — Satu botol refill menghasilkan satu cart line/sale line terpisah.
+- [ ] **TC-043 / T07** — PURE_SEED tidak meminta resep; BOTTLE/PERFUME_BAG/ACCESSORY memakai harga/unit.
+- [ ] **TC-044 / T07** — Komponen resep yang gratis tetap mengurangi stok dan masuk HPP, tetapi tidak ditagihkan.
+- [ ] **TC-045 / T07** — Opsi Cuci Botol dengan Metanol dapat dipilih pada botol tertentu dan tidak otomatis aktif pada botol lain.
+- [ ] **TC-046 / T07** — Takaran metanol tetap ml/botol dan tidak berubah karena kapasitas botol berbeda.
+- [ ] **TC-047 / T07** — Harga layanan cuci 0 berarti gratis; harga di atas 0 menambah biaya layanan per botol.
+- [ ] **TC-048 / T07** — Stok metanol tidak cukup menolak seluruh checkout tanpa pengurangan parsial.
+- [ ] **TC-049 / T07** — Konsumsi metanol terpisah dari resep, masuk ledger/FIFO/HPP, dan tersimpan di sale_line_service.
+- [ ] **TC-050 / T08** — Hanya OWNER dapat membuat/mengubah policy diskon.
+- [ ] **TC-051 / T08** — CASHIER tidak dapat memilih atau mengubah diskon secara manual.
+- [ ] **TC-052 / T08** — Diskon nominal/persen diterapkan otomatis; grand total tidak pernah negatif.
+- [ ] **TC-053 / T09** — Pembayaran CASH, TRANSFER, QRIS, dan campuran; total tepat sama dengan grand total.
+- [ ] **TC-054 / T09** — Transfer/QRIS hanya dicatat manual; tidak ada klaim verifikasi bank otomatis.
+- [ ] **TC-055 / T09** — Checkout valid mengcommit transaksi, payment, stok, FIFO allocation, service, dan audit atomik.
+- [ ] **TC-056 / T09** — Satu item/bahan kurang stok menolak seluruh checkout; tidak ada payment/transaksi/ledger parsial.
+- [ ] **TC-057 / T09** — Dua checkout bersamaan yang membutuhkan stok sama tidak menyebabkan stok negatif/double consumption.
+- [ ] **TC-058 / T09** — Retry idempotency key + payload sama mengembalikan transaksi yang sama.
+- [ ] **TC-059 / T09** — Idempotency key sama dengan payload berbeda ditolak.
+- [ ] **TC-060 / T09** — Force close/reboot saat checkout meninggalkan status yang dapat direkonsiliasi; tidak ada transaksi ganda.
+- [ ] **TC-061 / T09** — Selama cart belum checkout, stok tidak dikurangi dan tidak direservasi.
+
+## 7. Sesi Kas, Refund, dan Struk
+
+- [ ] **TC-062 / T10** — Kasir wajib membuka sesi dengan modal awal sebelum transaksi tunai.
+- [ ] **TC-063 / T10** — Kasir berikutnya tidak dapat mengambil alih sesi kasir sebelumnya yang belum ditutup.
+- [ ] **TC-064 / T10** — Expected cash hanya menghitung uang tunai dan cash movement; transfer/QRIS tidak masuk.
+- [ ] **TC-065 / T10** — Selisih tutup kas wajib memiliki alasan dan histori tidak dapat diedit diam-diam.
+- [ ] **TC-066 / T11** — Refund hanya OWNER dan alasan wajib.
+- [ ] **TC-067 / T11** — Refund sebagian menghitung nilai dari snapshot harga/alokasi diskon dan kuantitas.
+- [ ] **TC-068 / T11** — Refund kumulatif tidak melebihi kuantitas item maupun pembayaran asal.
+- [ ] **TC-069 / T11** — Refund metode campuran/terpilih tercatat; total refund payment sama dengan refund total.
+- [ ] **TC-070 / T11** — Stok hanya kembali untuk barang yang diterima dan layak jual; bahan refill terpakai tidak otomatis kembali.
+- [ ] **TC-071 / T12** — Struk menampilkan snapshot toko, kasir, nomor transaksi, item, komposisi, diskon, pembayaran, total.
+- [ ] **TC-072 / T12** — Member number dan nama snapshot tampil untuk pelanggan terdaftar.
+- [ ] **TC-073 / T12** — Struk dapat dibagikan, diekspor PDF, dan dicetak Bluetooth.
+- [ ] **TC-074 / T12** — Cetak/ekspor ulang menampilkan SALINAN dan tidak membuat transaksi baru.
+- [ ] **TC-075 / T12** — Printer tidak tersedia/gagal; transaksi settled tetap utuh dan dapat dicetak ulang.
+
+## 8. Backup, Restore, Laporan, dan Hardening
+
+- [ ] **TC-076 / T13** — Backup otomatis hanya saat ada perubahan dan maksimal sekali per hari.
+- [ ] **TC-077 / T13** — Backup manual OWNER berhasil; maksimal tiga generasi.
+- [ ] **TC-078 / T13** — Backup terenkripsi dan lolos integrity verification.
+- [ ] **TC-079 / T13** — Backup rusak/recovery key salah ditolak tanpa merusak DB aktif.
+- [ ] **TC-080 / T13** — Restore staging memvalidasi tenant, schema, FK, ledger, dan binding sebelum swap.
+- [ ] **TC-081 / T13** — Restore tidak mengotorisasi perangkat baru.
+- [ ] **TC-082 / T14** — Laporan OWNER merekonsiliasi penjualan kotor, diskon, refund, penjualan bersih, HPP FIFO, laba kotor, biaya operasional, laba operasional.
+- [ ] **TC-083 / T14** — CASHIER tidak dapat membuka laporan keuangan, harga modal, atau nilai persediaan.
+- [ ] **TC-084 / T14** — Force close, reboot, storage full, DB write failure, dan migration failure tidak menghasilkan data parsial/hilang.
+- [ ] **TC-085 / T14** — Penggunaan offline tidak mengklaim validasi/sinkronisasi server yang belum terjadi.
+- [ ] **TC-086 / T14** — Uji HP fisik: login, transaksi refill, pembayaran campuran, kas, riwayat, struk, offline, restart aplikasi.
+
+## 9. MVP Lanjutan
+
+- [ ] **TC-087 / T15** — Katalog pusat memuat 14 kolom PRD; field opsional kosong tidak menggagalkan impor.
+- [ ] **TC-088 / T15** — Download selektif Premium menyimpan hanya pilihan; sumber pusat read-only.
+- [ ] **TC-089 / T15** — Update katalog pusat tidak menimpa kustomisasi lokal toko.
+- [ ] **TC-090 / T16** — Nomor member otomatis mengikuti prefix/start/digit dan tidak pernah digunakan ulang.
+- [ ] **TC-091 / T16** — Consent WhatsApp marketing default false; kontak transaksi tidak mengaktifkan consent.
+- [ ] **TC-092 / T16** — Pencarian pelanggan dan duplikasi WhatsApp mengikuti aturan normalisasi.
+- [ ] **TC-093 / T16** — Pengaitan transaksi Pelanggan Umum oleh OWNER tidak mengubah snapshot transaksi/struk.
+- [ ] **TC-094 / T17** — Promosi otomatis memilih benefit terbaik/default non-stacking dan menyimpan snapshot.
+- [ ] **TC-095 / T17** — Poin dihitung setelah diskon; transaksi yang sama tidak memberi reward ganda.
+- [ ] **TC-096 / T17** — Refund/pembatalan membuat reversal poin/kunjungan sesuai aturan; ledger tidak dihapus.
+- [ ] **TC-097 / T18** — Stock opname menyimpan snapshot, fisik, selisih, pemeriksa, approver.
+- [ ] **TC-098 / T18** — Transaksi setelah snapshot tidak tertimpa saat opname disetujui.
+- [ ] **TC-099 / T18** — Non-sale stock out memerlukan alasan/persetujuan OWNER dan membuat ledger.
+- [ ] **TC-100 / T19** — Preferensi aroma dan segmen pelanggan tersimpan sesuai tenant.
+- [ ] **TC-101 / T19** — Impor CSV/XLSX menampilkan preview, mapping, hasil per baris, dan retry tanpa duplikasi.
+- [ ] **TC-102 / T19** — Ekspor pelanggan OWNER-only dan tercatat audit.
+- [ ] **TC-103 / T19** — Merge pelanggan mempertahankan seluruh histori dan nomor member lama tidak digunakan ulang.
+- [ ] **TC-104 / T20** — Sinkronisasi multi-device hanya diuji setelah backend/conflict policy disetujui; tenant isolation dan idempotensi tetap terjaga.
+- [ ] **TC-105 / T21** — Formula Blend Assistant berversi, terkait pelanggan, dan dapat direproduksi tanpa klaim keselamatan.
+- [ ] **TC-106 / T22** — Essential Oil Assistant menampilkan peringatan saat data keselamatan tidak lengkap dan tidak membuat klaim aman/medis.
+- [ ] **TC-107 / T23** — Laporan lanjutan merekonsiliasi ledger, FIFO, diskon, refund, dan biaya operasional.
+
+## 10. Uji Fisik Wajib Sebelum Rilis
+
+Dilakukan pada perangkat Android nyata, bukan emulator saja:
+- [ ] Instalasi bersih dan upgrade dari versi sebelumnya.
+- [ ] Login OWNER/CASHIER, lockout PIN, dan pergantian kasir.
+- [ ] Transaksi refill dengan berbagai persentase resep, termasuk hasil pembulatan Largest Remainder.
+- [ ] Transaksi dengan bahan yang ditagihkan dan gratis.
+- [ ] Pilih cuci botol metanol untuk sebagian botol; pastikan stok metanol dan tagihan benar.
+- [ ] Pembayaran tunai, transfer, QRIS, dan campuran.
+- [ ] Tutup paksa aplikasi/reboot ketika checkout berjalan; periksa rekonsiliasi.
+- [ ] Stok tidak cukup dan dua transaksi berbarengan pada stok yang sama.
+- [ ] Buka/tutup kas, refund, cetak Bluetooth, PDF, dan WhatsApp share.
+- [ ] Mode pesawat/offline, jam perangkat berubah mundur, lisensi kedaluwarsa.
+- [ ] Backup, restore, ruang penyimpanan hampir penuh, dan migrasi.
+- [ ] Uji layar HP kecil, tablet, keyboard terbuka, font scaling, dan RAM target 4 GB.
+
+## 11. Kriteria Rilis
+
+Rilis internal MVP Utama hanya setelah seluruh checklist T00–T14 yang berlaku lulus dan hasilnya terdokumentasi. MVP Lanjutan diuji setelah modulnya selesai. Komersialisasi hanya boleh dilakukan setelah seluruh fitur MVP Lanjutan yang disepakati, checklist produksi, keamanan, integritas data, offline, dan uji perangkat fisik lulus serta persetujuan rilis diberikan.
