@@ -1,813 +1,327 @@
 # 03 — DATABASE SCHEMA
 # POS-PARFUM-REFILL
 
-**Status:** Fase 2 — baseline skema POS selesai disusun; menunggu Consistency Gate lintas delapan dokumen.  
-**Database MVP:** SQLite melalui Room pada aplikasi POS Android.  
-**Cakupan:** Database POS lokal. Database Platform Administrator terpisah.
+**Status:** Konsolidasi Fase 2 — mengikuti PRD sebagai sumber kebenaran utama.  
+**Database:** SQLite melalui Room pada aplikasi POS Android.  
+**Cakupan:** Database lokal POS per tenant. Database Platform Administrator terpisah.
 
-## 1. Prinsip
+## 1. Hierarki dan Prinsip
 
-1. Offline-first, satu tenant dan satu perangkat aktif pada MVP Utama.
-2. Semua tabel domain toko memiliki tenant_id NOT NULL; seluruh relasi antartabel tenant memakai composite FK (tenant_id, id).
-3. UUID TEXT sebagai primary key. Nomor transaksi/pembelian adalah nomor tampilan terpisah.
-4. Uang memakai INTEGER Rupiah; volume memakai INTEGER ml bulat (INTEGER; tanpa pecahan); unit PCS memakai INTEGER. Dilarang memakai REAL/FLOAT/DOUBLE untuk uang atau volume.
-5. Waktu memakai INTEGER epoch milliseconds UTC. UI menampilkan waktu lokal.
-6. Ledger transaksi, pembayaran, stok, refund, dan audit tidak dihapus/ditimpa. Koreksi melalui reversal/adjustment.
-7. Tidak ada foreign key lintas database atau lintas produk.
-8. Master yang sudah dipakai transaksi diarsipkan/nonaktifkan, bukan dihapus.
-9. Database server, sync multi-device, dan API remote bukan bagian MVP Utama.
-10. File database POS wajib terenkripsi saat tersimpan. Kunci database acak dilindungi Android Keystore dan tidak pernah disimpan plaintext di database, log, atau backup.
-11. Recovery key OWNER hanya ditampilkan satu kali saat inisialisasi dan disimpan OWNER secara offline; recovery key tidak disimpan di database.
+1. `docs/01-PRD.md` adalah sumber kebenaran utama kebutuhan, aturan bisnis, batas MVP, dan user flow. Jika dokumen teknis ini berbeda dengan PRD, PRD yang berlaku dan dokumen teknis harus diperbaiki.
+2. Keputusan teknis Fase 2 yang telah disetujui berlaku sepanjang tidak mengubah aturan bisnis atau scope PRD.
+3. Offline-first, satu tenant dan satu perangkat POS aktif pada MVP Utama. Fondasi relasi disiapkan agar multi-perangkat dapat dikembangkan pada MVP Lanjutan; sinkronisasi belum diimplementasikan pada MVP Utama.
+4. Semua tabel domain tenant memiliki `tenant_id NOT NULL`; relasi tenant-scoped memakai composite foreign key agar data lintas tenant tidak dapat tertaut.
+5. UUID TEXT sebagai primary key. Nomor transaksi/pembelian adalah nomor tampilan terpisah.
+6. Uang transaksi menggunakan INTEGER Rupiah. Volume cairan menggunakan INTEGER ml bulat; jumlah barang menggunakan INTEGER unit. Biaya modal per ml/per unit boleh disimpan sebagai nilai presisi tetap (mis. integer skala) untuk mencegah pembulatan berulang; jangan memakai floating point biner untuk nilai finansial.
+7. Waktu disimpan sebagai INTEGER epoch milliseconds UTC. Boolean INTEGER 0/1. Enum dibatasi CHECK/validasi domain.
+8. Histori transaksi, pembayaran, stok, refund, dan audit tidak dihapus/ditimpa. Koreksi memakai reversal/adjustment.
+9. Database server, HTTP API remote, payment gateway, dan sinkronisasi multi-device bukan bagian MVP Utama.
+10. Database POS wajib terenkripsi saat tersimpan. Kunci database dilindungi Android Keystore. Private signing key Platform Administrator tidak pernah berada di POS.
+11. Recovery key OWNER dibuat saat setup, ditampilkan satu kali dan disimpan OWNER secara offline; recovery key tidak disimpan dalam database atau file backup.
+12. Tabel yang ditandai MVP Lanjutan tidak boleh menjadi prasyarat transaksi MVP Utama. Tabel V2 tidak dibuat sebagai placeholder.
 
-## 2. Konvensi dan Aturan Umum
+## 2. Konvensi Kolom dan Integritas Umum
 
-- Semua tabel tenant-scoped: id TEXT PK, tenant_id TEXT NOT NULL, created_at/updated_at INTEGER sesuai kebutuhan.
-- Buat UNIQUE(tenant_id,id) untuk target composite FK.
-- Aktifkan SQLite foreign_keys.
-- Boolean INTEGER 0/1; enum TEXT dibatasi validasi domain dan CHECK bila praktis.
-- Nominal uang non-negatif kecuali kolom delta ledger.
-- Kuantitas stok wajib positif untuk penerimaan/konsumsi; delta ledger boleh positif atau negatif.
-- Persentase komposisi memakai basis points: 10.000 = 100%.
-- Volume disimpan langsung sebagai INTEGER ml; hasil resep dibulatkan ke ml bulat dengan largest remainder sebelum persistensi.
-- Satuan bahan cair = ML; satuan barang fisik = PCS.
-- Semua operasi checkout yang saling terkait dilakukan dalam satu transaksi Room atomik.
+- Setiap tabel tenant-scoped memakai `id TEXT PRIMARY KEY`, `tenant_id TEXT NOT NULL`, dan timestamp sesuai kebutuhan.
+- Setiap tabel tenant-scoped yang menjadi target relasi menyediakan `UNIQUE(tenant_id,id)`.
+- Foreign key SQLite wajib aktif. Relasi tenant-scoped menggunakan `FOREIGN KEY(tenant_id, related_id) REFERENCES related_table(tenant_id,id)`.
+- Kolom uang: INTEGER Rupiah kecuali kolom biaya modal presisi internal yang secara eksplisit memakai integer skala tetap.
+- Kolom volume: INTEGER ml; tidak menerima pecahan.
+- Kolom kuantitas unit: INTEGER.
+- Semua status memiliki nilai enum eksplisit; transisi status divalidasi di domain layer.
+- Data sensitif kredensial hanya berupa hash KDF, salt, dan parameter KDF. Jangan menyimpan PIN/password plaintext, recovery key, private key, token, atau secret di tabel/log/audit.
 
-## 3. Identitas, Tenant, Pengguna, dan Lisensi
+## 3. Identitas, Tenant, Pengguna, Perangkat, dan Lisensi
 
-### tenant
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK UUID |
-| tenant_code | TEXT | UNIQUE, NOT NULL |
-| status | TEXT | ACTIVE, LOCKED, RECOVERY |
-| created_at | INTEGER | NOT NULL |
-| schema_data_version | INTEGER | NOT NULL |
+### 3.1 tenant
+- `id` TEXT PK; `tenant_code` TEXT UNIQUE NOT NULL; `store_name` TEXT NOT NULL; `owner_name` TEXT NOT NULL; `whatsapp` TEXT NOT NULL; `status` TEXT NOT NULL; `registered_at` INTEGER NOT NULL; `created_at`, `updated_at`.
+- Status tenant terpisah dari status lisensi. Tenant ID permanen dan immutable. Tidak menyimpan versi skema database.
 
-### store_profile
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant, UNIQUE |
-| store_name | TEXT | NOT NULL |
-| address | TEXT | nullable |
-| phone | TEXT | nullable |
-| currency_code | TEXT | IDR |
-| timezone_id | TEXT | Asia/Jakarta |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+### 3.2 store_profile
+- `id`, `tenant_id` UNIQUE NOT NULL; `store_address` TEXT NULL; `store_phone` TEXT NULL; `store_whatsapp` TEXT NULL; `receipt_store_name` TEXT NULL; `created_at`, `updated_at`.
+- Relasi 1:1 dengan tenant. Alamat/nomor struk dapat kosong sesuai PRD.
 
-### app_user
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| display_name | TEXT | NOT NULL |
-| role | TEXT | OWNER atau CASHIER |
-| is_active | INTEGER | 0/1 |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
-| UNIQUE | (tenant_id,id) | composite target |
+### 3.3 app_user
+- `id`, `tenant_id`; `display_name` TEXT NOT NULL; `role` TEXT CHECK OWNER/CASHIER; `is_active` INTEGER; `created_at`, `updated_at`.
+- Minimal satu OWNER aktif harus selalu ada.
 
-### user_credential
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| user_id | TEXT | FK app_user |
-| pin_hash | BLOB | KDF output, NOT NULL |
-| pin_salt | BLOB | NOT NULL |
-| kdf_algorithm | TEXT | NOT NULL |
-| kdf_parameters | TEXT | NOT NULL |
-| pin_changed_at | INTEGER | NOT NULL |
-| failed_attempt_count | INTEGER | default 0 |
-| locked_until | INTEGER | nullable |
-| UNIQUE | (tenant_id,user_id) | satu credential per user |
+### 3.4 user_credential
+- `id`, `tenant_id`; `user_id`; `pin_hash` BLOB NOT NULL; `salt` BLOB NOT NULL; `kdf_name` TEXT; `kdf_parameters` TEXT; `failed_attempts` INTEGER; `locked_until` INTEGER NULL; `updated_at`.
+- Satu credential aktif per user. PIN minimal 6 digit sesuai PRD. Hash/KDF dengan salt; tidak ada PIN universal/bawaan.
 
-PIN plaintext tidak pernah disimpan/log/backup sebagai teks terbaca. Tidak ada akun atau PIN bersama.
+### 3.5 user_permission
+- `id`, `tenant_id`; `user_id`; `permission_code` TEXT; `is_allowed` INTEGER; `updated_by`; `updated_at`.
+- Default deny. OWNER-only permission tidak boleh diberikan kepada CASHIER melalui override.
 
-### user_permission
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| user_id | TEXT | FK app_user |
-| permission_code | TEXT | NOT NULL |
-| is_allowed | INTEGER | 0/1 |
-| updated_by_user_id | TEXT | FK OWNER |
-| updated_at | INTEGER | NOT NULL |
-| UNIQUE | (tenant_id,user_id,permission_code) | |
+### 3.6 device_binding
+- `id`, `tenant_id`; `device_fingerprint` TEXT; `binding_status` TEXT; `bound_at`; `revoked_at` NULL; `authorization_reference` TEXT; `created_at`.
+- MVP Utama maksimal satu perangkat aktif per tenant. Perangkat baru/perpindahan memerlukan otorisasi Platform Administrator melalui QR. Restore backup tidak mengaktifkan perangkat baru.
 
-Izin kasir bersifat deny-by-default. Role menyediakan baseline, lalu OWNER dapat mengatur izin individual melalui tabel ini. Aksi sensitif yang ditetapkan OWNER-only tidak dapat diberikan kepada CASHIER melalui override.
+### 3.7 license_state
+- `id`, `tenant_id`; `plan_code`; `subscription_status`; `demo_started_at`; `demo_expires_at`; `paid_period_started_at`; `paid_period_expires_at`; `grace_expires_at`; `recovery_mode` INTEGER; `last_verified_at`; `last_trusted_time`; `last_sequence`; `last_payload` BLOB; `last_signature` BLOB; `clock_anomaly` INTEGER; `updated_at`.
+- Menyimpan status/masa lisensi terakhir yang berhasil diverifikasi dan data validasi QR. Challenge/sequence yang sudah dipakai disimpan pada tabel terpisah atau metadata replay yang memiliki UNIQUE constraint. Tidak menyimpan private signing key.
+- Aturan demo 14 hari, paket, grace period 30 hari, Recovery Mode, entitlement, dan transaksi terkunci mengikuti PRD; database tidak mengubah aturan tersebut.
 
-### license_state
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant, UNIQUE |
-| product_id | TEXT | NOT NULL |
-| device_id | TEXT | NOT NULL; identitas instalasi yang terikat pada lisensi aktif |
-| license_id | TEXT | NOT NULL |
-| plan_code | TEXT | NOT NULL |
-| issued_at | INTEGER | NOT NULL |
-| valid_from | INTEGER | NOT NULL |
-| valid_until | INTEGER | NOT NULL |
-| license_sequence | INTEGER | NOT NULL |
-| schema_version | INTEGER | NOT NULL |
-| signed_payload | BLOB | NOT NULL |
-| signature | BLOB | NOT NULL |
-| public_key_id | TEXT | NOT NULL |
-| last_validated_at | INTEGER | nullable |
-| last_observed_wall_time | INTEGER | nullable |
-| clock_anomaly_status | TEXT | NORMAL, SUSPECTED, LOCKED |
-| updated_at | INTEGER | NOT NULL |
+### 3.8 used_license_challenge
+- `id`, `tenant_id`; `challenge_id` TEXT; `sequence_number` INTEGER; `used_at` INTEGER; `payload_hash` TEXT.
+- UNIQUE tenant + challenge dan tenant + sequence untuk mencegah QR replay.
 
-POS hanya menyimpan/memverifikasi lisensi QR bertanda tangan; tidak menyimpan private signing key. device_id wajib cocok dengan identitas instalasi aktif. Restore backup ke perangkat lain tidak mengubah device_id atau mengaktifkan perangkat baru; aktivasi ulang memerlukan QR otorisasi Platform Administrator.
+## 4. Katalog, Produk, Inventori, dan Harga
 
-## 4. Katalog, Produk, dan Harga
+### 4.1 central_catalog_item (MVP Lanjutan — Premium)
+- `id`, `tenant_id`; `central_catalog_id` TEXT NOT NULL; `brand`; `perfume_name` TEXT NOT NULL; `aliases` TEXT NULL; `display_name` TEXT NULL; `release_year` INTEGER NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `source_version` TEXT; `downloaded_at` INTEGER.
+- UNIQUE(tenant_id, central_catalog_id). Read-only cache lokal dari katalog pusat. Tepat 14 field identitas/informasi parfum sesuai PRD; tanpa refill_potential, confidence_level, data_source, verification_status. Overall notes dapat dibentuk dari top/middle/base saat impor; field kosong diperbolehkan.
 
-Jenis produk penjualan hanya lima: REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY. Tidak ada parfum jadi/finished perfume.
+### 4.2 product_catalog
+- `id`, `tenant_id`; `product_type` TEXT CHECK FRAGRANCE/SEED/BOTTLE/PERFUME_BAG/ACCESSORY/MATERIAL; `product_name` TEXT NOT NULL; `brand` TEXT NULL; `is_active` INTEGER; `created_at`, `updated_at`.
+- Identitas produk operasional toko. Master yang pernah dipakai transaksi hanya dapat dinonaktifkan, bukan dihapus.
 
-### product_catalog
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| product_type | TEXT | salah satu dari lima jenis di atas |
-| local_name | TEXT | NOT NULL |
-| sku | TEXT | nullable, UNIQUE per tenant bila diisi |
-| unit_code | TEXT | ML atau PCS |
-| linked_inventory_item_id | TEXT | FK inventory_item |
-| is_active | INTEGER | 0/1 |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+### 4.3 local_fragrance_profile
+- `id`, `tenant_id`; `product_id` TEXT NOT NULL; `central_catalog_item_id` TEXT NULL; `local_display_name` TEXT; `local_alias` TEXT; `release_year` INTEGER NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `is_active` INTEGER.
+- Data operasional/kustomisasi toko terpisah dari sumber pusat. Pembaruan katalog pusat tidak boleh menimpa data lokal. Satu profile terkait satu product operasional.
 
-### product_alias
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| product_catalog_id | TEXT | FK product_catalog |
-| alias_text | TEXT | NOT NULL |
-| normalized_alias | TEXT | NOT NULL |
-| UNIQUE | (tenant_id,normalized_alias,product_catalog_id) | |
+### 4.4 product_alias
+- `id`, `tenant_id`; `product_id`; `alias_text` TEXT NOT NULL; `normalized_alias` TEXT NOT NULL; `created_at`.
+- UNIQUE(tenant_id, normalized_alias, product_id). Alias hanya mengarahkan pencarian ke identitas produk yang sama.
 
-### central_catalog_item
-Cache lokal entri katalog pusat yang dipilih ketika entitlement Premium aktif.
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK UUID lokal |
-| tenant_id | TEXT | FK tenant |
-| central_catalog_id | TEXT | ID sumber pusat |
-| catalog_version | TEXT | NOT NULL |
-| brand | TEXT | nullable |
-| perfume_name | TEXT | NOT NULL |
-| aliases_json | TEXT | nullable |
-| display_name | TEXT | nullable |
-| release_year | INTEGER | nullable |
-| gender | TEXT | nullable |
-| fragrance_family | TEXT | nullable |
-| top_notes | TEXT | nullable |
-| middle_notes | TEXT | nullable |
-| base_notes | TEXT | nullable |
-| overall_notes | TEXT | nullable |
-| recommended_season | TEXT | nullable |
-| usage_time | TEXT | nullable |
-| downloaded_at | INTEGER | NOT NULL |
-| UNIQUE | (tenant_id,central_catalog_id) | |
+### 4.5 inventory_item
+- `id`, `tenant_id`; `product_id` TEXT NULL; `item_name` TEXT NOT NULL; `inventory_category` TEXT CHECK SEED/ALCOHOL/DPG/FIXATIVE/METANOL/BOTTLE/PERFUME_BAG/ACCESSORY/OTHER; `unit_type` TEXT CHECK ML/UNIT; `is_recipe_component` INTEGER; `is_active` INTEGER; `created_at`, `updated_at`.
+- Setiap aroma bibit dan setiap bahan inventori memiliki saldo terpisah. Metanol dan fixative dapat menjadi bahan inventori. Supplier bukan atribut tetap item.
 
-Tidak ada gambar pada MVP. Harga jual/modal tidak disimpan pada katalog pusat.
+### 4.6 item_pricing
+- `id`, `tenant_id`; `product_id` TEXT NULL; `inventory_item_id` TEXT NULL; `price_type` TEXT CHECK SEED_SELL_PER_ML/MATERIAL_SELL_PER_ML/UNIT_SELL; `sell_price` INTEGER NOT NULL; `effective_from` INTEGER; `effective_until` INTEGER NULL; `is_active` INTEGER; `created_at`.
+- Tepat satu target product/inventory item sesuai price_type. Harga bibit per ml, harga jual per ml bahan (termasuk alkohol/DPG/fixative jika ditagihkan), dan harga jual per unit barang pendukung disimpan sebagai harga toko. Nilai 0 berarti gratis untuk bahan yang dapat ditagihkan. Harga modal pembelian tidak disimpan di sini. Riwayat efektif mencegah perubahan harga mengubah transaksi lama.
+- Harga refill dihitung dari volume bibit × harga jual bibit/ml ditambah bahan yang memang ditagihkan sesuai konfigurasi toko. Tidak ada harga parfum berbasis ukuran botol.
 
-### local_fragrance_profile
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| central_catalog_item_id | TEXT | nullable FK central_catalog_item |
-| local_name | TEXT | NOT NULL |
-| local_aliases_json | TEXT | nullable |
-| inventory_item_id | TEXT | FK inventory_item, NOT NULL |
-| selling_price_per_ml_idr | INTEGER | NOT NULL, >= 0 |
-| is_active | INTEGER | 0/1 |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+### 4.7 service_pricing
+- `id`, `tenant_id`; `service_code` TEXT; `service_name` TEXT; `sell_price_per_unit` INTEGER; `effective_from` INTEGER; `effective_until` INTEGER NULL; `is_active` INTEGER.
+- Untuk layanan tambahan yang disetujui dalam PRD. Jika opsi cuci botol metanol telah ditetapkan pada PRD, simpan harga layanan terpisah dari harga bahan. Jangan mencampur biaya layanan dengan harga jual metanol/ml.
 
-### inventory_item
-Master bahan/barang yang memiliki stok fisik.
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| inventory_type | TEXT | SEED, ALCOHOL, DPG, BOTTLE, PERFUME_BAG, ACCESSORY |
-| item_name | TEXT | NOT NULL |
-| base_unit | TEXT | ML atau PCS |
-| minimum_stock_base_units | INTEGER | nullable, >= 0 |
-| is_active | INTEGER | 0/1 |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+## 5. Resep dan Batas Pemakaian
 
-### item_pricing
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| product_catalog_id | TEXT | FK product_catalog |
-| selling_price_idr | INTEGER | NOT NULL, >= 0 |
-| effective_from | INTEGER | NOT NULL |
-| created_by_user_id | TEXT | FK app_user |
-| created_at | INTEGER | NOT NULL |
+### 5.1 refill_recipe
+- `id`, `tenant_id`; `recipe_name` TEXT; `version_number` INTEGER; `is_active` INTEGER; `created_by`; `created_at`.
+- Perubahan resep membuat versi baru. Versi yang telah dipakai transaksi tidak ditimpa/dihapus.
 
-### material_pricing_policy
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| inventory_item_id | TEXT | FK inventory_item |
-| selling_price_per_ml_idr | INTEGER | NOT NULL, >= 0 |
-| charge_to_customer | INTEGER | 0/1 |
-| effective_from | INTEGER | NOT NULL |
-| updated_by_user_id | TEXT | FK OWNER |
-| updated_at | INTEGER | NOT NULL |
+### 5.2 recipe_component
+- `id`, `tenant_id`; `recipe_id`; `inventory_item_id`; `percentage` INTEGER CHECK 0..100; `component_order` INTEGER.
+- Total persentase seluruh komponen aktif pada resep harus tepat 100. Integer persen tanpa desimal. Bahan yang tidak digunakan dapat tidak dimasukkan atau bernilai 0 sesuai validasi domain. Resep bibit murni diperbolehkan.
+- Volume hasil disimpan integer ml. Hitung presisi internal lalu Largest Remainder; total hasil harus tepat sama dengan volume aktual. Tie-breaker memakai urutan komponen resep.
 
-Alkohol dan DPG selalu memiliki form harga jual; charge_to_customer=0 hanya menggratiskan tagihan pelanggan, bukan biaya/HPP atau konsumsi stok.
+### 5.3 cashier_usage_limit
+- `id`, `tenant_id`; `inventory_item_id`; `max_ml_per_sale_line` INTEGER; `is_active` INTEGER; `updated_by`; `updated_at`.
+- Batas dihitung per bahan untuk setiap refill/baris pemakaian, bukan total gabungan bahan. Pemakaian di atas batas memerlukan otorisasi OWNER sesuai alur yang benar-benar ditetapkan PRD.
 
-## 5. Resep dan Batas Kasir
+### 5.4 stock_usage_approval
+- `id`, `tenant_id`; `request_reference`; `inventory_item_id`; `requested_ml` INTEGER; `cashier_user_id`; `status` TEXT CHECK PENDING/APPROVED/REJECTED; `decided_by` NULL; `decided_at` NULL; `reason` TEXT NULL; `created_at`.
+- Tabel hanya digunakan jika alur persetujuan batas pemakaian disertakan dalam PRD final. Pending tidak mengurangi stok. Keputusan dicatat audit.
 
-### refill_recipe
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| recipe_name | TEXT | NOT NULL; label/menu |
-| description | TEXT | nullable |
-| version_number | INTEGER | NOT NULL |
-| is_active | INTEGER | 0/1 |
-| created_by_user_id | TEXT | FK OWNER |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+## 6. Supplier, Pembelian, Batch, dan Stok
 
-### recipe_component
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| recipe_id | TEXT | FK refill_recipe |
-| inventory_item_id | TEXT | FK inventory_item |
-| component_role | TEXT | SEED, ALCOHOL, DPG |
-| percentage_basis_points | INTEGER | 0..10000 |
-| is_customer_chargeable | INTEGER | 0/1 |
-| sort_order | INTEGER | NOT NULL |
-| UNIQUE | (tenant_id,recipe_id,inventory_item_id) | |
+### 6.1 supplier
+- `id`, `tenant_id`; `supplier_name` TEXT NOT NULL; `contact` TEXT NULL; `notes` TEXT NULL; `is_active` INTEGER.
+- Opsional. PRD mengizinkan nama pemasok manual/kosong; penggunaan master supplier tidak boleh membuat supplier wajib.
 
-Komposisi harus berjumlah 10.000 basis points untuk resep berbasis total campuran. Perubahan resep menghasilkan versi baru. Label 70%, 50%, 30%, 10%, atau 100% bukan rumus universal.
+### 6.2 purchase
+- `id`, `tenant_id`; `purchase_number` TEXT; `supplier_id` TEXT NULL; `supplier_name_snapshot` TEXT NULL; `purchase_at` INTEGER; `additional_cost` INTEGER DEFAULT 0; `notes` TEXT NULL; `created_by`; `created_at`; `status` TEXT.
+- Satu nota dapat memiliki banyak baris. Supplier opsional. Harga beli yang dicatat sudah net setelah negosiasi/potongan; tidak ada tabel diskon pemasok.
 
-### cashier_usage_limit
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| inventory_item_id | TEXT | FK inventory_item |
-| max_volume_per_refill_ml | INTEGER | nullable, > 0 |
-| max_total_volume_per_refill_ml | INTEGER | nullable, > 0 |
-| is_enabled | INTEGER | 0/1 |
-| updated_by_user_id | TEXT | FK OWNER |
-| updated_at | INTEGER | NOT NULL |
+### 6.3 purchase_line
+- `id`, `tenant_id`; `purchase_id`; `inventory_item_id`; `quantity` INTEGER; `unit_type` TEXT; `purchase_price_total` INTEGER; `allocated_additional_cost` INTEGER; `acquisition_cost_total` INTEGER; `created_at`.
+- Quantity > 0. Biaya tambahan langsung dialokasikan proporsional terhadap nilai pembelian baris; pembulatan Rupiah harus direkonsiliasi agar jumlah alokasi tepat sama dengan biaya tambahan nota.
 
-## 6. Pembelian, Batch, dan Ledger Persediaan
+### 6.4 inventory_batch
+- `id`, `tenant_id`; `inventory_item_id`; `purchase_line_id`; `received_at`; `expiry_date` INTEGER NULL; `initial_quantity` INTEGER; `remaining_quantity` INTEGER; `unit_type`; `acquisition_cost_total` INTEGER; `unit_cost_scaled` INTEGER; `created_at`.
+- Setiap penerimaan membuat batch baru. Batch habis tetap disimpan. Harga modal batch lama tidak ditimpa. FIFO berdasarkan received_at tertua lalu id deterministik.
 
-### purchase
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| purchase_number | TEXT | UNIQUE per tenant |
-| supplier_name | TEXT | nullable, input manual |
-| supplier_note | TEXT | nullable |
-| purchased_at | INTEGER | NOT NULL |
-| direct_extra_cost_idr | INTEGER | default 0 |
-| subtotal_goods_idr | INTEGER | NOT NULL |
-| total_cost_idr | INTEGER | NOT NULL |
-| status | TEXT | DRAFT, POSTED, VOIDED |
-| created_by_user_id | TEXT | FK OWNER |
-| created_at | INTEGER | NOT NULL |
-| posted_at | INTEGER | nullable |
+### 6.5 inventory_ledger
+- `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `movement_type` TEXT CHECK PURCHASE_IN/SALE_OUT/REFILL_USE/WASH_USE/ADJUSTMENT_IN/ADJUSTMENT_OUT/NON_SALE_OUT/REFUND_RETURN/REVERSAL; `quantity_delta` INTEGER; `reference_type` TEXT; `reference_id` TEXT; `reason_category` TEXT NULL; `reason` TEXT NULL; `actor_user_id`; `occurred_at`; `idempotency_key` TEXT.
+- Append-only. Saldo dihitung/diturunkan dari ledger dan rekonsiliasi batch. Stok tidak boleh negatif. Setiap perubahan memiliki aktor, waktu, alasan, referensi, dan idempotency key.
 
-Tidak ada supplier_discount field. Harga beli adalah harga aktual setelah negosiasi/potongan.
+### 6.6 stock_batch_allocation
+- `id`, `tenant_id`; `inventory_ledger_id`; `batch_id`; `quantity` INTEGER; `allocated_cost_scaled` INTEGER; `created_at`.
+- Menghubungkan setiap konsumsi/pengeluaran ke batch FIFO. Saat batch habis, total HPP teralokasi harus tepat sama dengan total biaya perolehan batch; selisih pembulatan diselesaikan pada alokasi terakhir.
 
-### purchase_line
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| purchase_id | TEXT | FK purchase |
-| inventory_item_id | TEXT | FK inventory_item |
-| quantity_base_units | INTEGER | NOT NULL, > 0 |
-| package_volume_ml | INTEGER | nullable |
-| actual_purchase_cost_idr | INTEGER | NOT NULL, >= 0 |
-| allocated_extra_cost_idr | INTEGER | NOT NULL, >= 0 |
-| final_line_cost_idr | INTEGER | NOT NULL, >= 0 |
-| created_at | INTEGER | NOT NULL |
+### 6.7 stock_adjustment
+- `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `adjustment_direction` TEXT CHECK IN/OUT; `quantity` INTEGER; `reason_category` TEXT CHECK DAMAGED/LOST/EXPIRED/RECORDING_ERROR/OTHER; `reason_detail` TEXT NOT NULL; `approved_by`; `created_by`; `created_at`; `ledger_id`.
+- OWNER-only dan autentikasi PIN. DAMAGED/LOST/EXPIRED hanya OUT; RECORDING_ERROR/OTHER dapat IN/OUT sesuai validasi PRD. Histori asal tidak diubah.
 
-### inventory_batch
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| inventory_item_id | TEXT | FK inventory_item |
-| purchase_line_id | TEXT | nullable FK purchase_line |
-| batch_code | TEXT | NOT NULL |
-| received_at | INTEGER | NOT NULL |
-| received_quantity_base_units | INTEGER | NOT NULL, > 0 |
-| received_cost_total_idr | INTEGER | NOT NULL, >= 0 |
-| expiry_at | INTEGER | nullable |
-| created_at | INTEGER | NOT NULL |
-| UNIQUE | (tenant_id,inventory_item_id,batch_code) | |
+### 6.8 stock_opname / stock_opname_line (MVP Lanjutan bila termasuk cakupan PRD)
+- `stock_opname`: `id`, `tenant_id`, `started_at`, `completed_at`, `status`, `created_by`, `approved_by`, `approved_at`, `reason`.
+- `stock_opname_line`: `id`, `tenant_id`, `stock_opname_id`, `inventory_item_id`, `system_quantity_snapshot`, `physical_quantity`, `variance`, `reconciled_quantity`.
+- Snapshot stok saat mulai; selisih tidak otomatis diterapkan. OWNER menyetujui adjustment. Opname offline harus merekonsiliasi ledger setelah snapshot agar transaksi berikutnya tidak tertimpa.
 
-### inventory_ledger
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| inventory_item_id | TEXT | FK inventory_item |
-| batch_id | TEXT | nullable FK inventory_batch |
-| movement_type | TEXT | OPENING, PURCHASE_RECEIPT, SALE_CONSUMPTION, REFUND_RETURN, ADJUSTMENT_IN, ADJUSTMENT_OUT, REVERSAL |
-| quantity_delta_base_units | INTEGER | NOT 0; positif masuk, negatif keluar |
-| reference_type | TEXT | PURCHASE, SALE, REFUND, ADJUSTMENT, REVERSAL |
-| reference_id | TEXT | UUID sumber |
-| idempotency_key | TEXT | NOT NULL |
-| actor_user_id | TEXT | nullable FK app_user |
-| reason | TEXT | wajib untuk adjustment/reversal |
-| occurred_at | INTEGER | NOT NULL |
-
-### stock_batch_allocation
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| inventory_item_id | TEXT | FK inventory_item |
-| batch_id | TEXT | FK inventory_batch |
-| source_type | TEXT | SALE_LINE_COMPONENT, REFUND_RETURN, ADJUSTMENT |
-| source_id | TEXT | UUID sumber |
-| allocated_quantity_base_units | INTEGER | NOT NULL, > 0 |
-| allocated_cost_idr | INTEGER | NOT NULL, >= 0 |
-| allocated_at | INTEGER | NOT NULL |
-| idempotency_key | TEXT | NOT NULL |
-
-### stock_adjustment
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| inventory_item_id | TEXT | FK inventory_item |
-| adjustment_type | TEXT | INCREASE, DECREASE |
-| quantity_base_units | INTEGER | NOT NULL, > 0 |
-| reason | TEXT | NOT NULL |
-| actor_user_id | TEXT | FK OWNER |
-| approved_at | INTEGER | NOT NULL |
-| created_at | INTEGER | NOT NULL |
-
-Saldo item/batch dihitung dari ledger, bukan diedit langsung. Pembelian yang diposting membuat batch baru dan menambah stok. Penyesuaian stok hanya melalui OWNER dan alasan wajib.
+### 6.9 non_sale_stock_out (MVP Lanjutan jika diaktifkan dalam PRD)
+- `id`, `tenant_id`; `inventory_item_id`; `quantity`; `reason_category` TEXT; `reason_detail` TEXT; `requested_by`; `approved_by`; `approved_at`; `ledger_id`.
+- Pengeluaran nonpenjualan wajib alasan dan persetujuan OWNER. Jangan membuat pengeluaran stok informal tanpa ledger.
 
 ## 7. Keranjang, Checkout, Transaksi, dan Pembayaran
 
-### cart
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| cashier_user_id | TEXT | FK app_user |
-| customer_id | TEXT | nullable FK customer_profile |
-| status | TEXT | OPEN, CHECKOUT_PENDING, COMPLETED, CANCELLED |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+### 7.1 cart
+- `id`, `tenant_id`; `cashier_user_id`; `status` TEXT CHECK OPEN/CHECKOUT_PROCESSING/COMPLETED/CANCELLED; `created_at`; `updated_at`.
+- Cart/draft dapat diubah/dibatalkan sebelum checkout final.
 
-### cart_line
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| cart_id | TEXT | FK cart |
-| product_catalog_id | TEXT | FK product_catalog |
-| fragrance_profile_id | TEXT | nullable FK local_fragrance_profile; wajib untuk refill/pure seed berbasis aroma |
-| quantity_base_units | INTEGER | NOT NULL, > 0 |
-| seed_volume_ml | INTEGER | nullable |
-| total_mixture_volume_ml | INTEGER | nullable, khusus refill |
-| recipe_id | TEXT | nullable FK refill_recipe |
-| recipe_version_number | INTEGER | nullable |
-| unit_price_idr | INTEGER | NOT NULL, >= 0; kasir tidak dapat mengubah |
-| discount_type | TEXT | NONE, NOMINAL, PERCENT |
-| discount_value | INTEGER | default 0 |
-| line_note | TEXT | nullable |
-| created_at | INTEGER | NOT NULL |
+### 7.2 cart_line
+- `id`, `tenant_id`; `cart_id`; `line_order`; `item_type` TEXT CHECK REFILL/PURE_SEED/BOTTLE/PERFUME_BAG/ACCESSORY; `product_id`; `inventory_item_id` NULL; `quantity` INTEGER; `unit_type`; `unit_price_snapshot` INTEGER; `subtotal` INTEGER; `recipe_id` NULL; `container_capacity_ml` NULL; `actual_fill_ml` NULL; `customer_label` NULL; `created_at`.
+- Satu botol refill adalah satu sale line. Volume aktual > 0 dan tidak melebihi kapasitas. Harga yang dikunci saat masuk keranjang tidak berubah oleh update harga berikutnya. Pelanggan boleh tidak dipilih (Pelanggan Umum).
 
-### checkout_attempt
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK UUID dan idempotency key |
-| tenant_id | TEXT | FK tenant |
-| cart_id | TEXT | FK cart |
-| payload_hash | TEXT | NOT NULL |
-| status | TEXT | CREATED, PROCESSING, NEEDS_VERIFICATION, SUCCEEDED, FAILED |
-| failure_code | TEXT | nullable |
-| failure_message | TEXT | nullable, tanpa data rahasia |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
-| UNIQUE | (tenant_id,id) | |
+### 7.3 checkout_attempt
+- `id`, `tenant_id`; `cart_id`; `idempotency_key` TEXT UNIQUE; `payload_hash` TEXT; `status` TEXT CHECK PROCESSING/NEEDS_VERIFICATION/SUCCEEDED/FAILED/CANCELLED; `result_transaction_id` NULL; `error_code` NULL; `created_at`; `updated_at`.
+- Retry memakai ID yang sama. Payload berbeda pada key sama ditolak. Status tidak pasti tetap PROCESSING/NEEDS_VERIFICATION sampai dapat dipastikan; tidak membuat transaksi/payment/stock movement duplikat. Selama belum pasti, checkout cart yang sama tidak boleh dikirim ulang sebagai transaksi baru.
 
-### sale_transaction
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| transaction_number | TEXT | UNIQUE per tenant |
-| checkout_attempt_id | TEXT | UNIQUE FK checkout_attempt |
-| cart_id | TEXT | FK cart |
-| cashier_user_id | TEXT | FK app_user |
-| customer_id | TEXT | nullable FK customer_profile |
-| status | TEXT | SETTLED, CANCELLED, REFUNDED_PARTIAL, REFUNDED_FULL |
-| subtotal_idr | INTEGER | NOT NULL, >= 0 |
-| discount_total_idr | INTEGER | NOT NULL, >= 0 |
-| grand_total_idr | INTEGER | NOT NULL, >= 0 |
-| total_cost_idr | INTEGER | NOT NULL, >= 0 |
-| settled_at | INTEGER | NOT NULL |
-| created_at | INTEGER | NOT NULL |
+### 7.4 sale_transaction
+- `id`, `tenant_id`; `transaction_number` TEXT; `cart_id`; `checkout_attempt_id`; `customer_id` NULL; `cashier_user_id`; `status` TEXT CHECK SETTLED/CANCELLED/REFUNDED/PARTIALLY_REFUNDED; `gross_total` INTEGER; `discount_total` INTEGER; `grand_total` INTEGER; `settled_at`; `created_at`.
+- Nomor prefix TRX unik per tenant. Detail pelanggan opsional. Snapshot historis tidak berubah. Pembatalan kasir hanya sebelum checkout/settlement berhasil. Transaksi settled hanya dikoreksi melalui refund OWNER.
 
-### sale_line
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| transaction_id | TEXT | FK sale_transaction |
-| product_catalog_id | TEXT | nullable FK product_catalog |
-| fragrance_profile_id | TEXT | nullable FK local_fragrance_profile |
-| product_type_snapshot | TEXT | lima jenis produk PRD saja |
-| item_name_snapshot | TEXT | NOT NULL |
-| quantity_base_units | INTEGER | NOT NULL, > 0 |
-| unit_code_snapshot | TEXT | ML atau PCS |
-| unit_price_idr | INTEGER | NOT NULL |
-| subtotal_idr | INTEGER | NOT NULL |
-| discount_idr | INTEGER | NOT NULL |
-| line_total_idr | INTEGER | NOT NULL |
-| cost_total_idr | INTEGER | NOT NULL |
-| created_at | INTEGER | NOT NULL |
+### 7.5 sale_line
+- `id`, `tenant_id`; `transaction_id`; `source_cart_line_id`; `line_order`; `item_type`; `product_id` NULL; `item_name_snapshot`; `quantity`; `unit_type`; `unit_price_snapshot`; `subtotal`; `discount_allocated`; `net_total`; `created_at`.
+- Diskon transaksi dialokasikan proporsional dengan Largest Remainder dan disimpan per item. Refund parsial memakai snapshot alokasi ini, bukan hitung ulang.
 
-### sale_line_component
-Snapshot komposisi refill/pure seed dan bahan yang dikonsumsi.
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| sale_line_id | TEXT | FK sale_line |
-| inventory_item_id | TEXT | nullable FK inventory_item |
-| component_type_snapshot | TEXT | SEED, ALCOHOL, DPG |
-| component_name_snapshot | TEXT | NOT NULL |
-| quantity_used_ml | INTEGER | NOT NULL, >= 0 |
-| percentage_basis_points_snapshot | INTEGER | nullable |
-| customer_chargeable_snapshot | INTEGER | 0/1 |
-| selling_price_per_ml_snapshot_idr | INTEGER | nullable |
-| charged_amount_idr | INTEGER | NOT NULL, >= 0 |
-| cost_amount_idr | INTEGER | NOT NULL, >= 0 |
+### 7.6 sale_line_component
+- `id`, `tenant_id`; `sale_line_id`; `recipe_id` NULL; `recipe_version` NULL; `inventory_item_id`; `component_name_snapshot`; `percentage_snapshot` INTEGER; `quantity_ml` INTEGER; `sell_price_per_ml_snapshot` INTEGER; `billed_amount` INTEGER; `unit_cost_scaled_snapshot` INTEGER; `cost_amount` INTEGER; `component_order`.
+- Menyimpan snapshot resep, bahan, persentase, volume bulat aktual, harga jual/ml yang berlaku, jumlah ditagihkan (0 bila gratis), dan HPP. Total volume komponen tepat sama dengan volume aktual refill. Komponen gratis tetap mengurangi stok dan masuk HPP.
 
-Komponen alkohol/DPG gratis tetap memiliki kuantitas dan biaya; charged_amount_idr boleh 0.
+### 7.7 sale_line_service (hanya bila layanan cuci botol metanol tercantum pada PRD final)
+- `id`, `tenant_id`; `sale_line_id`; `service_code`; `service_name_snapshot`; `bottle_count` INTEGER; `ml_per_bottle` INTEGER; `total_ml` INTEGER; `service_price_per_bottle` INTEGER; `total_charge` INTEGER; `cost_amount` INTEGER.
+- Opsi per baris botol/refill; takaran tetap ml per botol dari konfigurasi OWNER. Metanol dicatat sebagai konsumsi stok terpisah dari resep, dengan FIFO dan validasi stok. Jika layanan ini belum masuk PRD, tabel dan alurnya ditahan, bukan diasumsikan sebagai kewajiban skema.
 
-### payment
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| transaction_id | TEXT | FK sale_transaction |
-| method | TEXT | CASH, TRANSFER, QRIS |
-| amount_idr | INTEGER | NOT NULL, > 0 |
-| reference_note | TEXT | nullable |
-| recorded_by_user_id | TEXT | FK app_user |
-| recorded_at | INTEGER | NOT NULL |
-| idempotency_key | TEXT | UNIQUE per tenant |
+### 7.8 payment
+- `id`, `tenant_id`; `transaction_id`; `method` TEXT CHECK CASH/TRANSFER/QRIS; `amount` INTEGER; `reference_note` TEXT NULL; `status` TEXT CHECK RECORDED/CONFIRMED/REFUNDED/PARTIALLY_REFUNDED; `recorded_by`; `recorded_at`.
+- Pembayaran campuran memakai beberapa baris. Total pembayaran harus sama dengan grand_total sebelum transaksi final. **Transfer/QRIS pada MVP dicatat manual oleh kasir; tidak ada verifikasi otomatis bank/QRIS atau payment gateway.** Status dan otorisasi harus mengikuti PRD; skema tidak boleh menambahkan persetujuan OWNER sebagai syarat baru tanpa perubahan PRD.
 
-Total seluruh payment wajib sama persis dengan grand_total_idr dan lunas saat checkout. Pembayaran non-tunai dicatat manual. Tidak ada gateway, cicilan, piutang, atau pembayaran bertahap.
+## 8. Diskon, Promosi, Kas, dan Refund
 
-## 8. Diskon, Kas, Refund
+### 8.1 discount_policy (MVP Utama — diskon dasar)
+- `id`, `tenant_id`; `name`; `discount_type` TEXT CHECK FIXED/PERCENTAGE; `value` INTEGER; `conditions_json` TEXT; `starts_at`; `ends_at`; `is_active`; `created_by`; `created_at`.
+- OWNER-only. Kasir tidak memilih/mengubah promosi secara manual. Diskon tidak boleh membuat total negatif. Nilai yang diterapkan disnapshot di transaksi.
 
-### discount_policy
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| discount_type | TEXT | NOMINAL, PERCENT |
-| max_value | INTEGER | NOT NULL, >= 0 |
-| cashier_allowed | INTEGER | 0/1 |
-| requires_owner_approval | INTEGER | 0/1 |
-| is_active | INTEGER | 0/1 |
-| updated_by_user_id | TEXT | FK OWNER |
-| updated_at | INTEGER | NOT NULL |
+### 8.2 promotion_rule / promotion_application (MVP Lanjutan)
+- `promotion_rule`: `id`, `tenant_id`, `name`, `promotion_type`, `conditions_json`, `benefit_json`, `priority`, `stacking_policy`, `quota`, `starts_at`, `ends_at`, `is_active`.
+- `promotion_application`: `id`, `tenant_id`, `transaction_id`, `promotion_rule_id`, `promotion_name_snapshot`, `type_snapshot`, `conditions_snapshot`, `benefit_snapshot`, `actual_discount`, `reward_reference`.
+- Mengakomodasi diskon nominal/persen, produk/aroma terpilih, gratis refill/parfum, bonus aroma, hadiah minimum pembelian, bundling, poin dan reward. Default tidak ditumpuk; sistem memilih manfaat terbaik kecuali OWNER menentukan prioritas/kombinasi. Snapshot tidak berubah.
 
-### cash_session
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| opened_by_user_id | TEXT | FK app_user |
-| opened_at | INTEGER | NOT NULL |
-| opening_float_idr | INTEGER | NOT NULL, >= 0 |
-| closed_by_user_id | TEXT | nullable FK app_user |
-| closed_at | INTEGER | nullable |
-| physical_cash_count_idr | INTEGER | nullable |
-| expected_cash_idr | INTEGER | nullable |
-| difference_idr | INTEGER | nullable |
-| closing_reason | TEXT | nullable |
+### 8.3 cash_session
+- `id`, `tenant_id`; `cashier_user_id`; `opened_at`; `opening_cash` INTEGER; `closed_at` NULL; `physical_cash` NULL; `expected_cash` NULL; `variance` NULL; `variance_reason` NULL; `status` TEXT CHECK OPEN/CLOSED.
+- Satu sesi per kasir dan sesi harus ditutup sebelum kasir berganti. Kas fisik hanya mencakup CASH, modal awal, kas masuk/keluar dan refund tunai; transfer/QRIS tidak dihitung.
 
-### cash_movement
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| cash_session_id | TEXT | FK cash_session |
-| movement_type | TEXT | CASH_IN, CASH_OUT, OWNER_WITHDRAWAL, REFUND |
-| category | TEXT | NOT NULL |
-| amount_idr | INTEGER | NOT NULL, > 0 |
-| description | TEXT | nullable |
-| reason | TEXT | nullable/wajib sesuai kategori |
-| reference_type | TEXT | nullable |
-| reference_id | TEXT | nullable |
-| actor_user_id | TEXT | FK app_user |
-| occurred_at | INTEGER | NOT NULL |
+### 8.4 cash_movement
+- `id`, `tenant_id`; `cash_session_id`; `direction` TEXT CHECK IN/OUT; `category` TEXT; `amount` INTEGER; `reason` TEXT; `actor_user_id`; `approved_by` NULL; `occurred_at`; `reference_type` NULL; `reference_id` NULL.
+- Mencatat kas non-penjualan dan pengeluaran operasional. Pengeluaran yang menurut PRD memerlukan persetujuan OWNER wajib menyimpan approver. Koreksi melalui catatan baru dan audit.
 
-Expected cash = modal awal + penerimaan CASH + cash-in - cash-out/refund. Non-tunai tidak menambah kas fisik.
+### 8.5 refund / refund_line
+- `refund`: `id`, `tenant_id`, `transaction_id`, `refund_number`, `total_amount`, `reason`, `requested_by`, `approved_by`, `refunded_at`, `status`, `idempotency_key`.
+- `refund_line`: `id`, `tenant_id`, `refund_id`, `sale_line_id`, `quantity`, `allocated_discount_refund`, `refund_amount`, `restock_quantity`, `restock_approved`.
+- Refund penuh/sebagian oleh OWNER, alasan wajib, terkait transaksi asal. Refund parsial berbasis item/kuantitas; nominal berdasarkan snapshot harga dan diskon. Kuantitas refund kumulatif tidak melebihi item asal dan nilai kumulatif tidak melebihi pembayaran asal. Stok hanya kembali untuk barang fisik yang diterima dan layak jual.
 
-### refund
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| transaction_id | TEXT | FK sale_transaction |
-| refund_number | TEXT | UNIQUE per tenant |
-| amount_idr | INTEGER | NOT NULL, > 0 |
-| method | TEXT | CASH, TRANSFER, QRIS |
-| reason | TEXT | NOT NULL |
-| performed_by_user_id | TEXT | FK OWNER |
-| approved_by_user_id | TEXT | FK OWNER |
-| refunded_at | INTEGER | NOT NULL |
-| idempotency_key | TEXT | UNIQUE per tenant |
+### 8.6 refund_payment
+- `id`, `tenant_id`; `refund_id`; `method` TEXT CHECK CASH/TRANSFER/QRIS; `amount` INTEGER; `reference_note` NULL; `recorded_at`.
+- Metode pengembalian dan nominal dicatat; jumlah baris harus sama dengan nilai refund. Untuk pembayaran campuran, metode refund dipilih OWNER sesuai PRD.
 
-### refund_line
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| refund_id | TEXT | FK refund |
-| sale_line_id | TEXT | FK sale_line |
-| quantity_returned_base_units | INTEGER | default 0 |
-| stock_return_accepted | INTEGER | 0/1 |
-| stock_return_reason | TEXT | nullable |
-| returned_cost_idr | INTEGER | default 0 |
+## 9. Pelanggan, Loyalitas, Audit, dan Metadata
 
-Refund kumulatif tidak boleh melebihi pembayaran asal. Stok hanya kembali jika barang diterima secara fisik dan layak jual. Bahan refill terpakai tidak otomatis dikembalikan.
+### 9.1 customer_profile (MVP Lanjutan)
+- `id`, `tenant_id`; `member_number` TEXT UNIQUE; `name` TEXT; `phone` TEXT NULL; `address` TEXT NULL; `whatsapp_marketing_consent` INTEGER DEFAULT 0; `is_active`; `merged_into_customer_id` NULL; `created_at`; `updated_at`.
+- Member number otomatis; konfigurasi prefix/nomor awal/jumlah digit berada di metadata. Nomor terbit immutable dan tidak dipakai ulang. Kontak transaksi berbeda dari consent pemasaran. Transaksi dapat tetap tanpa profil pelanggan.
 
-## 9. Pelanggan, Audit, dan Metadata
+### 9.2 customer_fragrance_preference (MVP Lanjutan)
+- `id`, `tenant_id`; `customer_id`; `product_id` NULL; `preference_text` NULL; `preference_type`; `created_at`.
 
-### customer_profile (MVP Lanjutan)
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| customer_number | TEXT | UNIQUE per tenant, tidak digunakan ulang |
-| name | TEXT | NOT NULL |
-| whatsapp_normalized | TEXT | nullable, UNIQUE per tenant bila diisi |
-| notes | TEXT | nullable |
-| is_active | INTEGER | 0/1 |
-| marketing_consent | INTEGER | default 0 |
-| marketing_consent_at | INTEGER | nullable |
-| marketing_consent_source | TEXT | nullable |
-| created_at | INTEGER | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+### 9.3 customer_segment / customer_segment_member (MVP Lanjutan)
+- `customer_segment`: `id`, `tenant_id`, `segment_name`, `description`, `created_at`.
+- `customer_segment_member`: `id`, `tenant_id`, `segment_id`, `customer_id`, `created_at`. UNIQUE tenant + segment + customer.
 
-Nomor WhatsApp untuk komunikasi transaksi bukan persetujuan pemasaran. Persetujuan pemasaran default false.
+### 9.4 loyalty_point_ledger (MVP Lanjutan)
+- `id`, `tenant_id`; `customer_id`; `transaction_id` NULL; `movement_type` TEXT CHECK EARN/REDEEM/REFUND_REVERSAL/MANUAL_ADJUSTMENT/EXPIRY; `points_delta` INTEGER; `reason`; `actor_user_id`; `occurred_at`; `idempotency_key`.
+- Satu transaksi memenuhi syarat menghasilkan satu kontribusi kunjungan, bukan per botol. Poin dihitung setelah diskon. Refund mengoreksi poin proporsional; histori tidak dihapus. Saldo hanya berubah melalui ledger.
 
-### audit_log
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| id | TEXT | PK |
-| tenant_id | TEXT | FK tenant |
-| actor_user_id | TEXT | nullable FK app_user |
-| action | TEXT | NOT NULL |
-| entity_type | TEXT | NOT NULL |
-| entity_id | TEXT | NOT NULL |
-| reason | TEXT | nullable |
-| before_summary | TEXT | nullable |
-| after_summary | TEXT | nullable |
-| occurred_at | INTEGER | NOT NULL |
-| correlation_id | TEXT | nullable |
+### 9.5 loyalty_visit (MVP Lanjutan)
+- `id`, `tenant_id`; `customer_id`; `transaction_id`; `visit_status`; `created_at`; `reversed_at` NULL.
+- UNIQUE tenant + transaction. Satu transaksi lunas yang memenuhi syarat = satu kunjungan; refund penuh membalik kontribusi, refund sebagian tidak otomatis membalik kunjungan.
 
-Audit tidak boleh memuat PIN, hash/salt credential, private key, token, atau secret.
+### 9.6 audit_log
+- `id`, `tenant_id`; `actor_user_id` NULL; `action`; `object_type`; `object_id`; `reason` NULL; `change_summary` NULL; `occurred_at`; `previous_hash`; `entry_hash`.
+- Append-only hash chain. Catat aksi sensitif, pembatalan, perubahan harga, persetujuan, refund, stok, pembelian, kas, login/lockout. Jangan mencatat rahasia.
 
-### app_metadata
-| Kolom | Tipe | Aturan |
-|---|---|---|
-| key | TEXT | PK |
-| value | TEXT | NOT NULL |
-| updated_at | INTEGER | NOT NULL |
+### 9.7 app_metadata
+- `key` TEXT PRIMARY KEY; `value` TEXT/BLOB sesuai kebutuhan; `updated_at`.
+- Metadata lokal nonrahasia: schema_version, migration_state, member_number_config, installation_identity, license_last_verified, clock_anomaly, backup/restore metadata. Tidak menyimpan private key, PIN, credential secret, atau recovery key.
 
-Hanya metadata lokal non-rahasia, misalnya versi migrasi.
+## 10. Relasi Utama
 
-## 10. Relasi dan Constraint
+- tenant 1:N app_user, device_binding, license_state, product_catalog, inventory_item, purchase, cart, sale_transaction, customer_profile, audit_log.
+- tenant 1:1 store_profile.
+- app_user 1:1 user_credential; app_user 1:N user_permission, cash_session, audit_log.
+- product_catalog 1:N product_alias; product_catalog 0..1:1 local_fragrance_profile sesuai aturan identitas; product_catalog/inventory_item 1:N item_pricing.
+- refill_recipe 1:N recipe_component; inventory_item 1:N recipe_component/cashier_usage_limit/inventory_batch/inventory_ledger.
+- purchase 1:N purchase_line; purchase_line 1:1 inventory_batch.
+- inventory_batch 1:N stock_batch_allocation; inventory_ledger 1:N stock_batch_allocation.
+- cart 1:N cart_line dan checkout_attempt; checkout_attempt 0..1:1 sale_transaction.
+- sale_transaction 1:N sale_line, payment, refund; sale_line 1:N sale_line_component, sale_line_service, refund_line.
+- customer_profile 1:N sale_transaction (opsional), customer_fragrance_preference, loyalty ledger/visit.
+- Semua relasi tenant-scoped wajib memakai composite FK. Relasi polimorfik wajib divalidasi domain layer dan memiliki reference type/id yang konsisten.
 
-- tenant 1—1 store_profile; tenant 1—N app_user, product_catalog, inventory_item, purchase, cart, sale_transaction, cash_session, customer_profile, audit_log.
-- app_user 1—1 user_credential; app_user 1—N transaksi, pembelian, penyesuaian, dan audit.
-- product_catalog 1—N product_alias dan item_pricing.
-- inventory_item 1—N inventory_batch dan inventory_ledger.
-- purchase 1—N purchase_line; setiap purchase_line yang diposting membuat satu inventory_batch.
-- refill_recipe 1—N recipe_component.
-- cart 1—N cart_line dan checkout_attempt.
-- checkout_attempt 1—0..1 sale_transaction melalui sale_transaction.checkout_attempt_id (satu arah; tidak ada FK balik agar tidak membentuk siklus).
-- sale_transaction 1—N sale_line dan payment; sale_line 1—N sale_line_component.
-- sale_transaction 1—N refund; refund 1—N refund_line.
-- stock_batch_allocation menghubungkan konsumsi ke batch FIFO.
+## 11. Constraint dan Aturan Operasional
 
-Constraint minimum:
-1. Composite FK tenant-scoped untuk semua relasi data toko.
-2. CHECK quantity > 0 untuk penerimaan, pembayaran, refund, dan alokasi.
-3. CHECK uang >= 0 kecuali delta ledger.
-4. UNIQUE checkout ID, payment idempotency key, refund idempotency key, dan nomor transaksi.
-5. Total komposisi resep aktif = 10.000 basis points.
-6. Saldo stok item/batch tidak boleh negatif setelah posting.
-7. Total payment = grand_total transaksi.
-8. Refund kumulatif <= total payment asal.
-9. CASHIER tidak dapat menulis data harga, modal, pembelian, batch, adjustment, dan refund.
-10. Foreign key enforcement SQLite aktif.
+1. UNIQUE(tenant_id,id) pada tabel tenant-scoped yang direferensikan; composite FK untuk seluruh relasi tenant.
+2. CHECK quantity/volume > 0 pada transaksi, pembelian, alokasi, dan refund; harga/nominal tidak negatif.
+3. Komposisi resep aktif tepat 100 integer persen. Hasil ml integer dan jumlah seluruh komponen tepat sama dengan volume aktual.
+4. Volume aktual refill > 0 dan tidak melebihi kapasitas wadah.
+5. Checkout memvalidasi ulang harga snapshot, resep, stok, hak akses, diskon, dan total.
+6. Checkout, pembayaran lunas, alokasi FIFO, ledger stok, transaksi, dan audit harus atomik. Jika gagal, rollback seluruhnya.
+7. Stok tidak boleh negatif. FIFO menggunakan batch tertua; tie-breaker id deterministik.
+8. Retry checkout dengan idempotency key yang sama tidak boleh menggandakan transaksi/payment/ledger/audit. Payload hash berbeda ditolak.
+9. Total pembayaran sama persis dengan grand_total. Pembayaran campuran dipecah menjadi beberapa payment row.
+10. Transfer/QRIS dicatat manual oleh kasir sesuai PRD; tidak ada gateway atau verifikasi bank otomatis.
+11. Pembatalan kasir hanya untuk transaksi yang belum berhasil checkout/settled; jika checkout status tidak pasti, selesaikan pemeriksaan idempotensi lebih dahulu.
+12. Refund hanya OWNER; jumlah kumulatif tidak melebihi pembayaran asal; refund parsial berbasis item/kuantitas dan snapshot diskon.
+13. Cash session milik satu kasir; non-tunai tidak masuk saldo kas fisik.
+14. Penyesuaian stok dan pembelian hanya oleh OWNER sesuai PRD; seluruh perubahan punya aktor, waktu, alasan dan audit.
+15. Harga jual, harga modal, dan HPP merupakan konsep terpisah. HPP memakai biaya aktual FIFO; biaya bahan gratis tetap masuk HPP.
+16. Diskon transaksi dialokasikan ke sale_line dengan Largest Remainder; jumlah alokasi tepat sama dengan total diskon.
+17. Semua transaksi historis menggunakan snapshot; update katalog, harga, resep, atau promosi tidak mengubah histori.
 
-Index minimum: tenant_id di semua tabel tenant; product_catalog(tenant_id,product_type,is_active); product_alias(tenant_id,normalized_alias); inventory_ledger(tenant_id,inventory_item_id,occurred_at); inventory_batch(tenant_id,inventory_item_id,received_at); sale_transaction(tenant_id,settled_at); checkout_attempt(tenant_id,status,updated_at); payment(tenant_id,transaction_id); customer_profile(tenant_id,whatsapp_normalized); audit_log(tenant_id,occurred_at).
+## 12. Index Minimum
 
-## 11. Aturan Operasional Database
+- UNIQUE tenant + transaction_number; tenant + checkout idempotency key; tenant + purchase_number; tenant + member_number.
+- product_alias(tenant_id, normalized_alias); local_fragrance_profile(tenant_id, product_id); central_catalog_item(tenant_id, central_catalog_id).
+- inventory_item(tenant_id, inventory_category); inventory_batch(tenant_id, inventory_item_id, received_at); inventory_ledger(tenant_id, inventory_item_id, occurred_at).
+- sale_transaction(tenant_id, settled_at); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
+- cash_session(tenant_id, cashier_user_id, status); audit_log(tenant_id, occurred_at); customer_profile(tenant_id, phone).
 
-### 11.1 Checkout atomik
-Dalam satu transaksi Room:
-1. Validasi tenant, lisensi, entitlement, user, dan cart.
-2. Validasi payload hash dan status checkout_attempt.
-3. Validasi stok terkini seluruh item/bahan.
-4. Alokasikan kebutuhan ke batch FIFO.
-5. Simpan transaksi dan snapshot baris/komponen.
-6. Simpan pembayaran lunas.
-7. Simpan ledger stok dan alokasi batch.
-8. Simpan audit dan tandai checkout SUCCEEDED.
-9. Commit; jika satu langkah gagal, rollback seluruh perubahan.
+## 13. Keamanan, Migrasi, Backup, dan Restore
 
-### 11.2 Idempotensi
-- checkout_attempt.id dibuat sebelum proses dan dipertahankan pada retry checkout yang sama.
-- Payload hash berbeda dengan ID sama harus ditolak.
-- NEEDS_VERIFICATION tidak boleh otomatis dianggap FAILED tanpa bukti rollback.
-- Retry tidak boleh membuat transaksi, pembayaran, ledger, alokasi batch, atau audit finansial duplikat.
+1. Database terenkripsi saat tersimpan; kunci acak dilindungi Android Keystore dan tidak disimpan plaintext di DB/log/backup.
+2. Recovery key OWNER ditampilkan satu kali saat setup, disimpan offline terpisah; tidak dimasukkan ke backup.
+3. Room Migration eksplisit; destructive migration dilarang untuk database pengguna.
+4. Setiap perubahan schema menaikkan schema_version di app_metadata. Jangan menambahkan schema version pada tenant.
+5. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit; jangan menghitung ulang snapshot historis.
+6. Uji migrasi memakai fixture DB versi lama. Kegagalan migrasi tidak boleh mengganti database aktif dengan database kosong.
+7. Backup otomatis lokal maksimal sekali sehari bila ada perubahan sejak backup terakhir; OWNER dapat backup manual. Maksimal tiga generasi.
+8. Backup terenkripsi dan integrity-verified, memuat tenant, versi aplikasi/skema, waktu dan metadata.
+9. Restore memvalidasi integritas, versi skema, tenant/device/license binding, FK, dan konsistensi ledger pada staging DB sebelum swap atomik.
+10. Restore ke perangkat baru hanya memulihkan data; perangkat baru tetap membutuhkan QR otorisasi Platform Administrator.
+11. Kegagalan tulis/penyimpanan penuh menggagalkan checkout seluruhnya tanpa transaksi/payment/ledger parsial.
+12. Printer gagal tidak membatalkan transaksi yang sudah berhasil.
 
-### 11.3 FIFO dan HPP
-- Valuasi MVP menggunakan FIFO per item/bahan.
-- Urut batch: received_at tertua, lalu batch id sebagai tie-breaker deterministik.
-- Setiap alokasi menyimpan batch, kuantitas, dan biaya aktual.
-- Biaya tambahan pembelian dialokasikan proporsional terhadap nilai pembelian setiap baris; sisa pembulatan Rupiah dibagikan secara deterministik agar total alokasi tepat sama dengan biaya tambahan.
-- HPP berasal dari biaya batch yang dikonsumsi, bukan harga jual.
-- Alkohol/DPG gratis tetap masuk HPP dan mengurangi stok.
+## 14. Tahap Implementasi Database
 
-### 11.4 Pembatalan dan refund
-- Cart sebelum checkout boleh diedit/dihapus tanpa stock ledger.
-- Pembatalan transaksi belum settled tidak membuat pengembalian stok karena stok belum pernah dikurangi.
-- Checkout PROCESSING / NEEDS_VERIFICATION harus diselesaikan statusnya sebelum pembatalan.
-- Transaksi settled hanya melalui refund OWNER.
-- Refund tidak menghapus transaksi asal dan tidak otomatis menambah stok.
+**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, refill_recipe, recipe_component, cashier_usage_limit (jika batas pemakaian masuk scope PRD final), supplier opsional, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, payment, discount_policy, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
 
-## 12. Keamanan Database, Migrasi, Backup, dan Restore
+**MVP Lanjutan:** central_catalog_item dan alur unduh selektif; customer_profile, customer_fragrance_preference, customer_segment, customer_segment_member; promotion_rule/application; loyalty_point_ledger, loyalty_visit; laporan lanjutan; stock opname/non-sale stock out bila PRD final menempatkannya di tahap ini; Perfume Blend Assistant dan Essential Oil Assistant memakai tabel domain khusus setelah aturan modul ditetapkan.
 
-1. Database POS wajib terenkripsi saat tersimpan; kunci acak dilindungi Android Keystore dan tidak disimpan plaintext di database/log/backup. Recovery key OWNER yang ditampilkan satu kali saat setup digunakan untuk mengamankan material pemulihan backup lintas perangkat; recovery key tidak ikut disimpan di file backup.
-2. Gunakan Room Migration eksplisit; destructive migration dilarang untuk database pengguna.
-3. Setiap perubahan schema menaikkan database version dan menyediakan jalur migrasi dari versi yang didukung.
-4. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit; jangan menghitung ulang snapshot historis memakai harga/resep terbaru.
-5. Uji migrasi memakai fixture database versi lama, bukan hanya database kosong. Kegagalan migrasi tidak boleh membuat database kosong atau menimpa data lama.
-6. Backup lokal otomatis dibuat maksimal sekali sehari ketika ada perubahan sejak backup terakhir; OWNER dapat membuat backup manual. Simpan maksimal tiga generasi backup lokal.
-7. Backup terenkripsi dan integrity-verified, memuat metadata ID, waktu, versi aplikasi/skema, dan tenant. OWNER dapat mengekspor backup terenkripsi ke media eksternal.
-8. Recovery key OWNER dibuat saat inisialisasi, ditampilkan satu kali, dan disimpan OWNER secara offline terpisah dari backup. Aplikasi tidak menyimpan recovery key yang dapat dibaca.
-9. Restore memvalidasi integritas, versi schema, tenant/device/license binding, foreign key, dan konsistensi ledger pada staging database sebelum swap atomik.
-10. Backup yang dipulihkan ke perangkat baru hanya memulihkan data; lisensi/perangkat baru tetap memerlukan QR otorisasi Platform Administrator. Restore tidak boleh menimpa device binding dengan identitas perangkat baru secara otomatis.
-11. Jika restore/migrasi gagal, database aktif sebelumnya dan backup valid tetap utuh. Data tidak dihapus otomatis karena demo/langganan berakhir.
-12. Jika penyimpanan penuh atau operasi tulis gagal, transaksi yang memerlukan perubahan database harus gagal secara utuh; tidak boleh ada transaksi, payment, ledger stok, atau audit finansial parsial.
+**Fitur layanan cuci botol metanol:** hanya dimasukkan dalam skema aktif jika telah tertulis eksplisit dalam PRD. Jika disetujui sebagai fitur MVP, tambahkan konfigurasi layanan, sale_line_service, dan konsumsi inventori metanol dengan FIFO; jangan menganggap persetujuan percakapan sebagai pengganti pembaruan PRD.
 
-## 13. Tahap Implementasi
+**Di luar MVP:** database server, HTTP API remote, payment gateway, piutang/cicilan, multi-device sync, cabang antar-tenant, parfum jadi/produksi BOM, supplier debt.
 
-**MVP Utama:** tenant, store_profile, app_user, user_credential, user_permission, license_state, product_catalog, product_alias, local_fragrance_profile, inventory_item, item_pricing, material_pricing_policy, refill_recipe, recipe_component, cashier_usage_limit, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, payment, discount_policy, cash_session, cash_movement, refund, refund_line, audit_log, app_metadata.
+## 15. Ketergantungan Dokumen Berikutnya
 
-**MVP Lanjutan:** customer_profile dan perluasan CRM. Tabel promosi/loyalitas, Blend Assistant, Essential Oil Assistant, dan katalog pusat penuh hanya dirancang ketika aturan modul terkait sudah ditetapkan; jangan membuat tabel placeholder.
+- 04-UI-UX-DESIGN.md mengikuti layar dan aktor PRD; layar fitur MVP Lanjutan diberi penanda tahap.
+- 05-API-CONTRACT.md mendefinisikan kontrak internal antarlayer, bukan endpoint HTTP remote untuk MVP offline.
+- 06-AI-CODING-RULES.md melarang perubahan schema/aturan di luar tugas dan wajib menjaga migrasi.
+- 07-TASK-ROADMAP.md mengurutkan implementasi bottom-up berdasarkan tabel dan dependensi.
+- 08-TEST-CHECKLIST.md menguji setiap acceptance criteria, termasuk offline, checkout idempotent, FIFO, diskon, pembayaran, pembatalan, refund, kas, migrasi, backup, dan restore.
+- Consistency Gate dilakukan tepat satu kali setelah delapan dokumen selesai. Dokumen ini bukan izin mulai coding.
 
-**Di luar MVP:** database server/sync multi-device, payment gateway, piutang/cicilan/pembayaran bertahap, cabang, parfum jadi, supplier debt.
+## 16. Status
 
-## 14. Ketergantungan Dokumen Berikutnya
-
-- 04-UI-UX-DESIGN.md harus memisahkan form OWNER untuk pembelian, harga, modal, inventori, penyesuaian, dan refund dari layar POS kasir.
-- 05-API-CONTRACT.md harus memakai nama tabel/kolom, status checkout, dan error semantics yang konsisten; remote API tetap future-only pada MVP offline.
-- 07-TASK-ROADMAP.md mengimplementasikan fondasi DB, master, pembelian/batch/FIFO, resep, checkout idempotent, pembayaran, refund, audit, backup secara bottom-up.
-- 08-TEST-CHECKLIST.md mencakup tenant isolation, role denial, PIN lockout, FIFO, alkohol/DPG gratis, checkout retry/force-close, rollback, cancellation, partial refund, migrasi, backup, dan restore.
-- Consistency Gate dilakukan satu kali setelah seluruh delapan dokumen selesai. Dokumen ini belum menjadi izin mulai coding.
-
-## 15. Status
-Database Schema Fase 2 menjadi baseline konseptual Room/SQLite untuk POS Parfum. Skema ini akan diselaraskan satu kali pada Consistency Gate terhadap PRD, Architecture, UI/UX, API Contract, Roadmap, dan Test Checklist sebelum implementasi.
-
-## 16. Addendum Keputusan Desain yang Disetujui
-
-Bagian ini merupakan keputusan final hasil pembahasan Fase 2. Jika terdapat perbedaan dengan uraian pada bagian sebelumnya, ketentuan pada Bagian 16 ini yang berlaku dan bagian terkait wajib diselaraskan sebelum Consistency Gate. Addendum ini tidak mengizinkan coding sebelum seluruh delapan dokumen selesai dan Gate dinyatakan PASSED.
-
-### 16.1 Identitas, Tenant, Pengguna, dan Lisensi
-
-1. Hapus kolom `tenant.schema_data_version`. Versi migrasi adalah metadata database lokal pada `app_metadata`.
-2. Status tenant tetap terpisah dari status lisensi.
-3. Pertahankan role OWNER dan CASHIER (label UI: KASIR), dengan deny-by-default dan pengaturan izin individual oleh OWNER. Aksi OWNER-only tidak dapat diberikan kepada kasir melalui override.
-4. Kredensial PIN disimpan sebagai hash KDF beserta salt dan parameter KDF; PIN plaintext tidak pernah disimpan.
-5. Pastikan minimal satu akun OWNER aktif selalu tersedia.
-6. Tambahkan tabel `device_binding` untuk identitas perangkat POS yang terikat pada tenant. Pemindahan/perangkat baru memerlukan QR otorisasi Platform Administrator; restore backup tidak mengaktifkan perangkat baru.
-7. `license_state` menyimpan status/periode lisensi terakhir yang berhasil diverifikasi, payload dan signature, sequence, serta penanda waktu/anomali clock. Simpan identitas challenge/sequence yang sudah digunakan untuk menolak QR replay.
-8. Status lisensi, pembayaran langganan, dan identitas perangkat merupakan konsep/data terpisah. POS tidak menyimpan private signing key.
-
-### 16.2 Katalog, Produk, dan Harga
-
-1. `central_catalog_item` adalah cache lokal katalog pusat yang read-only bagi toko. Satu entri pusat hanya boleh diunduh satu kali per tenant berdasarkan `central_catalog_id`.
-2. `local_fragrance_profile` menyimpan profil parfum lokal toko, termasuk parfum yang berasal dari entri pusat. `product_catalog` menjadi identitas produk operasional untuk transaksi dan inventaris; `product_alias` menangani nama alternatif/pencarian.
-3. Hapus metadata kualitas katalog pusat: `refill_potential`, `confidence_level`, `data_source`, dan `verification_status` tidak disimpan dalam cache katalog POS.
-4. Pertahankan metadata parfum: brand, nama, alias, nama tampilan, tahun rilis, gender, keluarga aroma, top/middle/base/overall notes, rekomendasi musim, dan waktu pemakaian.
-5. Hilangkan duplikasi sumber harga parfum. Harga jual parfum refill disimpan sebagai harga per ml bibit yang berlaku bagi toko; transaksi menghitung jumlah ml bibit × harga jual per ml bibit.
-6. Alkohol, DPG, dan fixative masing-masing memiliki harga jual per ml yang dapat diatur OWNER. Nilai 0 berarti gratis; nilai di atas 0 berarti dikenakan kepada pelanggan berdasarkan ml aktual yang digunakan. Harga beli bahan untuk HPP tetap terpisah dari harga jual pelanggan.
-7. Harga jual bahan tambahan disimpan dalam riwayat harga efektif agar perubahan harga tidak mengubah transaksi terdahulu. Snapshot transaksi menyimpan harga per ml dan nominal yang benar-benar ditagihkan.
-8. Harga botol, tas parfum, dan aksesori disimpan sebagai harga jual barang tersendiri.
-9. Tambahkan tabel `supplier`. `purchase` menggunakan `supplier_id` nullable; supplier tidak menjadi atribut wajib pada master item karena satu item dapat dibeli dari beberapa supplier.
-10. Tambahkan kategori inventaris `METANOL` dan `FIXATIVE` selain kategori yang sudah ada. Kategori bahan harus konsisten dengan item yang dapat dipilih dalam resep/layanan.
-11. Produk/parfum yang sudah pernah dipakai transaksi tidak boleh dihapus permanen; OWNER hanya dapat menonaktifkan.
-
-### 16.3 Resep dan Batas Penggunaan Kasir
-
-1. Persentase resep menggunakan integer 0–100; total komposisi resep aktif tepat 100%. Tidak menggunakan desimal.
-2. Hasil volume setiap komponen disimpan sebagai integer ml. Perhitungan antara boleh memiliki presisi lebih tinggi, lalu hasil akhir dibulatkan dengan Largest Remainder sehingga jumlah seluruh komponen tepat sama dengan volume target.
-3. Resep dapat memuat bibit, alkohol, DPG, fixative, dan metanol jika OWNER mengizinkannya sebagai komponen resep. Resep bibit murni diperbolehkan.
-4. Perubahan resep menghasilkan versi baru; versi yang sudah digunakan transaksi tidak ditimpa atau dihapus.
-5. Snapshot transaksi menyimpan versi resep, persentase, jumlah ml aktual, identitas/nama bahan, harga jual per ml, biaya, dan nominal tagihan setiap komponen.
-6. Batas kasir berlaku per bahan secara terpisah pada setiap transaksi/refill, bukan akumulasi seluruh bahan. Pemakaian sampai batas diizinkan; jika salah satu bahan melampaui batasnya, diperlukan persetujuan OWNER melalui PIN.
-7. Tambahkan `stock_usage_approval` untuk antrean/hasil persetujuan: tenant, transaksi/cart atau permintaan, bahan, jumlah diminta, kasir, status, OWNER pemberi keputusan, waktu, dan alasan. Permintaan yang menunggu tidak boleh mengurangi stok.
-8. Setiap keputusan persetujuan/penolakan dicatat di audit log.
-
-### 16.4 Layanan Cuci Botol dengan Metanol
-
-1. Checkout menyediakan opsi layanan cuci botol menggunakan metanol per baris botol/refill. Kasir dapat memilih hanya botol tertentu dalam satu transaksi.
-2. OWNER mengatur satu takaran metanol tetap dalam ml per botol, tanpa membedakan kapasitas botol.
-3. OWNER mengatur harga layanan cuci botol. Harga 0 berarti gratis; harga di atas 0 ditagihkan sebagai layanan terpisah.
-4. Jumlah metanol yang dikonsumsi = takaran tetap per botol × jumlah botol yang dipilih untuk dicuci.
-5. Tambahkan konfigurasi layanan cuci botol dan snapshot layanan pada transaksi (misalnya `sale_line_service`), mencakup nama layanan, jumlah botol, takaran ml/botol, total metanol, harga layanan per botol, total tagihan, dan biaya HPP.
-6. Pemakaian metanol dicatat sebagai konsumsi stok layanan, bukan komponen resep parfum. Berlaku validasi stok, FIFO, batas pemakaian kasir per bahan, dan persetujuan OWNER yang sama.
-7. Jika stok metanol tidak cukup atau persetujuan yang diwajibkan belum diberikan, checkout tidak boleh diselesaikan.
-
-### 16.5 Pembelian, Batch, Stok, dan Ledger
-
-1. Tambahkan `supplier`; pembelian dapat tetap dicatat tanpa supplier terdaftar.
-2. Penerimaan pembelian membuat batch; valuasi pemakaian menggunakan FIFO. Harga beli dan biaya tambahan dialokasikan ke batch untuk HPP.
-3. `inventory_ledger` bersifat append-only. Koreksi dilakukan melalui reversal/adjustment, bukan mengubah histori.
-4. Semua operasi transaksi dan stok terkait harus atomik. Stok tidak boleh negatif; kegagalan tulis/penyimpanan menggagalkan checkout secara utuh.
-5. Tambahkan `stock_opname` dan `stock_opname_line`. Simpan snapshot stok sistem saat opname dimulai, stok fisik, dan selisih. Hasil opname tidak langsung mengubah stok; setelah disetujui OWNER, buat adjustment dan ledger.
-6. Opname dapat dilakukan offline. Selisih harus direkonsiliasi terhadap ledger sejak snapshot awal agar transaksi yang terjadi selama opname tidak tertimpa.
-7. Pengeluaran stok nonpenjualan dicatat sebagai transaksi pengeluaran tersendiri dengan kategori dan alasan: rusak/tumpah, operasional, sampel/tester, kehilangan, atau lainnya. Persetujuan OWNER wajib dan hasilnya masuk ledger.
-8. Stock-in dan penyesuaian stok hanya oleh OWNER. Semua perubahan memiliki aktor, waktu, alasan, referensi, dan idempotency key.
-
-### 16.6 Keranjang, Checkout, Transaksi, dan Pembayaran
-
-1. Satu botol refill adalah satu `sale_line` tersendiri. Volume, resep, komposisi, dan opsi cuci botol melekat pada baris botol tersebut.
-2. Jenis item penjualan tetap REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY. Layanan cuci botol dicatat sebagai layanan tambahan, bukan jenis parfum.
-3. Checkout memvalidasi ulang harga, stok, resep, batas kasir, persetujuan, dan total tagihan.
-4. Checkout menggunakan idempotency key dan transaksi database atomik.
-5. Transfer/QRIS harus dikonfirmasi OWNER sebelum transaksi dinyatakan lunas/settled. Selama menunggu verifikasi, transaksi berstatus tertunda/verifikasi; stok penjualan tidak boleh diposting sebagai konsumsi final dan transaksi tidak boleh dihitung sebagai kunjungan loyalitas.
-6. Pembayaran CASH dapat diselesaikan kasir sesuai hak akses. Pembayaran campuran didukung; jumlah pembayaran terkonfirmasi harus tepat sama dengan grand total.
-7. Snapshot transaksi menyimpan harga jual per ml bibit, harga jual per ml bahan tambahan, harga layanan, kuantitas, komposisi, diskon, biaya/HPP, dan nominal aktual.
-8. Nomor transaksi menggunakan prefix TRX dan unik per tenant.
-9. Keranjang/draft dapat dibatalkan sebelum transaksi settled. Transaksi settled tidak dihapus atau dibatalkan langsung; koreksi dilakukan melalui refund OWNER dengan alasan wajib.
-
-### 16.7 Diskon, Kas, dan Refund
-
-1. Pisahkan konfigurasi promosi/diskon dari catatan penerapan promosi pada transaksi. Snapshot menyimpan nama/jenis promosi, nilai, sasaran, dan nominal manfaat aktual.
-2. Cakupan promosi yang disetujui: diskon nominal/persentase, diskon aroma/kategori terpilih, bonus parfum/aroma, hadiah minimum pembelian, dan program kunjungan (contoh 10 kunjungan + 1 refill gratis).
-3. Satu kunjungan dihitung berdasarkan kunjungan/transaksi lunas yang memenuhi syarat, bukan jumlah botol dalam transaksi.
-4. Setiap kasir wajib membuka dan menutup sesi kas sendiri. Satu sesi tidak boleh digunakan bersama beberapa kasir.
-5. Kas fisik hanya menghitung transaksi CASH, modal awal, kas masuk/keluar, dan refund CASH. Transfer/QRIS tidak menambah saldo laci kas.
-6. Pengeluaran kas memerlukan persetujuan OWNER dan wajib memiliki kategori/alasan.
-7. Refund hanya oleh OWNER, alasan wajib, mendukung refund sebagian/penuh, dan tidak menghapus transaksi/pembayaran asli.
-8. `refund_line` wajib menyimpan nominal refund yang dialokasikan ke setiap baris transaksi agar total baris dapat direkonsiliasi dengan header refund.
-9. Untuk pembayaran campuran, OWNER boleh memilih metode pengembalian secara manual; metode dan nominal tiap pengembalian dicatat. Refund kumulatif tidak boleh melebihi pembayaran asal.
-10. Stok hanya kembali jika barang diterima secara fisik dan dinyatakan layak. Bahan refill yang telah terpakai tidak otomatis kembali menjadi stok.
-
-### 16.8 Pelanggan, Loyalitas, Audit, dan Metadata
-
-1. `customer_profile` menjadi fondasi pelanggan MVP Lanjutan; nomor anggota dibuat otomatis dengan konfigurasi OWNER (prefix, nomor awal, jumlah digit). Nomor yang telah diterbitkan tidak berubah dan tidak digunakan ulang.
-2. Nomor/alamat/WhatsApp opsional sesuai kebutuhan. Kontak transaksi terpisah dari consent pemasaran; consent WhatsApp marketing default false.
-3. Tambahkan tabel preferensi aroma pelanggan; satu pelanggan dapat memiliki banyak preferensi.
-4. Tambahkan tabel segmen pelanggan dan relasi anggota segmen; satu pelanggan dapat masuk ke banyak segmen. OWNER dapat mengelola segmen.
-5. Penggabungan pelanggan duplikat hanya oleh OWNER. Pelanggan yang telah memiliki transaksi tidak dapat dihapus permanen; hanya dinonaktifkan atau digabung.
-6. Catatan kunjungan/loyalitas harus menyimpan transaksi sumber dan status kontribusi. Satu transaksi lunas yang memenuhi syarat = satu kunjungan, berapa pun jumlah botolnya. Refund penuh membatalkan kontribusi kunjungan/progres hadiah tetapi riwayat tidak dihapus. Refund sebagian tidak otomatis membatalkan kunjungan.
-7. `audit_log` append-only dan menggunakan hash-chain untuk mendeteksi perubahan. Catat aktor, aksi, objek, waktu, alasan, ringkasan perubahan, serta keputusan persetujuan/penolakan. Jangan menyimpan PIN, credential secret, private key, token, atau secret.
-8. `app_metadata` hanya menyimpan metadata lokal nonrahasia, termasuk versi skema, status migrasi, konfigurasi nomor anggota, identitas instalasi, waktu validasi lisensi, status anomali clock, dan metadata backup/restore.
-9. Private key dan rahasia kriptografi tidak boleh disimpan dalam `app_metadata`.
-
-### 16.9 Relasi, Integritas, dan Retensi
-
-1. Semua tabel tenant-scoped harus memiliki UNIQUE(tenant_id,id) dan composite foreign key untuk relasi tenant-scoped.
-2. Validasi role OWNER, status aktif, dan kewenangan dilakukan pada domain/application layer selain constraint relasional.
-3. Relasi polimorfik wajib memiliki validasi referensi dan strategi integritas yang terdokumentasi; gunakan FK spesifik bila memungkinkan.
-4. Operasi checkout, payment settlement, konsumsi stok, alokasi FIFO, layanan cuci botol, audit, dan pembaruan loyalitas harus konsisten secara atomik atau melalui status pending yang dapat dipulihkan secara deterministik.
-5. Master produk/parfum dan pelanggan yang telah direferensikan transaksi tidak boleh dihapus permanen; gunakan status nonaktif/merge.
-6. Indeks ditentukan berdasarkan query nyata untuk pencarian katalog, transaksi, pelanggan, stok/batch, ledger, sesi kas, refund, dan audit.
-
+Dokumen ini adalah rancangan skema database POS yang diturunkan dari PRD dan keputusan teknis Fase 2. Setiap konflik dengan PRD wajib diselesaikan dengan mengubah dokumen teknis agar kembali selaras; perubahan aturan bisnis harus terlebih dahulu disetujui dan dicatat di PRD. Belum ada izin coding sampai seluruh delapan dokumen selesai dan Consistency Gate menyatakan GATE PASSED.
