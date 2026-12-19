@@ -93,6 +93,23 @@ Kontrak harga:
 - Layanan Cuci Botol dengan Metanol menggunakan harga layanan per botol terpisah dari harga jual bahan metanol/ml.
 - Uang integer Rupiah; nilai negatif ditolak.
 
+### 4.3 Diskon dasar dan snapshot
+**Use cases:** `CreateDiscountPolicy`, `UpdateDiscountPolicy`, `DeactivateDiscountPolicy`, `CalculateApplicableDiscount`.
+
+- OWNER-only untuk membuat/mengubah/menonaktifkan `discount_policy`.
+- CASHIER tidak mengirim pilihan atau nominal diskon; domain menghitung policy aktif otomatis berdasarkan kondisi.
+- Saat checkout berhasil, simpan `discount_application` dengan `policy_name_snapshot`, `discount_type_snapshot`, `value_snapshot`, `conditions_snapshot`, dan `actual_discount`.
+- Diskon tingkat transaksi dialokasikan ke `sale_line.discount_allocated` memakai Largest Remainder; jumlah alokasi harus sama dengan diskon transaksi.
+
+### 4.4 Batas pemakaian KASIR
+**Use cases:** `SetCashierUsageLimit`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
+
+- OWNER menetapkan `cashier_usage_limit.max_ml_per_sale_line` per bahan.
+- Pemeriksaan dilakukan per bahan per sale line refill, bukan total gabungan bahan.
+- Jika permintaan melebihi batas, buat `stock_usage_approval` PENDING dan minta autentikasi OWNER untuk keputusan.
+- Pending tidak mengurangi stok. Setelah disetujui, checkout tetap memeriksa stok aktual; kekurangan stok selalu menolak checkout.
+- Persetujuan tidak mengubah resep, volume, atau kapasitas botol.
+
 ## 5. Kontrak Keranjang dan Checkout
 
 ### 5.1 Cart
