@@ -37,9 +37,9 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | Task | Tabel utama |
 |---|---|
 | T02–T04 | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
-| T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `service_pricing`, `refill_recipe`, `recipe_component`, `cashier_usage_limit`, `stock_usage_approval` |
+| T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `service_pricing`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
 | T06 | `supplier`, `purchase`, `purchase_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
-| T07 | `cart`, `cart_line`, `sale_line_service` |
+| T07 | `cart`, `cart_line`, `stock_usage_approval`, `sale_line_service` |
 | T08 | `discount_policy`, `discount_application` |
 | T09 | `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment`, `inventory_ledger`, `stock_batch_allocation`, `audit_log` |
 | T10 | `cash_session`, `cash_movement` |
