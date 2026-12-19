@@ -328,4 +328,4 @@
 
 ## 16. Status
 
-Dokumen ini adalah rancangan skema database POS yang diturunkan dari PRD dan keputusan teknis Fase 2. Setiap konflik dengan PRD wajib diselesaikan dengan mengubah dokumen teknis agar kembali selaras; perubahan aturan bisnis harus terlebih dahulu disetujui dan dicatat di PRD. Belum ada izin coding sampai seluruh delapan dokumen selesai dan Consistency Gate menyatakan GATE PASSED.
+Dokumen ini adalah rancangan skema database POS yang diturunkan dari PRD dan keputusan teknis Fase 2. Setiap konflik dengan PRD wajib diselesaikan dengan mengubah dokumen teknis agar kembali selaras; perubahan aturan bisnis harus terlebih dahulu disetujui dan dicatat di PRD. **Consistency Gate Fase 4.5: GATE PASSED.** Implementasi boleh dimulai bertahap mengikuti Task T00 pada Roadmap.
