@@ -126,6 +126,25 @@ Kontrak harga:
 - Pending tidak mengurangi stok. Setelah disetujui, checkout tetap memeriksa stok aktual; kekurangan stok selalu menolak checkout.
 - Persetujuan tidak mengubah resep, volume, atau kapasitas botol.
 
+### 4.5 Pelanggan dan Member (MVP Lanjutan)
+**Use cases:** `CreateCustomer`, `UpdateCustomer`, `SearchCustomer`, `DeactivateCustomer`, `MergeCustomers`, `LinkAnonymousTransaction`.
+
+- Nomor member dibuat generator lokal dari konfigurasi OWNER; nomor terbit immutable dan tidak digunakan ulang.
+- Kontak transaksi (`sale_transaction.customer_contact_snapshot`) berbeda dari kontak profil dan consent pemasaran.
+- `whatsapp_marketing_consent` default false; memberikan nomor telepon tidak mengaktifkan consent.
+- Merge dan pengaitan transaksi anonim hanya OWNER, wajib alasan/audit, dan tidak mengubah snapshot transaksi, pembayaran, stok, atau struk.
+- Preferensi/segmen pelanggan disimpan pada tabel relasi terpisah dan tenant-scoped.
+
+### 4.6 Promosi dan Loyalitas (MVP Lanjutan)
+**Use cases:** `CreatePromotionRule`, `EvaluatePromotion`, `ApplyPromotion`, `EarnLoyaltyPoints`, `RedeemReward`, `ReverseLoyaltyForRefund`.
+
+- Promosi per tenant; OWNER mengatur periode, target, syarat, kuota, benefit, prioritas, dan kombinasi.
+- Default tidak menumpuk; sistem memilih satu manfaat terbesar kecuali OWNER secara eksplisit mengatur kombinasi/prioritas.
+- KASIR tidak memilih/mengubah promosi secara manual.
+- Snapshot rule, kondisi, benefit, dan manfaat aktual tersimpan pada `promotion_application`.
+- Poin dihitung dari nilai setelah diskon; setiap transaksi qualifying hanya memberi satu kontribusi kunjungan.
+- Ledger poin append-only dan idempotent. Refund/cancel menghasilkan reversal/adjustment sesuai nilai/aturan PRD; histori penukaran tidak dihapus.
+
 ## 5. Kontrak Keranjang dan Checkout
 
 ### 5.1 Cart
