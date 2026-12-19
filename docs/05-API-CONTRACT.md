@@ -18,6 +18,22 @@
 9. Kontrak remote HTTP tidak diimplementasikan pada MVP. Jika backend ditambahkan kelak, kontrak domain ini menjadi dasar adapter remote dan harus ditinjau ulang.
 10. Penamaan entity/kolom wajib mengikuti `03-DATABASE-SCHEMA.md`; jangan membuat nama tabel/kolom alternatif di layer lain.
 
+## 1.1 Pemetaan Entity ke Tabel Database
+
+Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO boleh berbeda tetapi wajib dipetakan secara eksplisit ke tabel yang tepat.
+
+| Domain/operasi | Tabel |
+|---|---|
+| Tenant, toko, pengguna, perangkat, lisensi | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
+| Katalog dan harga | `product_catalog`, `local_fragrance_profile`, `product_alias`, `central_catalog_item`, `inventory_item`, `item_pricing`, `service_pricing` |
+| Resep dan batas kasir | `refill_recipe`, `recipe_component`, `cashier_usage_limit`, `stock_usage_approval` |
+| Pembelian dan inventori | `supplier`, `purchase`, `purchase_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment`, `stock_opname`, `stock_opname_line`, `non_sale_stock_out` |
+| Keranjang dan transaksi | `cart`, `cart_line`, `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
+| Diskon dan promosi | `discount_policy`, `discount_application`, `promotion_rule`, `promotion_application` |
+| Kas dan refund | `cash_session`, `cash_movement`, `refund`, `refund_line`, `refund_payment` |
+| Pelanggan dan loyalitas | `customer_profile`, `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit` |
+| Audit | `audit_log` |
+
 ## 2. Pola Hasil Operasi
 
 Gunakan satu pola hasil domain yang konsisten:
@@ -226,7 +242,7 @@ Aturan:
 
 ## 7. Kontrak Pembelian dan Persediaan
 
-**Use cases:** `RecordPurchase`, `GetPurchaseDetail`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
+**Use cases:** `RecordPurchase`, `GetPurchaseDetail`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`, `CreateStockOpname`, `ApproveStockOpname`, `RecordNonSaleStockOut`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
 
 - Pembelian dan perubahan stok masuk hanya OWNER.
 - OWNER menyimpan satu nota pembelian multi-baris secara langsung; penyimpanan membuat `purchase`, `purchase_line`, `inventory_batch`, dan `inventory_ledger` dalam satu transaksi atomik. Tidak ada antrean persetujuan penerimaan stok.
@@ -235,6 +251,8 @@ Aturan:
 - Stok dihitung dari ledger, bukan kolom saldo yang diedit manual.
 - FIFO memakai batch tertua, lalu batch id sebagai tie-break deterministik.
 - Penyesuaian stok memerlukan tipe, jumlah integer, alasan, dan otorisasi OWNER.
+- Stock opname menyimpan snapshot sistem dan jumlah fisik; selisih baru diposting setelah OWNER menyetujui, dengan rekonsiliasi ledger setelah snapshot.
+- Pengeluaran non-sale memerlukan kategori/alasan dan persetujuan OWNER sebelum membuat ledger OUT.
 - Pemakaian di atas `cashier_usage_limit.max_ml_per_sale_line` per bahan membuat `stock_usage_approval` PENDING; OWNER dapat menyetujui/menolak. Pending tidak mengurangi stok. Persetujuan hanya mengatasi batas kasir, bukan kekurangan stok.
 - Stok tidak boleh menjadi negatif.
 - Insufficient stock harus menolak seluruh checkout tanpa transaksi atau pengurangan parsial.
