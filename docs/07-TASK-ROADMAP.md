@@ -68,7 +68,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 | T10 | `cash_session.opening_cash`, `cash_session.expected_cash`, `cash_session.physical_cash`, `cash_session.variance`, `cash_movement.direction`, `cash_movement.amount`, `cash_movement.reason` |
 | T11 | `refund.total_amount`, `refund.reason`, `refund_line.sale_line_id`, `refund_line.quantity`, `refund_line.refund_amount`, `refund_payment.method`, `refund_payment.amount` |
 | T12 | `sale_transaction.cashier_name_snapshot`, `sale_transaction.store_address_snapshot`, `sale_transaction.customer_member_number_snapshot`, `sale_line.item_name_snapshot`, `sale_line_component.component_name_snapshot` |
-| T13–T14 | `app_metadata.schema_version`, `app_metadata.migration_state`, `audit_log.actor_user_id`, `audit_log.action`, `audit_log.entry_hash` |
+| T13–T14 | `app_metadata.key` (value `schema_version`/`migration_state`), `app_metadata.value`, `audit_log.actor_user_id`, `audit_log.action`, `audit_log.entry_hash` |
 | T15 | `central_catalog_item.central_catalog_id`, `central_catalog_item.perfume_name`, `central_catalog_item.top_notes`, `central_catalog_item.overall_notes` |
 | T16 | `customer_profile.member_number`, `customer_profile.name`, `customer_profile.whatsapp_marketing_consent` |
 | T17 | `promotion_rule.promotion_type`, `promotion_application.actual_discount`, `loyalty_point_ledger.points_delta`, `loyalty_visit.transaction_id` |
