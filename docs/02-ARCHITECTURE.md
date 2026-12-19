@@ -1039,7 +1039,8 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Volume campuran mengikuti volume isi yang dimasukkan kasir dan tidak boleh melebihi kapasitas botol. Resep OWNER menentukan persentase setiap bahan.
 - Harga refill = volume bibit hasil kalkulasi resep × harga jual per ml aroma. Alkohol/DPG tidak menjadi dasar harga bibit; item lain hanya ditagihkan sebagai baris terpisah jika memang dipilih.
 - HPP menghitung biaya bibit, alkohol, DPG, bahan lain, dan kemasan yang benar-benar digunakan berdasarkan biaya per satuan inventori.
-- Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.- Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
+- Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.
+- Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
 - Volume input penjualan menggunakan bilangan bulat ml pada MVP.
 - Input volume kasir dan hasil akhir setiap komponen yang disimpan wajib ml bulat. Kalkulasi antara boleh berpresisi lebih tinggi, lalu gunakan largest remainder untuk membulatkan komponen agar jumlah seluruhnya tepat sama dengan volume campuran. Jangan menolak volume hanya karena hasil antara mengandung pecahan.
 - Jangan memakai floating-point untuk uang atau volume yang dipersistenkan; uang dan volume akhir memakai integer.
@@ -1069,27 +1070,24 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Transaksi dibuat dalam satu alur lokal dan tidak membutuhkan internet.
 - Setiap transaksi memiliki ID unik stabil, nomor tampilan yang mudah dibaca, waktu perangkat, identitas kasir, sesi kasir, tenant, dan snapshot seluruh item/harga/aturan yang dipakai.
 - Nomor tampilan bukan primary identity dan tidak boleh menjadi satu-satunya kunci relasi.
-- Perhitungan uang menggunakan integer Rupiah. Perhitungan kuantitas menggunakan integer unit terkecil yang ditetapkan schema; tidak menggunakan floating-point.
+- Perhitungan uang menggunakan integer Rupiah. Volume bisnis yang dipersistenkan menggunakan integer ml bulat; kuantitas barang menggunakan integer PCS.
 - Penyimpanan transaksi, detail item, snapshot harga, pembayaran awal, dan perubahan stok terkait harus atomik sejauh berada pada satu database lokal.
 - Jika proses simpan gagal, tidak boleh ada transaksi setengah jadi atau stok terpotong tanpa transaksi yang dapat ditelusuri.
 
 ### 20.2 Keranjang dan harga
-- Keranjang dapat memuat beberapa jenis item yang didukung: refill/racikan, bibit murni, produk parfum jadi, dan botol/perlengkapan.
-- Setiap baris menyimpan jenis item, referensi katalog, deskripsi snapshot, kuantitas, satuan, harga dasar, diskon baris bila diizinkan, dan subtotal.
-- Harga refill dihitung dari volume bibit × harga per ml aroma. Jika toko mengaktifkan harga khusus ukuran/volume, aturan tersebut harus berupa price rule eksplisit dan dipilih deterministik; jangan menebak harga dari label ukuran.
+- Keranjang hanya memuat lima tipe item MVP: REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, dan ACCESSORY; tidak ada parfum jadi.
+- Setiap baris menyimpan jenis item, referensi katalog, deskripsi snapshot, kuantitas, satuan, harga dasar, diskon bila diizinkan, dan subtotal.
+- Harga refill/pure seed dihitung dari volume bibit hasil resep × harga per ml aroma. Tidak ada menu harga berdasarkan ukuran botol; ukuran hanya membatasi kapasitas volume.
 - Harga katalog yang berubah setelah transaksi disimpan tidak mengubah transaksi lama.
 - Diskon nominal/persentase hanya dapat diberikan sesuai batas dan izin yang dikonfigurasi pemilik. Nilai diskon tidak boleh membuat subtotal negatif.
 - Diskon transaksi dan diskon item harus memiliki dasar hitung yang jelas; jangan menerapkan diskon yang sama dua kali.
 - Biaya tambahan hanya ditambahkan sebagai baris/komponen eksplisit agar alasan dan dampaknya pada total dapat ditelusuri.
 
 ### 20.3 Penyimpanan dan status transaksi
-- Transaksi yang telah disimpan tidak diedit langsung.
-- Koreksi dilakukan melalui permintaan perubahan yang menyimpan nilai sebelum/sesudah, alasan, pemohon, pemberi persetujuan, waktu, dan dampak pada tagihan/pembayaran/stok.
-- Status transaksi dan status pembayaran adalah dua hal terpisah.
-- Status transaksi minimal: DRAFT (belum disimpan), TERSIMPAN, DIBATALKAN.
-- Status pelunasan minimal: BELUM_LUNAS, SEBAGIAN, LUNAS.
-- Transaksi tersimpan yang belum lunas tetap merupakan transaksi sah dan memiliki piutang tersisa.
-- Pembatalan tidak menghapus transaksi, pembayaran, atau ledger stok asal.
+- Transaksi yang telah settled tidak diedit langsung; koreksi finansial/stock mengikuti mekanisme refund atau reversal yang tercatat.
+- Keranjang/draft sebelum checkout bukan transaksi resmi dan boleh dibatalkan sesuai hak akses.
+- Status transaksi settled atau cancelled disimpan eksplisit. Tidak ada status belum lunas/sebagian karena pembayaran wajib lunas pada checkout.
+- Pembatalan atau refund tidak menghapus transaksi, pembayaran, atau ledger stok asal.
 
 ### 20.4 Pembayaran MVP
 - Transaksi wajib lunas pada saat checkout; tidak ada piutang, cicilan, pembayaran bertahap, atau saldo tagihan terbuka.
