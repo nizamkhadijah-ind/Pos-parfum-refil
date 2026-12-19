@@ -78,7 +78,7 @@ Aturan:
 **Use cases:** `GetSellingPrice`, `CreateOrUpdateItemPricing`, `CreateRecipe`, `UpdateRecipe`, `GetActiveRecipes`.
 
 Kontrak resep:
-- Persentase input integer; total komposisi tepat 10.000 basis points (100%).
+- Persentase input integer 0–100; total seluruh komponen resep tepat 100%. Tidak memakai basis points.
 - Bahan dan persentase hanya dapat dikelola OWNER.
 - KASIR hanya memilih resep aktif.
 - Setiap perubahan resep menghasilkan versi/snapshot yang tidak mengubah transaksi historis.
@@ -87,9 +87,10 @@ Kontrak resep:
 
 Kontrak harga:
 - Harga jual bibit per ml merupakan harga toko.
-- Komponen alkohol/DPG mengikuti kebijakan toko apakah ditagihkan atau gratis.
+- Komponen alkohol, DPG, dan fixative masing-masing mengikuti harga jual per ml OWNER; nilai 0 berarti gratis dan nilai di atas 0 ditagihkan berdasarkan volume aktual. Harga modal tetap terpisah dan seluruh pemakaian mengurangi stok serta masuk HPP.
 - Harga modal tidak pernah dipakai sebagai harga jual otomatis.
 - BOTTLE, PERFUME_BAG, dan ACCESSORY menggunakan harga per unit PCS.
+- Layanan Cuci Botol dengan Metanol menggunakan harga layanan per botol terpisah dari harga jual bahan metanol/ml.
 - Uang integer Rupiah; nilai negatif ditolak.
 
 ## 5. Kontrak Keranjang dan Checkout
@@ -103,7 +104,8 @@ Input cart line minimal:
 - `fragranceProfileId` bila item berbasis aroma
 - `quantityBaseUnits`
 - `seedVolumeMl` bila PURE_SEED
-- `totalMixtureVolumeMl` dan `recipeId` bila REFILL
+- `totalMixtureVolumeMl`, `containerCapacityMl`, dan `recipeId` bila REFILL
+- `methanolWashEnabled` per baris botol/refill (opsional; default false)
 - catatan opsional
 
 Aturan:
@@ -130,7 +132,8 @@ Precondition:
 - Cart berstatus dapat checkout dan berisi minimal satu item.
 - Semua item memiliki snapshot harga dan data wajib.
 - Volume dan komposisi valid.
-- Stok mencukupi untuk seluruh item/bahan.
+- Stok mencukupi untuk seluruh item/bahan, termasuk metanol jika layanan cuci botol dipilih.
+- Jika pemakaian satu bahan melampaui batas kasir per sale line, persetujuan OWNER harus sudah tercatat sebelum checkout; kekurangan stok selalu menolak checkout.
 - Diskon policy aktif dihitung oleh domain, bukan dipilih atau dimasukkan kasir.
 - Jumlah semua metode pembayaran tepat sama dengan grand total dan seluruh tagihan lunas.
 
@@ -141,10 +144,11 @@ Atomic transaction:
 4. Validasi stok terbaru dan alokasi batch FIFO.
 5. Hitung ulang subtotal, diskon, grand total, dan biaya dari sumber domain yang sah.
 6. Simpan `sale_transaction`, `sale_line`, dan `sale_line_component` sebagai snapshot.
-7. Simpan seluruh `payment`.
-8. Simpan `inventory_ledger` dan `stock_batch_allocation`.
-9. Simpan `audit_log` yang diwajibkan dan tandai attempt SUCCEEDED.
-10. Commit satu transaksi Room; kegagalan di langkah mana pun menyebabkan rollback keseluruhan.
+7. Jika layanan cuci botol dipilih, simpan `sale_line_service` dengan snapshot takaran ml/botol, jumlah botol, harga layanan/botol, total tagihan, dan HPP metanol.
+8. Simpan seluruh `payment`.
+9. Simpan `inventory_ledger` dan `stock_batch_allocation` FIFO untuk seluruh bahan resep, bahan jual, barang, dan metanol layanan cuci botol.
+10. Simpan `audit_log` yang diwajibkan dan tandai attempt SUCCEEDED.
+11. Commit satu transaksi Room; kegagalan di langkah mana pun menyebabkan rollback keseluruhan.
 
 Output sukses:
 - `transactionId`
@@ -206,6 +210,8 @@ Aturan:
 - Penyesuaian stok memerlukan tipe, jumlah integer, alasan, dan otorisasi OWNER.
 - Stok tidak boleh menjadi negatif.
 - Insufficient stock harus menolak seluruh checkout tanpa transaksi atau pengurangan parsial.
+- Penerimaan stok dari nota OWNER langsung membentuk batch dan ledger dalam satu transaksi atomik; tidak ada approval penerimaan terpisah.
+- Bahan inventori dapat mencakup METANOL dan FIXATIVE. Pemakaian metanol untuk cuci botol dicatat terpisah dari komposisi resep.
 
 ## 8. Kontrak Lisensi dan QR
 
@@ -270,7 +276,8 @@ Format byte/canonical serialization, algoritme signature, dan final key rotation
 | LICENSE_EXPIRED | Lisensi tidak mengizinkan transaksi | Setelah perpanjangan/otorisasi |
 | ENTITLEMENT_REQUIRED | Fitur membutuhkan entitlement | Setelah entitlement valid |
 | CLOCK_ANOMALY | Jam perangkat mencurigakan | Setelah revalidasi QR |
-| INSUFFICIENT_STOCK | Stok satu/lebih item tidak cukup | Setelah stok diperbaiki |
+| INSUFFICIENT_STOCK | Stok satu/lebih item atau metanol cuci botol tidak cukup | Setelah stok diperbaiki |
+| USAGE_LIMIT_EXCEEDED | Pemakaian bahan melewati batas kasir per sale line | Setelah OWNER menyetujui atau input diperbaiki |
 | PAYMENT_TOTAL_MISMATCH | Total pembayaran tidak sama dengan tagihan | Setelah nominal diperbaiki |
 | CHECKOUT_IN_PROGRESS | Attempt sedang diproses/belum direkonsiliasi | Baca status attempt; jangan buat attempt baru |
 | IDEMPOTENCY_CONFLICT | ID operasi sama dengan payload berbeda | Tidak; buat operasi baru setelah meninjau cart |
