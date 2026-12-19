@@ -703,3 +703,111 @@ Dalam satu transaksi Room:
 
 ## 15. Status
 Database Schema Fase 2 menjadi baseline konseptual Room/SQLite untuk POS Parfum. Skema ini akan diselaraskan satu kali pada Consistency Gate terhadap PRD, Architecture, UI/UX, API Contract, Roadmap, dan Test Checklist sebelum implementasi.
+
+## 16. Addendum Keputusan Desain yang Disetujui
+
+Bagian ini merupakan keputusan final hasil pembahasan Fase 2. Jika terdapat perbedaan dengan uraian pada bagian sebelumnya, ketentuan pada Bagian 16 ini yang berlaku dan bagian terkait wajib diselaraskan sebelum Consistency Gate. Addendum ini tidak mengizinkan coding sebelum seluruh delapan dokumen selesai dan Gate dinyatakan PASSED.
+
+### 16.1 Identitas, Tenant, Pengguna, dan Lisensi
+
+1. Hapus kolom `tenant.schema_data_version`. Versi migrasi adalah metadata database lokal pada `app_metadata`.
+2. Status tenant tetap terpisah dari status lisensi.
+3. Pertahankan role OWNER dan CASHIER (label UI: KASIR), dengan deny-by-default dan pengaturan izin individual oleh OWNER. Aksi OWNER-only tidak dapat diberikan kepada kasir melalui override.
+4. Kredensial PIN disimpan sebagai hash KDF beserta salt dan parameter KDF; PIN plaintext tidak pernah disimpan.
+5. Pastikan minimal satu akun OWNER aktif selalu tersedia.
+6. Tambahkan tabel `device_binding` untuk identitas perangkat POS yang terikat pada tenant. Pemindahan/perangkat baru memerlukan QR otorisasi Platform Administrator; restore backup tidak mengaktifkan perangkat baru.
+7. `license_state` menyimpan status/periode lisensi terakhir yang berhasil diverifikasi, payload dan signature, sequence, serta penanda waktu/anomali clock. Simpan identitas challenge/sequence yang sudah digunakan untuk menolak QR replay.
+8. Status lisensi, pembayaran langganan, dan identitas perangkat merupakan konsep/data terpisah. POS tidak menyimpan private signing key.
+
+### 16.2 Katalog, Produk, dan Harga
+
+1. `central_catalog_item` adalah cache lokal katalog pusat yang read-only bagi toko. Satu entri pusat hanya boleh diunduh satu kali per tenant berdasarkan `central_catalog_id`.
+2. `local_fragrance_profile` menyimpan profil parfum lokal toko, termasuk parfum yang berasal dari entri pusat. `product_catalog` menjadi identitas produk operasional untuk transaksi dan inventaris; `product_alias` menangani nama alternatif/pencarian.
+3. Hapus metadata kualitas katalog pusat: `refill_potential`, `confidence_level`, `data_source`, dan `verification_status` tidak disimpan dalam cache katalog POS.
+4. Pertahankan metadata parfum: brand, nama, alias, nama tampilan, tahun rilis, gender, keluarga aroma, top/middle/base/overall notes, rekomendasi musim, dan waktu pemakaian.
+5. Hilangkan duplikasi sumber harga parfum. Harga jual parfum refill disimpan sebagai harga per ml bibit yang berlaku bagi toko; transaksi menghitung jumlah ml bibit × harga jual per ml bibit.
+6. Alkohol, DPG, dan fixative masing-masing memiliki harga jual per ml yang dapat diatur OWNER. Nilai 0 berarti gratis; nilai di atas 0 berarti dikenakan kepada pelanggan berdasarkan ml aktual yang digunakan. Harga beli bahan untuk HPP tetap terpisah dari harga jual pelanggan.
+7. Harga jual bahan tambahan disimpan dalam riwayat harga efektif agar perubahan harga tidak mengubah transaksi terdahulu. Snapshot transaksi menyimpan harga per ml dan nominal yang benar-benar ditagihkan.
+8. Harga botol, tas parfum, dan aksesori disimpan sebagai harga jual barang tersendiri.
+9. Tambahkan tabel `supplier`. `purchase` menggunakan `supplier_id` nullable; supplier tidak menjadi atribut wajib pada master item karena satu item dapat dibeli dari beberapa supplier.
+10. Tambahkan kategori inventaris `METANOL` dan `FIXATIVE` selain kategori yang sudah ada. Kategori bahan harus konsisten dengan item yang dapat dipilih dalam resep/layanan.
+11. Produk/parfum yang sudah pernah dipakai transaksi tidak boleh dihapus permanen; OWNER hanya dapat menonaktifkan.
+
+### 16.3 Resep dan Batas Penggunaan Kasir
+
+1. Persentase resep menggunakan integer 0–100; total komposisi resep aktif tepat 100%. Tidak menggunakan desimal.
+2. Hasil volume setiap komponen disimpan sebagai integer ml. Perhitungan antara boleh memiliki presisi lebih tinggi, lalu hasil akhir dibulatkan dengan Largest Remainder sehingga jumlah seluruh komponen tepat sama dengan volume target.
+3. Resep dapat memuat bibit, alkohol, DPG, fixative, dan metanol jika OWNER mengizinkannya sebagai komponen resep. Resep bibit murni diperbolehkan.
+4. Perubahan resep menghasilkan versi baru; versi yang sudah digunakan transaksi tidak ditimpa atau dihapus.
+5. Snapshot transaksi menyimpan versi resep, persentase, jumlah ml aktual, identitas/nama bahan, harga jual per ml, biaya, dan nominal tagihan setiap komponen.
+6. Batas kasir berlaku per bahan secara terpisah pada setiap transaksi/refill, bukan akumulasi seluruh bahan. Pemakaian sampai batas diizinkan; jika salah satu bahan melampaui batasnya, diperlukan persetujuan OWNER melalui PIN.
+7. Tambahkan `stock_usage_approval` untuk antrean/hasil persetujuan: tenant, transaksi/cart atau permintaan, bahan, jumlah diminta, kasir, status, OWNER pemberi keputusan, waktu, dan alasan. Permintaan yang menunggu tidak boleh mengurangi stok.
+8. Setiap keputusan persetujuan/penolakan dicatat di audit log.
+
+### 16.4 Layanan Cuci Botol dengan Metanol
+
+1. Checkout menyediakan opsi layanan cuci botol menggunakan metanol per baris botol/refill. Kasir dapat memilih hanya botol tertentu dalam satu transaksi.
+2. OWNER mengatur satu takaran metanol tetap dalam ml per botol, tanpa membedakan kapasitas botol.
+3. OWNER mengatur harga layanan cuci botol. Harga 0 berarti gratis; harga di atas 0 ditagihkan sebagai layanan terpisah.
+4. Jumlah metanol yang dikonsumsi = takaran tetap per botol × jumlah botol yang dipilih untuk dicuci.
+5. Tambahkan konfigurasi layanan cuci botol dan snapshot layanan pada transaksi (misalnya `sale_line_service`), mencakup nama layanan, jumlah botol, takaran ml/botol, total metanol, harga layanan per botol, total tagihan, dan biaya HPP.
+6. Pemakaian metanol dicatat sebagai konsumsi stok layanan, bukan komponen resep parfum. Berlaku validasi stok, FIFO, batas pemakaian kasir per bahan, dan persetujuan OWNER yang sama.
+7. Jika stok metanol tidak cukup atau persetujuan yang diwajibkan belum diberikan, checkout tidak boleh diselesaikan.
+
+### 16.5 Pembelian, Batch, Stok, dan Ledger
+
+1. Tambahkan `supplier`; pembelian dapat tetap dicatat tanpa supplier terdaftar.
+2. Penerimaan pembelian membuat batch; valuasi pemakaian menggunakan FIFO. Harga beli dan biaya tambahan dialokasikan ke batch untuk HPP.
+3. `inventory_ledger` bersifat append-only. Koreksi dilakukan melalui reversal/adjustment, bukan mengubah histori.
+4. Semua operasi transaksi dan stok terkait harus atomik. Stok tidak boleh negatif; kegagalan tulis/penyimpanan menggagalkan checkout secara utuh.
+5. Tambahkan `stock_opname` dan `stock_opname_line`. Simpan snapshot stok sistem saat opname dimulai, stok fisik, dan selisih. Hasil opname tidak langsung mengubah stok; setelah disetujui OWNER, buat adjustment dan ledger.
+6. Opname dapat dilakukan offline. Selisih harus direkonsiliasi terhadap ledger sejak snapshot awal agar transaksi yang terjadi selama opname tidak tertimpa.
+7. Pengeluaran stok nonpenjualan dicatat sebagai transaksi pengeluaran tersendiri dengan kategori dan alasan: rusak/tumpah, operasional, sampel/tester, kehilangan, atau lainnya. Persetujuan OWNER wajib dan hasilnya masuk ledger.
+8. Stock-in dan penyesuaian stok hanya oleh OWNER. Semua perubahan memiliki aktor, waktu, alasan, referensi, dan idempotency key.
+
+### 16.6 Keranjang, Checkout, Transaksi, dan Pembayaran
+
+1. Satu botol refill adalah satu `sale_line` tersendiri. Volume, resep, komposisi, dan opsi cuci botol melekat pada baris botol tersebut.
+2. Jenis item penjualan tetap REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY. Layanan cuci botol dicatat sebagai layanan tambahan, bukan jenis parfum.
+3. Checkout memvalidasi ulang harga, stok, resep, batas kasir, persetujuan, dan total tagihan.
+4. Checkout menggunakan idempotency key dan transaksi database atomik.
+5. Transfer/QRIS harus dikonfirmasi OWNER sebelum transaksi dinyatakan lunas/settled. Selama menunggu verifikasi, transaksi berstatus tertunda/verifikasi; stok penjualan tidak boleh diposting sebagai konsumsi final dan transaksi tidak boleh dihitung sebagai kunjungan loyalitas.
+6. Pembayaran CASH dapat diselesaikan kasir sesuai hak akses. Pembayaran campuran didukung; jumlah pembayaran terkonfirmasi harus tepat sama dengan grand total.
+7. Snapshot transaksi menyimpan harga jual per ml bibit, harga jual per ml bahan tambahan, harga layanan, kuantitas, komposisi, diskon, biaya/HPP, dan nominal aktual.
+8. Nomor transaksi menggunakan prefix TRX dan unik per tenant.
+9. Keranjang/draft dapat dibatalkan sebelum transaksi settled. Transaksi settled tidak dihapus atau dibatalkan langsung; koreksi dilakukan melalui refund OWNER dengan alasan wajib.
+
+### 16.7 Diskon, Kas, dan Refund
+
+1. Pisahkan konfigurasi promosi/diskon dari catatan penerapan promosi pada transaksi. Snapshot menyimpan nama/jenis promosi, nilai, sasaran, dan nominal manfaat aktual.
+2. Cakupan promosi yang disetujui: diskon nominal/persentase, diskon aroma/kategori terpilih, bonus parfum/aroma, hadiah minimum pembelian, dan program kunjungan (contoh 10 kunjungan + 1 refill gratis).
+3. Satu kunjungan dihitung berdasarkan kunjungan/transaksi lunas yang memenuhi syarat, bukan jumlah botol dalam transaksi.
+4. Setiap kasir wajib membuka dan menutup sesi kas sendiri. Satu sesi tidak boleh digunakan bersama beberapa kasir.
+5. Kas fisik hanya menghitung transaksi CASH, modal awal, kas masuk/keluar, dan refund CASH. Transfer/QRIS tidak menambah saldo laci kas.
+6. Pengeluaran kas memerlukan persetujuan OWNER dan wajib memiliki kategori/alasan.
+7. Refund hanya oleh OWNER, alasan wajib, mendukung refund sebagian/penuh, dan tidak menghapus transaksi/pembayaran asli.
+8. `refund_line` wajib menyimpan nominal refund yang dialokasikan ke setiap baris transaksi agar total baris dapat direkonsiliasi dengan header refund.
+9. Untuk pembayaran campuran, OWNER boleh memilih metode pengembalian secara manual; metode dan nominal tiap pengembalian dicatat. Refund kumulatif tidak boleh melebihi pembayaran asal.
+10. Stok hanya kembali jika barang diterima secara fisik dan dinyatakan layak. Bahan refill yang telah terpakai tidak otomatis kembali menjadi stok.
+
+### 16.8 Pelanggan, Loyalitas, Audit, dan Metadata
+
+1. `customer_profile` menjadi fondasi pelanggan MVP Lanjutan; nomor anggota dibuat otomatis dengan konfigurasi OWNER (prefix, nomor awal, jumlah digit). Nomor yang telah diterbitkan tidak berubah dan tidak digunakan ulang.
+2. Nomor/alamat/WhatsApp opsional sesuai kebutuhan. Kontak transaksi terpisah dari consent pemasaran; consent WhatsApp marketing default false.
+3. Tambahkan tabel preferensi aroma pelanggan; satu pelanggan dapat memiliki banyak preferensi.
+4. Tambahkan tabel segmen pelanggan dan relasi anggota segmen; satu pelanggan dapat masuk ke banyak segmen. OWNER dapat mengelola segmen.
+5. Penggabungan pelanggan duplikat hanya oleh OWNER. Pelanggan yang telah memiliki transaksi tidak dapat dihapus permanen; hanya dinonaktifkan atau digabung.
+6. Catatan kunjungan/loyalitas harus menyimpan transaksi sumber dan status kontribusi. Satu transaksi lunas yang memenuhi syarat = satu kunjungan, berapa pun jumlah botolnya. Refund penuh membatalkan kontribusi kunjungan/progres hadiah tetapi riwayat tidak dihapus. Refund sebagian tidak otomatis membatalkan kunjungan.
+7. `audit_log` append-only dan menggunakan hash-chain untuk mendeteksi perubahan. Catat aktor, aksi, objek, waktu, alasan, ringkasan perubahan, serta keputusan persetujuan/penolakan. Jangan menyimpan PIN, credential secret, private key, token, atau secret.
+8. `app_metadata` hanya menyimpan metadata lokal nonrahasia, termasuk versi skema, status migrasi, konfigurasi nomor anggota, identitas instalasi, waktu validasi lisensi, status anomali clock, dan metadata backup/restore.
+9. Private key dan rahasia kriptografi tidak boleh disimpan dalam `app_metadata`.
+
+### 16.9 Relasi, Integritas, dan Retensi
+
+1. Semua tabel tenant-scoped harus memiliki UNIQUE(tenant_id,id) dan composite foreign key untuk relasi tenant-scoped.
+2. Validasi role OWNER, status aktif, dan kewenangan dilakukan pada domain/application layer selain constraint relasional.
+3. Relasi polimorfik wajib memiliki validasi referensi dan strategi integritas yang terdokumentasi; gunakan FK spesifik bila memungkinkan.
+4. Operasi checkout, payment settlement, konsumsi stok, alokasi FIFO, layanan cuci botol, audit, dan pembaruan loyalitas harus konsisten secara atomik atau melalui status pending yang dapat dipulihkan secara deterministik.
+5. Master produk/parfum dan pelanggan yang telah direferensikan transaksi tidak boleh dihapus permanen; gunakan status nonaktif/merge.
+6. Indeks ditentukan berdasarkan query nyata untuk pencarian katalog, transaksi, pelanggan, stok/batch, ledger, sesi kas, refund, dan audit.
+
