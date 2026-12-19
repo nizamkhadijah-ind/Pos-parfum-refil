@@ -94,7 +94,7 @@
 - Harga refill dihitung dari volume bibit × harga jual bibit/ml ditambah bahan yang memang ditagihkan sesuai konfigurasi toko. Tidak ada harga parfum berbasis ukuran botol.
 
 ### 4.7 service_pricing
-- `id`, `tenant_id`; `service_code` TEXT; `service_name` TEXT; `sell_price_per_unit` INTEGER; `effective_from` INTEGER; `effective_until` INTEGER NULL; `is_active` INTEGER.
+- `id`, `tenant_id`; `service_code` TEXT; `service_name` TEXT; `sell_price_per_unit` INTEGER; `methanol_ml_per_bottle` INTEGER DEFAULT 0; `effective_from` INTEGER; `effective_until` INTEGER NULL; `is_active` INTEGER.
 - Untuk layanan tambahan yang disetujui dalam PRD. Jika opsi cuci botol metanol telah ditetapkan pada PRD, simpan harga layanan terpisah dari harga bahan. Jangan mencampur biaya layanan dengan harga jual metanol/ml.
 
 ## 5. Resep dan Batas Pemakaian
