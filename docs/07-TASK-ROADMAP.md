@@ -30,6 +30,29 @@ Gunakan struktur package yang ditemukan di repository; jangan mengganti namespac
 - `app/build.gradle.kts`, root Gradle files, dan version catalog hanya bila diperlukan.
 - File migration, Room database, entity, DAO, converter, repository, use case, ViewModel, Compose screen, dan test ditempatkan mengikuti struktur aktual yang sudah ada.
 
+## 2.1 Pemetaan Tabel Database per Task
+
+Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task tidak boleh membuat tabel pengganti atau nama kolom alternatif.
+
+| Task | Tabel utama |
+|---|---|
+| T02–T04 | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
+| T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `service_pricing`, `refill_recipe`, `recipe_component`, `cashier_usage_limit`, `stock_usage_approval` |
+| T06 | `supplier`, `purchase`, `purchase_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
+| T07 | `cart`, `cart_line`, `sale_line_service` |
+| T08 | `discount_policy`, `discount_application` |
+| T09 | `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment`, `inventory_ledger`, `stock_batch_allocation`, `audit_log` |
+| T10 | `cash_session`, `cash_movement` |
+| T11 | `refund`, `refund_line`, `refund_payment` |
+| T12 | Snapshot `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
+| T13–T14 | `app_metadata`, `audit_log`, dan seluruh tabel operasional yang termasuk backup |
+| T15 | `central_catalog_item` |
+| T16 | `customer_profile` |
+| T17 | `promotion_rule`, `promotion_application`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit` |
+| T18 | `stock_opname`, `stock_opname_line`, `non_sale_stock_out`, `stock_adjustment`, `inventory_ledger` |
+| T19 | `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `customer_profile` |
+| T20–T23 | Tidak menambah tabel MVP Utama; tabel tambahan hanya setelah desain dan perubahan PRD disetujui. |
+
 ## 3. MVP Utama — Fondasi POS
 
 ### T00 — Repository Reconnaissance dan Bootstrap
