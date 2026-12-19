@@ -63,7 +63,7 @@ Input pencarian:
 
 Output:
 - daftar item dengan `product_catalog.id`, `product_type`, `product_name`, `is_active`, alias dari `product_alias.alias_text`, serta informasi harga dari `item_pricing.sell_price` sesuai role.
-- Detail aroma dapat menyertakan `local_fragrance_profile.local_display_name`, `local_alias`, `brand`, `fragrance_family`, `top_notes`, `middle_notes`, `base_notes`, `overall_notes`, `season_recommendation`, dan `time_of_day_recommendation` bila tersedia.
+- Detail aroma dapat menyertakan `product_catalog.brand`, `local_fragrance_profile.local_display_name`, `local_alias`, `fragrance_family`, `top_notes`, `middle_notes`, `base_notes`, `overall_notes`, `season_recommendation`, dan `time_of_day_recommendation` bila tersedia.
 - Jangan mengirim seluruh katalog ke UI sekaligus.
 
 Aturan:
@@ -211,7 +211,6 @@ Aturan:
 - Pemakaian di atas `cashier_usage_limit.max_ml_per_sale_line` per bahan membuat `stock_usage_approval` PENDING; OWNER dapat menyetujui/menolak. Pending tidak mengurangi stok. Persetujuan hanya mengatasi batas kasir, bukan kekurangan stok.
 - Stok tidak boleh menjadi negatif.
 - Insufficient stock harus menolak seluruh checkout tanpa transaksi atau pengurangan parsial.
-- Penerimaan stok dari nota OWNER langsung membentuk batch dan ledger dalam satu transaksi atomik; tidak ada approval penerimaan terpisah.
 - Bahan inventori dapat mencakup METANOL dan FIXATIVE. Pemakaian metanol untuk cuci botol dicatat terpisah dari komposisi resep.
 
 ## 8. Kontrak Sesi Kas
@@ -227,7 +226,7 @@ Aturan:
 
 ## 9. Kontrak Lisensi dan QR
 
-### 8.1 POS ke Platform Administrator
+### 9.1 POS ke Platform Administrator
 
 POS membuat QR Request bertanda tangan/terautentikasi sesuai protokol yang disepakati arsitektur. Payload minimal secara konseptual memuat:
 - schema/protocol version
@@ -239,7 +238,7 @@ POS membuat QR Request bertanda tangan/terautentikasi sesuai protokol yang disep
 
 Challenge berlaku maksimal 10 menit sesuai baseline proyek. Request kedaluwarsa atau challenge yang telah digunakan ditolak.
 
-### 8.2 Platform Administrator ke POS
+### 9.2 Platform Administrator ke POS
 
 QR Response minimal secara konseptual memuat:
 - protocol/schema version
