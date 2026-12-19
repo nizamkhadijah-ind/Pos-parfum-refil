@@ -170,7 +170,7 @@
 - Retry memakai ID yang sama. Payload berbeda pada key sama ditolak. Status tidak pasti tetap PROCESSING/NEEDS_VERIFICATION sampai dapat dipastikan; tidak membuat transaksi/payment/stock movement duplikat. Selama belum pasti, checkout cart yang sama tidak boleh dikirim ulang sebagai transaksi baru.
 
 ### 7.4 sale_transaction
-- `id`, `tenant_id`; `transaction_number` TEXT; `cart_id`; `checkout_attempt_id`; `customer_id` NULL; `cashier_user_id`; `status` TEXT CHECK SETTLED/CANCELLED/REFUNDED/PARTIALLY_REFUNDED; `gross_total` INTEGER; `discount_total` INTEGER; `grand_total` INTEGER; `settled_at`; `created_at`.
+- `id`, `tenant_id`; `transaction_number` TEXT; `cart_id`; `checkout_attempt_id`; `customer_id` NULL; `customer_member_number_snapshot` TEXT NULL; `customer_name_snapshot` TEXT NULL; `cashier_user_id`; `cashier_name_snapshot` TEXT NOT NULL; `store_name_snapshot` TEXT NOT NULL; `store_address_snapshot` TEXT NULL; `store_phone_snapshot` TEXT NULL; `status` TEXT CHECK SETTLED/CANCELLED/REFUNDED/PARTIALLY_REFUNDED; `gross_total` INTEGER; `discount_total` INTEGER; `grand_total` INTEGER; `settled_at`; `created_at`.
 - Nomor prefix TRX unik per tenant. Detail pelanggan opsional. Snapshot historis tidak berubah. Pembatalan kasir hanya sebelum checkout/settlement berhasil. Transaksi settled hanya dikoreksi melalui refund OWNER.
 
 ### 7.5 sale_line
