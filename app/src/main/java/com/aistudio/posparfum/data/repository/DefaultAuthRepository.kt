@@ -2,8 +2,10 @@ package com.aistudio.posparfum.data.repository
 
 import com.aistudio.posparfum.domain.auth.AuthRepository
 import com.aistudio.posparfum.domain.auth.AuthUserRecord
+import com.aistudio.posparfum.domain.auth.BootstrapAuthorizationProof
 import com.aistudio.posparfum.domain.auth.ClockProvider
 import com.aistudio.posparfum.domain.auth.LockoutPolicy
+import com.aistudio.posparfum.domain.auth.OwnerBootstrapAuthorizer
 import com.aistudio.posparfum.domain.auth.PermissionCatalog
 import com.aistudio.posparfum.domain.auth.PinHasher
 import com.aistudio.posparfum.domain.auth.UserCredentialRecord
@@ -30,6 +32,7 @@ class DefaultAuthRepository(
     private val pinHasher: PinHasher,
     private val clockProvider: ClockProvider,
     private val lockoutPolicy: LockoutPolicy = LockoutPolicy(),
+    private val bootstrapAuthorizer: OwnerBootstrapAuthorizer? = null,
     initialUsers: List<AuthUserRecord> = emptyList(),
     initialCredentials: List<UserCredentialRecord> = emptyList(),
     initialOverrides: List<UserPermissionOverride> = emptyList()
@@ -39,6 +42,7 @@ class DefaultAuthRepository(
     private val usersByKey = initialUsers.associateBy { key(it.tenantId, it.id) }.toMutableMap()
     private val credentialsByKey = initialCredentials.associateBy { key(it.tenantId, it.userId) }.toMutableMap()
     private val permissionOverrides = initialOverrides.toMutableList()
+    private val bootstrappedTenants = mutableSetOf<String>()
 
     override suspend fun authenticate(
         userId: UserId,
@@ -166,48 +170,320 @@ class DefaultAuthRepository(
     }
 
     override suspend fun createCredential(
-        userId: UserId,
-        tenantId: TenantId,
+        actorSession: SessionContext,
+        targetTenantId: TenantId,
+        targetUserId: UserId,
         pin: CharArray
     ): DomainResult<UserCredentialRecord> {
-        val hashResult = pinHasher.hashPin(pin)
-        if (hashResult is DomainResult.Failure) return hashResult
-        val output = (hashResult as DomainResult.Success).data
+        val authCheck = actorSession.requireAuthenticated()
+        if (authCheck is DomainResult.Failure) return authCheck
 
-        return mutex.withLock {
-            val lookupKey = key(tenantId, userId)
-            val user = usersByKey[lookupKey]
-                ?: return@withLock DomainResult.Failure(
-                    code = ErrorCode.VALIDATION_ERROR,
-                    safeMessage = "Akun pengguna tidak ditemukan pada toko aktif.",
-                    retryable = false
+        val tenantCheck = actorSession.requireTenant(targetTenantId)
+        if (tenantCheck is DomainResult.Failure) return tenantCheck
+
+        val roleCheck = actorSession.requireRole(UserRole.OWNER)
+        if (roleCheck is DomainResult.Failure) return roleCheck
+
+        val permCheck = actorSession.requirePermission("MANAGE_USERS")
+        if (permCheck is DomainResult.Failure) return permCheck
+
+        val pinCopy = pin.copyOf()
+        try {
+            val formatCheck = pinHasher.validatePinFormat(pinCopy)
+            if (formatCheck is DomainResult.Failure) return formatCheck
+
+            val preCheckFailure = mutex.withLock {
+                validateCredentialActorAndTarget(actorSession, targetTenantId, targetUserId)
+            }
+            if (preCheckFailure != null) return preCheckFailure
+
+            val hashResult = pinHasher.hashPin(pinCopy)
+            if (hashResult is DomainResult.Failure) return hashResult
+            val output = (hashResult as DomainResult.Success).data
+
+            return mutex.withLock {
+                val recheckFailure = validateCredentialActorAndTarget(actorSession, targetTenantId, targetUserId)
+                if (recheckFailure != null) return@withLock recheckFailure
+
+                val lookupKey = key(targetTenantId, targetUserId)
+                val existing = credentialsByKey[lookupKey]
+                val now = clockProvider.nowEpochMillis()
+                val record = UserCredentialRecord(
+                    id = existing?.id ?: UUID.randomUUID().toString(),
+                    tenantId = targetTenantId,
+                    userId = targetUserId,
+                    pinHash = output.pinHash.copyOf(),
+                    salt = output.salt.copyOf(),
+                    kdfName = output.kdfName,
+                    kdfParameters = output.kdfParameters,
+                    failedAttempts = 0,
+                    lockedUntilEpochMillis = null,
+                    updatedAtEpochMillis = now
                 )
-            if (user.tenantId != tenantId) {
-                return@withLock DomainResult.Failure(
-                    code = ErrorCode.TENANT_MISMATCH,
-                    safeMessage = "Akun tidak termasuk dalam toko aktif.",
-                    retryable = false
+                credentialsByKey[lookupKey] = record
+                DomainResult.Success(record)
+            }
+        } finally {
+            pinCopy.fill('\u0000')
+        }
+    }
+
+    override suspend fun changeOwnerPin(
+        actorSession: SessionContext,
+        currentPin: CharArray,
+        newPin: CharArray
+    ): DomainResult<UserCredentialRecord> {
+        val authCheck = actorSession.requireAuthenticated()
+        if (authCheck is DomainResult.Failure) return authCheck
+
+        val roleCheck = actorSession.requireRole(UserRole.OWNER)
+        if (roleCheck is DomainResult.Failure) return roleCheck
+
+        val currentPinCopy = currentPin.copyOf()
+        val newPinCopy = newPin.copyOf()
+        try {
+            val currentFormatCheck = pinHasher.validatePinFormat(currentPinCopy)
+            if (currentFormatCheck is DomainResult.Failure) return currentFormatCheck
+
+            val newFormatCheck = pinHasher.validatePinFormat(newPinCopy)
+            if (newFormatCheck is DomainResult.Failure) return newFormatCheck
+
+            val lookupKey = key(actorSession.tenantId, actorSession.userId)
+            val snapshot = mutex.withLock {
+                val now = clockProvider.nowEpochMillis()
+                AuthLookupSnapshot(
+                    user = usersByKey[lookupKey],
+                    credential = credentialsByKey[lookupKey],
+                    nowEpochMillis = now
                 )
             }
 
-            val existing = credentialsByKey[lookupKey]
-            val now = clockProvider.nowEpochMillis()
-            val record = UserCredentialRecord(
-                id = existing?.id ?: UUID.randomUUID().toString(),
-                tenantId = tenantId,
-                userId = userId,
-                pinHash = output.pinHash.copyOf(),
-                salt = output.salt.copyOf(),
-                kdfName = output.kdfName,
-                kdfParameters = output.kdfParameters,
-                failedAttempts = 0,
-                lockedUntilEpochMillis = null,
-                updatedAtEpochMillis = now
+            val ownerUser = snapshot.user ?: return genericInvalidCredentialFailure()
+            if (ownerUser.tenantId != actorSession.tenantId || ownerUser.role != UserRole.OWNER) {
+                return DomainResult.Failure(
+                    code = ErrorCode.PERMISSION_DENIED,
+                    safeMessage = "Penggantian PIN pemilik hanya diizinkan untuk akun OWNER aktif.",
+                    retryable = false
+                )
+            }
+            if (!ownerUser.isActive) {
+                return inactiveAccountFailure()
+            }
+
+            val existingCredential = snapshot.credential ?: return genericInvalidCredentialFailure()
+            val lockedUntil = existingCredential.lockedUntilEpochMillis
+            if (lockedUntil != null && lockedUntil > snapshot.nowEpochMillis) {
+                return lockedOutFailure()
+            }
+
+            val verifyResult = pinHasher.verifyPin(
+                pin = currentPinCopy,
+                expectedHash = existingCredential.pinHash,
+                salt = existingCredential.salt,
+                kdfName = existingCredential.kdfName,
+                kdfParameters = existingCredential.kdfParameters
             )
-            credentialsByKey[lookupKey] = record
-            DomainResult.Success(record)
+
+            val pinMatched = verifyResult is DomainResult.Success && verifyResult.data
+            if (!pinMatched) {
+                return mutex.withLock {
+                    val nowAfter = clockProvider.nowEpochMillis()
+                    val currentUser = usersByKey[lookupKey] ?: return@withLock genericInvalidCredentialFailure()
+                    if (!currentUser.isActive || currentUser.role != UserRole.OWNER) {
+                        return@withLock inactiveAccountFailure()
+                    }
+                    val currentCredential = credentialsByKey[lookupKey] ?: return@withLock genericInvalidCredentialFailure()
+                    val currentLockedUntil = currentCredential.lockedUntilEpochMillis
+                    if (currentLockedUntil != null && currentLockedUntil > nowAfter) {
+                        return@withLock lockedOutFailure()
+                    }
+                    val nextAttempts = currentCredential.failedAttempts + 1
+                    val lockDuration = lockoutPolicy.lockoutDurationMillis(nextAttempts)
+                    val nextLockedUntil = lockDuration?.let { nowAfter + it }
+                    credentialsByKey[lookupKey] = currentCredential.copy(
+                        failedAttempts = nextAttempts,
+                        lockedUntilEpochMillis = nextLockedUntil,
+                        updatedAtEpochMillis = nowAfter
+                    )
+                    if (nextLockedUntil != null) {
+                        lockedOutFailure()
+                    } else {
+                        genericInvalidCredentialFailure()
+                    }
+                }
+            }
+
+            val hashResult = pinHasher.hashPin(newPinCopy)
+            if (hashResult is DomainResult.Failure) return hashResult
+            val output = (hashResult as DomainResult.Success).data
+
+            return mutex.withLock {
+                val nowCommit = clockProvider.nowEpochMillis()
+                val currentUser = usersByKey[lookupKey] ?: return@withLock genericInvalidCredentialFailure()
+                if (currentUser.tenantId != actorSession.tenantId || currentUser.role != UserRole.OWNER) {
+                    return@withLock DomainResult.Failure(
+                        code = ErrorCode.PERMISSION_DENIED,
+                        safeMessage = "Penggantian PIN pemilik hanya diizinkan untuk akun OWNER aktif.",
+                        retryable = false
+                    )
+                }
+                if (!currentUser.isActive) {
+                    return@withLock inactiveAccountFailure()
+                }
+                val currentCredential = credentialsByKey[lookupKey] ?: return@withLock genericInvalidCredentialFailure()
+                val currentLockedUntil = currentCredential.lockedUntilEpochMillis
+                if (currentLockedUntil != null && currentLockedUntil > nowCommit) {
+                    return@withLock lockedOutFailure()
+                }
+                val updated = UserCredentialRecord(
+                    id = currentCredential.id,
+                    tenantId = currentCredential.tenantId,
+                    userId = currentCredential.userId,
+                    pinHash = output.pinHash.copyOf(),
+                    salt = output.salt.copyOf(),
+                    kdfName = output.kdfName,
+                    kdfParameters = output.kdfParameters,
+                    failedAttempts = 0,
+                    lockedUntilEpochMillis = null,
+                    updatedAtEpochMillis = nowCommit
+                )
+                credentialsByKey[lookupKey] = updated
+                DomainResult.Success(updated)
+            }
+        } finally {
+            currentPinCopy.fill('\u0000')
+            newPinCopy.fill('\u0000')
         }
     }
+
+    override suspend fun bootstrapOwnerCredential(
+        proof: BootstrapAuthorizationProof,
+        pin: CharArray
+    ): DomainResult<UserCredentialRecord> {
+        val authorizer = bootstrapAuthorizer
+            ?: return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Otorisasi bootstrap pemilik belum dikonfigurasi.",
+                retryable = false
+            )
+
+        val pinCopy = pin.copyOf()
+        try {
+            return mutex.withLock {
+                val now = clockProvider.nowEpochMillis()
+                val tenantId = proof.tenantId
+                val ownerUserId = proof.ownerUserId
+
+                val verifyProofResult = authorizer.verify(
+                    proof = proof,
+                    tenantId = tenantId,
+                    ownerUserId = ownerUserId,
+                    nowEpochMillis = now
+                )
+                if (verifyProofResult is DomainResult.Failure) return@withLock verifyProofResult
+
+                if (bootstrappedTenants.contains(tenantId.value) || hasOwnerCredential(tenantId)) {
+                    return@withLock DomainResult.Failure(
+                        code = ErrorCode.PERMISSION_DENIED,
+                        safeMessage = "Bootstrap pemilik sudah selesai dan tidak dapat dijalankan ulang.",
+                        retryable = false
+                    )
+                }
+
+                val lookupKey = key(tenantId, ownerUserId)
+                val targetUser = usersByKey[lookupKey]
+                    ?: return@withLock DomainResult.Failure(
+                        code = ErrorCode.VALIDATION_ERROR,
+                        safeMessage = "Akun pemilik tidak ditemukan pada toko aktif.",
+                        retryable = false
+                    )
+                if (targetUser.tenantId != tenantId) {
+                    return@withLock DomainResult.Failure(
+                        code = ErrorCode.TENANT_MISMATCH,
+                        safeMessage = "Akun pemilik tidak termasuk dalam toko aktif.",
+                        retryable = false
+                    )
+                }
+                if (targetUser.role != UserRole.OWNER || !targetUser.isActive) {
+                    return@withLock DomainResult.Failure(
+                        code = ErrorCode.PERMISSION_DENIED,
+                        safeMessage = "Bootstrap hanya diizinkan untuk akun pemilik (OWNER) aktif.",
+                        retryable = false
+                    )
+                }
+
+                val formatCheck = pinHasher.validatePinFormat(pinCopy)
+                if (formatCheck is DomainResult.Failure) return@withLock formatCheck
+
+                val hashResult = pinHasher.hashPin(pinCopy)
+                if (hashResult is DomainResult.Failure) return@withLock hashResult
+                val output = (hashResult as DomainResult.Success).data
+
+                val record = UserCredentialRecord(
+                    id = UUID.randomUUID().toString(),
+                    tenantId = tenantId,
+                    userId = ownerUserId,
+                    pinHash = output.pinHash.copyOf(),
+                    salt = output.salt.copyOf(),
+                    kdfName = output.kdfName,
+                    kdfParameters = output.kdfParameters,
+                    failedAttempts = 0,
+                    lockedUntilEpochMillis = null,
+                    updatedAtEpochMillis = clockProvider.nowEpochMillis()
+                )
+                authorizer.markConsumed(proof)
+                bootstrappedTenants.add(tenantId.value)
+                credentialsByKey[lookupKey] = record
+                DomainResult.Success(record)
+            }
+        } finally {
+            pinCopy.fill('\u0000')
+        }
+    }
+
+    private fun validateCredentialActorAndTarget(
+        actorSession: SessionContext,
+        targetTenantId: TenantId,
+        targetUserId: UserId
+    ): DomainResult.Failure? {
+        val actorUser = usersByKey[key(actorSession.tenantId, actorSession.userId)]
+        if (actorUser == null || !actorUser.isActive || actorUser.role != UserRole.OWNER || actorUser.tenantId != targetTenantId) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Sesi pemilik tidak valid untuk mengelola credential.",
+                retryable = false
+            )
+        }
+
+        val target = usersByKey[key(targetTenantId, targetUserId)]
+            ?: return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Akun pengguna tidak ditemukan pada toko aktif.",
+                retryable = false
+            )
+        if (target.tenantId != targetTenantId) {
+            return DomainResult.Failure(
+                code = ErrorCode.TENANT_MISMATCH,
+                safeMessage = "Akun tidak termasuk dalam toko aktif.",
+                retryable = false
+            )
+        }
+        if (target.role == UserRole.OWNER) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Credential pemilik (OWNER) tidak dapat diganti melalui pembuatan credential biasa.",
+                retryable = false
+            )
+        }
+        return null
+    }
+
+    private fun hasOwnerCredential(tenantId: TenantId): Boolean =
+        credentialsByKey.values.any { credential ->
+            if (credential.tenantId != tenantId) return@any false
+            val user = usersByKey[key(credential.tenantId, credential.userId)]
+            user?.role == UserRole.OWNER
+        }
 
     override suspend fun setUserActive(
         actorSession: SessionContext,

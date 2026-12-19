@@ -2,10 +2,12 @@ package com.aistudio.posparfum.data.repository
 
 import com.aistudio.posparfum.domain.auth.AuthUserRecord
 import com.aistudio.posparfum.domain.auth.AuthorizeActionUseCase
+import com.aistudio.posparfum.domain.auth.BootstrapAuthorizationProof
 import com.aistudio.posparfum.domain.auth.ClockProvider
 import com.aistudio.posparfum.domain.auth.KdfParameters
 import com.aistudio.posparfum.domain.auth.LockoutPolicy
 import com.aistudio.posparfum.domain.auth.PermissionCatalog
+import com.aistudio.posparfum.domain.auth.SingleUseBootstrapAuthorizer
 import com.aistudio.posparfum.domain.auth.UserPermissionOverride
 import com.aistudio.posparfum.domain.auth.VerifiedAuthContext
 import com.aistudio.posparfum.domain.model.DeviceId
@@ -71,24 +73,33 @@ class DefaultAuthRepositoryTest {
 
     private suspend fun createFixture(
         clock: FakeClock = FakeClock(1_000_000L),
-        overrides: List<UserPermissionOverride> = emptyList()
+        overrides: List<UserPermissionOverride> = emptyList(),
+        authorizer: SingleUseBootstrapAuthorizer = SingleUseBootstrapAuthorizer(),
+        extraUsers: List<AuthUserRecord> = emptyList()
     ): DefaultAuthRepository {
         val users = listOf(
             AuthUserRecord(ownerId, tenantA, "Pemilik", UserRole.OWNER, true, 1L, 1L),
             AuthUserRecord(cashierId, tenantA, "Kasir 1", UserRole.CASHIER, true, 1L, 1L),
             AuthUserRecord(inactiveCashierId, tenantA, "Kasir Nonaktif", UserRole.CASHIER, false, 1L, 1L),
             AuthUserRecord(noCredUserId, tenantA, "Kasir Tanpa PIN", UserRole.CASHIER, true, 1L, 1L)
-        )
+        ) + extraUsers
         val repo = DefaultAuthRepository(
             pinHasher = testHasher,
             clockProvider = clock,
             lockoutPolicy = LockoutPolicy(),
+            bootstrapAuthorizer = authorizer,
             initialUsers = users,
             initialOverrides = overrides
         )
-        assertTrue(repo.createCredential(ownerId, tenantA, "918273".toCharArray()) is DomainResult.Success)
-        assertTrue(repo.createCredential(cashierId, tenantA, "465768".toCharArray()) is DomainResult.Success)
-        assertTrue(repo.createCredential(inactiveCashierId, tenantA, "112233".toCharArray()) is DomainResult.Success)
+        val bootstrapProof = authorizer.issueProof(
+            tenantId = tenantA,
+            ownerUserId = ownerId,
+            expiresAtEpochMillis = clock.currentMillis + 60_000L
+        )
+        assertTrue(repo.bootstrapOwnerCredential(bootstrapProof, "918273".toCharArray()) is DomainResult.Success)
+        val ownerSession = (repo.authenticate(ownerId, "918273".toCharArray(), authContext) as DomainResult.Success).data
+        assertTrue(repo.createCredential(ownerSession, tenantA, cashierId, "465768".toCharArray()) is DomainResult.Success)
+        assertTrue(repo.createCredential(ownerSession, tenantA, inactiveCashierId, "112233".toCharArray()) is DomainResult.Success)
         return repo
     }
 
@@ -296,5 +307,222 @@ class DefaultAuthRepositoryTest {
         assertTrue(rendered.contains("pinHash=[REDACTED]"))
         assertTrue(rendered.contains("salt=[REDACTED]"))
         assertFalse(rendered.contains("918273"))
+    }
+
+    @Test
+    fun createCredential_rejectsCashierEvenWithManageUsersInEffectivePermissions() = runBlocking {
+        val repo = createFixture()
+        val cashierSession = (repo.authenticate(cashierId, "465768".toCharArray(), authContext) as DomainResult.Success).data
+        val escalatedCashier = cashierSession.copy(
+            effectivePermissions = cashierSession.effectivePermissions + "MANAGE_USERS"
+        )
+
+        val attemptSelf = repo.createCredential(escalatedCashier, tenantA, cashierId, "654321".toCharArray())
+        val attemptOwner = repo.createCredential(escalatedCashier, tenantA, ownerId, "654321".toCharArray())
+
+        assertEquals(ErrorCode.PERMISSION_DENIED, (attemptSelf as DomainResult.Failure).code)
+        assertEquals(ErrorCode.PERMISSION_DENIED, (attemptOwner as DomainResult.Failure).code)
+        // Original PINs remain unchanged
+        assertTrue(repo.authenticate(cashierId, "465768".toCharArray(), authContext) is DomainResult.Success)
+        assertTrue(repo.authenticate(ownerId, "918273".toCharArray(), authContext) is DomainResult.Success)
+    }
+
+    @Test
+    fun createCredential_rejectsUnauthenticatedAndTenantMismatch() = runBlocking {
+        val repo = createFixture()
+        val ownerSession = (repo.authenticate(ownerId, "918273".toCharArray(), authContext) as DomainResult.Success).data
+        val unauthenticated = ownerSession.copy(isAuthenticated = false)
+
+        val unauthResult = repo.createCredential(unauthenticated, tenantA, noCredUserId, "135790".toCharArray())
+        assertEquals(ErrorCode.SESSION_INVALID, (unauthResult as DomainResult.Failure).code)
+
+        val tenantMismatchResult = repo.createCredential(ownerSession, tenantB, noCredUserId, "135790".toCharArray())
+        assertEquals(ErrorCode.TENANT_MISMATCH, (tenantMismatchResult as DomainResult.Failure).code)
+        assertNull(repo.getCredentialSnapshot(tenantA, noCredUserId))
+    }
+
+    @Test
+    fun createCredential_rejectsMissingPermissionAndMissingUserAndAllowsAuthorizedCashierCredential() = runBlocking {
+        val repo = createFixture()
+        val ownerSession = (repo.authenticate(ownerId, "918273".toCharArray(), authContext) as DomainResult.Success).data
+
+        val withoutManageUsers = ownerSession.copy(
+            effectivePermissions = ownerSession.effectivePermissions - "MANAGE_USERS"
+        )
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (repo.createCredential(withoutManageUsers, tenantA, noCredUserId, "135790".toCharArray()) as DomainResult.Failure).code
+        )
+
+        val missingTarget = repo.createCredential(ownerSession, tenantA, UserId("missing-user"), "135790".toCharArray())
+        assertEquals(ErrorCode.VALIDATION_ERROR, (missingTarget as DomainResult.Failure).code)
+
+        val created = repo.createCredential(ownerSession, tenantA, noCredUserId, "135790".toCharArray())
+        assertTrue(created is DomainResult.Success)
+        assertTrue(repo.authenticate(noCredUserId, "135790".toCharArray(), authContext) is DomainResult.Success)
+
+        // Authorized OWNER can reset CASHIER credential
+        val replaced = repo.createCredential(ownerSession, tenantA, cashierId, "246810".toCharArray())
+        assertTrue(replaced is DomainResult.Success)
+        assertTrue(repo.authenticate(cashierId, "465768".toCharArray(), authContext) is DomainResult.Failure)
+        assertTrue(repo.authenticate(cashierId, "246810".toCharArray(), authContext) is DomainResult.Success)
+    }
+
+    @Test
+    fun createCredential_cannotOverwriteOrCreateOwnerCredentialEvenByAuthorizedOwner() = runBlocking {
+        val secondOwnerId = UserId("owner-02")
+        val repo = createFixture(
+            extraUsers = listOf(AuthUserRecord(secondOwnerId, tenantA, "Pemilik 2", UserRole.OWNER, true, 1L, 1L))
+        )
+        val ownerSession = (repo.authenticate(ownerId, "918273".toCharArray(), authContext) as DomainResult.Success).data
+
+        val overwriteSelf = repo.createCredential(ownerSession, tenantA, ownerId, "111222".toCharArray())
+        assertEquals(ErrorCode.PERMISSION_DENIED, (overwriteSelf as DomainResult.Failure).code)
+
+        val createOtherOwner = repo.createCredential(ownerSession, tenantA, secondOwnerId, "111222".toCharArray())
+        assertEquals(ErrorCode.PERMISSION_DENIED, (createOtherOwner as DomainResult.Failure).code)
+
+        assertTrue(repo.authenticate(ownerId, "918273".toCharArray(), authContext) is DomainResult.Success)
+        assertNull(repo.getCredentialSnapshot(tenantA, secondOwnerId))
+    }
+
+    @Test
+    fun changeOwnerPin_requiresLiveReauthenticationAndEnforcesLockout() = runBlocking {
+        val clock = FakeClock(1_000_000L)
+        val repo = createFixture(clock)
+        val ownerSession = (repo.authenticate(ownerId, "918273".toCharArray(), authContext) as DomainResult.Success).data
+        val cashierSession = (repo.authenticate(cashierId, "465768".toCharArray(), authContext) as DomainResult.Success).data
+
+        // Cashier cannot call changeOwnerPin
+        val cashierAttempt = repo.changeOwnerPin(cashierSession, "465768".toCharArray(), "555666".toCharArray())
+        assertEquals(ErrorCode.PERMISSION_DENIED, (cashierAttempt as DomainResult.Failure).code)
+
+        // Wrong current PIN fails and increments failedAttempts
+        val wrongCurrent = repo.changeOwnerPin(ownerSession, "000000".toCharArray(), "555666".toCharArray())
+        assertEquals(ErrorCode.PERMISSION_DENIED, (wrongCurrent as DomainResult.Failure).code)
+        assertEquals(1, repo.getCredentialSnapshot(tenantA, ownerId)!!.failedAttempts)
+
+        // 4 more wrong attempts trigger 30s lockout
+        repeat(4) {
+            assertTrue(repo.changeOwnerPin(ownerSession, "000000".toCharArray(), "555666".toCharArray()) is DomainResult.Failure)
+        }
+        val lockedSnap = repo.getCredentialSnapshot(tenantA, ownerId)!!
+        assertEquals(5, lockedSnap.failedAttempts)
+        assertEquals(clock.currentMillis + 30_000L, lockedSnap.lockedUntilEpochMillis)
+
+        // Even valid current PIN is rejected during lockout
+        val duringLock = repo.changeOwnerPin(ownerSession, "918273".toCharArray(), "555666".toCharArray())
+        assertEquals(ErrorCode.PERMISSION_DENIED, (duringLock as DomainResult.Failure).code)
+
+        // After lockout expires, valid current PIN rotates credential and resets failedAttempts
+        clock.currentMillis += 31_000L
+        val rotated = repo.changeOwnerPin(ownerSession, "918273".toCharArray(), "555666".toCharArray())
+        assertTrue(rotated is DomainResult.Success)
+        val afterRotate = repo.getCredentialSnapshot(tenantA, ownerId)!!
+        assertEquals(0, afterRotate.failedAttempts)
+        assertNull(afterRotate.lockedUntilEpochMillis)
+
+        assertTrue(repo.authenticate(ownerId, "918273".toCharArray(), authContext) is DomainResult.Failure)
+        assertTrue(repo.authenticate(ownerId, "555666".toCharArray(), authContext) is DomainResult.Success)
+    }
+
+    @Test
+    fun bootstrapOwnerCredential_enforcesTrustedSingleUseProofAndRejectsRebootstrap() = runBlocking {
+        val clock = FakeClock(2_000_000L)
+        val authorizer = SingleUseBootstrapAuthorizer()
+        val users = listOf(
+            AuthUserRecord(ownerId, tenantA, "Pemilik", UserRole.OWNER, true, 1L, 1L),
+            AuthUserRecord(cashierId, tenantA, "Kasir", UserRole.CASHIER, true, 1L, 1L)
+        )
+
+        // Repository without authorizer denies bootstrap by default
+        val repoNoAuthorizer = DefaultAuthRepository(testHasher, clock, initialUsers = users)
+        val orphanProof = authorizer.issueProof(tenantA, ownerId, clock.currentMillis + 60_000L)
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (repoNoAuthorizer.bootstrapOwnerCredential(orphanProof, "918273".toCharArray()) as DomainResult.Failure).code
+        )
+
+        val repo = DefaultAuthRepository(testHasher, clock, bootstrapAuthorizer = authorizer, initialUsers = users)
+
+        // Forged proof rejected
+        val forgedProof = BootstrapAuthorizationProof(tenantA, ownerId, ByteArray(32) { 7 }, clock.currentMillis + 60_000L)
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (repo.bootstrapOwnerCredential(forgedProof, "918273".toCharArray()) as DomainResult.Failure).code
+        )
+
+        // Expired proof rejected
+        val expiredProof = authorizer.issueProof(tenantA, ownerId, clock.currentMillis - 1L)
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (repo.bootstrapOwnerCredential(expiredProof, "918273".toCharArray()) as DomainResult.Failure).code
+        )
+
+        // Wrong tenant proof rejected by authorizer binding and repository lookup
+        val wrongTenantProof = authorizer.issueProof(tenantB, ownerId, clock.currentMillis + 60_000L)
+        assertEquals(
+            ErrorCode.TENANT_MISMATCH,
+            (authorizer.verify(wrongTenantProof, tenantA, ownerId, clock.currentMillis) as DomainResult.Failure).code
+        )
+        assertEquals(
+            ErrorCode.VALIDATION_ERROR,
+            (repo.bootstrapOwnerCredential(wrongTenantProof, "918273".toCharArray()) as DomainResult.Failure).code
+        )
+
+        // Wrong user proof (CASHIER target or mismatched user binding) rejected
+        val wrongUserProof = authorizer.issueProof(tenantA, cashierId, clock.currentMillis + 60_000L)
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (authorizer.verify(wrongUserProof, tenantA, ownerId, clock.currentMillis) as DomainResult.Failure).code
+        )
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (repo.bootstrapOwnerCredential(wrongUserProof, "918273".toCharArray()) as DomainResult.Failure).code
+        )
+
+        // Valid proof succeeds once
+        val validProof = authorizer.issueProof(tenantA, ownerId, clock.currentMillis + 60_000L)
+        assertFalse(validProof.toString().contains("Byte"))
+        assertTrue(validProof.toString().contains("token=[REDACTED]"))
+        assertTrue(repo.bootstrapOwnerCredential(validProof, "918273".toCharArray()) is DomainResult.Success)
+
+        // Reusing same proof is rejected
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (repo.bootstrapOwnerCredential(validProof, "112233".toCharArray()) as DomainResult.Failure).code
+        )
+
+        // Fresh proof cannot re-bootstrap tenant that already has OWNER credential
+        val freshProof = authorizer.issueProof(tenantA, ownerId, clock.currentMillis + 60_000L)
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (repo.bootstrapOwnerCredential(freshProof, "112233".toCharArray()) as DomainResult.Failure).code
+        )
+
+        // Original bootstrapped PIN stays intact
+        assertTrue(repo.authenticate(ownerId, "918273".toCharArray(), authContext) is DomainResult.Success)
+    }
+
+    @Test
+    fun bootstrapOwnerCredential_concurrentCallsAllowOnlySingleWinner() = runBlocking {
+        val clock = FakeClock(3_000_000L)
+        val authorizer = SingleUseBootstrapAuthorizer()
+        val users = listOf(AuthUserRecord(ownerId, tenantA, "Pemilik", UserRole.OWNER, true, 1L, 1L))
+        val repo = DefaultAuthRepository(testHasher, clock, bootstrapAuthorizer = authorizer, initialUsers = users)
+
+        val proofs = (1..6).map {
+            authorizer.issueProof(tenantA, ownerId, clock.currentMillis + 60_000L)
+        }
+
+        val results = proofs.mapIndexed { idx, proof ->
+            async(Dispatchers.Default) {
+                repo.bootstrapOwnerCredential(proof, "91827$idx".toCharArray())
+            }
+        }.awaitAll()
+
+        assertEquals(1, results.count { it is DomainResult.Success })
+        assertEquals(5, results.count { it is DomainResult.Failure })
+        assertNotNull(repo.getCredentialSnapshot(tenantA, ownerId))
     }
 }

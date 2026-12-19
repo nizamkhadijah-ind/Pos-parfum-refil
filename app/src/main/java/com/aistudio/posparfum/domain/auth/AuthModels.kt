@@ -5,7 +5,10 @@ import com.aistudio.posparfum.domain.model.TenantId
 import com.aistudio.posparfum.domain.model.UserId
 import com.aistudio.posparfum.domain.model.UserRole
 import com.aistudio.posparfum.domain.result.DomainResult
+import com.aistudio.posparfum.domain.result.ErrorCode
 import com.aistudio.posparfum.domain.session.LicenseEntitlementSnapshot
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 /**
  * Representasi record user sesuai docs/03-DATABASE-SCHEMA.md 3.3 (app_user).
@@ -208,3 +211,194 @@ interface PinHasher {
         kdfParameters: String
     ): DomainResult<Boolean>
 }
+
+/**
+ * Bukti otorisasi kriptografis satu kali pakai untuk bootstrap credential OWNER pertama.
+ * Terikat pada tenantId, ownerUserId, masa berlaku, dan token acak 32-byte.
+ */
+class BootstrapAuthorizationProof(
+    val tenantId: TenantId,
+    val ownerUserId: UserId,
+    token: ByteArray,
+    val expiresAtEpochMillis: Long
+) {
+    private val tokenBytes: ByteArray = token.copyOf()
+
+    fun tokenCopy(): ByteArray = tokenBytes.copyOf()
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is BootstrapAuthorizationProof) return false
+        return tenantId == other.tenantId &&
+            ownerUserId == other.ownerUserId &&
+            expiresAtEpochMillis == other.expiresAtEpochMillis &&
+            tokenBytes.contentEquals(other.tokenBytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = tenantId.hashCode()
+        result = 31 * result + ownerUserId.hashCode()
+        result = 31 * result + expiresAtEpochMillis.hashCode()
+        result = 31 * result + tokenBytes.contentHashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "BootstrapAuthorizationProof(tenantId=${tenantId.value}, ownerUserId=${ownerUserId.value}, " +
+            "expiresAtEpochMillis=$expiresAtEpochMillis, token=[REDACTED])"
+}
+
+/**
+ * Kontrak verifikator otorisasi bootstrap OWNER tepercaya.
+ * Mencegah jalur bootstrap dibuka dengan flag boolean sederhana yang dapat dipalsukan caller.
+ */
+interface OwnerBootstrapAuthorizer {
+    fun verify(
+        proof: BootstrapAuthorizationProof,
+        tenantId: TenantId,
+        ownerUserId: UserId,
+        nowEpochMillis: Long
+    ): DomainResult<Unit>
+
+    fun markConsumed(proof: BootstrapAuthorizationProof)
+}
+
+/**
+ * Implementasi OwnerBootstrapAuthorizer berbasis token kriptografis 32-byte satu kali pakai.
+ * Hanya menyimpan hash SHA-256 token sehingga token mentah tidak ditahan di memori verifikator.
+ */
+class SingleUseBootstrapAuthorizer(
+    private val secureRandom: SecureRandom = SecureRandom()
+) : OwnerBootstrapAuthorizer {
+
+    private data class IssuedProofEntry(
+        val tenantId: TenantId,
+        val ownerUserId: UserId,
+        val expiresAtEpochMillis: Long,
+        val tokenDigest: ByteArray,
+        var consumed: Boolean = false
+    )
+
+    private val lock = Any()
+    private val issuedEntries = mutableListOf<IssuedProofEntry>()
+
+    fun issueProof(
+        tenantId: TenantId,
+        ownerUserId: UserId,
+        expiresAtEpochMillis: Long
+    ): BootstrapAuthorizationProof {
+        val rawToken = ByteArray(TOKEN_LENGTH_BYTES)
+        secureRandom.nextBytes(rawToken)
+        val digest = sha256(rawToken)
+        synchronized(lock) {
+            issuedEntries.add(
+                IssuedProofEntry(
+                    tenantId = tenantId,
+                    ownerUserId = ownerUserId,
+                    expiresAtEpochMillis = expiresAtEpochMillis,
+                    tokenDigest = digest
+                )
+            )
+        }
+        return try {
+            BootstrapAuthorizationProof(
+                tenantId = tenantId,
+                ownerUserId = ownerUserId,
+                token = rawToken,
+                expiresAtEpochMillis = expiresAtEpochMillis
+            )
+        } finally {
+            rawToken.fill(0)
+        }
+    }
+
+    override fun verify(
+        proof: BootstrapAuthorizationProof,
+        tenantId: TenantId,
+        ownerUserId: UserId,
+        nowEpochMillis: Long
+    ): DomainResult<Unit> {
+        if (proof.tenantId != tenantId) {
+            return DomainResult.Failure(
+                code = ErrorCode.TENANT_MISMATCH,
+                safeMessage = "Bukti otorisasi bootstrap tidak sesuai dengan toko target.",
+                retryable = false
+            )
+        }
+        if (proof.ownerUserId != ownerUserId) {
+            return rejectedProofFailure()
+        }
+        if (proof.expiresAtEpochMillis < nowEpochMillis) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Bukti otorisasi bootstrap sudah kedaluwarsa.",
+                retryable = false
+            )
+        }
+
+        val rawToken = proof.tokenCopy()
+        if (rawToken.size < MIN_TOKEN_LENGTH_BYTES) {
+            rawToken.fill(0)
+            return rejectedProofFailure()
+        }
+        val providedDigest = sha256(rawToken)
+        rawToken.fill(0)
+
+        synchronized(lock) {
+            val matched = findMatchingEntry(providedDigest) ?: return rejectedProofFailure()
+            if (matched.consumed) {
+                return DomainResult.Failure(
+                    code = ErrorCode.PERMISSION_DENIED,
+                    safeMessage = "Bukti otorisasi bootstrap sudah digunakan.",
+                    retryable = false
+                )
+            }
+            if (matched.tenantId != tenantId || matched.ownerUserId != ownerUserId) {
+                return rejectedProofFailure()
+            }
+            if (matched.expiresAtEpochMillis != proof.expiresAtEpochMillis || matched.expiresAtEpochMillis < nowEpochMillis) {
+                return DomainResult.Failure(
+                    code = ErrorCode.PERMISSION_DENIED,
+                    safeMessage = "Bukti otorisasi bootstrap sudah kedaluwarsa.",
+                    retryable = false
+                )
+            }
+            return DomainResult.Success(Unit)
+        }
+    }
+
+    override fun markConsumed(proof: BootstrapAuthorizationProof) {
+        val rawToken = proof.tokenCopy()
+        val providedDigest = sha256(rawToken)
+        rawToken.fill(0)
+        synchronized(lock) {
+            val matched = findMatchingEntry(providedDigest) ?: return
+            matched.consumed = true
+        }
+    }
+
+    private fun findMatchingEntry(providedDigest: ByteArray): IssuedProofEntry? {
+        var found: IssuedProofEntry? = null
+        for (entry in issuedEntries) {
+            if (MessageDigest.isEqual(entry.tokenDigest, providedDigest)) {
+                found = entry
+            }
+        }
+        return found
+    }
+
+    private fun sha256(input: ByteArray): ByteArray =
+        MessageDigest.getInstance("SHA-256").digest(input)
+
+    private fun rejectedProofFailure(): DomainResult.Failure = DomainResult.Failure(
+        code = ErrorCode.PERMISSION_DENIED,
+        safeMessage = "Otorisasi bootstrap pemilik tidak valid.",
+        retryable = false
+    )
+
+    companion object {
+        const val TOKEN_LENGTH_BYTES = 32
+        const val MIN_TOKEN_LENGTH_BYTES = 32
+    }
+}
+

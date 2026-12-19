@@ -19,8 +19,20 @@ interface AuthRepository {
     ): DomainResult<SessionContext>
 
     suspend fun createCredential(
-        userId: UserId,
-        tenantId: TenantId,
+        actorSession: SessionContext,
+        targetTenantId: TenantId,
+        targetUserId: UserId,
+        pin: CharArray
+    ): DomainResult<UserCredentialRecord>
+
+    suspend fun changeOwnerPin(
+        actorSession: SessionContext,
+        currentPin: CharArray,
+        newPin: CharArray
+    ): DomainResult<UserCredentialRecord>
+
+    suspend fun bootstrapOwnerCredential(
+        proof: BootstrapAuthorizationProof,
         pin: CharArray
     ): DomainResult<UserCredentialRecord>
 
