@@ -174,8 +174,9 @@ Retry:
 - Payment hanya dipersistenkan sebagai bagian checkout atomik yang settled.
 
 ### Pembatalan
-- Cart/draft sebelum checkout dapat dibatalkan tanpa ledger stok.
-- Transaksi settled tidak dapat dihapus atau dibatalkan langsung.
+- CASHIER dapat membatalkan cart/draft dan transaksi yang belum berhasil checkout/settled tanpa PIN atau persetujuan OWNER; alasan, aktor, waktu, dan referensi wajib dicatat, serta OWNER menerima pemberitahuan lokal/tertunda.
+- Jika checkout PROCESSING/NEEDS_VERIFICATION, pembatalan ditahan sampai status direkonsiliasi memakai idempotency key yang sama.
+- Transaksi settled tidak dapat dihapus atau dibatalkan langsung; koreksi dana hanya melalui refund OWNER.
 - Checkout PROCESSING/NEEDS_VERIFICATION harus direkonsiliasi sebelum tindakan lanjutan.
 - Tidak boleh menghapus transaksi, payment, ledger, atau audit finansial.
 
