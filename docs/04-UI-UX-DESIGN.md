@@ -207,7 +207,7 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 
 ### 4.11 Pembelian dan persediaan OWNER
 
-- Daftar pembelian dengan status DRAFT/POSTED/VOIDED.
+- Daftar nota pembelian yang sudah diposting; nota yang tersimpan langsung menambah stok dan tidak menyediakan status penerimaan menunggu persetujuan.
 - Form pembelian multi-item, supplier opsional, harga aktual, biaya tambahan bila berlaku.
 - Penyimpanan nota oleh OWNER langsung mem-posting penerimaan, membuat batch, dan menambah stok secara atomik; tidak ada antrean persetujuan penerimaan.
 - Detail batch dan histori pergerakan stok termasuk bibit, alkohol, DPG, fixative, metanol, botol, kantong, dan aksesori.
