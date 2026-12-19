@@ -1007,13 +1007,7 @@ Bagian ini merekam keputusan rinci yang disepakati setelah baseline awal dokumen
 
 ### 18.12 Batas penyelesaian arsitektur
 
-Keputusan pada bagian 18 menyelesaikan pembahasan rinci **Platform Administrator App** untuk saat ini dan harus dipertahankan saat dokumen ini diperbarui. Namun:
-
-- Arsitektur POS Parfum masih harus dibahas lebih lanjut, dimulai dari fondasi operasional offline-first dan modul POS.
-- Keputusan bahwa transaksi normal (termasuk tunai, transfer, QRIS, dan pembayaran campuran) harus dapat dicatat lokal tanpa internet merupakan keputusan awal yang perlu diturunkan ke desain modul POS; detail transaksi, keranjang, pembayaran, struk, pembatalan, dan alur pengguna tetap perlu dirancang konsisten dengan PRD.
-- Persetujuan atas prinsip offline-first ini **tidak** berarti desain POS selesai.
-- Jangan mulai Database Schema sebelum arsitektur POS Parfum dan Platform Administrator App benar-benar dituntaskan dan dokumen 02 diperbarui serta diverifikasi.
-- Setelah arsitektur lengkap, baru lanjut Fase 2 ke Database Schema. Consistency Gate tetap hanya satu kali setelah seluruh delapan dokumen selesai.
+Bagian 18 mempertahankan keputusan Platform Administrator App. Bagian 19–33 menetapkan baseline arsitektur POS yang telah diturunkan dari PRD. Instruksi lama yang menyatakan arsitektur POS belum selesai atau melarang penyusunan Database Schema sudah tidak berlaku; status fase mengikuti status dokumen proyek dan keputusan terbaru yang disetujui.
 
 ## 19. Model Penjualan Parfum, Resep Racikan, dan Konsumsi Bahan
 
@@ -1025,12 +1019,12 @@ Keputusan pada bagian 18 menyelesaikan pembahasan rinci **Platform Administrator
 - Semua komposisi dan kuantitas harus eksplisit, tervalidasi, dan tersimpan sebagai snapshot pada transaksi.
 
 ### 19.2 Tipe penjualan MVP
-1. **Refill/racikan:** kasir memilih aroma bibit, memasukkan volume bibit (ml), memilih profil campuran yang disetujui pemilik, lalu memasukkan total volume campuran tambahan (ml). Sistem menghitung volume akhir dan konsumsi setiap bahan.
-2. **Bibit murni:** penjualan bibit tanpa bahan campuran; volume bibit menjadi dasar harga dan stok bibit berkurang.
-3. **Produk parfum jadi/kemasan:** produk SKU dengan varian ukuran bila diperlukan; harga dan stok produk mengikuti katalog. Tidak otomatis menggunakan alur harga refill per ml.
-4. **Botol/perlengkapan:** barang terpisah dengan SKU, satuan, harga, dan stok sendiri. Botol toko mengurangi stok kemasan; botol milik pelanggan tidak mengurangi stok botol toko.
+Jenis item penjualan dibatasi pada lima tipe: REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, dan ACCESSORY. Produk parfum jadi/finished perfume bukan jenis penjualan MVP.
+- **Refill/racikan:** kasir memilih aroma dan memasukkan volume isi dalam ml bulat. Sistem menerapkan resep OWNER yang aktif untuk menghitung kebutuhan bibit, alkohol, DPG, dan bahan lain yang diizinkan.
+- **Bibit murni:** penjualan bibit tanpa campuran; volume bibit menjadi dasar harga per ml dan konsumsi stok.
+- **Botol, tas parfum, dan aksesori:** item PCS dengan harga dan stok masing-masing.
 
-Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari nama barang.
+Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama barang.
 
 ### 19.3 Profil resep campuran
 - Pemilik dapat membuat, mengubah, menonaktifkan, dan memilih profil resep.
@@ -1042,13 +1036,13 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Profil resep yang berubah tidak mengubah transaksi yang telah disimpan. Transaksi menyimpan snapshot versi/nama resep dan kuantitas aktual setiap bahan.
 
 ### 19.4 Perhitungan volume, harga, dan HPP
-- Volume akhir = volume bibit + total volume campuran tambahan. Validasi kapasitas botol tetap berlaku.
-- Harga refill = volume bibit × harga jual per ml untuk aroma yang dipilih, ditambah item/biaya lain hanya jika secara eksplisit ditambahkan pada keranjang. Volume alkohol/DPG tidak menjadi dasar harga refill.
+- Volume campuran mengikuti volume isi yang dimasukkan kasir dan tidak boleh melebihi kapasitas botol. Resep OWNER menentukan persentase setiap bahan.
+- Harga refill = volume bibit hasil kalkulasi resep × harga jual per ml aroma. Alkohol/DPG tidak menjadi dasar harga bibit; item lain hanya ditagihkan sebagai baris terpisah jika memang dipilih.
 - HPP menghitung biaya bibit, alkohol, DPG, bahan lain, dan kemasan yang benar-benar digunakan berdasarkan biaya per satuan inventori.
 - Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.- Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
 - Volume input penjualan menggunakan bilangan bulat ml pada MVP.
-- Perhitungan resep wajib menghasilkan kuantitas bahan yang kompatibel dengan presisi satuan inventori yang disepakati. Tidak boleh melakukan pembulatan diam-diam yang mengubah komposisi. Pemilik harus mengatur basis/kelipatan volume resep yang menghasilkan kuantitas valid; volume yang tidak kompatibel ditolak dengan pesan yang menjelaskan batas/kelipatan yang dapat digunakan.
-- Jangan memakai floating-point untuk nilai uang atau kuantitas inventori. Gunakan representasi integer/unit terkecil yang ditetapkan schema.
+- Input volume kasir dan hasil akhir setiap komponen yang disimpan wajib ml bulat. Kalkulasi antara boleh berpresisi lebih tinggi, lalu gunakan largest remainder untuk membulatkan komponen agar jumlah seluruhnya tepat sama dengan volume campuran. Jangan menolak volume hanya karena hasil antara mengandung pecahan.
+- Jangan memakai floating-point untuk uang atau volume yang dipersistenkan; uang dan volume akhir memakai integer.
 
 ### 19.5 Batas pemakaian dan kontrol stok
 - Setiap bahan dalam resep diperiksa secara individual terhadap stok tersedia dan batas pemakaian otomatis yang ditetapkan pemilik.
@@ -1057,10 +1051,9 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Kasir tidak dapat mengubah profil resep, batas, saldo stok, atau melakukan pengurangan manual untuk melewati kontrol.
 - Setiap konsumsi bahan harus menghasilkan catatan pada ledger inventori terpisah; transaksi penjualan hanya mereferensikan pergerakan tersebut.
 
-### 19.6 Jenis produk jadi dan produksi
-- Penjualan produk jadi/kemasan pada MVP menggunakan stok SKU/varian produk jadi dan tidak dipaksa melalui kalkulator refill.
-- Jika toko memproduksi stok parfum jadi terlebih dahulu, pencatatan produksi batch dan BOM produksi dapat ditambahkan sebagai modul terpisah setelah kebutuhan MVP divalidasi; jangan mencampur transaksi produksi dengan penjualan refill langsung.
-- Produk bibit yang dijual sebagai barang tersendiri dapat dikonfigurasi sebagai SKU/penjualan bahan, dengan aturan stok dan harga yang eksplisit.
+### 19.6 Batas jenis produk
+- Penjualan parfum jadi/finished perfume dan produksi batch parfum jadi/BOM produksi berada di luar MVP.
+- Bibit murni tetap mengikuti tipe PURE_SEED dan aturan harga per ml bibit; jangan mengubahnya menjadi SKU parfum jadi.
 
 ### 19.7 Larangan dan edge cases
 - Jangan menganggap semua toko menggunakan DPG/fixative.
@@ -1098,27 +1091,18 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Transaksi tersimpan yang belum lunas tetap merupakan transaksi sah dan memiliki piutang tersisa.
 - Pembatalan tidak menghapus transaksi, pembayaran, atau ledger stok asal.
 
-### 20.4 Pembayaran bertahap dan verifikasi non-tunai
-- Satu transaksi dapat menerima beberapa pembayaran pada waktu berbeda.
-- Setiap pembayaran adalah payment event terpisah dan tidak boleh ditimpa.
-- Metode pembayaran MVP: tunai, transfer, QRIS, dan metode lain dengan keterangan.
-- Tunai dicatat sebagai diterima ketika kasir menyimpan pembayaran tunai.
-- Transfer/QRIS harus berstatus MENUNGGU_VERIFIKASI sampai kasir benar-benar memeriksa bukti/mutasi dan mengonfirmasi penerimaan. Jika belum yakin, jangan dihitung sebagai pembayaran terkonfirmasi.
-- Foto bukti transfer/QRIS opsional; setiap pembayaran dapat memiliki catatan dan lampiran sendiri.
-- Status pembayaran: MENUNGGU_VERIFIKASI, DIKONFIRMASI, DITOLAK, atau DIBALIKKAN sesuai alur. Pembayaran yang belum dikonfirmasi tidak mengurangi piutang.
-- Total pembayaran terkonfirmasi tidak boleh melebihi nilai tagihan tanpa mekanisme pencatatan kelebihan bayar yang eksplisit.
-- Sisa tagihan dihitung dari nilai tagihan efektif dikurangi pembayaran terkonfirmasi dan dikurangi reversal/refund yang relevan; formula final harus diturunkan secara konsisten di API dan schema.
-- Tanggal jatuh tempo piutang opsional, ditentukan toko. Piutang lewat jatuh tempo ditandai TERLAMBAT tanpa denda otomatis atau pemblokiran pelanggan.
+### 20.4 Pembayaran MVP
+- Transaksi wajib lunas pada saat checkout; tidak ada piutang, cicilan, pembayaran bertahap, atau saldo tagihan terbuka.
+- Metode yang didukung: tunai, transfer, dan QRIS. Pembayaran campuran diperbolehkan selama total seluruh metode tepat sama dengan grand total.
+- Transfer/QRIS dicatat manual oleh kasir berdasarkan konfirmasi penerimaan yang dilakukan di luar aplikasi; tidak ada gateway atau verifikasi bank otomatis.
+- Setiap metode pembayaran dicatat sebagai record terpisah dalam checkout yang sama agar rincian campuran dapat diaudit. Seluruh record pembayaran harus commit atomik bersama transaksi.
+- Pembayaran tidak boleh melebihi grand total dan checkout ditolak jika total pembayaran kurang/lebih dari tagihan.
 
-### 20.5 Pembatalan, koreksi, dan pengembalian dana
-- Pembatalan transaksi oleh kasir memerlukan persetujuan pemilik; pemilik dapat membatalkan sendiri dengan PIN dan alasan wajib.
-- Transaksi yang dibatalkan tetap tersimpan dan ditandai DIBATALKAN.
-- Status refund terpisah dari status pembatalan: TIDAK_ADA, MENUNGGU, SEBAGIAN, SELESAI.
-- Refund hanya dianggap selesai setelah dana benar-benar dikembalikan dan dicatat sebagai refund event.
-- Nilai refund kumulatif tidak boleh melebihi pembayaran yang benar-benar diterima dan dikonfirmasi, setelah memperhitungkan refund sebelumnya.
-- Metode refund boleh berbeda dari metode pembayaran awal dan wajib dicatat.
-- Koreksi tagihan yang lebih rendah dari pembayaran terkonfirmasi menimbulkan kewajiban kelebihan bayar kepada pelanggan; jangan otomatis menyatakan dana telah dikembalikan.
-- Koreksi tagihan yang lebih tinggi menambah piutang. Semua koreksi memerlukan alasan dan persetujuan pemilik.
+### 20.5 Pembatalan dan refund
+- Kasir dapat membatalkan keranjang/transaksi yang belum checkout dan belum settled tanpa PIN/persetujuan OWNER; alasan dan identitas pelaku dicatat sesuai PRD.
+- Status checkout PROCESSING atau NEEDS_VERIFICATION harus dipastikan terlebih dahulu sebelum tindakan pembatalan.
+- Transaksi settled tidak dihapus atau dibatalkan langsung; pengembalian dana dilakukan sebagai refund oleh OWNER dengan alasan wajib.
+- Refund kumulatif tidak boleh melebihi pembayaran asal setelah memperhitungkan refund sebelumnya. Metode dan waktu refund dicatat.
 
 ## 21. Sesi Kasir dan Kas Fisik
 
@@ -1254,13 +1238,13 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 ### 25.2 Wajib MVP Utama
 - Tenant lokal, aktivasi/demo/langganan melalui QR, entitlement, dan satu perangkat aktif per tenant.
 - Pengguna OWNER/CASHIER, autentikasi PIN, hak akses dasar, serta sesi kasir.
-- Katalog lokal minimal untuk aroma/bibit, produk jadi, dan botol/perlengkapan.
-- Transaksi refill/racikan, bibit murni, produk jadi, dan barang perlengkapan sesuai konfigurasi katalog.
-- Harga per ml bibit per aroma, snapshot harga, keranjang, diskon sesuai batas, pembayaran tunai/non-tunai/campuran, pembayaran bertahap, status piutang, dan struk digital.
+- Katalog lokal aroma/bibit dan item pendukung yang termasuk lima tipe penjualan MVP.
+- Transaksi refill/racikan, bibit murni, botol, tas parfum, dan aksesori.
+- Harga per ml bibit per aroma, snapshot harga, keranjang, diskon sesuai batas, pembayaran lunas tunai/non-tunai/campuran, dan struk digital.
 - Resep campuran yang dikonfigurasi pemilik, snapshot komposisi, kalkulasi volume, validasi kapasitas, dan pemakaian bahan aktual.
 - Ledger inventori minimum untuk merekam saldo awal yang disetujui, penerimaan yang disetujui, konsumsi resep, dan saldo bahan agar transaksi refill tidak mengurangi stok secara tersembunyi atau tidak terlacak.
-- Kontrol batas pemakaian bahan dan antrean persetujuan pemilik ketika batas/stok terlampaui.
-- Pembatalan dan koreksi dengan otorisasi, alasan, dan audit trail.
+- Kontrol batas pemakaian bahan sesuai aturan OWNER; stok tidak cukup menolak checkout secara utuh.
+- Pembatalan keranjang sebelum checkout dan refund OWNER untuk transaksi settled, dengan alasan dan audit trail.
 - Backup/restore minimum yang aman, operasi offline, serta ekspor/berbagi struk.
 
 ### 25.3 MVP Lanjutan
@@ -1271,12 +1255,12 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 - Katalog parfum pusat skala besar dan pencarian lanjutan.
 - Multi-perangkat satu tenant beserta sinkronisasi dan resolusi konflik.
 - Promosi/loyalitas dan assistant eksplorasi aroma/essential oil sesuai batas keselamatan serta validasi data.
-- Produksi batch parfum jadi dengan BOM produksi, bila kebutuhan toko tervalidasi. Penjualan SKU produk jadi tetap dapat dilakukan pada MVP Utama jika stok produk dimasukkan secara manual/tercatat.
+- Produksi batch parfum jadi/BOM produksi tetap di luar MVP.
 
 ### 25.4 Batas penting untuk inventori MVP Utama
 - Ledger minimum bukan modul inventori lengkap. Tujuannya menjamin setiap konsumsi bahan refill dapat ditelusuri dan saldo bahan tidak dimanipulasi lewat edit langsung.
-- Fitur penerimaan stok harus memiliki persetujuan pemilik sebelum menambah saldo resmi; stok yang menunggu tidak boleh digunakan.
-- Pemakaian resep dalam batas pemilik diposting otomatis bersama transaksi. Pemakaian di luar batas atau stok kurang menahan proses dan memerlukan keputusan pemilik.
+- Penerimaan stok dan penyesuaian stok adalah kewenangan OWNER.
+- Pemakaian resep yang berada dalam batas konfigurasi diposting otomatis bersama transaksi. Pemakaian di atas batas yang diatur OWNER mengikuti alur persetujuan OWNER yang ditetapkan PRD; stok tidak cukup selalu menolak checkout secara utuh.
 - Jangan membangun laporan stok kompleks, forecasting, atau rekomendasi pembelian pada MVP Utama.
 - Jika toko belum memasukkan saldo awal/penerimaan bahan, sistem tidak boleh menganggap stok tersedia tanpa batas. Pemilik harus menginisialisasi saldo melalui proses yang disetujui.
 
@@ -1426,19 +1410,18 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 
 ## 30. Ketergantungan Desain Katalog
 
-- Pembahasan struktur katalog pusat ditunda sampai pengguna mengunggah daftar katalog pusat yang sedang dirapikan.
-- Jangan mengunci model final identitas aroma, varian/grade, kategori, atribut, kode, atau pemetaan impor sebelum sampel katalog dianalisis.
-- Arsitektur tetap membedakan katalog barang yang dijual dari item bahan inventori; keduanya dapat terhubung melalui referensi yang eksplisit tetapi tidak dipaksa menjadi satu entitas.
-- Keputusan katalog pusat harus mempertimbangkan skala sekitar 140.000 entri, pencarian, pemilihan data untuk toko, dan operasi offline tanpa mengunduh seluruh katalog ke perangkat.
+- Model katalog pusat mengikuti keputusan PRD terbaru dan data katalog yang telah diseleksi; target katalog aktif sekitar 3.000 record, bukan mengunduh seluruh sumber awal sekitar 140.000 baris ke perangkat.
+- Katalog pusat bersifat read-only bagi toko. OWNER hanya dapat memilih/mengunduh entri dan menambahkan baris lokal melalui form; baris lokal yang dibuat toko dapat diedit OWNER.
+- Katalog barang jual dan item bahan inventori tetap entitas berbeda yang terhubung melalui referensi eksplisit bila diperlukan.
 
 ## 31. Keranjang, Penyelesaian Transaksi, dan Struk
 
 ### 31.1 Model keranjang multi-item
 - Satu transaksi dapat berisi beberapa baris item dalam satu struk.
-- Satu keranjang boleh mencampur beberapa kali refill/racikan, bibit murni, parfum jadi, botol, aksesori/perlengkapan, dan hadiah promosi yang sah.
-- Setiap pengisian refill/racikan adalah baris tersendiri dan menyimpan aroma/varian yang dipilih, volume bibit, profil resep, komposisi bahan, volume hasil, harga, diskon, serta snapshot aturan yang relevan.
+- Satu keranjang boleh mencampur beberapa refill/racikan, bibit murni, botol, tas parfum, dan aksesori yang termasuk tipe penjualan MVP.
+- Setiap refill/racikan adalah baris tersendiri dan menyimpan aroma, volume isi, profil resep, komposisi bahan, volume hasil, harga per ml bibit, diskon, serta snapshot aturan yang relevan.
 - Setiap jenis item tetap menggunakan aturan harga, stok, dan validasi domainnya sendiri; jangan menyatukan semua jenis item ke satu rumus refill.
-- Satu transaksi memiliki satu nomor transaksi, satu total tagihan, dan dapat memiliki beberapa payment event.
+- Satu transaksi memiliki satu nomor transaksi, satu total tagihan, dan dapat memiliki beberapa record metode pembayaran dalam checkout yang sama; tidak ada pembayaran pada waktu berbeda untuk melunasi tagihan.
 
 ### 31.2 Siklus hidup keranjang
 - Keranjang sebelum disimpan hanya berada di memori sesi aktif.
@@ -1495,7 +1478,7 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 - MVP Utama mendukung struk thermal Bluetooth ukuran 58 mm dan 80 mm serta struk PDF digital.
 - Format pesan/chat WhatsApp yang menyerupai percakapan masuk MVP Lanjutan.
 - Semua format memakai sumber data dan aturan pemformatan nominal yang sama agar total, item, pelanggan, diskon, dan pembayaran konsisten.
-- Isi minimal struk: identitas/kontak toko, nomor dan tanggal transaksi, identitas pelanggan (nomor member dan nama jika tersedia), daftar item dan rincian refill yang relevan, harga, diskon/promosi, total tagihan, rincian pembayaran, sisa piutang jika ada, dan nama kasir.
+- Isi minimal struk: identitas/kontak toko, nomor dan tanggal transaksi, identitas pelanggan (nomor member dan nama jika tersedia), daftar item dan rincian refill yang relevan, harga, diskon/promosi, total tagihan, rincian pembayaran lunas, dan nama kasir.
 - Struk menampilkan promosi/benefit yang benar-benar diterapkan pada transaksi, bukan daftar promosi yang sekadar tersedia.
 - Format thermal boleh lebih ringkas daripada PDF, tetapi tidak boleh mengubah makna atau nominal.
 - Template pesan WhatsApp pada fase MVP Lanjutan tetap menggunakan mekanisme berbagi oleh pengguna; tidak mengasumsikan WhatsApp API atau pengiriman otomatis.
@@ -1573,11 +1556,11 @@ Bagian ini menetapkan arsitektur pelanggan POS Parfum. Implementasi dilakukan be
 - Fitur program loyalitas penuh, poin dan penukaran, voucher pelanggan, member bertingkat, referral, serta analitik promosi ditempatkan bertahap pada MVP Lanjutan sesuai prioritas Promotion Engine.
 
 ### 32.7 Riwayat transaksi dan analisis nilai pelanggan
-- Riwayat pelanggan mengambil data dari transaksi resmi dan menampilkan status transaksi, detail item/aroma/volume/racikan, promosi, pembayaran, piutang, refund, dan pembatalan sesuai hak akses.
+- Riwayat pelanggan mengambil data dari transaksi resmi dan menampilkan status transaksi, detail item/aroma/volume/racikan, promosi, pembayaran, refund, dan pembatalan sesuai hak akses.
 - Snapshot transaksi tetap mempertahankan identitas tampilan pelanggan pada saat transaksi dibuat; pembaruan profil tidak menulis ulang bukti historis.
 - Ringkasan pelanggan dapat mencakup jumlah transaksi yang memenuhi syarat, nilai pembayaran terealisasi bersih, rata-rata nilai transaksi, pembelian terakhir, aroma yang sering dibeli, dan total volume refill.
-- Historical Customer Value dihitung dari nilai pembayaran yang benar-benar diterima setelah koreksi dan refund; transaksi batal tidak dihitung. Untuk transaksi belum lunas/parsial, hanya pembayaran yang telah diterima masuk metrik kas terealisasi. Piutang harus ditampilkan terpisah dan tidak dianggap sebagai kas diterima.
-- Jangan menyebut metrik kas terealisasi sebagai total nilai penjualan atau laba. Pendapatan penjualan, kas diterima, piutang, refund, dan laba adalah metrik berbeda.
+- Historical Customer Value dihitung dari nilai transaksi settled setelah refund; transaksi batal tidak dihitung.
+- Jangan menyamakan omzet penjualan, kas diterima, dan laba; ketiganya adalah metrik berbeda.
 - Predictive Customer Lifetime Value (CLV), prediksi pelanggan berhenti membeli, dan rekomendasi promo berdasarkan perilaku masuk Backlog V2.
 
 ### 32.8 Impor dan ekspor pelanggan
