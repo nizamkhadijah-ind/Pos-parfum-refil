@@ -184,10 +184,12 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 
 ### 4.8 Detail transaksi dan refund
 
-- Tampilkan nomor transaksi, waktu, kasir, item snapshot, pembayaran, diskon, dan status.
+- Tampilkan nomor transaksi, waktu, nama kasir snapshot, identitas toko snapshot, item dan komposisi snapshot, diskon, metode/nominal pembayaran, serta status.
+- Struk digital dapat dibuka ulang, dibagikan melalui WhatsApp, dicetak melalui printer Bluetooth, dan diekspor sebagai PDF. Cetak/ekspor ulang diberi label **SALINAN** dan tidak membuat transaksi baru.
+- Untuk pelanggan terdaftar, struk menampilkan nomor member dan nama snapshot; pelanggan umum tidak memerlukan identitas pelanggan.
 - Transaksi settled tidak menyediakan aksi hapus atau cancel langsung.
 - Refund hanya OWNER, wajib alasan, dan menampilkan batas nominal/kuantitas yang masih dapat direfund.
-- Riwayat transaksi tidak boleh berubah akibat perubahan harga, resep, atau katalog terbaru.
+- Riwayat transaksi/struk tidak boleh berubah akibat perubahan profil toko, pelanggan, kasir, harga, resep, atau katalog terbaru.
 
 ### 4.9 Katalog dan harga OWNER
 
