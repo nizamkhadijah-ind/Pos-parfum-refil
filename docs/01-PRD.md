@@ -55,7 +55,23 @@ Terdapat dua paket berbayar:
 - **Biasa:** pilihan langganan bulanan dan tahunan.
 - **Premium:** pilihan langganan bulanan dan tahunan.
 
-Hak akses final setiap fitur pada paket Biasa dan Premium **belum ditentukan**. Pembagian fitur akan dipilih pada tahap finalisasi produk di akhir proyek, sebelum persiapan pemasaran/komersialisasi.
+Pembagian fitur berikut menjadi **baseline rekomendasi yang telah disetujui** untuk perencanaan MVP. Penyesuaian akhir tetap dapat dilakukan pada finalisasi produk sebelum komersialisasi, tetapi fitur operasional inti tidak boleh dikunci hanya untuk Premium.
+
+| Fitur | Biasa | Premium |
+|---|:---:|:---:|
+| Kasir dan transaksi | Ya | Ya |
+| Katalog buatan toko | Ya | Ya |
+| Resep racikan | Ya | Ya |
+| Pembelian dan stok | Ya | Ya |
+| Laporan dasar | Ya | Ya |
+| Data pelanggan | Ya | Ya |
+| Katalog parfum pusat dan download selektif | Tidak | Ya |
+| Perfume Blend Assistant | Dasar | Lengkap |
+| Essential Oil Assistant | Tidak | Ya |
+| Promosi dan poin | Dasar | Lengkap |
+| Laporan analisis lanjutan | Tidak | Ya |
+
+Fitur "dasar" dan "lengkap" harus dibatasi secara eksplisit saat finalisasi entitlement; jangan mengunci fungsi transaksi, stok, atau laporan dasar yang dibutuhkan toko untuk beroperasi.
 
 Ketentuan katalog yang sudah disepakati:
 - Paket Biasa menggunakan katalog aroma yang dibuat toko sendiri.
@@ -257,17 +273,31 @@ Jenis promosi yang perlu dapat diakomodasi:
 - Bundling.
 - Poin dan program loyalitas serta penukaran reward.
 
-Konfigurasi yang perlu didukung:
-- Periode aktif, produk/aroma sasaran, syarat minimum isi ulang atau nilai/jumlah transaksi, batas penggunaan per pelanggan, kuota hadiah, dan aturan penggabungan promosi.
-- Promosi dikelola secara independen oleh masing-masing toko dan berbasis pelanggan/member toko tersebut; tidak ada promosi lintas toko dan administrator platform tidak mengelola promosi toko.
-- Detail formula poin, nilai penukaran, masa berlaku, prioritas konflik antar-promosi, serta prosedur koreksi reward harus ditetapkan sebelum implementasi modul promosi.
+Konfigurasi promosi:
+- OWNER mengatur periode aktif, produk/aroma sasaran, syarat minimum isi ulang atau nilai/jumlah transaksi, batas penggunaan per pelanggan, kuota hadiah, serta aturan penggabungan.
+- Promosi dikelola independen oleh masing-masing toko dan berbasis pelanggan/member toko; tidak ada promosi lintas toko dan administrator platform tidak mengelola promosi toko.
+- Secara default, promosi tidak ditumpuk. Jika beberapa promosi memenuhi syarat pada transaksi yang sama, sistem otomatis memilih satu promosi dengan nilai keuntungan pelanggan terbesar. OWNER dapat menetapkan prioritas khusus untuk promosi tertentu.
+- Promosi hadiah gratis (produk/aroma/refill/merchandise) tidak digabung dengan diskon lain secara default. Kombinasi hanya boleh terjadi jika OWNER mengaktifkan aturan kombinasi secara eksplisit.
+- Diskon tidak boleh membuat nilai transaksi negatif. Potongan dibatasi paling tinggi sebesar nilai transaksi yang memenuhi syarat.
+- Sistem menerapkan promosi secara otomatis berdasarkan konfigurasi; KASIR tidak memilih atau mengubah promosi secara manual.
+- Setiap transaksi menyimpan snapshot promosi, syarat yang terpenuhi, manfaat yang diberikan, dan nilai diskon/hadiah. Perubahan konfigurasi promosi tidak mengubah transaksi historis.
+
+Aturan poin loyalitas:
+- OWNER menentukan rasio perolehan poin, misalnya 1 poin untuk setiap Rp10.000 nilai transaksi bersih yang memenuhi syarat. Nilai contoh bukan nilai baku sistem.
+- Poin dihitung dari nilai setelah diskon, bukan subtotal sebelum diskon.
+- Transaksi batal tidak menghasilkan poin. Refund mengurangi poin secara proporsional terhadap nilai transaksi yang dikembalikan, berdasarkan catatan perolehan poin transaksi asal.
+- OWNER menentukan nilai konversi penukaran poin dan jenis reward yang tersedia. Penukaran dapat berupa potongan transaksi atau hadiah yang ditentukan OWNER.
+- OWNER menentukan masa berlaku poin; pilihan awal yang direkomendasikan adalah tidak kedaluwarsa sampai OWNER mengubah kebijakannya. Perubahan kebijakan tidak boleh menghapus atau mengubah histori poin yang sudah tercatat secara retroaktif.
+- Poin tidak dapat diuangkan atau ditarik sebagai uang tunai.
+- Koreksi manual saldo poin hanya dapat dilakukan OWNER, wajib mengisi alasan, dan tercatat dalam audit trail.
+- Setiap perolehan, pengurangan, koreksi, dan penukaran poin dicatat sebagai ledger/pergerakan tersendiri; saldo tidak boleh diubah tanpa riwayat.
 
 Aturan integritas:
-- Cegah hadiah/poin ganda.
-- Pembatalan transaksi membalik progres/poin terkait.
-- Hadiah gratis dicatat sebagai transaksi promosi.
-- Riwayat penukaran disimpan.
-- Konflik/priority antar-promosi memiliki aturan eksplisit.
+- Cegah pemberian poin atau hadiah ganda untuk transaksi yang sama melalui identitas transaksi dan idempotensi.
+- Pembatalan membalik progres/poin yang terkait; refund mengoreksi poin sesuai nilai refund.
+- Jika poin yang sudah digunakan kemudian dikoreksi akibat refund/pembatalan, sistem mencatat penyesuaian/debit saldo dan tidak menghapus histori penukaran.
+- Hadiah gratis dicatat sebagai transaksi/manfaat promosi.
+- Riwayat penukaran dan penggunaan promosi disimpan.
 
 #### H. Perfume Blend Assistant
 - Membantu eksplorasi pencampuran dua atau lebih aroma berdasarkan data notes terstruktur.
@@ -278,14 +308,14 @@ Aturan integritas:
 - Formula yang disimpan harus dapat dibedakan per pelanggan dan memiliki riwayat versi agar formula lama tetap dapat direproduksi.
 
 #### I. Essential Oil Assistant
-- Modul terpisah dan dapat diaktif/nonaktifkan pemilik toko.
-- Konteks penggunaan: parfum, aromaterapi, dan penggunaan lain yang sesuai.
-- Rekomendasi wajib mempertimbangkan bukti ilmiah, data keselamatan bahan, tujuan penggunaan, konsentrasi, rute paparan, dan standar relevan.
-- Sumber dapat mencakup SDS pemasok dan standar IFRA yang relevan.
-- Jika data tidak cukup, jangan memberikan formula dengan klaim aman.
-- Layering dan blending bukan konsep yang sama dan harus dijelaskan/diperlakukan sebagai aktivitas berbeda.
-- Modul dapat diaktifkan atau dinonaktifkan oleh pemilik toko.
-- Hindari AI generatif bebas pada tahap awal; prioritaskan data terstruktur dan rule-based recommendation.
+- Modul terpisah dari racikan parfum refill biasa dan dapat diaktif/nonaktifkan OWNER.
+- MVP mencakup pencatatan jenis essential oil/bahan, data sumber dan keselamatan yang tersedia, penyimpanan formula campuran, komposisi/persentase, kalkulasi kebutuhan volume bahan, tujuan penggunaan, karakter aroma, serta catatan formula.
+- Formula dapat disimpan dan digunakan ulang; perubahan formula menghasilkan versi baru dan tidak mengubah formula historis.
+- Sistem memberi peringatan jika data keselamatan bahan atau sumber pendukung belum lengkap.
+- Rekomendasi hanya boleh didasarkan pada data terstruktur dan aturan yang memiliki sumber jelas. Rekomendasi wajib mempertimbangkan bukti ilmiah, data keselamatan bahan, tujuan penggunaan, konsentrasi, rute paparan, dan standar relevan. Sumber dapat mencakup SDS pemasok dan standar IFRA yang relevan.
+- Jika data tidak cukup, sistem tidak boleh memberikan formula dengan klaim aman atau menyatakan suatu campuran aman untuk kulit, terapi, maupun rute penggunaan tertentu.
+- Layering (penggunaan berlapis) dan blending (pencampuran bahan) adalah aktivitas berbeda dan harus dijelaskan/diperlakukan secara terpisah.
+- AI generatif bebas dan klaim medis/terapeutik bukan bagian MVP; prioritas MVP adalah pencatatan, kalkulasi, dan peringatan berbasis aturan.
 
 ## 5.3 Aturan Resep dan Komposisi Refill
 - Pemilik toko membuat dan mengelola resep racikan dengan menentukan komposisi bahan secara eksplisit.
@@ -483,6 +513,6 @@ Pemasaran/komersialisasi hanya setelah seluruh MVP Lanjutan yang disepakati sele
 ## 13. Status Persetujuan
 PRD ini menjadi baseline kebutuhan produk Fase 1 dan telah diaudit terhadap keputusan pengguna yang tersedia. Cakupan MVP Utama, MVP Lanjutan, aturan transaksi, harga, stok, pembelian OWNER-only, hak akses kasir, pembatalan, refund, katalog, serta alur utama dicatat sebagai kebutuhan produk.
 
-Detail yang bergantung pada desain teknis atau baru diperlukan ketika modul terkait dikerjakan diselesaikan pada fase yang tepat, bukan dengan mengulang wawancara Fase 1: metode alokasi batch/HPP pada desain database dan laporan; konflik multi-perangkat pada arsitektur sinkronisasi; kontrol teknis anti-penyalahgunaan demo pada desain pendaftaran/entitlement; formula poin dan prioritas promosi sebelum implementasi modul promosi; serta sumber data dan batas rekomendasi keselamatan Essential Oil Assistant sebelum modul tersebut diaktifkan. Detail tersebut tidak boleh diasumsikan atau diimplementasikan sebelum spesifikasinya ditetapkan.
+Detail yang bergantung pada desain teknis atau baru diperlukan ketika modul terkait dikerjakan diselesaikan pada fase yang tepat, bukan dengan mengulang wawancara Fase 1: metode alokasi batch/HPP pada desain database dan laporan; konflik multi-perangkat pada arsitektur sinkronisasi; kontrol teknis anti-penyalahgunaan demo pada desain pendaftaran/entitlement; formula poin, prioritas promosi, aturan refund/pembalikan reward, dan batas operasional Essential Oil Assistant telah ditetapkan pada PRD sebagai baseline sebelum modul terkait dirancang. Detail tersebut tidak boleh diasumsikan atau diimplementasikan sebelum spesifikasinya ditetapkan.
 
 Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah demo berakhir telah disepakati. Pembagian final fitur paket Biasa/Premium tetap ditunda hingga finalisasi produk sebelum komersialisasi.
