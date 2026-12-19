@@ -1,0 +1,304 @@
+# 05 — API & APPLICATION CONTRACT
+# POS-PARFUM-REFILL
+
+**Status:** Fase 3 — kontrak aplikasi internal untuk MVP offline-first. Menunggu Consistency Gate lintas delapan dokumen.  
+**Acuan utama:** `docs/01-PRD.md`, `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`.  
+**Catatan:** MVP tidak menggunakan HTTP backend. Istilah API pada dokumen ini berarti kontrak antar Presentation, Domain, dan Data layer serta kontrak pertukaran QR dengan Platform Administrator App.
+
+## 1. Prinsip Kontrak
+
+1. UI/Compose hanya mengirim intent ke ViewModel; tidak mengakses DAO/database langsung.
+2. ViewModel memanggil use case; use case menegakkan validasi bisnis, entitlement, role, dan otorisasi.
+3. Repository menjadi batas akses data; DAO/Room hanya berada di Data layer.
+4. Operasi lokal menggunakan database Room terenkripsi dan transaksi atomik sesuai kebutuhan.
+5. Semua nominal uang berupa integer Rupiah; seluruh volume tersimpan dan dipertukarkan sebagai integer ml; unit barang berupa integer PCS.
+6. Waktu kontrak memakai epoch milliseconds UTC, kecuali tampilan yang menggunakan waktu lokal.
+7. Semua operasi mutasi yang dapat diulang harus memiliki idempotency key atau identitas operasi yang stabil.
+8. Hasil operasi tidak boleh mengandung secret, PIN plaintext, private key, credential, atau token sensitif.
+9. Kontrak remote HTTP tidak diimplementasikan pada MVP. Jika backend ditambahkan kelak, kontrak domain ini menjadi dasar adapter remote dan harus ditinjau ulang.
+10. Penamaan entity/kolom wajib mengikuti `03-DATABASE-SCHEMA.md`; jangan membuat nama tabel/kolom alternatif di layer lain.
+
+## 2. Pola Hasil Operasi
+
+Gunakan satu pola hasil domain yang konsisten:
+
+- `Success<T>(data, operationId?)`
+- `Failure(code, safeMessage, fieldErrors?, retryable, correlationId?)`
+
+Aturan:
+- `code` adalah enum stabil untuk logika UI dan pengujian.
+- `safeMessage` adalah pesan yang aman ditampilkan kepada pengguna.
+- `fieldErrors` memetakan nama field ke kode validasi, bukan pesan teknis mentah.
+- `retryable` hanya true jika retry aman dan tidak menggandakan efek.
+- `correlationId` digunakan untuk menelusuri operasi tanpa menyimpan data rahasia.
+- Jangan mengubah error database mentah menjadi pesan pengguna atau mengabaikan penyebab kegagalan.
+
+## 3. Konteks Otorisasi
+
+Setiap use case menerima konteks sesi aktif dari lapisan domain:
+- `tenantId`
+- `userId`
+- `role` (OWNER/CASHIER)
+- `deviceId`
+- status lisensi/entitlement yang telah diverifikasi lokal
+- daftar permission efektif
+
+Aturan:
+- Tenant aktif harus cocok dengan tenant record yang diakses.
+- Role dan permission diperiksa di domain untuk setiap operasi sensitif.
+- OWNER-only tetap OWNER-only; permission override tidak boleh memberikan hak tersebut ke CASHIER.
+- Operasi ditolak jika sesi tidak valid, tenant tidak cocok, atau lisensi tidak mengizinkan tindakan.
+- Jangan menerima tenantId/role dari nilai UI yang dapat dimanipulasi; ambil dari sesi terautentikasi.
+
+## 4. Kontrak Master dan Katalog
+
+### 4.1 Katalog lokal
+
+**Use cases:** `SearchCatalog`, `GetCatalogItemDetail`, `CreateLocalCatalogItem`, `UpdateLocalCatalogItem`, `SetCatalogItemActive`, `ManageProductAliases`.
+
+Input pencarian:
+- `query` (string; boleh kosong untuk daftar awal terbatas)
+- filter opsional yang benar-benar tersedia pada data lokal
+- `pageSize` dan `continuationKey` bila paging digunakan
+
+Output:
+- daftar item dengan `product_catalog.id`, `product_type`, `local_name`, `unit_code`, status aktif, alias relevan, dan informasi harga yang boleh dilihat role.
+- Detail aroma dapat menyertakan brand, fragrance family, top/middle/base/overall notes dari profil aroma terkait.
+- Jangan mengirim seluruh katalog ke UI sekaligus.
+
+Aturan:
+- Pencarian nama/alias harus mengembalikan identitas katalog yang sama untuk alias yang cocok.
+- KASIR hanya melihat item aktif dan harga jual; tidak menerima harga modal.
+- OWNER dapat mengelola katalog lokal dan data operasional toko.
+- Katalog pusat bersifat read-only. Data sumber pusat tidak dapat diedit; OWNER hanya memilih/download ke katalog aktif toko ketika entitlement Premium valid.
+- Entri lokal dibuat melalui use case terpisah, bukan dengan mengubah hasil pencarian katalog pusat.
+
+### 4.2 Harga dan resep
+
+**Use cases:** `GetSellingPrice`, `CreateOrUpdateItemPricing`, `CreateRecipe`, `UpdateRecipe`, `GetActiveRecipes`.
+
+Kontrak resep:
+- Persentase input integer; total komposisi tepat 10.000 basis points (100%).
+- Bahan dan persentase hanya dapat dikelola OWNER.
+- KASIR hanya memilih resep aktif.
+- Setiap perubahan resep menghasilkan versi/snapshot yang tidak mengubah transaksi historis.
+- Semua volume hasil resep yang dipersistenkan adalah integer ml.
+- Largest remainder digunakan agar jumlah seluruh komponen sama persis dengan volume aktual campuran; tie-break memakai urutan komponen resep OWNER.
+
+Kontrak harga:
+- Harga jual bibit per ml merupakan harga toko.
+- Komponen alkohol/DPG mengikuti kebijakan toko apakah ditagihkan atau gratis.
+- Harga modal tidak pernah dipakai sebagai harga jual otomatis.
+- BOTTLE, PERFUME_BAG, dan ACCESSORY menggunakan harga per unit PCS.
+- Uang integer Rupiah; nilai negatif ditolak.
+
+## 5. Kontrak Keranjang dan Checkout
+
+### 5.1 Cart
+
+**Use cases:** `CreateCart`, `AddCartLine`, `UpdateCartLine`, `RemoveCartLine`, `GetCart`.
+
+Input cart line minimal:
+- `productCatalogId`
+- `fragranceProfileId` bila item berbasis aroma
+- `quantityBaseUnits`
+- `seedVolumeMl` bila PURE_SEED
+- `totalMixtureVolumeMl` dan `recipeId` bila REFILL
+- catatan opsional
+
+Aturan:
+- Cart hanya berisi item yang valid dan aktif.
+- Harga satuan disnapshot ketika item dimasukkan; perubahan harga master tidak mengubah item yang sudah berada di cart.
+- Item refill menyimpan snapshot resep/komposisi saat checkout sesuai schema.
+- Cart dapat diedit/dihapus sebelum checkout; tidak ada stock deduction/reservation selama masih cart.
+- Kapasitas wadah dan volume aktual wajib integer ml, volume > 0, dan volume aktual <= kapasitas.
+- PURE_SEED tidak memakai resep refill.
+- Lima product type yang diizinkan hanya REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY.
+
+### 5.2 Checkout
+
+**Use case:** `CheckoutCart`.
+
+Input:
+- `cartId`
+- `checkoutAttemptId` UUID stabil sebagai identitas attempt/idempotency key
+- `payloadHash`
+- daftar pembayaran: `method` (CASH/TRANSFER/QRIS), `amountIdr`, `referenceNote?`
+
+Precondition:
+- Sesi pengguna, tenant, perangkat, lisensi, entitlement, dan role valid.
+- Cart berstatus dapat checkout dan berisi minimal satu item.
+- Semua item memiliki snapshot harga dan data wajib.
+- Volume dan komposisi valid.
+- Stok mencukupi untuk seluruh item/bahan.
+- Diskon policy aktif dihitung oleh domain, bukan dipilih atau dimasukkan kasir.
+- Jumlah semua metode pembayaran tepat sama dengan grand total dan seluruh tagihan lunas.
+
+Atomic transaction:
+1. Validasi ulang status sesi, entitlement, cart, dan payload.
+2. Buat/ambil `checkout_attempt` berdasarkan ID stabil.
+3. Jika ID sama dengan payload hash berbeda, tolak.
+4. Validasi stok terbaru dan alokasi batch FIFO.
+5. Hitung ulang subtotal, diskon, grand total, dan biaya dari sumber domain yang sah.
+6. Simpan `sale_transaction`, `sale_line`, dan `sale_line_component` sebagai snapshot.
+7. Simpan seluruh `payment`.
+8. Simpan `inventory_ledger` dan `stock_batch_allocation`.
+9. Simpan `audit_log` yang diwajibkan dan tandai attempt SUCCEEDED.
+10. Commit satu transaksi Room; kegagalan di langkah mana pun menyebabkan rollback keseluruhan.
+
+Output sukses:
+- `transactionId`
+- `transactionNumber`
+- `grandTotalIdr`
+- `settledAt`
+- `paymentSummary`
+- status checkout SUCCEEDED
+
+Retry:
+- Retry untuk checkoutAttemptId dan payloadHash yang sama harus mengembalikan hasil transaksi yang sudah sukses, bukan membuat transaksi baru.
+- checkoutAttemptId sama dengan payloadHash berbeda ditolak.
+- Status PROCESSING/NEEDS_VERIFICATION tidak boleh dianggap gagal tanpa memastikan hasil transaksi database.
+- Jika hasil commit tidak diketahui setelah force close, baca checkout_attempt sebelum menawarkan retry baru.
+
+## 6. Kontrak Pembayaran, Pembatalan, dan Refund
+
+### Pembayaran
+- Metode: CASH, TRANSFER, QRIS.
+- Pembayaran campuran diperbolehkan.
+- Total payment harus sama dengan grand_total_idr.
+- Transfer/QRIS dicatat manual; tidak ada verifikasi bank/gateway.
+- Payment hanya dipersistenkan sebagai bagian checkout atomik yang settled.
+
+### Pembatalan
+- Cart/draft sebelum checkout dapat dibatalkan tanpa ledger stok.
+- Transaksi settled tidak dapat dihapus atau dibatalkan langsung.
+- Checkout PROCESSING/NEEDS_VERIFICATION harus direkonsiliasi sebelum tindakan lanjutan.
+- Tidak boleh menghapus transaksi, payment, ledger, atau audit finansial.
+
+### Refund
+**Use case:** `CreateRefund`.
+
+Input:
+- `transactionId`
+- `amountIdr`
+- metode refund CASH/TRANSFER/QRIS
+- `reason` wajib
+- daftar baris dan kuantitas yang direfund bila berlaku
+- `idempotencyKey`
+
+Aturan:
+- OWNER-only.
+- Refund kumulatif tidak boleh melebihi pembayaran transaksi asal.
+- Refund tidak menghapus atau menimpa transaksi/payment asal.
+- Stok hanya kembali jika barang diterima secara fisik dan dinyatakan layak; bahan refill terpakai tidak otomatis kembali.
+- Setiap refund menyimpan audit dan referensi transaksi asal.
+
+## 7. Kontrak Pembelian dan Persediaan
+
+**Use cases:** `CreatePurchaseDraft`, `UpdatePurchaseDraft`, `PostPurchase`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`.
+
+- Pembelian dan perubahan stok masuk hanya OWNER.
+- Purchase DRAFT dapat diedit; POSTED tidak diedit/ditimpa.
+- Posting pembelian membuat `inventory_batch` dan `inventory_ledger` dalam transaksi atomik.
+- Harga pembelian adalah harga aktual; biaya tambahan dialokasikan sesuai aturan schema.
+- Stok dihitung dari ledger, bukan kolom saldo yang diedit manual.
+- FIFO memakai batch tertua, lalu batch id sebagai tie-break deterministik.
+- Penyesuaian stok memerlukan tipe, jumlah integer, alasan, dan otorisasi OWNER.
+- Stok tidak boleh menjadi negatif.
+- Insufficient stock harus menolak seluruh checkout tanpa transaksi atau pengurangan parsial.
+
+## 8. Kontrak Lisensi dan QR
+
+### 8.1 POS ke Platform Administrator
+
+POS membuat QR Request bertanda tangan/terautentikasi sesuai protokol yang disepakati arsitektur. Payload minimal secara konseptual memuat:
+- schema/protocol version
+- request ID unik
+- challenge acak
+- issuedAt dan expiresAt
+- productId, tenantId, deviceId
+- request type dan data yang diperlukan untuk aktivasi/perpanjangan/pemindahan perangkat
+
+Challenge berlaku maksimal 10 menit sesuai baseline proyek. Request kedaluwarsa atau challenge yang telah digunakan ditolak.
+
+### 8.2 Platform Administrator ke POS
+
+QR Response minimal secara konseptual memuat:
+- protocol/schema version
+- response ID dan request ID yang dijawab
+- challenge yang sama
+- productId, tenantId, deviceId tujuan
+- licenseId, licenseSequence, planCode, entitlement
+- validFrom, validUntil, issuedAt
+- key ID dan signature
+
+POS wajib:
+1. Memvalidasi signature menggunakan public key tepercaya.
+2. Memastikan response menjawab request aktif dan challenge cocok.
+3. Memastikan product/tenant/device cocok.
+4. Memastikan response belum pernah diterapkan dan sequence tidak mundur.
+5. Memvalidasi waktu dan masa berlaku.
+6. Menerapkan perubahan lisensi secara atomik dan mencatat audit.
+7. Menolak QR salah produk, tenant, perangkat, kedaluwarsa, replay, signature invalid, atau sequence rollback.
+
+Format byte/canonical serialization, algoritme signature, dan final key rotation harus ditinjau keamanan pada implementasi; dokumen ini tidak mengarang algoritme yang belum ditetapkan.
+
+## 9. Backup, Restore, Migrasi, dan Perangkat Eksternal
+
+- Backup/restore mengikuti `02-ARCHITECTURE.md` dan Bagian 12 `03-DATABASE-SCHEMA.md`.
+- Backup dienkripsi, diverifikasi integritasnya, dan dibatasi maksimal tiga generasi lokal.
+- Restore dijalankan ke staging database; swap hanya setelah seluruh validasi lolos.
+- Restore tidak mengaktifkan perangkat baru atau mengganti device binding.
+- Migrasi Room harus eksplisit dan mempertahankan data historis.
+- Printer adalah perangkat eksternal opsional: kegagalan cetak tidak membatalkan transaksi settled.
+- Operasi tulis gagal/penyimpanan penuh harus menggagalkan transaksi secara utuh; tidak boleh menyisakan payment atau ledger parsial.
+
+## 10. Error Code
+
+| Kode | Kondisi | Retry |
+|---|---|---|
+| VALIDATION_ERROR | Input tidak valid | Setelah input diperbaiki |
+| FIELD_REQUIRED | Field wajib kosong | Setelah input diperbaiki |
+| INVALID_VOLUME | Volume <= 0, pecahan, atau format tidak valid | Setelah input diperbaiki |
+| CAPACITY_EXCEEDED | Volume aktual melebihi kapasitas wadah | Setelah input diperbaiki |
+| RECIPE_TOTAL_INVALID | Total resep bukan 100% | Setelah resep diperbaiki |
+| PRICE_NOT_CONFIGURED | Harga jual yang dibutuhkan belum tersedia | Setelah OWNER mengatur harga |
+| ITEM_INACTIVE | Item katalog tidak aktif | Tidak, pilih item aktif |
+| PERMISSION_DENIED | Role/permission tidak berhak | Tidak |
+| SESSION_INVALID | Sesi pengguna tidak valid | Setelah login ulang |
+| TENANT_MISMATCH | Data bukan milik tenant aktif | Tidak |
+| LICENSE_EXPIRED | Lisensi tidak mengizinkan transaksi | Setelah perpanjangan/otorisasi |
+| ENTITLEMENT_REQUIRED | Fitur membutuhkan entitlement | Setelah entitlement valid |
+| CLOCK_ANOMALY | Jam perangkat mencurigakan | Setelah revalidasi QR |
+| INSUFFICIENT_STOCK | Stok satu/lebih item tidak cukup | Setelah stok diperbaiki |
+| PAYMENT_TOTAL_MISMATCH | Total pembayaran tidak sama dengan tagihan | Setelah nominal diperbaiki |
+| CHECKOUT_IN_PROGRESS | Attempt sedang diproses/belum direkonsiliasi | Baca status attempt; jangan buat attempt baru |
+| IDEMPOTENCY_CONFLICT | ID operasi sama dengan payload berbeda | Tidak; buat operasi baru setelah meninjau cart |
+| DATABASE_WRITE_FAILED | Gagal menyimpan perubahan | Retry hanya setelah memastikan rollback/status |
+| STORAGE_FULL | Penyimpanan perangkat penuh | Setelah ruang tersedia |
+| MIGRATION_FAILED | Migrasi database gagal | Jangan reset database; pulihkan jalur migrasi |
+| BACKUP_INVALID | Backup gagal verifikasi | Gunakan backup valid lain |
+| RESTORE_VALIDATION_FAILED | Validasi staging restore gagal | Jangan swap database aktif |
+| QR_EXPIRED | QR/challenge kedaluwarsa | Buat request baru |
+| QR_REPLAY | QR/response sudah pernah digunakan | Tidak |
+| QR_SIGNATURE_INVALID | Signature tidak valid | Tidak |
+| QR_BINDING_MISMATCH | Product/tenant/device tidak cocok | Tidak |
+| PRINTER_UNAVAILABLE | Printer gagal/tidak tersedia | Cetak ulang terpisah; transaksi tetap sukses |
+| UNKNOWN_ERROR | Kegagalan tak terklasifikasi | Berdasarkan hasil rekonsiliasi |
+
+Jangan tampilkan detail teknis internal kepada pengguna. Log teknis harus menghapus credential, PIN, private key, token, dan payload rahasia.
+
+## 11. Batas Integrasi Masa Depan
+
+Bukan bagian implementasi MVP:
+- HTTP REST/GraphQL server.
+- Payment gateway dan verifikasi bank otomatis.
+- Sinkronisasi multi-device/cloud dan conflict resolution.
+- Server catalog API dan distribusi update katalog.
+- Remote telemetry atau analytics server.
+
+Ketika integrasi tersebut disetujui, tambahkan adapter remote/outbox dengan kontrak autentikasi, retry, idempotensi, konflik, dan privasi tersendiri. Jangan mengubah operasi offline menjadi bergantung internet.
+
+## 12. Status
+
+Kontrak ini menjadi acuan internal antar-layer dan QR untuk implementasi POS offline-first. Nama tabel/status/error harus diselaraskan dengan schema dan roadmap pada satu Consistency Gate setelah seluruh delapan dokumen tersedia. Dokumen ini belum menjadi izin mulai coding.
