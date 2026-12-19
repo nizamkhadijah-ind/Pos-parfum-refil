@@ -152,7 +152,9 @@ Jangan menampilkan angka dummy seolah data nyata. Empty state harus menawarkan t
 - Pemilihan resep OWNER yang aktif.
 - Input kapasitas wadah dan volume aktual campuran dalam integer ml.
 - Rincian hasil komposisi bahan dalam integer ml setelah largest remainder.
-- Rincian harga komponen yang ditagihkan dan total item.
+- Rincian harga komponen yang ditagihkan (bibit serta alkohol/DPG/fixative jika ditagihkan) dan total item.
+- Opsi **Cuci Botol dengan Metanol** untuk setiap baris botol/refill, terpisah antarbotol; satu transaksi dapat memilih sebagian botol saja. Tampilkan takaran metanol tetap ml/botol dan harga layanan/botol sebagai informasi hanya-baca bagi KASIR, serta biaya layanan yang ditambahkan jika harga di atas 0.
+- Pemakaian metanol dan ketersediaan stok harus divalidasi sebelum checkout; jika stok kurang, tampilkan jumlah kekurangan dan blokir seluruh checkout.
 - Validasi volume > 0 dan tidak melebihi kapasitas.
 - Aksi menambahkan item ke keranjang.
 - KASIR tidak dapat mengubah persentase resep, harga jual, harga modal, atau aturan bahan ditagihkan/gratis.
@@ -207,8 +209,8 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 
 - Daftar pembelian dengan status DRAFT/POSTED/VOIDED.
 - Form pembelian multi-item, supplier opsional, harga aktual, biaya tambahan bila berlaku.
-- Review alokasi biaya sebelum posting.
-- Detail batch dan histori pergerakan stok.
+- Penyimpanan nota oleh OWNER langsung mem-posting penerimaan, membuat batch, dan menambah stok secara atomik; tidak ada antrean persetujuan penerimaan.
+- Detail batch dan histori pergerakan stok termasuk bibit, alkohol, DPG, fixative, metanol, botol, kantong, dan aksesori.
 - Penyesuaian stok wajib alasan dan otorisasi OWNER.
 - Saldo stok berasal dari ledger; UI tidak menyediakan edit saldo langsung.
 
@@ -218,6 +220,7 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Backup: status backup terakhir, backup manual OWNER, ekspor, dan hasil verifikasi restore.
 - Lisensi: paket, masa berlaku, status validasi, dan instruksi QR sesuai status.
 - Pengaturan: profil toko, pengguna/hak akses, tema, dan preferensi yang benar-benar termasuk PRD.
+- Konfigurasi OWNER untuk layanan Cuci Botol dengan Metanol: takaran tetap ml per botol dan harga layanan per botol. Nilai harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol.
 
 ## 5. Komponen UI Standar
 
