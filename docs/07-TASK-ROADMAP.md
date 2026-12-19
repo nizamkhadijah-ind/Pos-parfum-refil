@@ -130,6 +130,7 @@ Gunakan struktur package yang ditemukan di repository; jangan mengganti namespac
 - Komposisi dihitung dari resep dan Largest Remainder; jumlah ml tepat sama dengan volume aktual.
 - Harga refill menjumlahkan bibit dan bahan alkohol/DPG/fixative yang ditagihkan; bahan gratis tetap HPP/stok.
 - KASIR dapat memilih Cuci Botol dengan Metanol per baris; default nonaktif.
+- OWNER menetapkan batas pemakaian ml per bahan per sale line; permintaan di atas batas masuk approval OWNER dan pending tidak mengurangi stok.
 - Takaran metanol tetap ml/botol dan harga layanan/botol berasal dari konfigurasi OWNER; tidak tergantung kapasitas botol.
 - Metanol dicatat terpisah dari komposisi resep; harga/takaran snapshot tidak berubah saat konfigurasi diperbarui.
 - Stok metanol tidak cukup membuat checkout tidak valid.
@@ -143,7 +144,7 @@ Gunakan struktur package yang ditemukan di repository; jangan mengganti namespac
 - KASIR tidak dapat memilih, membuat, mengubah, atau mengetik nominal diskon.
 - Sistem otomatis menerapkan policy aktif sesuai syarat.
 - Diskon mengurangi total dan tidak membuat grand total negatif.
-- Snapshot diskon tersimpan dan perubahan policy tidak mengubah transaksi lama.
+- Snapshot diskon tersimpan pada `discount_application` dan perubahan policy tidak mengubah transaksi lama.
 
 ### T09 — Checkout Atomik, Pembayaran, dan Idempotensi
 **Prasyarat:** T03, T05–T08 LULUS.  
