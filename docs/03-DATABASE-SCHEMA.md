@@ -146,12 +146,12 @@
 - `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `adjustment_direction` TEXT CHECK IN/OUT; `quantity` INTEGER; `reason_category` TEXT CHECK DAMAGED/LOST/EXPIRED/RECORDING_ERROR/OTHER; `reason_detail` TEXT NOT NULL; `approved_by`; `created_by`; `created_at`; `ledger_id`.
 - OWNER-only dan autentikasi PIN. DAMAGED/LOST/EXPIRED hanya OUT; RECORDING_ERROR/OTHER dapat IN/OUT sesuai validasi PRD. Histori asal tidak diubah.
 
-### 6.8 stock_opname / stock_opname_line (MVP Lanjutan bila termasuk cakupan PRD)
+### 6.8 stock_opname / stock_opname_line (MVP Lanjutan)
 - `stock_opname`: `id`, `tenant_id`, `started_at`, `completed_at`, `status`, `created_by`, `approved_by`, `approved_at`, `reason`.
 - `stock_opname_line`: `id`, `tenant_id`, `stock_opname_id`, `inventory_item_id`, `system_quantity_snapshot`, `physical_quantity`, `variance`, `reconciled_quantity`.
 - Snapshot stok saat mulai; selisih tidak otomatis diterapkan. OWNER menyetujui adjustment. Opname offline harus merekonsiliasi ledger setelah snapshot agar transaksi berikutnya tidak tertimpa.
 
-### 6.9 non_sale_stock_out (MVP Lanjutan jika diaktifkan dalam PRD)
+### 6.9 non_sale_stock_out (MVP Lanjutan)
 - `id`, `tenant_id`; `inventory_item_id`; `quantity`; `reason_category` TEXT; `reason_detail` TEXT; `requested_by`; `approved_by`; `approved_at`; `ledger_id`.
 - Pengeluaran nonpenjualan wajib alasan dan persetujuan OWNER. Jangan membuat pengeluaran stok informal tanpa ledger.
 
