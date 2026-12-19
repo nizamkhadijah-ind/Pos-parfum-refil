@@ -138,7 +138,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T05 — Katalog Lokal, Alias, Harga, dan Resep
 **Prasyarat:** T03–T04 LULUS.  
-**Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, screen OWNER/KASIR terkait.  
+**Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, `domain/usage/**`, `data/local/entity/CashierUsageLimit*`, DAO/repository, screen OWNER/KASIR terkait.  
 **Target:** Katalog lokal toko, pencarian nama/alias/notes, harga jual per ml, harga bahan, resep integer persen, versi resep.  
 **Acceptance Criteria:**
 - OWNER dapat membuat/mengubah/nonaktifkan katalog lokal dan alias.
@@ -166,7 +166,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T07 — Cart, Kalkulasi Refill, dan Layanan Cuci Botol Metanol
 **Prasyarat:** T05–T06 LULUS.  
-**Target file:** `domain/cart/**`, `domain/calculation/**`, `domain/service/**`, `data/local/entity/Cart*`, repository/DAO, ViewModel dan Compose POS/keranjang.  
+**Target file:** `domain/cart/**`, `domain/calculation/**`, `domain/service/**`, `data/local/entity/Cart*`, `StockUsageApproval*`, repository/DAO, ViewModel dan Compose POS/keranjang.  
 **Target:** Lima jenis item, per botol refill, resep/volume, harga komponen, dan pilihan cuci botol metanol.  
 **Acceptance Criteria:**
 - Tipe item hanya REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY.
@@ -182,7 +182,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T08 — Diskon Dasar OWNER
 **Prasyarat:** T05 dan T07 LULUS.  
-**Target file:** `domain/discount/**`, `data/local/entity/DiscountPolicy*`, DAO/repository, screen Diskon OWNER, unit test.  
+**Target file:** `domain/discount/**`, `data/local/entity/DiscountPolicy*`, `DiscountApplication*`, DAO/repository, screen Diskon OWNER, unit test.  
 **Target:** Diskon nominal/persentase otomatis sesuai policy OWNER.  
 **Acceptance Criteria:**
 - Hanya OWNER membuat/mengubah/menonaktifkan policy diskon.
@@ -193,7 +193,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T09 — Checkout Atomik, Pembayaran, dan Idempotensi
 **Prasyarat:** T03, T05–T08 LULUS.  
-**Target file:** `domain/checkout/**`, `domain/payment/**`, `data/local/entity/CheckoutAttempt*`, `SaleTransaction*`, `SaleLine*`, `Payment*`, DAO/repository, checkout UI, integration tests.  
+**Target file:** `domain/checkout/**`, `domain/payment/**`, `data/local/entity/CheckoutAttempt*`, `SaleTransaction*`, `SaleLine*`, `SaleLineComponent*`, `SaleLineService*`, `DiscountApplication*`, `Payment*`, `InventoryLedger*`, `StockBatchAllocation*`, `AuditLog*`, DAO/repository, checkout UI, integration tests.  
 **Target:** Checkout final lunas, pembayaran cash/transfer/QRIS/campuran, FIFO, metanol wash, audit, idempotensi.  
 **Acceptance Criteria:**
 - Checkout memvalidasi ulang harga, recipe, diskon, stok semua item/bahan, usage approval, pembayaran, lisensi, dan role.
