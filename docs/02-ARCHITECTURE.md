@@ -1037,7 +1037,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 
 ### 19.4 Perhitungan volume, harga, dan HPP
 - Volume campuran mengikuti volume isi yang dimasukkan kasir dan tidak boleh melebihi kapasitas botol. Resep OWNER menentukan persentase setiap bahan.
-- Harga refill = volume bibit hasil kalkulasi resep × harga jual per ml aroma. Alkohol/DPG tidak menjadi dasar harga bibit; item lain hanya ditagihkan sebagai baris terpisah jika memang dipilih.
+- Harga refill menghitung setiap komponen resep secara terpisah: volume bibit × harga jual bibit/ml, ditambah volume alkohol, DPG, dan/atau fixative × harga jual/ml masing-masing hanya jika OWNER mengaktifkan penagihan bahan tersebut. Harga jual 0 berarti gratis. Harga bahan yang gratis tetap mengurangi stok dan masuk HPP. Harga layanan cuci botol metanol, bila dipilih per botol, ditambahkan terpisah sebagai biaya layanan; bukan harga jual metanol/ml.
 - HPP menghitung biaya bibit, alkohol, DPG, bahan lain, dan kemasan yang benar-benar digunakan berdasarkan biaya per satuan inventori.
 - Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.
 - Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
@@ -1158,8 +1158,8 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Bahan inventori merupakan entitas terpisah dari barang jual dan dapat memiliki kategori buatan pemilik.
 - Item inventori menyimpan nama, kategori, fungsi/deskripsi, satuan dasar, informasi keselamatan, dan catatan.
 - Contoh kategori: bibit parfum, pelarut, bahan tambahan, pembersih, kemasan, dan perlengkapan.
-- Alkohol, DPG/fixative, methanol pembersih, bibit, botol, tutup, dan sprayer harus dapat dicatat sebagai item berbeda.
-- Methanol hanya dicatat sesuai fungsi pembersih dan tidak boleh diperlakukan sebagai bahan parfum atau bahan yang aman untuk kulit.
+- Alkohol, DPG, fixative, metanol pembersih/cuci botol, bibit, botol, tutup, dan sprayer harus dapat dicatat sebagai item inventori berbeda.
+- Metanol hanya dicatat untuk fungsi pembersihan botol sesuai layanan yang disetujui; tidak diperlakukan sebagai bahan parfum atau bahan yang aman untuk kulit. Pemakaiannya pada layanan cuci botol adalah konsumsi stok terpisah dari komposisi resep.
 - Satuan pembelian dapat berbeda dari satuan dasar stok (misalnya liter ke ml atau kilogram ke gram); konversi harus eksplisit dan tervalidasi.
 
 ### 23.2 Ledger stok
@@ -1170,11 +1170,11 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Pergerakan yang sudah diposting tidak dihapus; kesalahan ditangani dengan reversal/koreksi beralasan.
 
 ### 23.3 Saldo awal dan penerimaan stok
-- Saldo awal item baru harus dicatat dan disetujui pemilik sebelum item dapat digunakan.
-- Pegawai boleh mengajukan penerimaan fisik beserta item, jumlah, satuan, sumber, waktu, dan foto bukti opsional.
-- Penerimaan yang belum disetujui berstatus MENUNGGU dan tidak menambah stok resmi atau dapat digunakan.
-- Hanya persetujuan pemilik yang mem-posting penerimaan ke ledger resmi.
-- Catat pengaju/penerima dan pemberi persetujuan secara terpisah.
+- Saldo awal item dicatat OWNER dengan alasan dan jejak audit.
+- Pembelian/penerimaan stok dilakukan OWNER melalui satu form/nota yang dapat memuat banyak baris item. Nama pemasok dan nomor/catatan nota opsional; tidak ada alur pengajuan/persetujuan penerimaan terpisah.
+- Setelah OWNER menyimpan nota pembelian secara berhasil, setiap baris langsung membentuk batch baru dan menambah stok resmi melalui ledger dalam operasi atomik.
+- Harga beli per baris adalah nilai aktual setelah negosiasi/potongan. Biaya tambahan yang langsung terkait perolehan barang bersifat opsional dan dialokasikan proporsional terhadap nilai pembelian baris.
+- Catat OWNER sebagai pelaku penerimaan; batch dan ledger tidak boleh dibuat parsial jika penyimpanan nota gagal.
 
 ### 23.4 Pemakaian bahan
 - Pemakaian resep dalam batas otomatis yang ditetapkan pemilik dapat diposting saat transaksi berhasil disimpan.
@@ -1328,8 +1328,8 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 ## 28. Mesin Harga dan Snapshot Transaksi
 
 ### 28.1 Prinsip harga
-- Harga refill/racikan dihitung dari volume bibit yang digunakan dikalikan harga per ml untuk aroma/varian terkait, bukan otomatis dari total volume campuran akhir.
-- Alkohol, DPG/fixative, dan bahan campuran lain tetap dihitung sebagai konsumsi inventori dan komponen HPP sesuai kebijakan biaya; bahan tersebut tidak otomatis menjadi dasar harga jual bibit.
+- Harga refill/racikan menghitung volume bibit × harga jual bibit/ml, ditambah komponen alkohol, DPG, dan/atau fixative yang OWNER tetapkan untuk ditagihkan berdasarkan harga jual/ml bahan tersebut. Nilai 0 berarti gratis; bahan gratis tetap dicatat sebagai konsumsi stok dan HPP.
+- Layanan cuci botol metanol merupakan layanan terpisah: OWNER menetapkan takaran tetap ml per botol dan harga layanan per botol. KASIR dapat memilih layanan untuk masing-masing baris botol/refill; pemakaian metanol dihitung dari takaran × jumlah botol yang dipilih, divalidasi stoknya, dicatat terpisah dari resep, dan dialokasikan FIFO.
 - Bibit murni tidak menggunakan kalkulator campuran.
 - Botol, tas parfum, dan aksesori memakai harga per PCS. Tidak ada SKU parfum jadi atau menu harga refill berdasarkan ukuran botol.
 - Harga uang menggunakan integer Rupiah; volume tersimpan menggunakan integer ml bulat. Hindari floating-point untuk nilai yang dipersistenkan.
@@ -1342,7 +1342,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Perubahan harga katalog atau aturan promosi tidak boleh mengubah transaksi lama.
 - CASHIER tidak boleh mengubah harga dasar katalog.
 - Penyesuaian harga manual, bila diaktifkan untuk peran tertentu, harus memiliki alasan, batas, otorisasi, dan audit; jangan menyediakan jalur edit harga tanpa jejak.
-- Diskon yang melebihi batas kewenangan CASHIER harus menunggu persetujuan OWNER sesuai aturan toko.
+- CASHIER tidak membuat, mengubah, memilih manual, atau memasukkan nominal diskon. Sistem menerapkan otomatis aturan diskon aktif yang dibuat OWNER; diskon mengurangi total dan tidak boleh membuat grand total negatif.
 
 ## 29. Promotion Engine
 
@@ -1447,11 +1447,11 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 
 ### 31.5 Pembatalan keranjang, transaksi, dan refund
 - Keranjang yang belum disimpan boleh dibuang oleh CASHIER atau OWNER tanpa persetujuan tambahan.
-- Setelah transaksi berhasil disimpan, CASHIER hanya boleh mengajukan pembatalan; persetujuan/penolakan dilakukan OWNER menggunakan autentikasi PIN OWNER.
-- OWNER dapat membatalkan transaksi secara langsung dengan autentikasi PIN OWNER.
-- Alasan pembatalan wajib dicatat bersama aktor, waktu, status keputusan, dan referensi transaksi.
-- Transaksi asli tidak dihapus. Dampak terhadap stok, pembayaran, dan reward ditangani melalui catatan reversal/adjustment yang dapat ditelusuri.
-- Pembatalan transaksi dan pengembalian uang (refund) adalah dua proses berbeda. Pembatalan tidak otomatis berarti uang sudah dikembalikan; refund hanya dinyatakan selesai setelah dana benar-benar dikembalikan dan dicatat.
+- CASHIER dapat membatalkan keranjang/draft dan transaksi yang belum berhasil checkout/settled tanpa PIN atau persetujuan OWNER. Alasan, identitas pelaku, waktu, dan referensi dicatat; OWNER menerima pemberitahuan lokal/tertunda.
+- Jika checkout berstatus PROCESSING atau NEEDS_VERIFICATION, pembatalan ditahan sampai status dipastikan melalui idempotency key yang sama.
+- OWNER dapat membatalkan transaksi yang belum settled melalui autentikasi akunnya sendiri.
+- Transaksi settled tidak dapat dibatalkan; pengembalian dana dilakukan melalui refund OWNER dengan alasan wajib.
+- Transaksi asal tidak dihapus. Karena transaksi belum settled belum mengurangi stok, pembatalannya tidak membuat reversal stok fiktif.
 - Jangan menerapkan otorisasi pembatalan transaksi tersimpan pada tindakan membuang keranjang yang belum pernah disimpan.
 
 ### 31.6 Identitas pelanggan pada transaksi dan struk
@@ -1657,7 +1657,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Kalkulasi antara boleh memakai presisi lebih tinggi secara internal, tetapi sebelum disimpan hasil komponen dibulatkan ke ml bulat menggunakan metode largest remainder agar jumlah seluruh komponen tepat sama dengan volume campuran. Aturan pembulatan mengikuti PRD.
 - Kuantitas barang satuan disimpan sebagai INTEGER PCS. Satuan dan faktor konversi pembelian ke satuan dasar dicatat eksplisit.
 - Harga jual bibit per ml adalah harga toko; harga modal dihitung dari batch pembelian. Keduanya tidak boleh saling menimpa.
-- Harga jual alkohol dan DPG ditentukan OWNER secara terpisah dari harga modal. Kebijakan tagih/gratis disimpan per bahan. Gratis berarti tidak ditagihkan kepada pelanggan, tetapi tetap mengurangi stok dan dicatat sebagai HPP.
+- Harga jual alkohol, DPG, dan fixative ditentukan OWNER per ml secara terpisah dari harga modal. Masing-masing dapat ditagihkan atau gratis; harga jual 0 berarti gratis. Kebijakan dan harga efektif disimpan per bahan. Bahan gratis tetap mengurangi stok dan dicatat sebagai HPP.
 - Resep menyimpan komposisi eksplisit per bahan. Label resep bukan rumus universal. Transaksi menyimpan snapshot komposisi, volume, harga, dan kebijakan penagihan pada saat checkout.
 - Perubahan katalog, harga, atau resep tidak mengubah transaksi historis.
 
@@ -1672,10 +1672,11 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 ### 33.7 Checkout, pembayaran, dan idempotensi
 - Checkout membuat ID unik sebelum proses dan menyimpan hash payload. ID yang sama dengan payload berbeda ditolak.
 - Validasi stok terbaru, penyimpanan transaksi final, pembayaran lunas, konsumsi batch/ledger stok, dan audit dilakukan atomik.
-- Pembayaran tunai, non-tunai manual (transfer/QRIS), atau campuran diperbolehkan; total metode pembayaran harus tepat sama dengan total tagihan dan lunas saat checkout.
+- Pembayaran tunai, non-tunai manual (transfer/QRIS), atau campuran diperbolehkan; kasir mencatat metode, nominal, dan referensi/keterangan bila tersedia. Total metode pembayaran harus tepat sama dengan total tagihan dan lunas saat checkout. Tidak ada verifikasi otomatis bank/QRIS atau payment gateway.
 - Tidak ada payment gateway, verifikasi bank otomatis, piutang, cicilan, atau pembayaran bertahap.
 - Jika hasil checkout tidak pasti, simpan status PROCESSING / NEEDS_VERIFICATION; setelah aplikasi dibuka kembali, periksa menggunakan ID yang sama. Jangan mengirim checkout baru untuk keranjang yang sama sebelum hasil dipastikan.
 - Retry idempotent tidak boleh membuat transaksi, pembayaran, pengurangan stok, atau audit finansial ganda.
+- Untuk setiap sale line botol/refill, KASIR dapat mengaktifkan layanan Cuci Botol dengan Metanol secara independen. OWNER mengatur takaran tetap ml/botol dan harga layanan/botol; harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol. Metanol harus tersedia, dikonsumsi melalui FIFO dan ledger, masuk HPP, serta diposting atomik bersama transaksi. Jika stok metanol tidak cukup, seluruh checkout ditolak tanpa perubahan parsial.
 
 ### 33.8 Pembatalan, refund, dan audit
 - Keranjang sebelum checkout dapat diubah/dihapus tanpa ledger stok.
