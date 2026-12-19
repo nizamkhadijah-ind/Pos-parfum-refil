@@ -1,0 +1,283 @@
+# 04 — UI/UX DESIGN
+# POS-PARFUM-REFILL
+
+**Status:** Fase 3 — baseline UI/UX. Menunggu Consistency Gate lintas delapan dokumen.  
+**Acuan utama:** `docs/01-PRD.md`, `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`.  
+**Platform:** Android phone dan tablet, Jetpack Compose.
+
+## 1. Arah Desain Produk
+
+UI harus terasa seperti aplikasi komersial modern yang matang dan profesional, dengan kualitas pengalaman setara aplikasi perdagangan digital besar seperti Shopee/Tokopedia dalam hal kejelasan hierarki, konsistensi komponen, kemudahan pencarian, keterbacaan informasi, dan respons interaksi.
+
+Referensi tersebut adalah standar kualitas/pola interaksi, bukan instruksi menyalin identitas visual, warna merek, layout marketplace, atau fitur marketplace.
+
+Karakter visual:
+- Modern, profesional, bersih, tegas, dan terpercaya.
+- Informasi padat tetapi tidak sesak; utamakan keterbacaan dan tindakan utama.
+- Komponen konsisten pada seluruh modul.
+- Navigasi mudah dipahami pengguna toko yang tidak terbiasa dengan aplikasi kompleks.
+- Transaksi kasir cepat dengan langkah minimum dan umpan balik langsung.
+- Layar OWNER berorientasi pengelolaan data; layar KASIR berorientasi kecepatan transaksi.
+- Hindari dekorasi, animasi, gradien, dan efek visual yang mengganggu pekerjaan operasional.
+
+## 2. Design System
+
+### 2.1 Palet warna baseline
+
+| Token | Hex | Pemakaian |
+|---|---|---|
+| Primary | #3157D5 | Aksi utama, navigasi aktif, tautan penting |
+| Primary Dark | #2443A8 | State pressed/kontras pada tema terang |
+| Accent | #F2A541 | Penekanan terbatas, bukan warna semua tombol |
+| Background Light | #F5F7FB | Latar layar |
+| Surface Light | #FFFFFF | Kartu, dialog, form |
+| Text Primary Light | #172033 | Teks utama |
+| Text Secondary Light | #667085 | Label dan keterangan |
+| Border Light | #E4E8F0 | Garis pemisah dan outline |
+| Success | #16865B | Status berhasil |
+| Warning | #B7791F | Peringatan |
+| Error | #C93636 | Error/destruktif |
+| Background Dark | #111827 | Latar tema gelap |
+| Surface Dark | #1F2937 | Kartu dan dialog tema gelap |
+| Text Primary Dark | #F3F4F6 | Teks utama tema gelap |
+| Text Secondary Dark | #AAB4C3 | Teks sekunder tema gelap |
+| Border Dark | #374151 | Outline tema gelap |
+
+Warna status harus selalu disertai teks/ikon; jangan mengandalkan warna saja. Kontras teks dan kontrol wajib terbaca.
+
+### 2.2 Tipografi
+
+- Gunakan Roboto atau font sans-serif sistem Android.
+- Terapkan skala konsisten: Display untuk angka ringkasan penting saja; Headline untuk judul layar; Title untuk bagian/kartu; Body untuk isi; Label untuk tombol, chip, dan metadata.
+- Angka uang, volume ml, nomor transaksi, dan stok menggunakan alignment yang mudah dibandingkan; gunakan tabular numerals bila tersedia.
+- Hindari terlalu banyak variasi ukuran/ketebalan.
+
+### 2.3 Bentuk dan spacing
+
+- Grid dasar 4 dp; spacing utama 8, 12, 16, 20, 24 dp.
+- Radius kartu 12–16 dp; input 10–12 dp; tombol 10–12 dp.
+- Tinggi target sentuh minimum 48 dp.
+- Ikon konsisten dari satu keluarga ikon; gunakan label teks untuk aksi penting.
+- Elevation/shadow tipis dan hanya untuk pemisahan layer, bukan dekorasi.
+- Hindari tombol kecil, teks abu-abu berkontras rendah, dan kontrol yang terlalu rapat.
+
+### 2.4 Tema dan ukuran layar
+
+- Sediakan Light, Dark, dan System.
+- Tema harus menjaga konsistensi status, grafik, dialog, input, dan komponen.
+- Layout adaptif untuk HP portrait/landscape dan tablet.
+- HP: navigasi bawah atau pola navigasi ringkas untuk area utama; halaman detail menggunakan top app bar dan tombol aksi yang mudah dijangkau.
+- Tablet: manfaatkan ruang dengan navigation rail/sidebar dan konten dua kolom bila membantu; jangan sekadar memperbesar layout HP.
+- Tidak boleh ada horizontal overflow, tombol tertutup keyboard, atau dialog yang terpotong.
+- Uji pada lebar layar kecil dan perangkat target RAM 4 GB.
+
+## 3. Navigasi dan Hak Akses
+
+### 3.1 Prinsip navigasi
+
+Navigasi hanya menampilkan modul yang relevan dengan role, tetapi pemeriksaan izin tetap wajib dilakukan pada domain/use case. Menyembunyikan menu bukan mekanisme keamanan.
+
+**KASIR** berfokus pada:
+- Beranda/aktivitas kasir yang relevan.
+- POS / transaksi baru.
+- Riwayat transaksi sesuai izin.
+- Profil/sesi pengguna dan pengaturan yang diizinkan.
+
+**OWNER** memiliki akses ke area:
+- Ringkasan toko.
+- POS dan riwayat transaksi.
+- Katalog dan harga.
+- Resep racikan.
+- Pembelian dan persediaan.
+- Diskon.
+- Kas, refund, dan audit sesuai PRD.
+- Pengguna/hak akses.
+- Langganan/lisensi, backup, dan pengaturan.
+
+Daftar menu final mengikuti modul MVP pada PRD dan tidak boleh menciptakan fitur baru.
+
+### 3.2 Pola navigasi
+
+- Tujuan utama maksimal satu atau dua ketukan dari area navigasi utama.
+- Gunakan nama menu yang konkret dan familiar dalam Bahasa Indonesia.
+- Menu OWNER dan KASIR tidak boleh tercampur sehingga kasir mengira dapat mengakses fungsi OWNER.
+- Dialog konfirmasi hanya untuk tindakan berisiko/destruktif; jangan meminta konfirmasi berulang untuk setiap input normal.
+- Pertahankan state form/keranjang saat berpindah ke detail yang masih menjadi bagian alur yang sama.
+
+## 4. Struktur Layar dan Wireframe Teks
+
+Wireframe berikut menetapkan struktur dan prioritas informasi, bukan pixel-perfect mockup.
+
+### 4.1 Aktivasi, setup, dan login
+
+- Logo/nama aplikasi dan status setup.
+- Form aktivasi/QR sesuai alur lisensi.
+- Setup toko dan OWNER hanya sesuai data PRD.
+- Login/PIN dengan identitas pengguna yang jelas.
+- Tampilkan error aktivasi, lisensi, atau PIN secara spesifik tanpa membocorkan detail rahasia.
+- Jangan tampilkan halaman transaksi sebelum tenant, perangkat, dan sesi pengguna valid.
+
+### 4.2 Beranda OWNER
+
+1. Top bar: nama toko, status koneksi, status lisensi, profil.
+2. Ringkasan operasional MVP yang datanya tersedia: transaksi/penjualan hari ini dan status stok penting.
+3. Aksi cepat menuju POS, pembelian, katalog, dan laporan yang sudah termasuk scope.
+4. Daftar aktivitas terbaru bila tersedia.
+5. Status offline/backup/peringatan ditampilkan ringkas dan tidak menutupi pekerjaan utama.
+
+Jangan menampilkan angka dummy seolah data nyata. Empty state harus menawarkan tindakan yang relevan.
+
+### 4.3 Beranda KASIR
+
+1. Top bar: nama toko, nama kasir, status koneksi/lisensi.
+2. Tombol utama "Transaksi Baru".
+3. Ringkasan aktivitas kasir yang diizinkan.
+4. Pesan status sistem hanya jika ada hal yang memerlukan perhatian.
+5. Tidak menampilkan kontrol harga modal, pembelian, stok masuk, atau refund OWNER.
+
+### 4.4 POS — pencarian dan pemilihan aroma
+
+1. Header transaksi dan indikator pelanggan umum/pelanggan terpilih.
+2. Search field besar dan mudah ditemukan.
+3. Filter/hasil pencarian berdasarkan nama, brand, alias, deskripsi, family, Top/Middle/Base/Overall Notes sesuai data katalog.
+4. Setiap hasil menampilkan nama aroma, brand bila tersedia, informasi pembeda yang relevan, dan status aktif.
+5. Alias hanya mengarahkan ke identitas aroma yang sama; jangan menampilkan alias sebagai produk duplikat.
+6. Hasil kosong menjelaskan kata kunci tidak ditemukan dan menyediakan cara memperbaiki pencarian. Tidak boleh otomatis membuat aroma baru.
+7. Saat offline, pencarian memakai data lokal yang tersedia; jangan menampilkan hasil yang belum diunduh seolah tersedia.
+
+### 4.5 Detail aroma dan konfigurasi item refill
+
+- Identitas aroma dan informasi notes yang tersedia.
+- Harga jual per ml dan informasi lain yang boleh dilihat KASIR.
+- Pemilihan resep OWNER yang aktif.
+- Input kapasitas wadah dan volume aktual campuran dalam integer ml.
+- Rincian hasil komposisi bahan dalam integer ml setelah largest remainder.
+- Rincian harga komponen yang ditagihkan dan total item.
+- Validasi volume > 0 dan tidak melebihi kapasitas.
+- Aksi menambahkan item ke keranjang.
+- KASIR tidak dapat mengubah persentase resep, harga jual, harga modal, atau aturan bahan ditagihkan/gratis.
+
+Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill. Untuk BOTTLE, PERFUME_BAG, dan ACCESSORY, tampilkan kuantitas PCS dan harga per unit.
+
+### 4.6 Keranjang
+
+- Daftar item dengan nama, jenis, volume/kuantitas, resep ringkas, harga, diskon otomatis, dan subtotal.
+- Aksi edit/hapus hanya untuk item sebelum checkout.
+- Ringkasan subtotal, diskon, dan grand total.
+- Informasi pelanggan opsional; pelanggan umum tetap dapat checkout.
+- Tombol menuju checkout aktif hanya bila keranjang valid.
+- Perubahan harga master tidak boleh mengubah snapshot harga item yang sudah berada di keranjang.
+
+### 4.7 Checkout dan pembayaran
+
+1. Ringkasan item dan total.
+2. Diskon aktif diterapkan otomatis dari policy OWNER; kasir tidak memasukkan/memilih diskon manual.
+3. Pilihan CASH, TRANSFER, QRIS; dukung kombinasi beberapa metode.
+4. Input nominal setiap metode dan referensi/keterangan opsional sesuai PRD.
+5. Validasi total pembayaran sama persis dengan grand total.
+6. Status pembayaran non-tunai adalah pencatatan manual, bukan verifikasi bank otomatis.
+7. Tombol checkout hanya aktif jika semua validasi lolos.
+8. Saat proses berlangsung, cegah submit ganda dan tampilkan status proses.
+9. Hasil sukses menampilkan nomor transaksi dan ringkasan; kegagalan menampilkan pesan dan tindakan aman untuk mencoba kembali.
+
+### 4.8 Detail transaksi dan refund
+
+- Tampilkan nomor transaksi, waktu, kasir, item snapshot, pembayaran, diskon, dan status.
+- Transaksi settled tidak menyediakan aksi hapus atau cancel langsung.
+- Refund hanya OWNER, wajib alasan, dan menampilkan batas nominal/kuantitas yang masih dapat direfund.
+- Riwayat transaksi tidak boleh berubah akibat perubahan harga, resep, atau katalog terbaru.
+
+### 4.9 Katalog dan harga OWNER
+
+- Tab/segmen Katalog Aktif Toko, pencarian katalog pusat (jika Premium), dan katalog lokal sesuai PRD.
+- Katalog pusat read-only; tindakan yang tersedia hanya pilih/download ke katalog aktif toko.
+- Form katalog lokal terpisah dari hasil pencarian katalog pusat.
+- Form harga jual per ml dan harga modal/pembelian ditampilkan sebagai konsep berbeda.
+- KASIR hanya melihat harga jual yang diperlukan untuk transaksi.
+
+### 4.10 Resep OWNER
+
+- Daftar resep dengan nama, status aktif, dan ringkasan komposisi.
+- Form tambah/edit resep menampilkan komponen bahan dan persentase integer.
+- Total persentase harus tepat 100%; tampilkan total berjalan.
+- Bahan 0% dapat dihilangkan atau disimpan sebagai komponen nonaktif sesuai model data; jangan mengubah total.
+- Resep yang sudah digunakan transaksi historis tidak boleh mengubah snapshot historis.
+
+### 4.11 Pembelian dan persediaan OWNER
+
+- Daftar pembelian dengan status DRAFT/POSTED/VOIDED.
+- Form pembelian multi-item, supplier opsional, harga aktual, biaya tambahan bila berlaku.
+- Review alokasi biaya sebelum posting.
+- Detail batch dan histori pergerakan stok.
+- Penyesuaian stok wajib alasan dan otorisasi OWNER.
+- Saldo stok berasal dari ledger; UI tidak menyediakan edit saldo langsung.
+
+### 4.12 Kas, backup, lisensi, dan pengaturan
+
+- Kas: sesi, saldo yang diharapkan, hitung fisik, selisih, dan riwayat movement.
+- Backup: status backup terakhir, backup manual OWNER, ekspor, dan hasil verifikasi restore.
+- Lisensi: paket, masa berlaku, status validasi, dan instruksi QR sesuai status.
+- Pengaturan: profil toko, pengguna/hak akses, tema, dan preferensi yang benar-benar termasuk PRD.
+
+## 5. Komponen UI Standar
+
+Buat komponen reusable untuk:
+- AppShell dan navigasi berbasis role.
+- TopAppBar, NavigationBar/NavigationRail.
+- Primary/Secondary/Destructive button.
+- SearchField dan filter chip.
+- DataCard, SummaryCard, ListRow.
+- FormField, numeric ml input, currency input.
+- StatusChip dan inline validation.
+- EmptyState, LoadingState, ErrorState, OfflineBanner.
+- ConfirmationDialog dan PIN authorization dialog.
+- Checkout summary dan payment method row.
+- Snackbar/toast untuk hasil operasi singkat.
+
+Komponen tidak boleh memuat aturan bisnis penting yang hanya berjalan di UI.
+
+## 6. Loading, Empty, Error, dan Offline State
+
+### Loading
+- Gunakan progress indicator dekat area yang sedang dimuat.
+- Hindari spinner layar penuh untuk operasi lokal singkat.
+- Untuk pencarian, gunakan debounce yang wajar dan tampilkan hasil lokal dengan cepat.
+- Tombol aksi yang sedang memproses harus disabled untuk mencegah submit ganda.
+
+### Empty
+- Jelaskan apa yang belum tersedia.
+- Berikan satu tindakan relevan, misalnya tambah katalog lokal atau buat pembelian pertama, jika role berhak.
+- Jangan gunakan data contoh/dummy sebagai data operasional.
+
+### Error
+- Bahasa singkat dan dapat ditindaklanjuti.
+- Bedakan validasi input, izin ditolak, stok tidak cukup, lisensi terkunci, database gagal, dan perangkat eksternal gagal.
+- Jangan menampilkan stack trace, SQL, PIN hash, token, signature, atau secret.
+
+### Offline
+- Tampilkan indikator offline yang konsisten namun tidak menghalangi transaksi lokal yang sah.
+- Fitur lokal tetap dapat dipakai sesuai entitlement terakhir yang valid.
+- Fitur yang membutuhkan koneksi harus menjelaskan bahwa koneksi belum tersedia.
+- Jangan menyatakan sinkronisasi/validasi server berhasil saat offline.
+
+## 7. Aksesibilitas dan Kinerja
+
+- Semua aksi penting dapat dijangkau dengan satu tangan pada HP.
+- Ukuran teks dapat dibaca; jangan mengandalkan warna saja.
+- Mendukung font scaling Android tanpa clipping.
+- Hindari memuat seluruh katalog besar ke memori sekaligus; gunakan query/paging lokal yang sesuai.
+- Pencarian harus memanfaatkan index/strategi pencarian yang ditetapkan arsitektur.
+- Hindari animasi berat, blur besar, video, dan gambar dekoratif yang tidak diperlukan.
+- Perubahan layar tidak boleh memicu query besar berulang tanpa kebutuhan.
+- UI harus tetap responsif pada perangkat target RAM 4 GB.
+
+## 8. Batas Scope
+
+- Tidak membuat layar fitur yang belum termasuk MVP pada PRD.
+- Tidak membuat dashboard analitik lanjutan, CRM lengkap, promosi kompleks, sinkronisasi cloud, atau marketplace.
+- Fitur MVP Lanjutan ditampilkan hanya saat modul tersebut masuk roadmap implementasi.
+- Detail visual dapat disempurnakan selama implementasi tanpa mengubah alur bisnis, aturan akses, atau kontrak data.
+
+## 9. Status
+
+Dokumen ini menetapkan standar pengalaman UI profesional modern dan wireframe tekstual untuk modul POS sesuai PRD. Detail implementasi Compose, komponen, dan navigasi akan dikerjakan bertahap mengikuti Roadmap. Dokumen belum menjadi izin mulai coding.
