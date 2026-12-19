@@ -1048,7 +1048,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 ### 19.5 Batas pemakaian dan kontrol stok
 - Setiap bahan dalam resep diperiksa secara individual terhadap stok tersedia dan batas pemakaian otomatis yang ditetapkan pemilik.
 - Pemakaian dalam batas yang diizinkan dapat dicatat otomatis saat transaksi disimpan, dengan identitas kasir, resep, jumlah, waktu, dan referensi transaksi.
-- Jika salah satu bahan melewati batas atau stok tidak mencukupi, proses pengisian dihentikan dan dibuat permintaan persetujuan pemilik sesuai kebijakan stok. Tidak boleh mengurangi stok resmi sebelum persetujuan.
+- Jika pemakaian bahan melewati batas otomatis yang ditetapkan OWNER, checkout ditahan dan dibuat permintaan persetujuan OWNER. Jika stok fisik/batch tidak mencukupi, checkout selalu ditolak; persetujuan tidak boleh membuat stok negatif atau mengesahkan stok fiktif.
 - Kasir tidak dapat mengubah profil resep, batas, saldo stok, atau melakukan pengurangan manual untuk melewati kontrol.
 - Setiap konsumsi bahan harus menghasilkan catatan pada ledger inventori terpisah; transaksi penjualan hanya mereferensikan pergerakan tersebut.
 
@@ -1201,7 +1201,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Backup mencakup data tenant, katalog lokal, pengguna/konfigurasi, transaksi, pembayaran, sesi kasir, ledger inventori, audit log, dan metadata yang diperlukan untuk pemulihan.
 - Backup dienkripsi, memiliki ID unik, waktu pembuatan, versi aplikasi/skema, tenant binding, serta pemeriksaan integritas authenticated.
 - Ekspor laporan bukan backup. OWNER dapat mengekspor backup terenkripsi ke media eksternal; recovery key tidak boleh disimpan bersama file backup.
-- Recovery key OWNER dibuat saat inisialisasi, ditampilkan satu kali, dan harus disimpan OWNER secara offline. Aplikasi tidak menyimpan salinan recovery key yang dapat dibaca.
+- Recovery key OWNER dibuat saat inisialisasi, ditampilkan satu kali, dan harus disimpan OWNER secara offline. Aplikasi tidak menyimpan salinan recovery key yang dapat dibaca. Recovery key digunakan untuk membungkus kunci backup yang dapat dipulihkan lintas perangkat; kunci database operasional pada perangkat tetap dilindungi Android Keystore.
 - Restore memvalidasi autentisitas/integritas, versi skema, tenant identity, device/license binding, foreign key, dan konsistensi ledger sebelum mengganti database aktif.
 - Restore dilakukan melalui staging database dan swap atomik; jika validasi atau proses gagal, database aktif sebelumnya tetap utuh.
 - Database rusak, gagal dibuka, atau ruang penyimpanan habis tidak boleh memicu pembuatan database kosong atau penghapusan backup lama.
