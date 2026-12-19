@@ -16,6 +16,8 @@
 7. Tidak ada foreign key lintas database atau lintas produk.
 8. Master yang sudah dipakai transaksi diarsipkan/nonaktifkan, bukan dihapus.
 9. Database server, sync multi-device, dan API remote bukan bagian MVP Utama.
+10. File database POS wajib terenkripsi saat tersimpan. Kunci database acak dilindungi Android Keystore dan tidak pernah disimpan plaintext di database, log, atau backup.
+11. Recovery key OWNER hanya ditampilkan satu kali saat inisialisasi dan disimpan OWNER secara offline; recovery key tidak disimpan di database.
 
 ## 2. Konvensi dan Aturan Umum
 
@@ -103,6 +105,7 @@ Izin kasir bersifat deny-by-default. Role menyediakan baseline, lalu OWNER dapat
 | id | TEXT | PK |
 | tenant_id | TEXT | FK tenant, UNIQUE |
 | product_id | TEXT | NOT NULL |
+| device_id | TEXT | NOT NULL; identitas instalasi yang terikat pada lisensi aktif |
 | license_id | TEXT | NOT NULL |
 | plan_code | TEXT | NOT NULL |
 | issued_at | INTEGER | NOT NULL |
@@ -118,7 +121,7 @@ Izin kasir bersifat deny-by-default. Role menyediakan baseline, lalu OWNER dapat
 | clock_anomaly_status | TEXT | NORMAL, SUSPECTED, LOCKED |
 | updated_at | INTEGER | NOT NULL |
 
-POS hanya menyimpan/memverifikasi lisensi QR bertanda tangan; tidak menyimpan private signing key.
+POS hanya menyimpan/memverifikasi lisensi QR bertanda tangan; tidak menyimpan private signing key. device_id wajib cocok dengan identitas instalasi aktif. Restore backup ke perangkat lain tidak mengubah device_id atau mengaktifkan perangkat baru; aktivasi ulang memerlukan QR otorisasi Platform Administrator.
 
 ## 4. Katalog, Produk, dan Harga
 
@@ -669,7 +672,7 @@ Dalam satu transaksi Room:
 
 ## 12. Keamanan Database, Migrasi, Backup, dan Restore
 
-1. Database POS wajib terenkripsi saat tersimpan; kunci acak dilindungi Android Keystore dan tidak disimpan plaintext di database/log/backup.
+1. Database POS wajib terenkripsi saat tersimpan; kunci acak dilindungi Android Keystore dan tidak disimpan plaintext di database/log/backup. Recovery key OWNER yang ditampilkan satu kali saat setup digunakan untuk mengamankan material pemulihan backup lintas perangkat; recovery key tidak ikut disimpan di file backup.
 2. Gunakan Room Migration eksplisit; destructive migration dilarang untuk database pengguna.
 3. Setiap perubahan schema menaikkan database version dan menyediakan jalur migrasi dari versi yang didukung.
 4. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit; jangan menghitung ulang snapshot historis memakai harga/resep terbaru.
@@ -678,8 +681,9 @@ Dalam satu transaksi Room:
 7. Backup terenkripsi dan integrity-verified, memuat metadata ID, waktu, versi aplikasi/skema, dan tenant. OWNER dapat mengekspor backup terenkripsi ke media eksternal.
 8. Recovery key OWNER dibuat saat inisialisasi, ditampilkan satu kali, dan disimpan OWNER secara offline terpisah dari backup. Aplikasi tidak menyimpan recovery key yang dapat dibaca.
 9. Restore memvalidasi integritas, versi schema, tenant/device/license binding, foreign key, dan konsistensi ledger pada staging database sebelum swap atomik.
-10. Backup yang dipulihkan ke perangkat baru hanya memulihkan data; lisensi/perangkat baru tetap memerlukan QR otorisasi Platform Administrator.
+10. Backup yang dipulihkan ke perangkat baru hanya memulihkan data; lisensi/perangkat baru tetap memerlukan QR otorisasi Platform Administrator. Restore tidak boleh menimpa device binding dengan identitas perangkat baru secara otomatis.
 11. Jika restore/migrasi gagal, database aktif sebelumnya dan backup valid tetap utuh. Data tidak dihapus otomatis karena demo/langganan berakhir.
+12. Jika penyimpanan penuh atau operasi tulis gagal, transaksi yang memerlukan perubahan database harus gagal secara utuh; tidak boleh ada transaksi, payment, ledger stok, atau audit finansial parsial.
 
 ## 13. Tahap Implementasi
 
