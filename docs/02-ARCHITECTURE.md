@@ -1131,7 +1131,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 ## 22. Katalog, Pengguna, dan Konfigurasi Toko
 
 ### 22.1 Katalog lokal
-- Katalog lokal menyimpan aroma/bibit, produk jadi, botol/perlengkapan, dan item lain yang memang dijual.
+- Katalog lokal menyimpan aroma/bibit serta lima tipe item MVP: REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, dan ACCESSORY. Parfum jadi tidak termasuk.
 - Data katalog yang dinonaktifkan tidak dihapus jika pernah direferensikan transaksi.
 - Harga jual per aroma dan aturan harga khusus merupakan konfigurasi toko.
 - Data pusat yang dipilih untuk digunakan disimpan sebagai referensi katalog terpilih; toko tidak boleh mengubah sumber pusat, tetapi boleh mengatur harga jual toko sesuai hak paket.
@@ -1331,9 +1331,9 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Harga refill/racikan dihitung dari volume bibit yang digunakan dikalikan harga per ml untuk aroma/varian terkait, bukan otomatis dari total volume campuran akhir.
 - Alkohol, DPG/fixative, dan bahan campuran lain tetap dihitung sebagai konsumsi inventori dan komponen HPP sesuai kebijakan biaya; bahan tersebut tidak otomatis menjadi dasar harga jual bibit.
 - Bibit murni tidak menggunakan kalkulator campuran.
-- Produk jadi, botol, dan aksesori menggunakan aturan harga masing-masing; jangan memaksakan semua tipe barang melalui rumus refill.
-- Harga khusus ukuran/volume harus berupa aturan harga eksplisit dan deterministik, bukan perkiraan dari label ukuran.
-- Harga uang menggunakan integer Rupiah. Hindari floating-point untuk uang dan kuantitas yang harus akurat.
+- Botol, tas parfum, dan aksesori memakai harga per PCS. Tidak ada SKU parfum jadi atau menu harga refill berdasarkan ukuran botol.
+- Harga uang menggunakan integer Rupiah; volume tersimpan menggunakan integer ml bulat. Hindari floating-point untuk nilai yang dipersistenkan.
+- Diskon diterapkan sebagai pengurang nilai tagihan sesuai aturan PRD; total akhir tidak boleh negatif.
 - Diskon dan biaya tambahan harus dicatat sebagai komponen eksplisit; hasil akhir tidak boleh negatif.
 - Urutan perhitungan, basis diskon, serta kebijakan pembulatan harus konsisten dan ditetapkan sebelum implementasi.
 
