@@ -10,7 +10,7 @@
 1. Offline-first, satu tenant dan satu perangkat aktif pada MVP Utama.
 2. Semua tabel domain toko memiliki tenant_id NOT NULL; seluruh relasi antartabel tenant memakai composite FK (tenant_id, id).
 3. UUID TEXT sebagai primary key. Nomor transaksi/pembelian adalah nomor tampilan terpisah.
-4. Uang memakai INTEGER Rupiah; volume memakai INTEGER microliter (µL; 1 ml = 1.000 µL); unit PCS memakai INTEGER. Dilarang memakai REAL/FLOAT/DOUBLE untuk uang atau volume.
+4. Uang memakai INTEGER Rupiah; volume memakai INTEGER ml bulat (INTEGER; tanpa pecahan); unit PCS memakai INTEGER. Dilarang memakai REAL/FLOAT/DOUBLE untuk uang atau volume.
 5. Waktu memakai INTEGER epoch milliseconds UTC. UI menampilkan waktu lokal.
 6. Ledger transaksi, pembayaran, stok, refund, dan audit tidak dihapus/ditimpa. Koreksi melalui reversal/adjustment.
 7. Tidak ada foreign key lintas database atau lintas produk.
@@ -26,8 +26,8 @@
 - Nominal uang non-negatif kecuali kolom delta ledger.
 - Kuantitas stok wajib positif untuk penerimaan/konsumsi; delta ledger boleh positif atau negatif.
 - Persentase komposisi memakai basis points: 10.000 = 100%.
-- Volume UI dalam ml dikonversi ke µL sebelum disimpan.
-- Satuan bahan cair = UL; satuan barang fisik = PCS.
+- Volume disimpan langsung sebagai INTEGER ml; hasil resep dibulatkan ke ml bulat dengan largest remainder sebelum persistensi.
+- Satuan bahan cair = ML; satuan barang fisik = PCS.
 - Semua operasi checkout yang saling terkait dilakukan dalam satu transaksi Room atomik.
 
 ## 3. Identitas, Tenant, Pengguna, dan Lisensi
@@ -196,7 +196,7 @@ Master bahan/barang yang memiliki stok fisik.
 | tenant_id | TEXT | FK tenant |
 | inventory_type | TEXT | SEED, ALCOHOL, DPG, BOTTLE, PERFUME_BAG, ACCESSORY |
 | item_name | TEXT | NOT NULL |
-| base_unit | TEXT | UL atau PCS |
+| base_unit | TEXT | ML atau PCS |
 | minimum_stock_base_units | INTEGER | nullable, >= 0 |
 | is_active | INTEGER | 0/1 |
 | created_at | INTEGER | NOT NULL |
@@ -263,8 +263,8 @@ Komposisi harus berjumlah 10.000 basis points untuk resep berbasis total campura
 | id | TEXT | PK |
 | tenant_id | TEXT | FK tenant |
 | inventory_item_id | TEXT | FK inventory_item |
-| max_volume_per_refill_ul | INTEGER | nullable, > 0 |
-| max_total_volume_per_refill_ul | INTEGER | nullable, > 0 |
+| max_volume_per_refill_ml | INTEGER | nullable, > 0 |
+| max_total_volume_per_refill_ml | INTEGER | nullable, > 0 |
 | is_enabled | INTEGER | 0/1 |
 | updated_by_user_id | TEXT | FK OWNER |
 | updated_at | INTEGER | NOT NULL |
@@ -298,7 +298,7 @@ Tidak ada supplier_discount field. Harga beli adalah harga aktual setelah negosi
 | purchase_id | TEXT | FK purchase |
 | inventory_item_id | TEXT | FK inventory_item |
 | quantity_base_units | INTEGER | NOT NULL, > 0 |
-| package_volume_ul | INTEGER | nullable |
+| package_volume_ml | INTEGER | nullable |
 | actual_purchase_cost_idr | INTEGER | NOT NULL, >= 0 |
 | allocated_extra_cost_idr | INTEGER | NOT NULL, >= 0 |
 | final_line_cost_idr | INTEGER | NOT NULL, >= 0 |
@@ -386,8 +386,8 @@ Saldo item/batch dihitung dari ledger, bukan diedit langsung. Pembelian yang dip
 | product_catalog_id | TEXT | FK product_catalog |
 | fragrance_profile_id | TEXT | nullable FK local_fragrance_profile; wajib untuk refill/pure seed berbasis aroma |
 | quantity_base_units | INTEGER | NOT NULL, > 0 |
-| seed_volume_ul | INTEGER | nullable |
-| total_mixture_volume_ul | INTEGER | nullable, khusus refill |
+| seed_volume_ml | INTEGER | nullable |
+| total_mixture_volume_ml | INTEGER | nullable, khusus refill |
 | recipe_id | TEXT | nullable FK refill_recipe |
 | recipe_version_number | INTEGER | nullable |
 | unit_price_idr | INTEGER | NOT NULL, >= 0; kasir tidak dapat mengubah |
@@ -457,7 +457,7 @@ Snapshot komposisi refill/pure seed dan bahan yang dikonsumsi.
 | inventory_item_id | TEXT | nullable FK inventory_item |
 | component_type_snapshot | TEXT | SEED, ALCOHOL, DPG |
 | component_name_snapshot | TEXT | NOT NULL |
-| quantity_used_ul | INTEGER | NOT NULL, >= 0 |
+| quantity_used_ml | INTEGER | NOT NULL, >= 0 |
 | percentage_basis_points_snapshot | INTEGER | nullable |
 | customer_chargeable_snapshot | INTEGER | 0/1 |
 | selling_price_per_ml_snapshot_idr | INTEGER | nullable |
@@ -667,17 +667,19 @@ Dalam satu transaksi Room:
 - Transaksi settled hanya melalui refund OWNER.
 - Refund tidak menghapus transaksi asal dan tidak otomatis menambah stok.
 
-## 12. Migrasi, Backup, dan Restore
+## 12. Keamanan Database, Migrasi, Backup, dan Restore
 
-1. Gunakan Room Migration eksplisit; destructive migration dilarang untuk database pengguna.
-2. Setiap perubahan schema menaikkan database version dan menyediakan jalur migrasi dari versi yang didukung.
-3. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit.
-4. Jangan menghitung ulang snapshot historis dengan harga/resep terbaru.
-5. Uji migrasi memakai fixture database versi lama, bukan hanya database kosong.
-6. Backup POS terenkripsi dan diekspor oleh OWNER; tidak memuat PIN plaintext/private key platform.
-7. Restore memvalidasi integritas file, versi schema, tenant identity, foreign key, dan konsistensi ledger sebelum mengganti database aktif.
-8. Restore menggunakan staging database dan swap atomik setelah validasi; kegagalan tidak boleh merusak database aktif.
-9. Data tidak dihapus otomatis karena demo/langganan berakhir.
+1. Database POS wajib terenkripsi saat tersimpan; kunci acak dilindungi Android Keystore dan tidak disimpan plaintext di database/log/backup.
+2. Gunakan Room Migration eksplisit; destructive migration dilarang untuk database pengguna.
+3. Setiap perubahan schema menaikkan database version dan menyediakan jalur migrasi dari versi yang didukung.
+4. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit; jangan menghitung ulang snapshot historis memakai harga/resep terbaru.
+5. Uji migrasi memakai fixture database versi lama, bukan hanya database kosong. Kegagalan migrasi tidak boleh membuat database kosong atau menimpa data lama.
+6. Backup lokal otomatis dibuat maksimal sekali sehari ketika ada perubahan sejak backup terakhir; OWNER dapat membuat backup manual. Simpan maksimal tiga generasi backup lokal.
+7. Backup terenkripsi dan integrity-verified, memuat metadata ID, waktu, versi aplikasi/skema, dan tenant. OWNER dapat mengekspor backup terenkripsi ke media eksternal.
+8. Recovery key OWNER dibuat saat inisialisasi, ditampilkan satu kali, dan disimpan OWNER secara offline terpisah dari backup. Aplikasi tidak menyimpan recovery key yang dapat dibaca.
+9. Restore memvalidasi integritas, versi schema, tenant/device/license binding, foreign key, dan konsistensi ledger pada staging database sebelum swap atomik.
+10. Backup yang dipulihkan ke perangkat baru hanya memulihkan data; lisensi/perangkat baru tetap memerlukan QR otorisasi Platform Administrator.
+11. Jika restore/migrasi gagal, database aktif sebelumnya dan backup valid tetap utuh. Data tidak dihapus otomatis karena demo/langganan berakhir.
 
 ## 13. Tahap Implementasi
 
