@@ -53,6 +53,28 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | T19 | `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `customer_profile` |
 | T20–T23 | Tidak menambah tabel MVP Utama; tabel tambahan hanya setelah desain dan perubahan PRD disetujui. |
 
+### 2.2 Kolom Kunci yang Tidak Boleh Dinamai Ulang
+
+Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti definisi lengkap di `03-DATABASE-SCHEMA.md`.
+
+| Task | Kolom kunci |
+|---|---|
+| T04 | `tenant.tenant_code`, `tenant.store_name`, `tenant.owner_name`, `store_profile.store_address`, `app_user.role`, `user_credential.pin_hash`, `device_binding.device_fingerprint`, `license_state.subscription_status`, `used_license_challenge.challenge_id`, `app_metadata.key` |
+| T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.local_display_name`, `product_alias.normalized_alias`, `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `service_pricing.methanol_ml_per_bottle`, `recipe_component.percentage`, `cashier_usage_limit.max_ml_per_sale_line` |
+| T06 | `supplier.supplier_name`, `purchase.purchase_number`, `purchase_line.purchase_price_total`, `inventory_batch.remaining_quantity`, `inventory_batch.unit_cost_scaled`, `inventory_ledger.movement_type`, `inventory_ledger.quantity_delta`, `stock_batch_allocation.allocated_cost_scaled`, `stock_adjustment.reason_category` |
+| T07 | `cart.status`, `cart_line.item_type`, `cart_line.quantity`, `cart_line.actual_fill_ml`, `cart_line.container_capacity_ml`, `cart_line.methanol_wash_enabled`, `sale_line_service.ml_per_bottle`, `sale_line_service.total_ml` |
+| T08 | `discount_policy.discount_type`, `discount_policy.value`, `discount_policy.conditions_json`, `discount_application.policy_name_snapshot`, `discount_application.value_snapshot`, `discount_application.actual_discount` |
+| T09 | `checkout_attempt.idempotency_key`, `checkout_attempt.payload_hash`, `sale_transaction.transaction_number`, `sale_transaction.grand_total`, `sale_transaction.store_name_snapshot`, `sale_transaction.customer_contact_snapshot`, `sale_line.discount_allocated`, `sale_line_component.quantity_ml`, `sale_line_component.billed_amount`, `payment.method`, `payment.amount` |
+| T10 | `cash_session.opening_cash`, `cash_session.expected_cash`, `cash_session.physical_cash`, `cash_session.variance`, `cash_movement.direction`, `cash_movement.amount`, `cash_movement.reason` |
+| T11 | `refund.total_amount`, `refund.reason`, `refund_line.sale_line_id`, `refund_line.quantity`, `refund_line.refund_amount`, `refund_payment.method`, `refund_payment.amount` |
+| T12 | `sale_transaction.cashier_name_snapshot`, `sale_transaction.store_address_snapshot`, `sale_transaction.customer_member_number_snapshot`, `sale_line.item_name_snapshot`, `sale_line_component.component_name_snapshot` |
+| T13–T14 | `app_metadata.schema_version`, `app_metadata.migration_state`, `audit_log.actor_user_id`, `audit_log.action`, `audit_log.entry_hash` |
+| T15 | `central_catalog_item.central_catalog_id`, `central_catalog_item.perfume_name`, `central_catalog_item.top_notes`, `central_catalog_item.overall_notes` |
+| T16 | `customer_profile.member_number`, `customer_profile.name`, `customer_profile.whatsapp_marketing_consent` |
+| T17 | `promotion_rule.promotion_type`, `promotion_application.actual_discount`, `loyalty_point_ledger.points_delta`, `loyalty_visit.transaction_id` |
+| T18 | `stock_opname.started_at`, `stock_opname_line.system_quantity_snapshot`, `stock_opname_line.physical_quantity`, `stock_opname_line.variance`, `non_sale_stock_out.reason_category` |
+| T19 | `customer_fragrance_preference.customer_id`, `customer_segment.segment_name`, `customer_segment_member.customer_id` |
+
 ## 3. MVP Utama — Fondasi POS
 
 ### T00 — Repository Reconnaissance dan Bootstrap
