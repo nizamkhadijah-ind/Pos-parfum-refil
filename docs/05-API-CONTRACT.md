@@ -202,7 +202,7 @@ Retry:
 ### Pembayaran
 - Metode: CASH, TRANSFER, QRIS.
 - Pembayaran campuran diperbolehkan.
-- Total payment harus sama dengan grand_total_idr.
+- Total seluruh payment harus sama dengan `sale_transaction.grand_total` (Rupiah integer).
 - Transfer/QRIS dicatat manual; tidak ada verifikasi bank/gateway.
 - Payment hanya dipersistenkan sebagai bagian checkout atomik yang settled.
 
