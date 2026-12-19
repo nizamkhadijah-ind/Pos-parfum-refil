@@ -122,6 +122,108 @@ class DomainResultAndSessionTest {
     }
 
     @Test
+    fun sessionContext_cashierDeniedOwnerOnlyEvenWhenInEffectivePermissions() {
+        val overriddenCashier = SessionContext(
+            tenantId = TenantId("tenant-alpha"),
+            userId = UserId("cashier-01"),
+            role = UserRole.CASHIER,
+            deviceId = DeviceId("device-01"),
+            licenseState = LicenseEntitlementSnapshot(
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.ACTIVE,
+                activeEntitlements = setOf("POS_TRANSACTION"),
+                verifiedAtEpochMillis = 1_766_000_000_000L
+            ),
+            effectivePermissions = setOf(
+                "CREATE_SALE",
+                "MANAGE_PRICING",
+                "CREATE_REFUND",
+                "MANAGE_DISCOUNTS",
+                "ADJUST_STOCK",
+                "manage_pricing"
+            ),
+            isAuthenticated = true
+        )
+
+        // Regular permission remains allowed for CASHIER when granted
+        assertTrue(overriddenCashier.hasPermission("CREATE_SALE"))
+        assertTrue(overriddenCashier.requirePermission("CREATE_SALE") is DomainResult.Success)
+
+        // All OWNER-only permissions must be denied despite being present in effectivePermissions
+        for (ownerOnly in listOf(
+            "MANAGE_PRICING",
+            "CREATE_REFUND",
+            "MANAGE_DISCOUNTS",
+            "ADJUST_STOCK",
+            "manage_pricing",
+            " MANAGE_PRICING "
+        )) {
+            assertFalse(overriddenCashier.hasPermission(ownerOnly))
+            val result = overriddenCashier.requirePermission(ownerOnly) as DomainResult.Failure
+            assertEquals(ErrorCode.PERMISSION_DENIED, result.code)
+        }
+    }
+
+    @Test
+    fun sessionContext_ownerAllowedOwnerOnlyPermissionWhenExplicitlyGranted() {
+        val ownerSession = SessionContext(
+            tenantId = TenantId("tenant-alpha"),
+            userId = UserId("owner-01"),
+            role = UserRole.OWNER,
+            deviceId = DeviceId("device-01"),
+            licenseState = LicenseEntitlementSnapshot(
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.ACTIVE,
+                activeEntitlements = setOf("POS_TRANSACTION"),
+                verifiedAtEpochMillis = 1_766_000_000_000L
+            ),
+            effectivePermissions = setOf("MANAGE_PRICING", "CREATE_REFUND"),
+            isAuthenticated = true
+        )
+
+        assertTrue(ownerSession.hasPermission("MANAGE_PRICING"))
+        assertTrue(ownerSession.requirePermission("MANAGE_PRICING") is DomainResult.Success)
+        assertTrue(ownerSession.hasPermission("CREATE_REFUND"))
+        assertTrue(ownerSession.requirePermission("CREATE_REFUND") is DomainResult.Success)
+
+        // Still denied if OWNER-only permission was not explicitly granted
+        assertFalse(ownerSession.hasPermission("MANAGE_DISCOUNTS"))
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (ownerSession.requirePermission("MANAGE_DISCOUNTS") as DomainResult.Failure).code
+        )
+    }
+
+    @Test
+    fun sessionContext_unauthenticatedSessionDeniedForRegularAndOwnerOnlyPermissions() {
+        val unauthOwner = SessionContext(
+            tenantId = TenantId("tenant-alpha"),
+            userId = UserId("owner-01"),
+            role = UserRole.OWNER,
+            deviceId = DeviceId("device-01"),
+            licenseState = LicenseEntitlementSnapshot(
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.ACTIVE,
+                activeEntitlements = setOf("POS_TRANSACTION"),
+                verifiedAtEpochMillis = 1_766_000_000_000L
+            ),
+            effectivePermissions = setOf("CREATE_SALE", "MANAGE_PRICING"),
+            isAuthenticated = false
+        )
+
+        assertFalse(unauthOwner.hasPermission("CREATE_SALE"))
+        assertFalse(unauthOwner.hasPermission("MANAGE_PRICING"))
+        assertEquals(
+            ErrorCode.SESSION_INVALID,
+            (unauthOwner.requirePermission("CREATE_SALE") as DomainResult.Failure).code
+        )
+        assertEquals(
+            ErrorCode.SESSION_INVALID,
+            (unauthOwner.requirePermission("MANAGE_PRICING") as DomainResult.Failure).code
+        )
+    }
+
+    @Test
     fun sessionContext_blocksTransactionsWhenExpiredOrClockAnomalyOrUnauthenticated() {
         val baseLicense = LicenseEntitlementSnapshot(
             planCode = PlanCode.PREMIUM,

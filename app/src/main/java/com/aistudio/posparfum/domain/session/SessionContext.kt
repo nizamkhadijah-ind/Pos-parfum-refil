@@ -9,6 +9,45 @@ import com.aistudio.posparfum.domain.model.UserRole
 import com.aistudio.posparfum.domain.result.DomainResult
 import com.aistudio.posparfum.domain.result.ErrorCode
 
+import java.util.Locale
+
+/**
+ * Klasifikasi terpusat permission OWNER-only sesuai PRD, Database Schema, dan API Contract.
+ * Permission override tidak boleh memberikan hak berikut kepada CASHIER.
+ */
+object PermissionPolicy {
+    val OWNER_ONLY_PERMISSIONS: Set<String> = setOf(
+        "MANAGE_PRICING",
+        "MANAGE_LOCAL_CATALOG",
+        "MANAGE_CENTRAL_CATALOG",
+        "MANAGE_RECIPES",
+        "MANAGE_SERVICE_PRICING",
+        "MANAGE_PURCHASES",
+        "ADJUST_STOCK",
+        "APPROVE_STOCK_OPNAME",
+        "APPROVE_NON_SALE_STOCK_OUT",
+        "MANAGE_CASHIER_USAGE_LIMIT",
+        "APPROVE_STOCK_USAGE",
+        "MANAGE_DISCOUNTS",
+        "MANAGE_PROMOTIONS",
+        "CREATE_REFUND",
+        "ADJUST_CASH_SESSION",
+        "MANAGE_USERS",
+        "RESET_USER_PIN",
+        "MANAGE_STORE_PROFILE",
+        "VIEW_FINANCIAL_REPORTS",
+        "VIEW_COST_PRICE",
+        "MANAGE_BACKUP_RESTORE",
+        "EXPORT_CUSTOMERS",
+        "MERGE_CUSTOMERS",
+        "LINK_ANONYMOUS_TRANSACTION",
+        "MANAGE_LICENSE"
+    )
+
+    fun isOwnerOnly(permissionCode: String): Boolean =
+        OWNER_ONLY_PERMISSIONS.contains(permissionCode.trim().uppercase(Locale.ROOT))
+}
+
 /**
  * Ringkasan status lisensi dan entitlement hasil verifikasi lokal.
  */
@@ -33,8 +72,14 @@ data class SessionContext(
     val effectivePermissions: Set<String> = emptySet(),
     val isAuthenticated: Boolean = true
 ) {
-    fun hasPermission(permissionCode: String): Boolean =
-        isAuthenticated && permissionCode.isNotBlank() && effectivePermissions.contains(permissionCode)
+    fun hasPermission(permissionCode: String): Boolean {
+        if (!isAuthenticated || permissionCode.isBlank()) return false
+        val normalized = permissionCode.trim()
+        if (PermissionPolicy.isOwnerOnly(normalized) && role != UserRole.OWNER) {
+            return false
+        }
+        return effectivePermissions.contains(normalized)
+    }
 
     fun hasEntitlement(entitlementCode: String): Boolean =
         isAuthenticated &&
@@ -89,7 +134,24 @@ data class SessionContext(
         val authResult = requireAuthenticated()
         if (authResult is DomainResult.Failure) return authResult
 
-        return if (hasPermission(permissionCode)) {
+        val normalized = permissionCode.trim()
+        if (normalized.isEmpty()) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Izin untuk tindakan ini belum diberikan.",
+                retryable = false
+            )
+        }
+
+        if (PermissionPolicy.isOwnerOnly(normalized) && role != UserRole.OWNER) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Tindakan ini hanya dapat dilakukan oleh pemilik toko.",
+                retryable = false
+            )
+        }
+
+        return if (effectivePermissions.contains(normalized)) {
             DomainResult.Success(Unit)
         } else {
             DomainResult.Failure(
