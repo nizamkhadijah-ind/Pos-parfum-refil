@@ -231,6 +231,51 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Antrian persetujuan pemakaian: tampilkan bahan, volume yang diminta, batas, kasir, transaksi/cart terkait, dan aksi setujui/tolak dengan autentikasi OWNER.
 - Status pending tidak mengurangi stok. Jika stok tidak cukup, checkout tetap ditolak meskipun batas pemakaian disetujui.
 
+### 4.14 Katalog Pusat Premium (MVP Lanjutan)
+- Search/filter nama, brand, alias, notes, keluarga aroma, dan keyword.
+- Hasil sumber pusat selalu read-only; OWNER memilih entri untuk download selektif ke katalog aktif toko.
+- Tampilkan status entitlement Premium dan progres download; jangan mengunduh seluruh katalog tanpa pilihan.
+- Empty/error state membedakan tidak ditemukan, entitlement tidak aktif, dan data belum diunduh.
+
+### 4.15 Pelanggan dan Member (MVP Lanjutan)
+- Daftar dan pencarian member berdasarkan nomor, nama, dan WhatsApp; hasil menampilkan status aktif/nonaktif.
+- Form profil memuat nomor member otomatis, nama, kontak opsional, preferensi, segmen, dan consent pemasaran WhatsApp terpisah (default tidak dicentang).
+- Tampilkan riwayat transaksi, preferensi, program/loyalitas, dan audit perubahan sesuai hak akses.
+- Penggabungan profil dan pengaitan transaksi anonim hanya OWNER dengan alasan/konfirmasi; histori tidak ditulis ulang.
+
+### 4.16 Promosi dan Loyalitas (MVP Lanjutan)
+- OWNER mengelola periode, sasaran produk/aroma, syarat minimum, kuota, benefit, prioritas, dan kebijakan kombinasi.
+- KASIR hanya melihat manfaat yang diterapkan otomatis; tidak memilih atau mengubah promosi.
+- Ringkasan menampilkan poin, kunjungan, hadiah, penukaran, dan histori ledger; saldo tidak dapat diedit langsung.
+
+### 4.17 Stock Opname dan Pengeluaran Non-Penjualan (MVP Lanjutan)
+- Form opname menampilkan snapshot stok sistem saat mulai dan input jumlah fisik per item.
+- Selisih ditampilkan sebagai variance; tidak langsung mengubah stok.
+- OWNER meninjau hasil, melihat pergerakan ledger setelah snapshot, lalu menyetujui/menolak koreksi.
+- Form pengeluaran non-sale meminta kategori, kuantitas, alasan rinci, dan persetujuan OWNER sebelum ledger OUT diposting.
+
+### 4.18 Laporan dan Analisis (MVP Lanjutan)
+- OWNER-only: penjualan kotor, diskon, refund, penjualan bersih, HPP, laba kotor, biaya operasional, laba operasional, dan laporan stok.
+- Filter tanggal/periode dan detail drill-down ke transaksi, batch, ledger, atau biaya sumber.
+- Analisis aroma terlaris/lambat, stok berlebih/kedaluwarsa, rekomendasi pembelian ulang, dan nilai modal tertahan sesuai data tersedia.
+- CASHIER tidak melihat laporan keuangan, HPP, harga modal, atau nilai persediaan.
+
+### 4.19 Perfume Blend Assistant (MVP Lanjutan)
+- Pilih dua atau lebih aroma dari katalog dengan notes terstruktur.
+- Tampilkan eksplorasi komposisi sebagai saran eksperimen, bukan jaminan hasil atau keselamatan.
+- Formula dapat disimpan per pelanggan, diberi versi, catatan uji, dan dibuka ulang.
+
+### 4.20 Essential Oil Assistant (MVP Lanjutan)
+- Form bahan essential oil, sumber data, data keselamatan, tujuan penggunaan, dan komposisi.
+- Tampilkan kalkulasi kebutuhan volume, catatan, serta peringatan jika data keselamatan/sumber belum lengkap.
+- Formula tersimpan berversi dan dapat digunakan ulang; tidak menampilkan klaim medis/terapeutik atau jaminan aman.
+- Modul dapat diaktif/nonaktifkan OWNER.
+
+### 4.21 Platform Administrator App (aplikasi terpisah)
+- Bukan bagian navigasi POS dan bukan layar OWNER toko.
+- Konsep layar minimum: dashboard platform, registry produk, registry tenant, paket/plan, perangkat, payment ledger, license issuance, QR request/response, audit, dan ekspor.
+- Database, login admin, kunci signing, dan distribusi APK terpisah dari POS. Detail implementasi mengikuti Architecture dan task/repository terpisah.
+
 ## 5. Komponen UI Standar
 
 Buat komponen reusable untuk:
