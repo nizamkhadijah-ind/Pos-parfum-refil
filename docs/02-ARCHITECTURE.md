@@ -130,7 +130,7 @@ UI tidak boleh mengakses Room DAO secara langsung. Aturan bisnis penting tidak b
 | File/struk | Android Storage Access Framework dan mekanisme share/print platform |
 | Jaringan masa depan | HTTPS API; tidak diwajibkan untuk operasi MVP offline |
 | Format uang | Integer Rupiah (bukan floating point) |
-| Kuantitas volume | Presisi desimal yang ditetapkan schema; hindari floating point biner untuk nilai yang harus akurat |
+| Kuantitas volume | Integer ml untuk seluruh nilai operasional dan snapshot; kalkulasi antara boleh berpresisi lebih tinggi sebelum pembulatan final |
 
 Versi dependency dan konfigurasi build ditetapkan ketika proyek kode dibuat. Dokumen ini tidak mengunci nomor versi library yang dapat cepat usang.
 
@@ -1211,22 +1211,32 @@ Tipe penjualan ditentukan oleh konfigurasi produk/katalog, bukan ditebak dari na
 
 ## 24. Backup, Pemulihan, dan Batas Operasi Offline POS
 
-### 24.1 Backup POS
-- Backup POS harus mencakup data tenant, katalog lokal, pengguna/konfigurasi yang diperlukan, transaksi, payment event, sesi kasir, ledger inventori, audit log, dan lampiran yang termasuk kebijakan backup.
-- Backup harus terenkripsi, memiliki metadata versi aplikasi/skema/waktu/tenant, dan pemeriksaan integritas.
-- Ekspor laporan tidak dianggap sebagai backup.
-- Restore harus memvalidasi tenant, integritas, dan kompatibilitas skema sebelum mengganti data aktif.
-- Restore dilakukan atomik; jika gagal, data aktif sebelumnya tetap utuh.
-- Jangan membuat database kosong otomatis ketika database utama gagal dibuka.
-- Jadwal, jumlah generasi, dan lokasi backup POS ditetapkan pada desain implementasi setelah mempertimbangkan kapasitas perangkat dan media eksternal.
+### 24.1 Enkripsi, backup POS, dan restore
+- Database POS wajib terenkripsi saat tersimpan (*encryption at rest*); database plaintext tidak boleh menjadi penyimpanan operasional atau salinan sementara yang tertinggal.
+- Kunci enkripsi database dibuat acak, dilindungi Android Keystore, dan tidak disimpan plaintext di database, log, atau backup.
+- Backup otomatis lokal dijalankan paling banyak sekali per hari ketika ada perubahan data sejak backup terakhir; OWNER juga dapat membuat backup manual kapan saja.
+- Simpan maksimal tiga generasi backup lokal. Pembuatan generasi baru tidak boleh menimpa backup terakhir yang masih valid sebelum backup baru lolos verifikasi.
+- Backup mencakup data tenant, katalog lokal, pengguna/konfigurasi, transaksi, pembayaran, sesi kasir, ledger inventori, audit log, dan metadata yang diperlukan untuk pemulihan.
+- Backup dienkripsi, memiliki ID unik, waktu pembuatan, versi aplikasi/skema, tenant binding, serta pemeriksaan integritas authenticated.
+- Ekspor laporan bukan backup. OWNER dapat mengekspor backup terenkripsi ke media eksternal; recovery key tidak boleh disimpan bersama file backup.
+- Recovery key OWNER dibuat saat inisialisasi, ditampilkan satu kali, dan harus disimpan OWNER secara offline. Aplikasi tidak menyimpan salinan recovery key yang dapat dibaca.
+- Restore memvalidasi autentisitas/integritas, versi skema, tenant identity, device/license binding, foreign key, dan konsistensi ledger sebelum mengganti database aktif.
+- Restore dilakukan melalui staging database dan swap atomik; jika validasi atau proses gagal, database aktif sebelumnya tetap utuh.
+- Database rusak, gagal dibuka, atau ruang penyimpanan habis tidak boleh memicu pembuatan database kosong atau penghapusan backup lama.
+- Backup yang dipulihkan ke perangkat pengganti hanya memulihkan data; tidak mengaktifkan lisensi atau mengotorisasi perangkat baru. Aktivasi perangkat baru tetap memerlukan QR otorisasi Platform Administrator.
 
-### 24.2 Batas offline
-- Transaksi, pembayaran lokal, sesi kasir, dan inventori yang sudah tersedia harus tetap berjalan offline sesuai entitlement.
-- Aktivasi/perpanjangan lisensi menggunakan QR offline; tidak memerlukan server.
+### 24.2 Ketahanan offline dan siklus hidup aplikasi
+- Transaksi, pembayaran lokal, sesi kasir, dan inventori yang sudah tersedia tetap berjalan offline sesuai entitlement.
+- Operasi checkout harus atomik dan tahan terhadap force close, process kill, reboot, dan aplikasi dibuka ulang; status checkout yang belum pasti harus dipulihkan melalui idempotency key yang sama.
+- Jika ruang penyimpanan habis atau penulisan database gagal, checkout ditolak secara utuh dengan pesan yang jelas; tidak boleh ada transaksi, pembayaran, atau pengurangan stok parsial.
+- Perubahan jam mundur yang mencurigakan dapat mengunci transaksi baru sementara; riwayat, ekspor, dan pemulihan data tetap tersedia. Revalidasi QR administrator dapat memulihkan status waktu/lisensi.
 - Status pencabutan lisensi tidak dapat dijamin instan pada perangkat yang offline.
-- Perubahan jam sistem yang mencurigakan dapat mengunci transaksi baru sementara, tetapi tidak boleh menghapus atau menyembunyikan data.
-- Data yang membutuhkan sinkronisasi masa depan harus memiliki ID stabil dan metadata perubahan; jangan mengimplementasikan sinkronisasi multi-device pada MVP Utama.
-- Satu perangkat aktif per tenant mengurangi konflik operasional awal. Multi-device tetap menjadi fase terpisah.
+- Jangan mengimplementasikan sinkronisasi multi-device pada MVP Utama.
+
+### 24.3 Perangkat, pembaruan, dan periferal
+- Baseline kompatibilitas awal adalah Android 10 atau lebih baru; kebutuhan RAM dan ruang kosong ditetapkan melalui pengujian perangkat fisik, dengan perangkat kelas 4 GB RAM sebagai target uji minimum, bukan klaim kompatibilitas sebelum lulus.
+- Pembaruan APK wajib mempertahankan database pengguna melalui migrasi Room eksplisit. Kegagalan migrasi tidak boleh mengganti database dengan database kosong; aplikasi harus mempertahankan data lama dan menampilkan jalur pemulihan yang aman.
+- Kegagalan printer Bluetooth, kertas habis, ekspor PDF, atau aplikasi berbagi tidak membatalkan transaksi yang sudah commit; cetak/ekspor dapat diulang dari riwayat.
 
 ### 24.3 Penanganan kegagalan
 - Kegagalan penyimpanan, stok tidak cukup, resep tidak valid, pembayaran non-tunai belum terverifikasi, sesi kasir tidak aktif, atau entitlement tidak mengizinkan transaksi harus menghasilkan status dan pesan yang eksplisit.
@@ -1636,7 +1646,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Domain/use case menjadi tempat aturan bisnis, kalkulasi, validasi izin, checkout, dan entitlement.
 - Repository menjadi batas akses data; Room/SQLite menjadi penyimpanan operasional lokal.
 - WorkManager hanya untuk pekerjaan tertunda/terjadwal yang aman diulang, bukan untuk transaksi checkout sinkron.
-- Android Keystore untuk kunci perangkat; PIN disimpan memakai KDF/hash dengan salt, bukan plaintext.
+- Android Keystore untuk kunci perangkat dan kunci enkripsi database POS; database terenkripsi saat tersimpan. PIN disimpan memakai KDF/hash dengan salt, bukan plaintext.
 - Dependency injection dibuat sesederhana mungkin pada bootstrap; hindari penambahan framework yang tidak diperlukan.
 - Struktur package logis: presentation, domain, data/local, data/repository, platform/security, platform/qr, platform/backup, platform/printing, platform/export. Jangan membuat banyak Gradle module sebelum ada kebutuhan nyata.
 
@@ -1662,8 +1672,9 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 
 ### 33.5 Mesin harga dan angka
 - Semua nilai uang disimpan sebagai integer Rupiah (INTEGER); jangan gunakan REAL, FLOAT, atau DOUBLE untuk uang.
-- Volume disimpan sebagai integer unit dasar presisi tetap (microliter; 1 ml = 1.000 µl) agar kalkulasi tidak memakai floating point biner.
-- Kuantitas barang satuan disimpan sebagai integer unit dasar. Satuan dan faktor konversi dicatat eksplisit.
+- Semua volume bisnis yang dipersistenkan disimpan sebagai INTEGER ml tanpa pecahan: input volume, hasil akhir komposisi resep, konsumsi stok, dan snapshot transaksi.
+- Kalkulasi antara boleh memakai presisi lebih tinggi secara internal, tetapi sebelum disimpan hasil komponen dibulatkan ke ml bulat menggunakan metode largest remainder agar jumlah seluruh komponen tepat sama dengan volume campuran. Aturan pembulatan mengikuti PRD.
+- Kuantitas barang satuan disimpan sebagai INTEGER PCS. Satuan dan faktor konversi pembelian ke satuan dasar dicatat eksplisit.
 - Harga jual bibit per ml adalah harga toko; harga modal dihitung dari batch pembelian. Keduanya tidak boleh saling menimpa.
 - Harga jual alkohol dan DPG ditentukan OWNER secara terpisah dari harga modal. Kebijakan tagih/gratis disimpan per bahan. Gratis berarti tidak ditagihkan kepada pelanggan, tetapi tetap mengurangi stok dan dicatat sebagai HPP.
 - Resep menyimpan komposisi eksplisit per bahan. Label resep bukan rumus universal. Transaksi menyimpan snapshot komposisi, volume, harga, dan kebijakan penagihan pada saat checkout.
@@ -1713,4 +1724,4 @@ Ketentuan berikut tidak termasuk MVP Utama dan tidak boleh diaktifkan hanya kare
 - Kewajiban PIN/persetujuan OWNER untuk pembatalan kasir atas transaksi belum settled.
 
 ### 33.11 Status penyelesaian arsitektur POS
-Arsitektur POS untuk Fase 2 dinyatakan sebagai baseline teknis untuk penyusunan Database Schema. Bagian 33 menyelesaikan keputusan stack, offline-first, tenant, akses, angka, harga, batch/FIFO, checkout, idempotensi, refund, lisensi, konfigurasi, dan batas MVP. Detail endpoint diselesaikan di 05-API-CONTRACT.md; layout layar di 04-UI-UX-DESIGN.md; seluruh delapan dokumen tetap akan diperiksa pada satu Consistency Gate setelah lengkap.
+Arsitektur POS untuk Fase 2 menjadi baseline teknis untuk Database Schema. Ketentuan normatif terbaru pada Bagian 24 dan 33 mengatur enkripsi database POS, backup/restore, pemulihan OWNER/perangkat, ketahanan offline, kegagalan penyimpanan, pembaruan aplikasi, printer, dan penyimpanan volume integer ml. Jika bagian lama 1–32 bertentangan dengan keputusan normatif terbaru ini atau PRD, bagian lama harus dibaca ulang dan diselaraskan; jangan meneruskan aturan yang telah digantikan ke implementasi. Detail endpoint diselesaikan di 05-API-CONTRACT.md; layout layar di 04-UI-UX-DESIGN.md; seluruh delapan dokumen tetap diperiksa satu kali pada Consistency Gate setelah lengkap.
