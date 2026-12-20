@@ -75,6 +75,17 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ## 4. Katalog, Harga, Resep, dan Kalkulasi
 
+### 4.0 T05 — Katalog Lokal, Alias, Harga, dan Resep
+
+- [ ] **TC-139 / T05** — OWNER dapat membuat, mengubah, dan menonaktifkan katalog lokal serta alias; entri nonaktif tidak muncul pada pilihan transaksi.
+- [ ] **TC-140 / T05** — KASIR hanya dapat mencari/memilih item aktif dan membaca harga jual; akses mutasi katalog dan harga modal ditolak pada domain/use case.
+- [ ] **TC-141 / T05** — Harga bibit/refill dihitung per ml dan terpisah dari harga modal batch; harga bahan alkohol/DPG/fixative 0 berarti gratis tetapi pemakaian stok/HPP tetap tercatat.
+- [ ] **TC-142 / T05** — Resep hanya menerima persentase integer 0–100 dengan total tepat 100; nilai negatif, pecahan, di atas 100, dan total tidak 100 ditolak.
+- [ ] **TC-143 / T05** — PURE_SEED tidak meminta/menggunakan resep; kalkulasi refill memakai volume aktual, bukan kapasitas wadah.
+- [ ] **TC-144 / T05** — Largest Remainder menghasilkan komponen ml integer dengan jumlah tepat sama dengan volume aktual pada kombinasi persentase dan volume uji.
+- [ ] **TC-145 / T05** — Perubahan harga, alias, atau resep tidak mengubah snapshot transaksi historis.
+- [ ] **TC-146 / T05** — Alias ternormalisasi tidak membuat identitas produk duplikat; pencarian nama/alias/notes mengembalikan entri yang benar.
+
 ### 4.1 T05-UI-01 — App Shell, Beranda, dan Workspace
 
 **Waktu pelaksanaan:** TC-UI-01 sampai TC-UI-14 dan TC-UI-27 sampai TC-UI-30 dapat diverifikasi dengan unit/UI test, preview, atau emulator selama implementasi. Pemeriksaan pada perangkat Android fisik untuk seluruh aspek UI ditunda dan digabung ke Bagian 10 setelah seluruh modul aplikasi selesai; tidak menjadi syarat untuk melanjutkan roadmap.
