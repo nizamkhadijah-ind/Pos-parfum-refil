@@ -74,6 +74,8 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-UI-16** Kontras hitam/gold/teks pada tema Light, Dark, dan System terbaca untuk tombol, ikon, label, chip, disabled state, dan selected state.
 - [ ] **TC-UI-17** Instalasi bersih: splash/launch, loading awal, aktivasi/lisensi, pendaftaran toko, setup OWNER/PIN, dan login sejak frame pertama memakai tema brand; tidak ada kilatan warna biru/default.
 - [ ] **TC-UI-18** Preferensi Light/Dark/System diterapkan sebelum UI utama tampil, tersimpan setelah force close/restart, dan seluruh layar onboarding hingga workspace mengikuti pasangan warna Ivory–Bright Gold–Black (Light) atau Black–Gold (Dark). Instalasi baru memakai System.
+- [ ] **TC-UI-19** Tema Light: header dan bottom navigation memakai warm sand #F0E9DC, menu aktif memakai #F2E6C8 dengan teks/ikon terbaca; keduanya menyatu dengan latar ivory #F7F5EF dan tidak tampil putih polos.
+- [ ] **TC-UI-20** Tema Dark: header dan bottom navigation memakai warm charcoal #211E17, menu aktif memakai #3A301C dengan aksen Bright Gold; keduanya menyatu dengan background #111111 dan tidak tampil sebagai panel abu-abu/black terpisah.
 - [ ] **TC-UI-04** Header menampilkan nama toko dan label role OWNER/KASIR berdampingan; label sesuai sesi aktif dan bukan kontrol pergantian role.
 - [ ] **TC-UI-05** Search bar produk/aroma terlihat di bagian atas dan pencarian memakai katalog lokal yang tersedia tanpa mengubah perilaku pencarian.
 - [ ] **TC-UI-06** Area tengah hanya menampilkan ringkasan/aktivitas dari sumber data nyata; data kosong memakai empty state dan tidak menampilkan angka dummy.
