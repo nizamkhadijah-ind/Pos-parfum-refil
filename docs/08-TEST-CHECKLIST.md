@@ -46,7 +46,8 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-021 / T04** — Restore backup ke perangkat baru tidak mengaktifkan device binding baru.
 - [ ] **TC-022 / T04** — Operasional lokal yang diizinkan tetap berjalan tanpa internet.
 - [ ] **TC-111 / T04 Foundation** — Trusted key registry kosong menolak QR Response (fail-closed); tidak ada fallback menerima signature.
-- [ ] **TC-112 / T04 Foundation** — Unit test keypair uji mencakup signature, challenge, expiry, replay, sequence, dan binding; tidak dianggap sebagai bukti integrasi lintas-aplikasi.- [ ] **TC-113 / T04-D DEBUG Simulator** — Pada build DEBUG, simulator menandatangani QR Response dari request aktif dan response diterima melalui verifikasi normal; label simulasi tampil jelas.
+- [ ] **TC-112 / T04 Foundation** — Unit test keypair uji mencakup signature, challenge, expiry, replay, sequence, dan binding; tidak dianggap sebagai bukti integrasi lintas-aplikasi.
+- [ ] **TC-113 / T04-D DEBUG Simulator** — Pada build DEBUG, simulator menandatangani QR Response dari request aktif dan response diterima melalui verifikasi normal; label simulasi tampil jelas.
 - [ ] **TC-114 / T04-D DEBUG Simulator** — Signature/payload diubah, challenge expired/replay, dan tenant/product/device mismatch ditolak; tidak ada mutasi lisensi untuk kasus gagal.
 - [ ] **TC-115 / T04-D Release Isolation** — Build RELEASE tidak memuat/menampilkan simulator atau private key DEBUG dan tetap fail-closed tanpa public key resmi.
 

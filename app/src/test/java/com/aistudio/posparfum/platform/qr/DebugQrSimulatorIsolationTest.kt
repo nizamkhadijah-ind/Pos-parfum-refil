@@ -277,15 +277,35 @@ class DebugQrSimulatorIsolationTest {
         assertNull(deps.licenseRepository.getLicenseState(tenantId))
 
         // C. Mismatched product / tenant / device binding
+        val wrongProductPending = pending.copy(productId = "produk-lain")
+        val pendingProductMismatchResult = deps.verifyAndApplyQrResponseUseCase.executeWire(validWire, wrongProductPending)
+        assertEquals(ErrorCode.QR_BINDING_MISMATCH, (pendingProductMismatchResult as DomainResult.Failure).code)
+        assertNull(deps.licenseRepository.getLicenseState(tenantId))
+        assertTrue(deps.tenantRepository.getDeviceBindings(tenantId).isEmpty())
+
+        val otherAppProductUseCase = VerifyAndApplyQrResponseUseCase(
+            expectedProductId = "pos-parfum-produk-lain",
+            publicKeyRegistry = TrustedPublicKeyRegistry(bridge.trustedPublicKeysForBuild()),
+            signatureVerifier = EcdsaQrSignatureVerifier(),
+            licenseRepository = deps.licenseRepository,
+            clockProvider = { now }
+        )
+        val expectedProductMismatchResult = otherAppProductUseCase.executeWire(validWire, pending)
+        assertEquals(ErrorCode.QR_BINDING_MISMATCH, (expectedProductMismatchResult as DomainResult.Failure).code)
+        assertNull(deps.licenseRepository.getLicenseState(tenantId))
+        assertTrue(deps.tenantRepository.getDeviceBindings(tenantId).isEmpty())
+
         val wrongTenantPending = pending.copy(tenantId = TenantId("tenant-lain"))
         val tenantMismatchResult = deps.verifyAndApplyQrResponseUseCase.executeWire(validWire, wrongTenantPending)
         assertEquals(ErrorCode.QR_BINDING_MISMATCH, (tenantMismatchResult as DomainResult.Failure).code)
         assertNull(deps.licenseRepository.getLicenseState(tenantId))
+        assertTrue(deps.tenantRepository.getDeviceBindings(tenantId).isEmpty())
 
         val wrongDevicePending = pending.copy(deviceId = DeviceId("device-lain"))
         val deviceMismatchResult = deps.verifyAndApplyQrResponseUseCase.executeWire(validWire, wrongDevicePending)
         assertEquals(ErrorCode.QR_BINDING_MISMATCH, (deviceMismatchResult as DomainResult.Failure).code)
         assertNull(deps.licenseRepository.getLicenseState(tenantId))
+        assertTrue(deps.tenantRepository.getDeviceBindings(tenantId).isEmpty())
 
         // D. Expired challenge (> 10 minutes)
         val savedNow = now
