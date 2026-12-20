@@ -65,6 +65,19 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ## 4. Katalog, Harga, Resep, dan Kalkulasi
 
+### 4.1 T05-UI-01 — App Shell, Beranda, dan Workspace
+
+- [ ] TC-UI-01 OWNER login valid masuk ke workspace Beranda setelah gate tenant/perangkat/lisensi terpenuhi.
+- [ ] TC-UI-02 Beranda OWNER hanya menampilkan shortcut Katalog, Resep, dan Batas Bahan yang tersedia; tidak ada angka operasional dummy.
+- [ ] TC-UI-03 KASIR hanya melihat Beranda dan Katalog; tidak dapat melihat atau membuka menu Resep/Batas Bahan.
+- [ ] TC-UI-04 Navigasi HP memakai bottom bar ringkas dan seluruh label terbaca; navigasi tablet memakai rail/sidebar tanpa konten terpotong.
+- [ ] TC-UI-05 Kembali Android mengikuti hierarki dialog → detail → Beranda; tidak keluar workspace secara tidak terduga.
+- [ ] TC-UI-06 Status lisensi, aktivasi QR, profil toko, dan logout tetap dapat diakses sesuai role; Recovery Mode tidak dapat dilewati.
+- [ ] TC-UI-07 Pencarian/filter katalog, buka/tutup detail, form katalog, alias, harga, resep, dan batas bahan tetap bekerja serta state penting tidak hilang saat navigasi terkait.
+- [ ] TC-UI-08 Tampilan tidak overflow/clipping pada HP fisik, keyboard terbuka, orientasi berubah, dan ukuran font sistem diperbesar.
+- [ ] TC-UI-09 Tidak ada perubahan data, role, harga, resep, entitlement, tenant/device binding, lisensi, atau database akibat redesign.
+
+
 - [ ] **TC-023 / T05** — OWNER membuat, mengubah, menonaktifkan katalog lokal dan alias.
 - [ ] **TC-024 / T05** — CASHIER hanya melihat item aktif dan harga jual; harga modal tidak terlihat.
 - [ ] **TC-025 / T05** — Pencarian nama/alias/notes menghasilkan identitas parfum yang sama tanpa duplikasi.
