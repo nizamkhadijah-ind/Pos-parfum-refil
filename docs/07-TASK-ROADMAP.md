@@ -136,6 +136,19 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Expiry, grace 30 hari, Recovery Mode, dan entitlement mengikuti PRD.
 - Clock rollback mencurigakan memblokir transaksi baru sementara tanpa menghilangkan akses view/export yang diizinkan.
 
+### T04-D — DEBUG QR Response Simulator (khusus build DEBUG)
+**Prasyarat:** T04 Foundation LULUS; T05 lokal boleh tetap berjalan tanpa integrasi Admin App.  
+**Target file:** `app/src/debug/**`, `app/src/release/**`, `T04AppContainer.kt`, T04 presentation/ViewModel hanya bila diperlukan, tests.
+**Target:** Jalur simulasi Admin sementara untuk menandatangani QR Response dengan keypair DEBUG dan menguji alur verifikasi/aplikasi lisensi secara fisik tanpa Platform Administrator App.
+**Acceptance Criteria:**
+- Keypair ECDSA P-256 sementara dibuat/diisolasi untuk DEBUG; private key tidak berada di source set main/release dan tidak pernah dicatat ke log.
+- DEBUG registry hanya memuat public key pasangan simulator; QR Response tetap melewati serializer, verifier, challenge, expiry, sequence, replay, tenant/product/device binding, dan repository yang sama dengan alur normal.
+- Simulasi hanya tersedia pada build DEBUG dan diberi label jelas SIMULASI DEBUG — BUKAN LISENSI PRODUKSI.
+- Build RELEASE selalu memakai registry resmi yang tersedia atau registry kosong (fail-closed); simulator, private key, tombol, dan jalur bypass tidak ikut terpaket/aktif.
+- Tidak ada bypass signature, tidak ada penerimaan QR unsigned, dan tidak ada perubahan aturan bisnis lisensi untuk memudahkan tes.
+- Uji DEBUG mencakup response valid dan penolakan payload/signature rusak, challenge kedaluwarsa/replay, serta binding mismatch.
+- T04 QR Cross-App Integration tetap BLOCKED-DEPENDENCY dan wajib LULUS sebelum aktivasi lisensi produksi/rilis komersial.
+
 **T04 QR Cross-App Integration — BLOCKED-DEPENDENCY**
 **Prasyarat:** Platform Administrator App tersedia; protokol QR lintas aplikasi, Administrator Signing Key, dan Product Verification Public Key resmi telah ditetapkan.
 **Target:** Pertukaran QR POS ↔ Platform Administrator App dan pemasangan public key resmi pada POS.
