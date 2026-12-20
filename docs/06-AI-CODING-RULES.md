@@ -56,6 +56,8 @@ Saat Task migrasi identitas dijalankan:
 - Hindari fungsi raksasa, global mutable state, duplikasi kalkulasi, dan magic number. Ekstrak hanya abstraksi yang benar-benar membantu pengujian/pemeliharaan.
 - Semua operasi yang menyentuh transaksi, pembayaran, stok, FIFO, refund, dan audit harus konsisten atomik sesuai kontrak.
 - Gunakan integer Rupiah dan integer ml/PCS untuk nilai yang dipersistenkan. Jangan gunakan Float/Double untuk uang atau kuantitas ml final.
+- Ikuti satuan biaya secara ketat: `COST_SCALE = 1_000_000` mikro-Rupiah per Rupiah hanya untuk rate `unit_cost_scaled` per ml/PCS. `acquisition_cost_total`, `remaining_acquisition_cost_total`, seluruh delta koreksi, HPP, dan `stock_batch_allocation.allocated_cost_total` adalah Rupiah integer. Dilarang mencampur atau mengonversi satuan secara implisit.
+- Alokasi FIFO parsial wajib memakai integer arithmetic dan rumus pada Schema; alokasi terakhir mengambil seluruh sisa nilai modal. Jangan memakai `unit_cost_scaled` sebagai total biaya batch atau menjumlahkan snapshot rate untuk menghitung HPP.
 - Resep menerima integer persen 0–100 dengan total tepat 100. Volume komponen menggunakan Largest Remainder sesuai PRD.
 - Snapshot historis tidak boleh berubah saat master harga, resep, pelanggan, atau profil toko berubah.
 
