@@ -131,18 +131,19 @@
 - Quantity > 0. Biaya tambahan langsung dialokasikan proporsional terhadap nilai pembelian baris; pembulatan Rupiah harus direkonsiliasi agar jumlah alokasi tepat sama dengan biaya tambahan nota.
 
 ### 6.3.1 purchase_correction
-- `id`, `tenant_id`; `purchase_id`; `correction_number` TEXT; `reason` TEXT NOT NULL; `status` TEXT CHECK APPLIED/REJECTED; `created_by`; `created_at`; `applied_at` INTEGER NULL.
+- `id`, `tenant_id`; `purchase_id`; `correction_number` TEXT; `reason` TEXT NOT NULL; `status` TEXT CHECK APPLIED/REJECTED; `old_supplier_snapshot` TEXT NULL; `new_supplier_snapshot` TEXT NULL; `old_notes` TEXT NULL; `new_notes` TEXT NULL; `created_by`; `created_at`; `applied_at` INTEGER NULL.
 - Satu record mewakili satu pengajuan koreksi terhadap nota yang sudah tersimpan. Record sumber `purchase` dan `purchase_line` tidak pernah diubah atau dihapus. Koreksi yang ditolak tetap tersimpan sebagai histori dengan alasan/status; koreksi yang diterapkan harus atomik.
 
 ### 6.3.2 purchase_correction_line
-- `id`, `tenant_id`; `purchase_correction_id`; `purchase_line_id`; `inventory_batch_id`; `field_code` TEXT CHECK QUANTITY/PURCHASE_PRICE_TOTAL/SUPPLIER_SNAPSHOT/NOTES; `old_value` TEXT; `new_value` TEXT; `quantity_delta` INTEGER DEFAULT 0; `consumed_quantity_snapshot` INTEGER; `remaining_quantity_before` INTEGER; `remaining_quantity_after` INTEGER; `remaining_inventory_value_delta` INTEGER DEFAULT 0; `consumed_cogs_delta` INTEGER DEFAULT 0; `ledger_id` TEXT NULL; `created_at`.
+- `id`, `tenant_id`; `purchase_correction_id`; `purchase_line_id`; `inventory_batch_id`; `field_code` TEXT CHECK QUANTITY/PURCHASE_PRICE_TOTAL; `old_value` TEXT; `new_value` TEXT; `quantity_delta` INTEGER DEFAULT 0; `consumed_quantity_snapshot` INTEGER; `remaining_quantity_before` INTEGER; `remaining_quantity_after` INTEGER; `remaining_inventory_value_delta` INTEGER DEFAULT 0; `consumed_cogs_delta` INTEGER DEFAULT 0; `ledger_id` TEXT NULL; `created_at`.
 - `remaining_inventory_value_delta` dan `consumed_cogs_delta` adalah delta Rupiah bertanda (+/-). Keduanya dihitung dari perubahan biaya perolehan yang dikoreksi, dialokasikan antara kuantitas yang masih tersisa dan kuantitas yang telah terpakai; jumlahnya harus merekonsiliasi total dampak nilai koreksi. Batch cost awal dan alokasi historis tetap immutable.
+- Metadata supplier/catatan adalah milik header nota dan hanya disimpan pada `purchase_correction`; jangan membuat baris koreksi batch untuk metadata nota. Baris koreksi hanya untuk kuantitas dan harga beli total yang berdampak pada satu purchase line/batch.
 - Setiap baris menyimpan nilai sebelum/sesudah dan dampak koreksi. Kuantitas terkoreksi tidak boleh lebih kecil dari kuantitas yang sudah terpakai. Pengurangan/pengembalian stok yang sah diposting melalui ledger append-only; perubahan nilai HPP bagian yang telah terpakai dicatat sebagai `consumed_cogs_delta`, bukan dengan menulis ulang alokasi/penjualan historis. Perubahan nilai stok tersisa dicatat sebagai `remaining_inventory_value_delta`; nilai modal asli pada batch dan histori alokasi tetap utuh.
 - Koreksi item inventori pada purchase line tidak didukung; jika item salah, koreksi nota ditolak dan OWNER melakukan proses pembalik/penyesuaian stok yang terpisah lalu mencatat penerimaan yang benar. Semua baris koreksi dan ledger terkait harus satu transaksi atomik.
 
 ### 6.4 inventory_batch
-- `id`, `tenant_id`; `inventory_item_id`; `purchase_line_id`; `received_at`; `expiry_date` INTEGER NULL; `initial_quantity` INTEGER; `remaining_quantity` INTEGER; `unit_type`; `acquisition_cost_total` INTEGER; `unit_cost_scaled` INTEGER; `created_at`.
-- Setiap penerimaan membuat batch baru. Batch habis tetap disimpan. Harga modal batch lama tidak ditimpa. FIFO berdasarkan received_at tertua lalu id deterministik.
+- `id`, `tenant_id`; `inventory_item_id`; `purchase_line_id`; `received_at`; `expiry_date` INTEGER NULL; `initial_quantity` INTEGER; `remaining_quantity` INTEGER; `unit_type`; `acquisition_cost_total` INTEGER; `unit_cost_scaled` INTEGER; `remaining_acquisition_cost_total` INTEGER; `created_at`.
+- `acquisition_cost_total` dan `unit_cost_scaled` adalah snapshot biaya awal immutable. `remaining_acquisition_cost_total` adalah nilai modal efektif tersisa dalam Rupiah; awalnya sama dengan `acquisition_cost_total`, dikurangi biaya alokasi FIFO aktual dan disesuaikan dengan `remaining_inventory_value_delta` saat koreksi harga. Konsumsi berikutnya memakai nilai modal tersisa dibagi `remaining_quantity` dengan presisi internal dan pembulatan deterministik, bukan unit cost awal. Saat `remaining_quantity=0`, nilai modal tersisa wajib 0. Batch habis tetap disimpan. FIFO berdasarkan received_at tertua lalu id deterministik.
 
 ### 6.5 inventory_ledger
 - `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `movement_type` TEXT CHECK PURCHASE_IN/PURCHASE_CORRECTION/SALE_OUT/REFILL_USE/WASH_USE/ADJUSTMENT_IN/ADJUSTMENT_OUT/NON_SALE_OUT/REFUND_RETURN/REVERSAL; `quantity_delta` INTEGER; `reference_type` TEXT; `reference_id` TEXT; `reason_category` TEXT NULL; `reason` TEXT NULL; `actor_user_id`; `occurred_at`; `idempotency_key` TEXT.
@@ -150,7 +151,7 @@
 
 ### 6.6 stock_batch_allocation
 - `id`, `tenant_id`; `inventory_ledger_id`; `batch_id`; `quantity` INTEGER; `allocated_cost_scaled` INTEGER; `created_at`.
-- Menghubungkan setiap konsumsi/pengeluaran ke batch FIFO. Saat batch habis, total HPP teralokasi harus tepat sama dengan total biaya perolehan batch; selisih pembulatan diselesaikan pada alokasi terakhir.
+- Menghubungkan setiap konsumsi/pengeluaran ke batch FIFO. Biaya alokasi dihitung dari `remaining_acquisition_cost_total` dan `remaining_quantity` sebelum konsumsi; keduanya dikurangi atomik. Gunakan presisi internal dan pembulatan deterministik; konsumsi terakhir mengalokasikan seluruh nilai modal tersisa agar saldo biaya batch menjadi 0. Total alokasi batch harus sama dengan biaya awal ditambah delta koreksi stok tersisa, tanpa menghitung `consumed_cogs_delta` dua kali.
 
 ### 6.7 stock_adjustment
 - `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `adjustment_direction` TEXT CHECK IN/OUT; `quantity` INTEGER; `reason_category` TEXT CHECK DAMAGED/LOST/EXPIRED/RECORDING_ERROR/OTHER; `reason_detail` TEXT NOT NULL; `approved_by`; `created_by`; `created_at`; `ledger_id`.
