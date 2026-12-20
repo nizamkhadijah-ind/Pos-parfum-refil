@@ -134,7 +134,37 @@ Kontrak harga:
 - Pending tidak mengurangi stok. Setelah disetujui, checkout tetap memeriksa stok aktual; kekurangan stok selalu menolak checkout.
 - Persetujuan tidak mengubah resep, volume, atau kapasitas botol.
 
-### 4.5 Pelanggan dan Member (MVP Lanjutan)
+### 4.5 Pengguna Toko dan Pengelolaan Kasir (MVP Utama)
+**Use cases:** `ListCashierAccounts`, `CreateCashierAccount`, `UpdateCashierDisplayName`, `SetCashierAccountActive`, `ResetCashierPin`, `GetCashierPermissions`, `UpdateCashierPermissions`.
+
+Pemetaan tabel:
+- Identitas/status akun → `app_user`.
+- Kredensial PIN → `user_credential`.
+- Permission override individual → `user_permission`.
+- Aktor dan jejak perubahan → `audit_log`.
+
+Kontrak:
+- Semua use case pengelolaan akun hanya dapat dijalankan oleh sesi OWNER aktif pada tenant yang sama dan harus memeriksa permission `MANAGE_USERS`.
+- Pembuatan hanya menghasilkan role CASHIER; role tidak boleh diterima bebas dari UI.
+- Pembuatan akun memerlukan nama tampilan dan PIN baru minimal 6 digit. Hash/KDF + salt dibuat melalui komponen keamanan yang ditetapkan; PIN plaintext tidak disimpan, dikembalikan, atau dicatat.
+- Perubahan nama hanya mengubah `app_user.display_name`; ID akun dan histori tetap.
+- Aktivasi/nonaktif hanya mengubah `app_user.is_active`. Akun nonaktif ditolak saat login dan operasi berikutnya; histori tidak dihapus.
+- Reset PIN mengganti credential akun melalui autentikasi OWNER; PIN lama tidak dapat dibaca kembali.
+- Permission override hanya berlaku untuk permission yang diizinkan bagi CASHIER. OWNER-only permission tidak dapat diberikan melalui override. Permission yang tidak diberikan tetap ditolak (default-deny).
+- Akun OWNER tidak dapat dikelola melalui use case ini. Minimal satu OWNER aktif harus selalu ada.
+- Akun dengan histori tidak boleh dihapus permanen; tidak ada use case delete account pada MVP.
+- Setiap mutasi menulis audit log atomik dengan aktor, waktu, target user, tindakan, dan perubahan nonrahasia. Jangan masukkan PIN/hash/salt ke audit.
+- Operasi berjalan lokal/offline; tidak memerlukan HTTP API atau server.
+
+Error tambahan:
+- `USER_NOT_FOUND`: akun target tidak ditemukan pada tenant aktif.
+- `USER_INACTIVE`: akun nonaktif tidak dapat login/beroperasi.
+- `OWNER_ACCOUNT_PROTECTED`: target merupakan akun OWNER.
+- `LAST_OWNER_PROTECTED`: operasi akan menghilangkan OWNER aktif terakhir.
+- `INVALID_PIN`: PIN tidak memenuhi kebijakan.
+- `OWNER_AUTH_REQUIRED`: autentikasi OWNER untuk aksi sensitif tidak valid.
+
+### 4.6 Pelanggan dan Member (MVP Lanjutan)
 **Use cases:** `CreateCustomer`, `UpdateCustomer`, `SearchCustomer`, `DeactivateCustomer`, `MergeCustomers`, `LinkAnonymousTransaction`.
 
 - Nomor member dibuat generator lokal dari konfigurasi OWNER; nomor terbit immutable dan tidak digunakan ulang.
@@ -143,7 +173,7 @@ Kontrak harga:
 - Merge dan pengaitan transaksi anonim hanya OWNER, wajib alasan/audit, dan tidak mengubah snapshot transaksi, pembayaran, stok, atau struk.
 - Preferensi/segmen pelanggan disimpan pada tabel relasi terpisah dan tenant-scoped.
 
-### 4.6 Promosi dan Loyalitas (MVP Lanjutan)
+### 4.7 Promosi dan Loyalitas (MVP Lanjutan)
 **Use cases:** `CreatePromotionRule`, `EvaluatePromotion`, `ApplyPromotion`, `EarnLoyaltyPoints`, `RedeemReward`, `ReverseLoyaltyForRefund`.
 
 - Promosi per tenant; OWNER mengatur periode, target, syarat, kuota, benefit, prioritas, dan kombinasi.
