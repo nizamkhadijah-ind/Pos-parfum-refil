@@ -126,27 +126,18 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 ### T04 — Tenant Onboarding, Store Profile, Device Binding, dan Lisensi QR
 **Prasyarat:** T02–T03 LULUS.  
 **Target file:** `domain/tenant/**`, `domain/license/**`, `data/repository/tenant/**`, `data/repository/license/**`, `platform/qr/**`, layar onboarding/aktivasi/login.  
-**Target:** Fondasi tenant/OWNER, profil toko, satu device aktif, demo 14 hari, status lisensi, QR Request, fail-closed QR Response, replay protection, dan clock anomaly.
-
-**A. T04 Foundation — syarat LULUS untuk membuka T05**
+**Target:** Setup tenant/OWNER, profil toko, satu device aktif, demo 14 hari, status lisensi, QR request/response, replay protection, clock anomaly.  
+**Acceptance Criteria:**
 - Tenant ID immutable; store_profile 1:1.
-- Onboarding membuat tenant dan OWNER; login dan profil toko berfungsi.
 - Perangkat aktif terikat tenant; restore tidak mengaktifkan perangkat baru.
-- Demo 14 hari, expiry, grace 30 hari, Recovery Mode, dan entitlement mengikuti PRD.
+- QR memeriksa signature, challenge, masa berlaku, product/tenant/device binding, sequence, dan replay.
+- Demo 14 hari tidak otomatis menjadi langganan berbayar.
+- Expiry, grace 30 hari, Recovery Mode, dan entitlement mengikuti PRD.
 - Clock rollback mencurigakan memblokir transaksi baru sementara tanpa menghilangkan akses view/export yang diizinkan.
-- QR Request dapat dibuat dan menampilkan data request/challenge yang sesuai kontrak.
-- QR Response tanpa trusted key, signature invalid, challenge kedaluwarsa/terpakai, sequence rollback, atau binding mismatch tetap ditolak (fail-closed).
 - Tidak ada private signing key di POS.
-- Pengujian fondasi T04 lulus; hasil uji fisik onboarding sampai QR Request dicatat.
-
-**B. T04 QR Cross-App Integration — gate tertunda, bukan prasyarat T05**
-- Baru dikerjakan setelah Platform Administrator App tersedia dan menyediakan public key resmi, key_id, product_id, schema version, serta kontrak serialisasi/signature final.
-- QR Response resmi harus berhasil diverifikasi; response invalid, key tidak dikenal/dicabut, expired, replay, sequence rollback, dan binding mismatch harus ditolak.
-- Tidak boleh membuat keypair/key_id/signature palsu atau melemahkan fail-closed.
-- Gate ini wajib lulus sebelum aktivasi lisensi produksi dan rilis komersial; tidak menghalangi pekerjaan katalog dan modul POS lokal.
 
 ### T05 — Katalog Lokal, Alias, Harga, dan Resep
-**Prasyarat:** T03 dan T04 Foundation LULUS. T04 QR Cross-App Integration tetap tercatat sebagai gate tertunda dan tidak menjadi prasyarat T05.  
+**Prasyarat:** T03–T04 LULUS.  
 **Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, `domain/usage/**`, `data/local/entity/CashierUsageLimit*`, DAO/repository, screen OWNER/KASIR terkait.  
 **Target:** Katalog lokal toko, pencarian nama/alias/notes, harga jual per ml, harga bahan, resep integer persen, versi resep.  
 **Acceptance Criteria:**
@@ -274,7 +265,6 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - OWNER dapat melihat penjualan, diskon, penjualan bersih, HPP FIFO, laba kotor, biaya operasional, dan laba operasional sesuai rumus PRD.
 - Status demo, langganan, grace, Recovery Mode, entitlement, dan clock anomaly sesuai PRD.
 - Operasi lokal tetap berjalan offline sesuai hak lisensi.
-- Aktivasi lisensi produksi dan rilis komersial tetap diblokir sampai T04 QR Cross-App Integration lulus dengan Platform Administrator App resmi.
 - Force close, reboot, storage full, migrasi, backup/restore, dan printer failure diuji.
 - Seluruh E2E MVP Utama pada 08-TEST-CHECKLIST.md lulus sebelum MVP Lanjutan dimulai.
 
