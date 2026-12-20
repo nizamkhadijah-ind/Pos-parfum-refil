@@ -115,6 +115,24 @@ Gunakan Android native dengan pola berlapis yang sederhana dan dapat diuji:
 
 UI tidak boleh mengakses Room DAO secara langsung. Aturan bisnis penting tidak boleh hanya ditempatkan di ViewModel atau disembunyikan melalui UI.
 
+### 3.1.1 Identitas resmi aplikasi POS Android
+
+Identitas Android dan package kode POS Parfum ditetapkan sebagai berikut:
+
+| Properti | Nilai |
+|---|---|
+| Android `applicationId` | `com.sumberbarokah.parfummatrix` |
+| Gradle `namespace` | `com.sumberbarokah.posparfumrefill` |
+| Root Kotlin package | `com.sumberbarokah.posparfumrefill` |
+
+Ketentuan:
+- `applicationId` adalah identitas paket instalasi Android dan digunakan untuk identitas distribusi aplikasi.
+- `namespace` menjadi namespace generated `R` dan `BuildConfig`; root Kotlin package diselaraskan dengan namespace.
+- Seluruh deklarasi `package`, import internal, referensi `R`/`BuildConfig`, manifest class name, konfigurasi test, dan konfigurasi build yang relevan harus konsisten setelah migrasi.
+- Mengganti applicationId menghasilkan identitas instalasi Android yang berbeda dari paket lama; jangan menjanjikan upgrade langsung atau migrasi data otomatis dari paket lama.
+- Perubahan package/namespace tidak mengubah `product_id`, tenant_id, device binding, license payload, database schema, maupun signing trust. Jangan mengubah kontrak lisensi kecuali ditemukan bukti eksplisit bahwa package ID menjadi bagian binding; laporkan konflik sebelum mengubahnya.
+- Identitas Platform Administrator App tetap terpisah dan belum ditetapkan oleh keputusan ini.
+
 ### 3.2 Stack yang ditetapkan
 
 | Area | Teknologi/keputusan |
