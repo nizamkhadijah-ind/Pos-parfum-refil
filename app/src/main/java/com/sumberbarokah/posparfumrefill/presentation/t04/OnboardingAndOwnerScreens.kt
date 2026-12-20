@@ -57,10 +57,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
 
 @Composable
 internal fun OnboardingScreen(
@@ -508,7 +509,7 @@ private fun OnboardingFocusedScaffold(
             if (useStickyBottomBar) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surface
+                    color = posShellChromeColor()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -553,7 +554,7 @@ private fun OnboardingCompactHeader(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.2.dp, BrandOrchid),
+                border = BorderStroke(1.2.dp, posBrandIdentityColor()),
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Image(
@@ -567,7 +568,7 @@ private fun OnboardingCompactHeader(
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = posBrandAccentColor()
             )
         }
 
@@ -591,15 +592,14 @@ private fun OnboardingCompactHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            val isDark = LocalPosDarkTheme.current
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(CircleShape),
-                color = if (isDark) BrandOrchid else BrandPlum,
-                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                color = posBrandAccentColor(),
+                trackColor = MaterialTheme.colorScheme.outline
             )
         }
 
@@ -622,13 +622,4 @@ private fun OnboardingCompactHeader(
 }
 
 @Composable
-private fun onboardingTextFieldColors(): TextFieldColors {
-    val isDark = LocalPosDarkTheme.current
-    return OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surface,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-        errorContainerColor = MaterialTheme.colorScheme.surface,
-        focusedBorderColor = if (isDark) BrandOrchid else BrandPlum,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-    )
-}
+private fun onboardingTextFieldColors(): TextFieldColors = posOutlinedTextFieldColors()

@@ -200,11 +200,9 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Setelah login valid dan gate tenant/perangkat/lisensi terpenuhi, pengguna masuk ke Beranda; Recovery Mode tetap mengikuti gate dan pembatasan yang sudah ada.
 - Bottom navigation HP menampilkan tepat lima tujuan berurutan: Beranda, Transaksi, Riwayat, Pelanggan, Lainnya. Susunan sama untuk OWNER dan KASIR.
 - Menu Transaksi, Riwayat, atau Pelanggan yang modulnya belum tersedia boleh ditampilkan sebagai nonaktif/status belum tersedia, tetapi tidak membuka placeholder, data dummy, atau alur palsu.
-- Seluruh aplikasi menggunakan identitas Emerald Luxe sesuai 04-UI-UX-DESIGN.md; hapus seluruh penggunaan visual BrandPlum/BrandOrchid/Royal Plum dari UI.
-- Komposisi app shell wajib menunjukkan identitas merek, bukan hanya aksen: header menjadi brand anchor emerald yang jelas; bottom navigation menjadi pasangan visualnya; aksi primer dan state aktif menggunakan emerald secara konsisten.
-- Light dan Dark masing-masing memiliki hierarki surface bertingkat dan bernuansa emerald/forest. Layar tidak boleh tampak dominan putih atau hitam dengan sedikit aksen hijau; juga tidak boleh seluruhnya dicat hijau.
-- Area header, konten, kartu, dan navigasi memiliki pemisahan visual yang sengaja dirancang. Jangan memakai surface putih/hitam polos sebagai default menyeluruh.
-- Screenshot Light dan Dark harus tetap memperlihatkan identitas Emerald saat diperkecil menjadi thumbnail. Bila identitas hanya terlihat pada ikon/tombol kecil, acceptance gagal.
+- Seluruh aplikasi menggunakan identitas Emerald Luxe sesuai token 04-UI-UX-DESIGN.md: emerald deep #123F36, emerald #176B58, dan sage #A8C9B7; identitas Royal Plum dan hitam–gold tidak berlaku.
+- Header atas dan bottom navigation menggunakan surface terkoordinasi sesuai token: Light #E5EDE7 dengan selected #D4E5DA; Dark #202D26 dengan selected #30483A. Keduanya menyatu dengan area tengah, bukan putih/hitam polos yang terpisah.
+- Header dan bottom navigation konsisten pada seluruh tujuan; divider/shadow tipis, tidak ada hardcoded background yang memutus palet. State aktif/nonaktif tetap terbaca.
 - Identitas Emerald Luxe diterapkan sejak frame pertama aplikasi, termasuk splash/launch, loading awal, aktivasi/lisensi, onboarding, pendaftaran toko, setup OWNER/PIN, login, hingga workspace; tidak ada flash tema default.
 - Preferensi Light/Dark/System tersimpan dan diterapkan sebelum UI utama dirender; instalasi bersih memakai System sebagai default. Perubahan tema konsisten pada semua layar tanpa mengubah alur bisnis.
 - Header Beranda menampilkan nama toko dan label role aktif OWNER/KASIR berdampingan; search bar Cari produk/aroma berada di bagian atas.

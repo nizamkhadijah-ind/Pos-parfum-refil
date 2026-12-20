@@ -1,13 +1,21 @@
 package com.sumberbarokah.posparfumrefill.presentation.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 enum class PosThemeMode {
     LIGHT,
@@ -18,15 +26,15 @@ enum class PosThemeMode {
 val LocalPosDarkTheme = staticCompositionLocalOf { false }
 
 val LightPosColorScheme = lightColorScheme(
-    primary = BrandPlum,
+    primary = BrandEmerald,
     onPrimary = Color.White,
     primaryContainer = PosSelectedNavLight,
-    onPrimaryContainer = BrandPlum,
-    secondary = BrandOrchid,
-    onSecondary = PosBackgroundDark,
-    secondaryContainer = BrandOrchidSoft,
-    onSecondaryContainer = BrandPlum,
-    tertiary = BrandPlumDeep,
+    onPrimaryContainer = BrandEmeraldDeep,
+    secondary = BrandSage,
+    onSecondary = BrandEmeraldDeep,
+    secondaryContainer = PosSelectedNavLight,
+    onSecondaryContainer = BrandEmeraldDeep,
+    tertiary = BrandEmeraldDeep,
     onTertiary = Color.White,
     background = PosBackgroundLight,
     onBackground = PosTextPrimaryLight,
@@ -46,15 +54,17 @@ val LightPosColorScheme = lightColorScheme(
 )
 
 val DarkPosColorScheme = darkColorScheme(
-    primary = BrandOrchid,
+    // Sage provides AAA/AA readability for interactive text, icons, and focus borders on dark surfaces.
+    // Primary filled buttons explicitly use BrandEmerald (#176B58) with white text (6.40:1) via posPrimaryButtonColors().
+    primary = BrandSage,
     onPrimary = PosBackgroundDark,
     primaryContainer = PosSelectedNavDark,
     onPrimaryContainer = PosTextPrimaryDark,
-    secondary = BrandPlum,
-    onSecondary = PosTextPrimaryDark,
+    secondary = BrandEmerald,
+    onSecondary = Color.White,
     secondaryContainer = PosSelectedNavDark,
     onSecondaryContainer = PosTextPrimaryDark,
-    tertiary = BrandPlumDeep,
+    tertiary = BrandEmeraldDeep,
     onTertiary = PosTextPrimaryDark,
     background = PosBackgroundDark,
     onBackground = PosTextPrimaryDark,
@@ -83,7 +93,68 @@ fun posActiveMenuColor(): Color =
 
 @Composable
 fun posBrandAccentColor(): Color =
-    if (LocalPosDarkTheme.current) BrandOrchid else BrandPlum
+    if (LocalPosDarkTheme.current) BrandSage else BrandEmerald
+
+@Composable
+fun posBrandIdentityColor(): Color = BrandEmeraldDeep
+
+@Composable
+fun posSelectedNavContentColor(): Color =
+    if (LocalPosDarkTheme.current) PosTextPrimaryDark else BrandEmeraldDeep
+
+@Composable
+fun posPrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+    containerColor = BrandEmerald,
+    contentColor = Color.White,
+    disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+)
+
+@Composable
+fun posFilterChipColors(): SelectableChipColors {
+    val isDark = LocalPosDarkTheme.current
+    return FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surface,
+        labelColor = MaterialTheme.colorScheme.onSurface,
+        selectedContainerColor = posActiveMenuColor(),
+        selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandEmeraldDeep,
+        selectedLeadingIconColor = if (isDark) BrandSage else BrandEmeraldDeep,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    )
+}
+
+@Composable
+fun posFilterChipBorder(
+    selected: Boolean,
+    enabled: Boolean = true
+): BorderStroke = FilterChipDefaults.filterChipBorder(
+    enabled = enabled,
+    selected = selected,
+    selectedBorderColor = posBrandAccentColor(),
+    selectedBorderWidth = 1.5.dp,
+    borderColor = MaterialTheme.colorScheme.outline,
+    disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+)
+
+@Composable
+fun posOutlinedTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+    errorContainerColor = MaterialTheme.colorScheme.surface,
+    focusedBorderColor = posBrandAccentColor(),
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+    focusedLabelColor = posBrandAccentColor(),
+    cursorColor = posBrandAccentColor()
+)
+
+@Composable
+fun posInfoSoftContainerColor(): Color =
+    if (LocalPosDarkTheme.current) PosSelectedNavDark else PosSelectedNavLight
+
+@Composable
+fun posInfoBorderColor(): Color =
+    if (LocalPosDarkTheme.current) BrandSage.copy(alpha = 0.45f) else BrandSage
 
 @Composable
 fun isPosDarkThemeActive(themeMode: PosThemeMode): Boolean = when (themeMode) {

@@ -38,12 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
 import com.sumberbarokah.posparfumrefill.platform.qr.SimulatedQrLicenseOption
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -157,7 +154,6 @@ internal fun DeviceActivationScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            val isDark = LocalPosDarkTheme.current
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -168,17 +164,8 @@ internal fun DeviceActivationScreen(
                         selected = selected,
                         onClick = { onSelectRequestType(type) },
                         label = { Text(qrRequestTypeLabel(type)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
-                            selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandPlum
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
-                            selectedBorderWidth = 1.5.dp,
-                            borderColor = MaterialTheme.colorScheme.outline
-                        ),
+                        colors = posFilterChipColors(),
+                        border = posFilterChipBorder(selected = selected),
                         modifier = Modifier.testTag("qr_type_chip_${type.name.lowercase()}")
                     )
                 }
@@ -259,6 +246,7 @@ internal fun DeviceActivationScreen(
                 minLines = 3,
                 maxLines = 6,
                 shape = MaterialTheme.shapes.small,
+                colors = posOutlinedTextFieldColors(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("qr_response_input")

@@ -55,14 +55,14 @@ import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchidSoft
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -199,7 +199,7 @@ internal fun T04BrandHeader(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.5.dp, BrandOrchid),
+                border = BorderStroke(1.5.dp, posBrandIdentityColor()),
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Image(
@@ -214,7 +214,7 @@ internal fun T04BrandHeader(
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = posBrandAccentColor()
                 )
                 OfflineModeChip()
             }
@@ -369,7 +369,6 @@ internal fun T04StatusChip(
     severity: MessageSeverity,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPosDarkTheme.current
     val (bgColor, borderColor, iconTint, textTint, icon) = when (severity) {
         MessageSeverity.SUCCESS -> ChipPalette(
             bgColor = PosSuccess.copy(alpha = 0.12f),
@@ -393,10 +392,10 @@ internal fun T04StatusChip(
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.INFO -> ChipPalette(
-            bgColor = if (isDark) PosSelectedNavDark else BrandOrchidSoft,
-            borderColor = if (isDark) BrandOrchid.copy(alpha = 0.55f) else BrandOrchid.copy(alpha = 0.65f),
-            iconTint = if (isDark) BrandOrchid else BrandPlum,
-            textTint = MaterialTheme.colorScheme.primary,
+            bgColor = posInfoSoftContainerColor(),
+            borderColor = posInfoBorderColor(),
+            iconTint = posBrandAccentColor(),
+            textTint = MaterialTheme.colorScheme.onPrimaryContainer,
             icon = Icons.Rounded.Info
         )
     }
@@ -447,7 +446,6 @@ internal fun T04FeedbackBannerView(
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPosDarkTheme.current
     val (bgColor, borderColor, tint, icon) = when (banner.severity) {
         MessageSeverity.SUCCESS -> BannerPalette(
             bgColor = PosSuccess.copy(alpha = 0.10f),
@@ -468,9 +466,9 @@ internal fun T04FeedbackBannerView(
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.INFO -> BannerPalette(
-            bgColor = if (isDark) PosSelectedNavDark else BrandOrchidSoft,
-            borderColor = BrandOrchid.copy(alpha = 0.55f),
-            tint = if (isDark) BrandOrchid else BrandPlum,
+            bgColor = posInfoSoftContainerColor(),
+            borderColor = posInfoBorderColor(),
+            tint = posBrandAccentColor(),
             icon = Icons.Rounded.Info
         )
     }
@@ -556,10 +554,7 @@ internal fun T04PrimaryButton(
         onClick = onClick,
         enabled = enabled && !isLoading,
         shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ),
+        colors = posPrimaryButtonColors(),
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
@@ -569,7 +564,7 @@ internal fun T04PrimaryButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary
+                color = Color.White
             )
             Spacer(modifier = Modifier.width(10.dp))
         } else if (icon != null) {

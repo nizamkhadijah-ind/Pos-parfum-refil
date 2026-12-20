@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_plum">#402344</color>
-    <color name="brand_plum_deep">#2B1832</color>
-    <color name="brand_orchid">#9A6AC2</color>
-    <color name="brand_orchid_soft">#E9DDF2</color>
-    <color name="brand_bg_light">#F7F4F8</color>
+    <color name="brand_emerald_deep">#123F36</color>
+    <color name="brand_emerald">#176B58</color>
+    <color name="brand_sage">#A8C9B7</color>
+    <color name="brand_bg_light">#F3F3EA</color>
     <color name="brand_surface_light">#FFFFFF</color>
-    <color name="brand_shell_light">#EFE8F2</color>
-    <color name="brand_bg_dark">#17131B</color>
-    <color name="brand_surface_dark">#211B27</color>
-    <color name="brand_shell_dark">#292131</color>
-    <color name="brand_text_light">#241D27</color>
-    <color name="brand_text_dark">#F7F1FA</color>
+    <color name="brand_shell_light">#E5EDE7</color>
+    <color name="brand_selected_light">#D4E5DA</color>
+    <color name="brand_bg_dark">#141B18</color>
+    <color name="brand_surface_dark">#1D2822</color>
+    <color name="brand_shell_dark">#202D26</color>
+    <color name="brand_selected_dark">#30483A</color>
+    <color name="brand_text_light">#1B2822</color>
+    <color name="brand_text_secondary_light">#627168</color>
+    <color name="brand_border_light">#DCE5DE</color>
+    <color name="brand_text_dark">#F1F5F1</color>
+    <color name="brand_text_secondary_dark">#B8C7BD</color>
+    <color name="brand_border_dark">#3A4B40</color>
 </resources>

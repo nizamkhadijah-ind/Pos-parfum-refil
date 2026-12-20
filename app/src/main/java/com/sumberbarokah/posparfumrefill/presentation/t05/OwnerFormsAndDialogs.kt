@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,12 +49,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 
 private val MATERIAL_CATEGORIES = listOf(
     InventoryCategory.ALCOHOL,
@@ -118,11 +115,7 @@ internal fun CatalogItemFormDialog(
                     )
 
                     if (!isEdit) {
-                        val isDark = LocalPosDarkTheme.current
-                        val chipColors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
-                            selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandPlum
-                        )
+                        val chipColors = posFilterChipColors()
                         Text(
                             text = "Jenis Produk",
                             style = MaterialTheme.typography.labelLarge,
@@ -147,13 +140,7 @@ internal fun CatalogItemFormDialog(
                                     },
                                     label = { Text(productTypeLabel(type)) },
                                     colors = chipColors,
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = selected,
-                                        selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
-                                        selectedBorderWidth = 1.5.dp,
-                                        borderColor = MaterialTheme.colorScheme.outline
-                                    ),
+                                    border = posFilterChipBorder(selected = selected),
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("t05_form_type_${type.name.lowercase()}")
@@ -178,13 +165,7 @@ internal fun CatalogItemFormDialog(
                                         onClick = { onUpdateForm { it.copy(inventoryCategory = cat) } },
                                         label = { Text(inventoryCategoryLabel(cat)) },
                                         colors = chipColors,
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = selected,
-                                            selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
-                                            selectedBorderWidth = 1.5.dp,
-                                            borderColor = MaterialTheme.colorScheme.outline
-                                        ),
+                                        border = posFilterChipBorder(selected = selected),
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .testTag("t05_form_material_cat_${cat.name.lowercase()}")
@@ -206,6 +187,7 @@ internal fun CatalogItemFormDialog(
                         isError = form.fieldErrors.containsKey("product_name"),
                         supportingText = form.fieldErrors["product_name"]?.let { err -> { Text(err) } },
                         shape = MaterialTheme.shapes.medium,
+                        colors = posOutlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("t05_form_product_name_input")
@@ -217,6 +199,7 @@ internal fun CatalogItemFormDialog(
                         label = { Text("Merk / Brand (opsional)") },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
+                        colors = posOutlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("t05_form_brand_input")
@@ -229,6 +212,7 @@ internal fun CatalogItemFormDialog(
                             label = { Text("Alias Pencarian (pisahkan koma)") },
                             placeholder = { Text("Contoh: BR540, Bacarat Merah") },
                             shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("t05_form_aliases_input")
@@ -250,6 +234,7 @@ internal fun CatalogItemFormDialog(
                             supportingText = form.fieldErrors["sell_price"]?.let { err -> { Text(err) } },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("t05_form_initial_price_input")
@@ -300,6 +285,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Nama Tampilan Lokal (opsional)") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -308,6 +294,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Alias Singkat Profil (opsional)") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -316,6 +303,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Keluarga Aroma (mis. Woody, Floral)") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -324,6 +312,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Top Notes") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -332,6 +321,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Middle Notes") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -340,6 +330,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Base Notes") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -348,6 +339,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Overall Notes (otomatis jika kosong)") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -356,6 +348,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Rekomendasi Musim (opsional)") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -364,6 +357,7 @@ internal fun CatalogItemFormDialog(
                                     label = { Text("Rekomendasi Waktu Pakai (opsional)") },
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -392,6 +386,7 @@ internal fun CatalogItemFormDialog(
                     Button(
                         onClick = onSubmit,
                         enabled = !isSubmitting,
+                        colors = posPrimaryButtonColors(),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("t05_form_save_button")
@@ -432,6 +427,7 @@ internal fun AliasEditorDialog(
                     isError = editor.fieldError != null,
                     supportingText = editor.fieldError?.let { err -> { Text(err) } },
                     shape = MaterialTheme.shapes.medium,
+                    colors = posOutlinedTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("t05_alias_input")
@@ -442,6 +438,7 @@ internal fun AliasEditorDialog(
             Button(
                 onClick = onSubmit,
                 enabled = !isSubmitting,
+                colors = posPrimaryButtonColors(),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("t05_alias_save_button")
@@ -495,6 +492,7 @@ internal fun PriceEditorDialog(
                     supportingText = editor.fieldError?.let { err -> { Text(err) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.medium,
+                    colors = posOutlinedTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("t05_price_input")
@@ -505,6 +503,7 @@ internal fun PriceEditorDialog(
             Button(
                 onClick = onSubmit,
                 enabled = !isSubmitting,
+                colors = posPrimaryButtonColors(),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("t05_price_save_button")
@@ -560,6 +559,7 @@ internal fun ServicePricingEditorDialog(
                     supportingText = editor.fieldErrors["methanol_ml_per_bottle"]?.let { err -> { Text(err) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.medium,
+                    colors = posOutlinedTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("t05_service_ml_input")
@@ -580,6 +580,7 @@ internal fun ServicePricingEditorDialog(
                     supportingText = editor.fieldErrors["sell_price_per_unit"]?.let { err -> { Text(err) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.medium,
+                    colors = posOutlinedTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("t05_service_price_input")
@@ -607,6 +608,7 @@ internal fun ServicePricingEditorDialog(
             Button(
                 onClick = onSubmit,
                 enabled = !isSubmitting,
+                colors = posPrimaryButtonColors(),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("t05_service_save_button")

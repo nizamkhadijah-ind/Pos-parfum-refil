@@ -44,14 +44,12 @@ import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
+import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 
 @Composable
 internal fun LoginScreen(
@@ -150,6 +148,7 @@ internal fun LoginScreen(
                 supportingText = form.fieldErrors["pin"]?.let { msg -> { Text(msg) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 shape = MaterialTheme.shapes.small,
+                colors = posOutlinedTextFieldColors(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("login_pin_input")
@@ -186,7 +185,7 @@ private fun UserSelectionRow(
         UserRole.OWNER -> "OWNER"
         UserRole.CASHIER -> "CASHIER"
     }
-    val isDark = LocalPosDarkTheme.current
+    val accentColor = posBrandAccentColor()
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,17 +194,13 @@ private fun UserSelectionRow(
             .testTag("login_user_${user.role.name.lowercase()}_${user.id.value}"),
         shape = MaterialTheme.shapes.medium,
         color = if (selected) {
-            if (isDark) PosSelectedNavDark else PosSelectedNavLight
+            posActiveMenuColor()
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         },
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) {
-                if (isDark) BrandOrchid else BrandPlum
-            } else {
-                MaterialTheme.colorScheme.outline
-            }
+            color = if (selected) accentColor else MaterialTheme.colorScheme.outline
         )
     ) {
         Row(
@@ -219,14 +214,15 @@ private fun UserSelectionRow(
                 selected = selected,
                 onClick = onClick,
                 colors = RadioButtonDefaults.colors(
-                    selectedColor = if (isDark) BrandOrchid else BrandPlum
+                    selectedColor = accentColor,
+                    unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
             Icon(
                 imageVector = Icons.Rounded.Person,
                 contentDescription = "Ikon pengguna $roleLabel",
                 tint = if (user.isActive) {
-                    if (selected) if (isDark) BrandOrchid else BrandPlum else MaterialTheme.colorScheme.primary
+                    if (selected) accentColor else MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -518,6 +514,7 @@ internal fun StoreProfileEditScreen(
         }
 
         T04SectionCard(title = "Detail Profil Toko") {
+            val fieldColors = posOutlinedTextFieldColors()
             OutlinedTextField(
                 value = form.storeAddress,
                 onValueChange = onAddressChange,
@@ -525,6 +522,7 @@ internal fun StoreProfileEditScreen(
                 minLines = 2,
                 maxLines = 3,
                 shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_address_input")
@@ -535,6 +533,7 @@ internal fun StoreProfileEditScreen(
                 label = { Text("Nama Tampilan pada Struk") },
                 singleLine = true,
                 shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_receipt_name_input")
@@ -546,6 +545,7 @@ internal fun StoreProfileEditScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_phone_input")
@@ -557,6 +557,7 @@ internal fun StoreProfileEditScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_whatsapp_input")

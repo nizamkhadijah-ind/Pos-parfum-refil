@@ -82,12 +82,11 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSelectedNavContentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
 import kotlinx.coroutines.launch
 
@@ -107,7 +106,6 @@ fun T05RootScreen(
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
-    val isDark = LocalPosDarkTheme.current
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -203,9 +201,9 @@ fun T05RootScreen(
 
         val shellChromeColor = posShellChromeColor()
         val activeMenuColor = posActiveMenuColor()
-        val activeAccentColor = BrandOrchid
-        val selectedNavContentColor = if (isDark) PosTextPrimaryDark else BrandPlum
-        val navDividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
+        val activeAccentColor = posBrandAccentColor()
+        val selectedNavContentColor = posSelectedNavContentColor()
+        val navDividerColor = MaterialTheme.colorScheme.outline
 
         val navBarColors = NavigationBarItemDefaults.colors(
             selectedIconColor = selectedNavContentColor,
@@ -213,8 +211,8 @@ fun T05RootScreen(
             indicatorColor = activeMenuColor,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.56f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f)
+            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
+            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
         )
 
         val navRailColors = NavigationRailItemDefaults.colors(
@@ -223,8 +221,8 @@ fun T05RootScreen(
             indicatorColor = activeMenuColor,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.56f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f)
+            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
+            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
         )
 
         Scaffold(
@@ -818,6 +816,7 @@ fun T05RootScreen(
                             onExitWorkspace()
                         }
                     },
+                    colors = posPrimaryButtonColors(),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("t05_confirm_logout_button")

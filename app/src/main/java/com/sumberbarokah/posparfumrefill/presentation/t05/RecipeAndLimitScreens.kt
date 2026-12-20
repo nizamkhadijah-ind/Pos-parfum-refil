@@ -58,6 +58,8 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -99,6 +101,7 @@ internal fun RecipesScreen(
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = onOpenCreateRecipe,
+                colors = posPrimaryButtonColors(),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("t05_create_recipe_button")
@@ -117,6 +120,7 @@ internal fun RecipesScreen(
                 action = {
                     Button(
                         onClick = onOpenCreateRecipe,
+                        colors = posPrimaryButtonColors(),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -141,7 +145,7 @@ internal fun RecipesScreen(
                             .testTag("t05_recipe_card_${recipe.id.value}"),
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(
                             modifier = Modifier
@@ -283,6 +287,7 @@ internal fun RecipeFormDialog(
                         isError = form.fieldErrors.containsKey("recipe_name"),
                         supportingText = form.fieldErrors["recipe_name"]?.let { err -> { Text(err) } },
                         shape = MaterialTheme.shapes.medium,
+                        colors = posOutlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("t05_recipe_name_input")
@@ -337,6 +342,7 @@ internal fun RecipeFormDialog(
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 shape = MaterialTheme.shapes.medium,
+                                colors = posOutlinedTextFieldColors(),
                                 modifier = Modifier
                                     .width(88.dp)
                                     .testTag("t05_recipe_comp_pct_${row.inventoryItemId.value}")
@@ -398,6 +404,7 @@ internal fun RecipeFormDialog(
                     Button(
                         onClick = onSubmit,
                         enabled = !isSubmitting,
+                        colors = posPrimaryButtonColors(),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("t05_recipe_save_button")
@@ -465,7 +472,7 @@ internal fun UsageLimitsScreen(
                             .testTag("t05_limit_card_${item.id.value}"),
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Row(
                             modifier = Modifier
@@ -550,6 +557,7 @@ internal fun UsageLimitEditorDialog(
                     supportingText = editor.fieldError?.let { err -> { Text(err) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.medium,
+                    colors = posOutlinedTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("t05_limit_max_ml_input")
@@ -577,6 +585,7 @@ internal fun UsageLimitEditorDialog(
             Button(
                 onClick = onSubmit,
                 enabled = !isSubmitting,
+                colors = posPrimaryButtonColors(),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("t05_limit_save_button")

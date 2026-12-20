@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,12 +50,12 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,7 +70,6 @@ internal fun WorkspaceBerandaScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPosDarkTheme.current
     val activeCatalogCount = state.catalogItems.count { it.isActive }
     val activeRecipesCount = state.recipes.count { it.isActive }
     val activeLimitsCount = state.usageLimits.count { it.isActive }
@@ -104,7 +102,7 @@ internal fun WorkspaceBerandaScreen(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = "Cari produk atau aroma",
-                        tint = if (isDark) BrandOrchid else BrandPlum
+                        tint = posBrandAccentColor()
                     )
                 },
                 trailingIcon = {
@@ -122,12 +120,7 @@ internal fun WorkspaceBerandaScreen(
                 },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedBorderColor = if (isDark) BrandOrchid else BrandPlum,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                ),
+                colors = posOutlinedTextFieldColors(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("t05_home_search_input")
@@ -250,6 +243,7 @@ internal fun WorkspaceBerandaScreen(
                                 {
                                     Button(
                                         onClick = onOpenQuickCreateCatalog,
+                                        colors = posPrimaryButtonColors(),
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .testTag("t05_home_quick_add_catalog")
@@ -272,7 +266,7 @@ internal fun WorkspaceBerandaScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.large,
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.70f))
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -350,7 +344,7 @@ internal fun WorkspaceBerandaScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier
@@ -362,7 +356,7 @@ internal fun WorkspaceBerandaScreen(
                         Icon(
                             imageVector = Icons.Rounded.Info,
                             contentDescription = "Informasi status modul",
-                            tint = if (isDark) BrandOrchid else BrandPlum,
+                            tint = posBrandAccentColor(),
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -512,14 +506,14 @@ internal fun WorkspaceLainnyaScreen(
             if (onSelectThemeMode != null) {
                 T05SectionGroup(
                     title = "Tampilan Aplikasi",
-                    subtitle = "Pilih tema Terang, Gelap (Royal Plum), atau ikuti Sistem perangkat.",
+                    subtitle = "Pilih tema Terang, Gelap (Emerald Luxe), atau ikuti Sistem perangkat.",
                     modifier = Modifier.testTag("t05_lainnya_theme_group")
                 ) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.70f))
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(
                             modifier = Modifier
@@ -549,7 +543,7 @@ internal fun WorkspaceLainnyaScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.70f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(
                         modifier = Modifier

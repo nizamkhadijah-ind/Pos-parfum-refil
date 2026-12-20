@@ -52,17 +52,18 @@ import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchidSoft
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
-import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
+import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSelectedNavContentColor
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -138,8 +139,8 @@ internal fun T05SectionCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+        tonalElevation = 0.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
@@ -193,24 +194,25 @@ internal fun T05RoleBadge(
     isOwner: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPosDarkTheme.current
+    val accentColor = posBrandAccentColor()
+    val brandIdentity = posBrandIdentityColor()
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = if (isOwner) BrandPlum else if (isDark) PosSelectedNavDark else PosSelectedNavLight,
+        color = if (isOwner) brandIdentity else posActiveMenuColor(),
         border = BorderStroke(
             width = 1.dp,
             color = if (isOwner) {
-                if (isDark) BrandOrchid else BrandPlum
+                brandIdentity
             } else {
-                if (isDark) BrandOrchid.copy(alpha = 0.65f) else BrandPlum.copy(alpha = 0.40f)
+                accentColor.copy(alpha = 0.55f)
             }
         )
     ) {
         Text(
             text = if (isOwner) "OWNER" else "KASIR",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (isOwner) Color.White else if (isDark) PosTextPrimaryDark else BrandPlum,
+            color = if (isOwner) Color.White else posSelectedNavContentColor(),
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
@@ -222,7 +224,6 @@ internal fun T05ThemeSelectorRow(
     onSelectThemeMode: (PosThemeMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPosDarkTheme.current
     val options = listOf(
         Triple(PosThemeMode.SYSTEM, "Sistem", "t05_theme_system"),
         Triple(PosThemeMode.LIGHT, "Terang", "t05_theme_light"),
@@ -245,17 +246,8 @@ internal fun T05ThemeSelectorRow(
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                     )
                 },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
-                    selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandPlum
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = selected,
-                    selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
-                    selectedBorderWidth = 1.5.dp,
-                    borderColor = MaterialTheme.colorScheme.outline
-                ),
+                colors = posFilterChipColors(),
+                border = posFilterChipBorder(selected = selected),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -279,7 +271,6 @@ internal fun T05ActionListRow(
     lockedLabel: String? = null,
     onDisabledClick: (() -> Unit)? = null
 ) {
-    val isDark = LocalPosDarkTheme.current
     val resolvedAccent = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant else accentColor
     Surface(
         modifier = modifier
@@ -293,16 +284,16 @@ internal fun T05ActionListRow(
             },
         shape = MaterialTheme.shapes.large,
         color = when {
-            !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            emphasized -> if (isDark) PosSelectedNavDark else BrandOrchidSoft
+            !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            emphasized -> posInfoSoftContainerColor()
             else -> MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
             width = if (emphasized && enabled) 1.2.dp else 1.dp,
             color = when {
-                !enabled -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                emphasized -> BrandOrchid.copy(alpha = 0.65f)
-                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.70f)
+                !enabled -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                emphasized -> posInfoBorderColor()
+                else -> MaterialTheme.colorScheme.outline
             }
         )
     ) {
@@ -467,12 +458,11 @@ internal fun T05StatusChip(
     severity: MessageSeverity,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPosDarkTheme.current
     val (bgColor, borderColor, textColor) = when (severity) {
         MessageSeverity.INFO -> Triple(
-            if (isDark) PosSelectedNavDark else BrandOrchidSoft,
-            BrandOrchid.copy(alpha = 0.55f),
-            MaterialTheme.colorScheme.primary
+            posInfoSoftContainerColor(),
+            posInfoBorderColor(),
+            MaterialTheme.colorScheme.onPrimaryContainer
         )
         MessageSeverity.SUCCESS -> Triple(
             PosSuccess.copy(alpha = 0.12f),
@@ -511,12 +501,11 @@ internal fun T05BannerView(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPosDarkTheme.current
     val (bgColor, borderColor, accent, icon) = when (banner.severity) {
         MessageSeverity.INFO -> BannerTint(
-            bgColor = if (isDark) PosSelectedNavDark else BrandOrchidSoft,
-            borderColor = BrandOrchid.copy(alpha = 0.55f),
-            accent = if (isDark) BrandOrchid else BrandPlum,
+            bgColor = posInfoSoftContainerColor(),
+            borderColor = posInfoBorderColor(),
+            accent = posBrandAccentColor(),
             icon = Icons.Rounded.Info
         )
         MessageSeverity.SUCCESS -> BannerTint(
@@ -608,7 +597,7 @@ internal fun T05EmptyStateCard(
             .testTag(testTag),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
