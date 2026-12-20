@@ -70,12 +70,12 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-UI-01** OWNER dan KASIR login valid masuk ke Beranda setelah gate tenant/perangkat/lisensi terpenuhi.
 - [ ] **TC-UI-02** Bottom navigation HP menampilkan lima menu dalam urutan Beranda, Transaksi, Riwayat, Pelanggan, Lainnya; sama pada OWNER dan KASIR.
 - [ ] **TC-UI-03** Menu yang modulnya belum tersedia berstatus nonaktif dan tidak membuka placeholder, data dummy, atau alur palsu.
-- [ ] **TC-UI-15** Seluruh layar workspace menggunakan palet hitam–gold; tidak ada biru tua/biru terang sebagai warna brand, primary action, atau selected navigation.
-- [ ] **TC-UI-16** Kontras hitam/gold/teks pada tema Light, Dark, dan System terbaca untuk tombol, ikon, label, chip, disabled state, dan selected state.
-- [ ] **TC-UI-17** Instalasi bersih: splash/launch, loading awal, aktivasi/lisensi, pendaftaran toko, setup OWNER/PIN, dan login sejak frame pertama memakai tema brand; tidak ada kilatan warna biru/default.
-- [ ] **TC-UI-18** Preferensi Light/Dark/System diterapkan sebelum UI utama tampil, tersimpan setelah force close/restart, dan seluruh layar onboarding hingga workspace mengikuti pasangan warna Ivory–Bright Gold–Black (Light) atau Black–Gold (Dark). Instalasi baru memakai System.
-- [ ] **TC-UI-19** Tema Light: header dan bottom navigation memakai warm sand #F0E9DC, menu aktif memakai #F2E6C8 dengan teks/ikon terbaca; keduanya menyatu dengan latar ivory #F7F5EF dan tidak tampil putih polos.
-- [ ] **TC-UI-20** Tema Dark: header dan bottom navigation memakai warm charcoal #211E17, menu aktif memakai #3A301C dengan aksen Bright Gold; keduanya menyatu dengan background #111111 dan tidak tampil sebagai panel abu-abu/black terpisah.
+- [ ] **TC-UI-15** Seluruh aplikasi memakai identitas Royal Plum: Brand Plum #402344 dan Orchid #9A6AC2; identitas hitam–gold tidak lagi digunakan sebagai warna brand/primary/selected state.
+- [ ] **TC-UI-16** Kontras plum/orchid/teks pada tema Light, Dark, dan System terbaca untuk tombol, ikon, label, chip, disabled state, dan selected state; status sukses/peringatan/error tetap memakai warna semantik.
+- [ ] **TC-UI-17** Instalasi bersih: splash/launch, loading awal, aktivasi/lisensi, pendaftaran toko, setup OWNER/PIN, dan login sejak frame pertama memakai tema Royal Plum; tidak ada kilatan warna default.
+- [ ] **TC-UI-18** Preferensi Light/Dark/System diterapkan sebelum UI utama tampil, tersimpan setelah force close/restart, dan seluruh layar onboarding hingga workspace mengikuti pasangan Royal Plum yang sama. Instalasi baru memakai System.
+- [ ] **TC-UI-19** Tema Light: background #F7F4F8, surface #FFFFFF, header/bottom navigation #EFE8F2, selected #E5D8ED, teks utama #241D27; semua elemen menyatu tanpa panel putih polos.
+- [ ] **TC-UI-20** Tema Dark: background #17131B, surface #211B27, header/bottom navigation #292131, selected #40304D, teks utama #F7F1FA; semua elemen menyatu tanpa panel hitam terpisah.
 - [ ] **TC-UI-04** Header menampilkan nama toko dan label role OWNER/KASIR berdampingan; label sesuai sesi aktif dan bukan kontrol pergantian role.
 - [ ] **TC-UI-05** Search bar produk/aroma terlihat di bagian atas dan pencarian memakai katalog lokal yang tersedia tanpa mengubah perilaku pencarian.
 - [ ] **TC-UI-06** Area tengah hanya menampilkan ringkasan/aktivitas dari sumber data nyata; data kosong memakai empty state dan tidak menampilkan angka dummy.
