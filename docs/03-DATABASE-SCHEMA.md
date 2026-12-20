@@ -144,7 +144,7 @@
 - Setiap penerimaan membuat batch baru. Batch habis tetap disimpan. Harga modal batch lama tidak ditimpa. FIFO berdasarkan received_at tertua lalu id deterministik.
 
 ### 6.5 inventory_ledger
-- `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `movement_type` TEXT CHECK PURCHASE_IN/SALE_OUT/REFILL_USE/WASH_USE/ADJUSTMENT_IN/ADJUSTMENT_OUT/NON_SALE_OUT/REFUND_RETURN/REVERSAL; `quantity_delta` INTEGER; `reference_type` TEXT; `reference_id` TEXT; `reason_category` TEXT NULL; `reason` TEXT NULL; `actor_user_id`; `occurred_at`; `idempotency_key` TEXT.
+- `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `movement_type` TEXT CHECK PURCHASE_IN/PURCHASE_CORRECTION/SALE_OUT/REFILL_USE/WASH_USE/ADJUSTMENT_IN/ADJUSTMENT_OUT/NON_SALE_OUT/REFUND_RETURN/REVERSAL; `quantity_delta` INTEGER; `reference_type` TEXT; `reference_id` TEXT; `reason_category` TEXT NULL; `reason` TEXT NULL; `actor_user_id`; `occurred_at`; `idempotency_key` TEXT.
 - Append-only. Saldo dihitung/diturunkan dari ledger dan rekonsiliasi batch. Stok tidak boleh negatif. Setiap perubahan memiliki aktor, waktu, alasan, referensi, dan idempotency key.
 
 ### 6.6 stock_batch_allocation
