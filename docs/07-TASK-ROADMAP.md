@@ -200,7 +200,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Setelah login valid dan gate tenant/perangkat/lisensi terpenuhi, pengguna masuk ke Beranda; Recovery Mode tetap mengikuti gate dan pembatasan yang sudah ada.
 - Bottom navigation HP menampilkan tepat lima tujuan berurutan: Beranda, Transaksi, Riwayat, Pelanggan, Lainnya. Susunan sama untuk OWNER dan KASIR.
 - Menu Transaksi, Riwayat, atau Pelanggan yang modulnya belum tersedia boleh ditampilkan sebagai nonaktif/status belum tersedia, tetapi tidak membuka placeholder, data dummy, atau alur palsu.
-- Seluruh workspace menggunakan pasangan tema sesuai token 04-UI-UX-DESIGN.md: Light Ivory–Champagne Gold–Black dan Dark Black–Gold; tidak ada biru tua sebagai warna brand/primary/selected state.
+- Seluruh workspace menggunakan pasangan tema sesuai token 04-UI-UX-DESIGN.md: Light Ivory–Bright Gold–Black dan Dark Black–Gold; tidak ada biru tua sebagai warna brand/primary/selected state.
 - Identitas visual diterapkan sejak frame pertama aplikasi, termasuk splash/launch, loading awal, aktivasi/lisensi, onboarding, pendaftaran toko, setup OWNER/PIN, login, hingga workspace; tidak ada flash tema default/biru.
 - Preferensi Light/Dark/System tersimpan dan diterapkan sebelum UI utama dirender; instalasi bersih memakai System sebagai default. Perubahan tema konsisten pada semua layar tanpa mengubah alur bisnis.
 - Header Beranda menampilkan nama toko dan label role aktif OWNER/KASIR berdampingan; search bar Cari produk/aroma berada di bagian atas.
