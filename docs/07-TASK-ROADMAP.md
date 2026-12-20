@@ -39,7 +39,7 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | T02–T04 | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
 | T05-USER-01 | `app_user`, `user_credential`, `user_permission`, `audit_log` |
 | T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `service_pricing`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
-| T06 | `supplier`, `purchase`, `purchase_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
+| T06 | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
 | T07 | `cart`, `cart_line`, `stock_usage_approval`, `sale_line_service` |
 | T08 | `discount_policy`, `discount_application` |
 | T09 | `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment`, `inventory_ledger`, `stock_batch_allocation`, `audit_log` |
@@ -237,10 +237,10 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Operasi berjalan offline pada database terenkripsi; tidak menambah HTTP API/backend.
 - Unit/UI test mencakup validasi input, permission, proteksi akun OWNER, lockout/login akun nonaktif, dan audit. Build DEBUG/RELEASE serta test terkait lulus. Uji perangkat fisik tetap digabung ke verifikasi akhir aplikasi.
 
-### T06 — Pembelian, Supplier Opsional, Batch, FIFO, dan Ledger
+### T06 — Pembelian, Koreksi Nota, Batch, FIFO, dan Ledger
 **Prasyarat:** T03 dan T05 LULUS.  
-**Target file:** `data/local/entity/Purchase*`, `InventoryBatch*`, `InventoryLedger*`, `StockBatchAllocation*`, `Supplier*`, DAO/repository, `domain/inventory/**`, screen pembelian/stok OWNER.  
-**Target:** Nota multi-item OWNER, batch baru setiap penerimaan, FIFO, HPP, koreksi stok OWNER.  
+**Target file:** `data/local/entity/Purchase*`, `PurchaseCorrection*`, `InventoryBatch*`, `InventoryLedger*`, `StockBatchAllocation*`, `StockAdjustment*`, `Supplier*`, DAO/repository, `domain/inventory/**`, screen pembelian/riwayat koreksi/stok OWNER, unit dan integration tests.  
+**Target:** Nota multi-item OWNER, koreksi nota immutable, batch baru setiap penerimaan, FIFO, HPP, dan koreksi stok OWNER.  
 **Acceptance Criteria:**
 - OWNER menyimpan nota multi-baris; supplier dan catatan opsional.
 - Simpan nota langsung menambah stok dan membuat batch/ledger atomik; tidak ada approval penerimaan terpisah.
@@ -248,6 +248,12 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Harga modal batch lama tidak berubah setelah pembelian baru.
 - Konsumsi FIFO mengambil batch tertua dan mencatat alokasi kuantitas/biaya.
 - Stok tidak pernah negatif; batch habis tetap tersimpan.
+- Nota tersimpan tidak dapat diedit/dihapus; koreksi wajib membuat histori header/baris koreksi yang menunjuk nota, purchase line, dan batch asal, dengan alasan, aktor, waktu, serta nilai sebelum/sesudah.
+- Koreksi hanya mendukung kuantitas, harga beli total, snapshot pemasok, dan catatan; identitas item inventori tidak dapat diganti.
+- Koreksi kuantitas tidak boleh lebih kecil daripada kuantitas yang sudah terpakai. Jika melanggar, koreksi ditolak tanpa mutasi dan OWNER diarahkan ke rekonsiliasi/penyesuaian stok terpisah.
+- Dampak koreksi stok tersisa diposting melalui ledger append-only; dampak nilai stok tersisa dan HPP yang telah terpakai direkam terpisah. Histori transaksi, ledger, batch cost asli, dan alokasi FIFO tidak ditulis ulang.
+- Header koreksi, detail koreksi, ledger, dampak nilai stok/HPP, dan audit tersimpan atomik; kegagalan satu bagian me-rollback seluruh perubahan.
+- Riwayat koreksi dapat dilihat dan ditelusuri; koreksi ditolak tetap tercatat dengan alasan tanpa mengubah stok/biaya.
 - Penyesuaian stok OWNER memerlukan kategori, alasan, aktor, waktu, dan audit; ledger append-only.
 - Metanol dan fixative dapat disimpan sebagai item inventori tersendiri.
 
@@ -319,12 +325,12 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Refund mengubah status transaksi dan laporan secara konsisten serta atomik.
 
 ### T12 — Struk Digital, WhatsApp Share, PDF, dan Bluetooth Print
-**Prasyarat:** T09 LULUS.  
+**Prasyarat:** T09 LULUS. Integrasi master pelanggan/member nyata dilakukan setelah T16; T12 tetap dapat diuji memakai snapshot pelanggan opsional.  
 **Target file:** `domain/receipt/**`, `platform/printing/**`, `platform/export/**`, receipt UI, printer integration tests.  
 **Target:** Struk berbasis snapshot dan cetak/ekspor ulang.  
 **Acceptance Criteria:**
 - Struk memuat identitas toko, kasir, transaksi, item, komposisi refill, layanan cuci metanol, diskon, pembayaran, dan total sesuai PRD.
-- Pelanggan terdaftar menampilkan nomor member dan nama snapshot.
+- Struk dapat membaca dan menampilkan nomor member/nama jika snapshot pelanggan tersedia; T12 core diuji dengan snapshot fixture/opsional. Pengisian snapshot dari master pelanggan aktif diintegrasikan pada T16 dan diuji pada TC-072 setelah T16 LULUS.
 - Dapat dibuka ulang, dibagikan melalui WhatsApp/share sheet, diekspor PDF, dan dicetak Bluetooth.
 - Cetak/ekspor ulang diberi label SALINAN.
 - Printer gagal tidak membatalkan transaksi settled.
@@ -344,7 +350,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Uji backup rusak, password/recovery salah, ruang penuh, dan migrasi gagal tidak merusak database aktif.
 
 ### T14 — Laporan Dasar, Riwayat, dan Hardening MVP Utama
-**Prasyarat:** T04–T13 LULUS.  
+**Prasyarat:** T04–T13 dan T05-USER-01 LULUS.  
 **Target file:** `domain/report/**`, `domain/history/**`, owner/cashier screens, tests.  
 **Target:** Riwayat transaksi, laporan dasar OWNER, status lisensi, offline, dan hardening alur utama.  
 **Acceptance Criteria:**
@@ -378,6 +384,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Consent pemasaran WhatsApp default false dan terpisah dari kontak transaksi.
 - Deteksi duplikasi WhatsApp, pencarian, aktivasi/nonaktif sesuai hak.
 - Transaksi Pelanggan Umum dapat dihubungkan oleh OWNER tanpa mengubah transaksi historis.
+- Setelah T16, profil pelanggan terdaftar mengisi snapshot member number/nama pada transaksi baru dan struk; histori transaksi lama tidak diubah. Integrasi struk diverifikasi pada TC-072.
 - Penggabungan/deletion mengikuti aturan retensi PRD dan tahap roadmap yang disetujui.
 
 ### T17 — Promotion Engine dan Loyalty
