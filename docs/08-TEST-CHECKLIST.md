@@ -67,28 +67,21 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ### 4.1 T05-UI-01 — App Shell, Beranda, dan Workspace
 
-- [ ] TC-UI-01 OWNER login valid masuk ke workspace Beranda setelah gate tenant/perangkat/lisensi terpenuhi.
-- [ ] TC-UI-02 Beranda OWNER hanya menampilkan shortcut Katalog, Resep, dan Batas Bahan yang tersedia; tidak ada angka operasional dummy.
-- [ ] TC-UI-03 KASIR hanya melihat Beranda dan Katalog; tidak dapat melihat atau membuka menu Resep/Batas Bahan.
-- [ ] TC-UI-04 Navigasi HP memakai bottom bar ringkas dan seluruh label terbaca; navigasi tablet memakai rail/sidebar tanpa konten terpotong.
-- [ ] TC-UI-05 Kembali Android mengikuti hierarki dialog → detail → Beranda; tidak keluar workspace secara tidak terduga.
-- [ ] TC-UI-06 Status lisensi, aktivasi QR, profil toko, dan logout tetap dapat diakses sesuai role; Recovery Mode tidak dapat dilewati.
-- [ ] TC-UI-07 Pencarian/filter katalog, buka/tutup detail, form katalog, alias, harga, resep, dan batas bahan tetap bekerja serta state penting tidak hilang saat navigasi terkait.
-- [ ] TC-UI-08 Tampilan tidak overflow/clipping pada HP fisik, keyboard terbuka, orientasi berubah, dan ukuran font sistem diperbesar.
-- [ ] TC-UI-09 Tidak ada perubahan data, role, harga, resep, entitlement, tenant/device binding, lisensi, atau database akibat redesign.
+- [ ] **TC-UI-01** OWNER dan KASIR login valid masuk ke Beranda setelah gate tenant/perangkat/lisensi terpenuhi.
+- [ ] **TC-UI-02** Bottom navigation HP menampilkan lima menu dalam urutan Beranda, Transaksi, Riwayat, Pelanggan, Lainnya; sama pada OWNER dan KASIR.
+- [ ] **TC-UI-03** Menu yang modulnya belum tersedia berstatus nonaktif dan tidak membuka placeholder, data dummy, atau alur palsu.
+- [ ] **TC-UI-04** Header menampilkan nama toko dan label role OWNER/KASIR berdampingan; label sesuai sesi aktif dan bukan kontrol pergantian role.
+- [ ] **TC-UI-05** Search bar produk/aroma terlihat di bagian atas dan pencarian memakai katalog lokal yang tersedia tanpa mengubah perilaku pencarian.
+- [ ] **TC-UI-06** Area tengah hanya menampilkan ringkasan/aktivitas dari sumber data nyata; data kosong memakai empty state dan tidak menampilkan angka dummy.
+- [ ] **TC-UI-07** Menu Lainnya menampilkan seluruh menu pengelolaan/pengaturan termasuk item OWNER-only pada akun OWNER maupun KASIR.
+- [ ] **TC-UI-08** OWNER dapat membuka pengaturan OWNER-only; KASIR melihat item yang sama nonaktif dengan label Khusus Pemilik/ikon kunci dan tidak dapat membuka/menjalankan mutasi.
+- [ ] **TC-UI-09** Pemanggilan langsung use case OWNER-only oleh KASIR tetap ditolak; UI disabled bukan satu-satunya kontrol keamanan.
+- [ ] **TC-UI-10** Katalog, Resep, dan Batas Bahan berada di Lainnya, bukan bottom navigation utama; akses sesuai role tetap berfungsi.
+- [ ] **TC-UI-11** Status lisensi, aktivasi QR, profil toko, perangkat, dan logout dapat dijangkau dari kelompok akun/pengaturan sesuai izin; Recovery Mode tidak dapat dilewati.
+- [ ] **TC-UI-12** Tombol kembali Android mengikuti hierarki dialog → detail → Beranda dan tidak keluar workspace secara tak terduga.
+- [ ] **TC-UI-13** Tampilan adaptif pada HP/tablet, rotasi, keyboard, font scaling, dan tidak overflow/clipping.
+- [ ] **TC-UI-14** Tidak ada perubahan data, role, harga, resep, entitlement, tenant/device binding, lisensi, database, atau aturan bisnis akibat redesign.
 
-
-- [ ] **TC-023 / T05** — OWNER membuat, mengubah, menonaktifkan katalog lokal dan alias.
-- [ ] **TC-024 / T05** — CASHIER hanya melihat item aktif dan harga jual; harga modal tidak terlihat.
-- [ ] **TC-025 / T05** — Pencarian nama/alias/notes menghasilkan identitas parfum yang sama tanpa duplikasi.
-- [ ] **TC-026 / T05** — Harga bibit/ml dan harga modal per batch tersimpan terpisah.
-- [ ] **TC-027 / T05** — Harga jual alkohol, DPG, fixative dapat diatur; nilai 0 berarti gratis.
-- [ ] **TC-108 / T05** — OWNER menetapkan batas ml per bahan per sale line; nilai input batas hanya integer.
-- [ ] **TC-028 / T05** — Resep 0–100 integer dengan total tepat 100 dapat disimpan; total 99/101 ditolak.
-- [ ] **TC-029 / T05** — Resep bibit murni dapat dipakai tanpa alkohol/DPG.
-- [ ] **TC-030 / T05** — Largest Remainder menghasilkan total ml komponen tepat sama dengan volume aktual untuk kasus pembagian pecahan dan tie-break.
-- [ ] **TC-031 / T05** — Volume 0, negatif, pecahan, atau melebihi kapasitas ditolak.
-- [ ] **TC-032 / T05** — Perubahan harga/resep tidak mengubah snapshot transaksi lama.
 
 ## 5. Pembelian, FIFO, dan Inventori
 
