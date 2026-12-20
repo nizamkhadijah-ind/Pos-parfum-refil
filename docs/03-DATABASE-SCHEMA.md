@@ -12,7 +12,7 @@
 3. Offline-first, satu tenant dan satu perangkat POS aktif pada MVP Utama. Fondasi relasi disiapkan agar multi-perangkat dapat dikembangkan pada MVP Lanjutan; sinkronisasi belum diimplementasikan pada MVP Utama.
 4. Semua tabel domain tenant memiliki `tenant_id NOT NULL`; relasi tenant-scoped memakai composite foreign key agar data lintas tenant tidak dapat tertaut.
 5. UUID TEXT sebagai primary key. Nomor transaksi/pembelian adalah nomor tampilan terpisah.
-6. Uang transaksi menggunakan INTEGER Rupiah. Volume cairan menggunakan INTEGER ml bulat; jumlah barang menggunakan INTEGER unit. Biaya modal per ml/per unit boleh disimpan sebagai nilai presisi tetap (mis. integer skala) untuk mencegah pembulatan berulang; jangan memakai floating point biner untuk nilai finansial.
+6. Uang transaksi dan total biaya batch/alokasi menggunakan INTEGER Rupiah. Volume cairan menggunakan INTEGER ml bulat; jumlah barang menggunakan INTEGER unit. Biaya modal per ml/per unit boleh disimpan sebagai integer skala tetap dengan faktor eksplisit `COST_SCALE = 1_000_000` mikro-Rupiah per Rupiah; jangan memakai floating point biner untuk nilai finansial.
 7. Waktu disimpan sebagai INTEGER epoch milliseconds UTC. Boolean INTEGER 0/1. Enum dibatasi CHECK/validasi domain.
 8. Histori transaksi, pembayaran, stok, refund, dan audit tidak dihapus/ditimpa. Koreksi memakai reversal/adjustment.
 9. Database server, HTTP API remote, payment gateway, dan sinkronisasi multi-device bukan bagian MVP Utama.
@@ -25,7 +25,7 @@
 - Setiap tabel tenant-scoped memakai `id TEXT PRIMARY KEY`, `tenant_id TEXT NOT NULL`, dan timestamp sesuai kebutuhan.
 - Setiap tabel tenant-scoped yang menjadi target relasi menyediakan `UNIQUE(tenant_id,id)`.
 - Foreign key SQLite wajib aktif. Relasi tenant-scoped menggunakan `FOREIGN KEY(tenant_id, related_id) REFERENCES related_table(tenant_id,id)`.
-- Kolom uang: INTEGER Rupiah kecuali kolom biaya modal presisi internal yang secara eksplisit memakai integer skala tetap.
+- Kolom total uang/biaya: INTEGER Rupiah. Kolom biaya satuan `*_scaled`: INTEGER mikro-Rupiah per satuan dasar dengan `COST_SCALE = 1_000_000`; kolom ini tidak boleh diperlakukan sebagai total Rupiah.
 - Kolom volume: INTEGER ml; tidak menerima pecahan.
 - Kolom kuantitas unit: INTEGER.
 - Semua status memiliki nilai enum eksplisit; transisi status divalidasi di domain layer.
@@ -142,16 +142,17 @@
 - Koreksi item inventori pada purchase line tidak didukung; jika item salah, koreksi nota ditolak dan OWNER melakukan proses pembalik/penyesuaian stok yang terpisah lalu mencatat penerimaan yang benar. Semua baris koreksi dan ledger terkait harus satu transaksi atomik.
 
 ### 6.4 inventory_batch
-- `id`, `tenant_id`; `inventory_item_id`; `purchase_line_id`; `received_at`; `expiry_date` INTEGER NULL; `initial_quantity` INTEGER; `remaining_quantity` INTEGER; `unit_type`; `acquisition_cost_total` INTEGER; `unit_cost_scaled` INTEGER; `remaining_acquisition_cost_total` INTEGER; `created_at`.
-- `acquisition_cost_total` dan `unit_cost_scaled` adalah snapshot biaya awal immutable. `remaining_acquisition_cost_total` adalah nilai modal efektif tersisa dalam Rupiah; awalnya sama dengan `acquisition_cost_total`, dikurangi biaya alokasi FIFO aktual dan disesuaikan dengan `remaining_inventory_value_delta` saat koreksi harga. Konsumsi berikutnya memakai nilai modal tersisa dibagi `remaining_quantity` dengan presisi internal dan pembulatan deterministik, bukan unit cost awal. Saat `remaining_quantity=0`, nilai modal tersisa wajib 0. Batch habis tetap disimpan. FIFO berdasarkan received_at tertua lalu id deterministik.
+- `id`, `tenant_id`; `inventory_item_id`; `purchase_line_id`; `received_at`; `expiry_date` INTEGER NULL; `initial_quantity` INTEGER; `remaining_quantity` INTEGER; `unit_type`; `acquisition_cost_total` INTEGER Rupiah; `unit_cost_scaled` INTEGER mikro-Rupiah per satuan dasar; `remaining_acquisition_cost_total` INTEGER Rupiah; `created_at`.
+- `acquisition_cost_total` dan `unit_cost_scaled` adalah snapshot biaya awal immutable. `unit_cost_scaled = floor(acquisition_cost_total × COST_SCALE / initial_quantity)` memakai integer arithmetic; sisa pembagian tetap berada pada total biaya batch dan tidak boleh hilang.
+- `remaining_acquisition_cost_total` adalah nilai modal efektif tersisa dalam Rupiah; awalnya sama dengan `acquisition_cost_total`, dikurangi `allocated_cost_total` FIFO aktual dan disesuaikan dengan `remaining_inventory_value_delta` saat koreksi harga. Alokasi parsial: `allocated_cost_total = floor(remaining_acquisition_cost_total × quantity_to_allocate / remaining_quantity_before)`; alokasi terakhir saat seluruh sisa kuantitas habis mengambil seluruh `remaining_acquisition_cost_total` agar nilai akhirnya tepat 0. Pembulatan integer ini deterministik; jangan gunakan Float/Double. `unit_cost_scaled` adalah rate presisi, bukan sumber total biaya yang dijumlahkan. FIFO berdasarkan received_at tertua lalu id deterministik.
 
 ### 6.5 inventory_ledger
 - `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `movement_type` TEXT CHECK PURCHASE_IN/PURCHASE_CORRECTION/SALE_OUT/REFILL_USE/WASH_USE/ADJUSTMENT_IN/ADJUSTMENT_OUT/NON_SALE_OUT/REFUND_RETURN/REVERSAL; `quantity_delta` INTEGER; `reference_type` TEXT; `reference_id` TEXT; `reason_category` TEXT NULL; `reason` TEXT NULL; `actor_user_id`; `occurred_at`; `idempotency_key` TEXT.
 - Append-only. Saldo dihitung/diturunkan dari ledger dan rekonsiliasi batch. Stok tidak boleh negatif. Setiap perubahan memiliki aktor, waktu, alasan, referensi, dan idempotency key.
 
 ### 6.6 stock_batch_allocation
-- `id`, `tenant_id`; `inventory_ledger_id`; `batch_id`; `quantity` INTEGER; `allocated_cost_scaled` INTEGER; `created_at`.
-- Menghubungkan setiap konsumsi/pengeluaran ke batch FIFO. Biaya alokasi dihitung dari `remaining_acquisition_cost_total` dan `remaining_quantity` sebelum konsumsi; keduanya dikurangi atomik. Gunakan presisi internal dan pembulatan deterministik; konsumsi terakhir mengalokasikan seluruh nilai modal tersisa agar saldo biaya batch menjadi 0. Total alokasi batch harus sama dengan biaya awal ditambah delta koreksi stok tersisa, tanpa menghitung `consumed_cogs_delta` dua kali.
+- `id`, `tenant_id`; `inventory_ledger_id`; `batch_id`; `quantity` INTEGER; `allocated_cost_total` INTEGER Rupiah; `created_at`.
+- Menghubungkan setiap konsumsi/pengeluaran ke batch FIFO. `allocated_cost_total` adalah biaya total alokasi dalam Rupiah integer, dihitung dari `remaining_acquisition_cost_total` dan `remaining_quantity` sebelum konsumsi dengan rumus integer yang ditetapkan pada `inventory_batch`; keduanya dikurangi atomik. Konsumsi terakhir mengalokasikan seluruh nilai modal tersisa agar saldo biaya batch menjadi 0. Total seluruh `allocated_cost_total` per batch harus sama dengan biaya awal ditambah delta koreksi stok tersisa, tanpa menghitung `consumed_cogs_delta` dua kali.
 
 ### 6.7 stock_adjustment
 - `id`, `tenant_id`; `inventory_item_id`; `batch_id` NULL; `adjustment_direction` TEXT CHECK IN/OUT; `quantity` INTEGER; `reason_category` TEXT CHECK DAMAGED/LOST/EXPIRED/RECORDING_ERROR/OTHER; `reason_detail` TEXT NOT NULL; `approved_by`; `created_by`; `created_at`; `ledger_id`.
@@ -189,11 +190,11 @@
 - Diskon transaksi dialokasikan proporsional dengan Largest Remainder dan disimpan per item. Refund parsial memakai snapshot alokasi ini, bukan hitung ulang.
 
 ### 7.6 sale_line_component
-- `id`, `tenant_id`; `sale_line_id`; `recipe_id` NULL; `recipe_version` NULL; `inventory_item_id`; `component_name_snapshot`; `percentage_snapshot` INTEGER; `quantity_ml` INTEGER; `sell_price_per_ml_snapshot` INTEGER; `billed_amount` INTEGER; `unit_cost_scaled_snapshot` INTEGER; `cost_amount` INTEGER; `component_order`.
-- Menyimpan snapshot resep, bahan, persentase, volume bulat aktual, harga jual/ml yang berlaku, jumlah ditagihkan (0 bila gratis), dan HPP. Total volume komponen tepat sama dengan volume aktual refill. Komponen gratis tetap mengurangi stok dan masuk HPP.
+- `id`, `tenant_id`; `sale_line_id`; `recipe_id` NULL; `recipe_version` NULL; `inventory_item_id`; `component_name_snapshot`; `percentage_snapshot` INTEGER; `quantity_ml` INTEGER; `sell_price_per_ml_snapshot` INTEGER Rupiah/ml; `billed_amount` INTEGER Rupiah; `unit_cost_scaled_snapshot` INTEGER mikro-Rupiah/ml (`COST_SCALE=1_000_000`); `cost_amount` INTEGER Rupiah; `component_order`.
+- Menyimpan snapshot resep, bahan, persentase, volume bulat aktual, harga jual/ml yang berlaku, jumlah ditagihkan (0 bila gratis), dan HPP Rupiah yang berasal dari alokasi FIFO; snapshot rate scaled tidak dijumlahkan sebagai total biaya. Total volume komponen tepat sama dengan volume aktual refill. Komponen gratis tetap mengurangi stok dan masuk HPP.
 
 ### 7.7 sale_line_service (MVP Utama)
-- `id`, `tenant_id`; `sale_line_id`; `service_code`; `service_name_snapshot`; `inventory_item_id` (METANOL); `bottle_count` INTEGER; `ml_per_bottle` INTEGER; `total_ml` INTEGER; `service_price_per_bottle` INTEGER; `total_charge` INTEGER; `unit_cost_scaled_snapshot` INTEGER; `cost_amount` INTEGER.
+- `id`, `tenant_id`; `sale_line_id`; `service_code`; `service_name_snapshot`; `inventory_item_id` (METANOL); `bottle_count` INTEGER; `ml_per_bottle` INTEGER; `total_ml` INTEGER; `service_price_per_bottle` INTEGER Rupiah; `total_charge` INTEGER Rupiah; `unit_cost_scaled_snapshot` INTEGER mikro-Rupiah/ml (`COST_SCALE=1_000_000`); `cost_amount` INTEGER Rupiah.
 - Opsi per sale line botol/refill; KASIR dapat memilih botol tertentu. Takaran tetap ml per botol dan harga layanan per botol dikonfigurasi OWNER; takaran tidak mengikuti kapasitas botol. Harga 0 berarti gratis. Total metanol = ml/botol × jumlah botol terpilih. Pemakaian metanol dicatat sebagai konsumsi stok terpisah dari resep, memakai FIFO, ledger, dan validasi stok atomik saat checkout.
 
 ### 7.8 payment
@@ -309,19 +310,21 @@
 2. Recovery key OWNER ditampilkan satu kali saat setup, disimpan offline terpisah; tidak dimasukkan ke backup.
 3. Room Migration eksplisit; destructive migration dilarang untuk database pengguna.
 4. Setiap perubahan schema menaikkan schema_version di app_metadata. Jangan menambahkan schema version pada tenant.
-5. Penambahan `inventory_batch.remaining_acquisition_cost_total` wajib melalui Room Migration eksplisit. Untuk batch lama yang belum pernah dikoreksi, backfill nilai awal dari `acquisition_cost_total` dikurangi total biaya alokasi FIFO historis yang sudah tercatat untuk batch tersebut; validasi agar hasil tidak negatif dan cocok dengan `remaining_quantity`. Jika data historis tidak dapat direkonsiliasi, migrasi harus gagal dengan database aktif tetap utuh—dilarang mengisi nilai perkiraan atau menjalankan destructive migration.
+5. Penambahan `inventory_batch.remaining_acquisition_cost_total` wajib melalui Room Migration eksplisit. Backfill biaya tersisa dihitung dalam Rupiah integer: `acquisition_cost_total + SUM(remaining_inventory_value_delta) - SUM(allocated_cost_total)` sesuai urutan historis yang dapat diverifikasi; untuk batch tanpa koreksi, gunakan `acquisition_cost_total - SUM(allocated_cost_total)`. Jangan mencampur `unit_cost_scaled` (mikro-Rupiah per unit) dengan total biaya Rupiah. Jika database lama hanya memiliki `allocated_cost_scaled` dan skala/semantiknya tidak dapat dibuktikan dari versi schema serta implementasi yang terpasang, migrasi wajib gagal aman dan melaporkan incompatibility; dilarang menebak skala, mengisi nilai perkiraan, atau menjalankan destructive migration. Validasi nilai tidak negatif dan konsisten dengan `remaining_quantity`; database aktif harus tetap utuh bila migrasi gagal.
 6. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit; jangan menghitung ulang snapshot historis.
 7. Uji migrasi memakai fixture DB versi lama. Kegagalan migrasi tidak boleh mengganti database aktif dengan database kosong.
-7. Backup otomatis lokal maksimal sekali sehari bila ada perubahan sejak backup terakhir; OWNER dapat backup manual. Maksimal tiga generasi.
-8. Backup terenkripsi dan integrity-verified, memuat tenant, versi aplikasi/skema, waktu dan metadata.
-9. Restore memvalidasi integritas, versi skema, tenant/device/license binding, FK, dan konsistensi ledger pada staging DB sebelum swap atomik.
-10. Restore ke perangkat baru hanya memulihkan data; perangkat baru tetap membutuhkan QR otorisasi Platform Administrator.
-11. Kegagalan tulis/penyimpanan penuh menggagalkan checkout seluruhnya tanpa transaksi/payment/ledger parsial.
-12. Printer gagal tidak membatalkan transaksi yang sudah berhasil.
+6. Backup otomatis lokal maksimal sekali sehari bila ada perubahan sejak backup terakhir; OWNER dapat backup manual. Maksimal tiga generasi.
+7. Backup terenkripsi dan integrity-verified, memuat tenant, versi aplikasi/skema, waktu dan metadata.
+8. Restore memvalidasi integritas, versi skema, tenant/device/license binding, FK, dan konsistensi ledger pada staging DB sebelum swap atomik.
+9. Restore ke perangkat baru hanya memulihkan data; perangkat baru tetap membutuhkan QR otorisasi Platform Administrator.
+10. Kegagalan tulis/penyimpanan penuh menggagalkan checkout seluruhnya tanpa transaksi/payment/ledger parsial.
+11. Printer gagal tidak membatalkan transaksi yang sudah berhasil.
 
 ## 14. Tahap Implementasi Database
 
-**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, service_pricing, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
+**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, service_pricing, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, `purchase_correction`, `purchase_correction_line`, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
+
+**Batas inventori MVP Utama:** pembelian, batch, ledger, FIFO/HPP, koreksi nota, dan penyesuaian stok OWNER adalah fondasi transaksi sesuai PRD 5.1.F. `stock_opname`, `stock_opname_line`, dan `non_sale_stock_out` tetap MVP Lanjutan.
 
 **MVP Lanjutan:** central_catalog_item dan alur unduh selektif; customer_profile, customer_fragrance_preference, customer_segment, customer_segment_member; promotion_rule/application; loyalty_point_ledger, loyalty_visit; stock_opname, stock_opname_line, non_sale_stock_out; laporan lanjutan; Perfume Blend Assistant dan Essential Oil Assistant memakai tabel domain khusus setelah aturan modul ditetapkan.
 
