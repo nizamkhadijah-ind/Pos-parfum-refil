@@ -424,9 +424,9 @@ internal fun LicenseStatusScreen(
             summary?.status != SubscriptionStatus.RECOVERY_MODE
         ) {
             T04PrimaryButton(
-                text = "Buka Katalog, Harga & Resep",
+                text = "Kembali ke Beranda Workspace",
                 onClick = onOpenOperationalWorkspace,
-                icon = Icons.Rounded.Edit,
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 testTag = "status_open_t05_button"
             )
         }

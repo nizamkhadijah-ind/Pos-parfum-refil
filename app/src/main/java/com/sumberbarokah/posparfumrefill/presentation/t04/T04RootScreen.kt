@@ -41,11 +41,13 @@ fun T04RootScreen(
 
     BackHandler(
         enabled = state.currentScreen == T04Screen.STORE_PROFILE_EDIT ||
-            (state.currentScreen == T04Screen.DEVICE_ACTIVATION && state.returnScreenFromActivation != null)
+            (state.currentScreen == T04Screen.DEVICE_ACTIVATION && state.returnScreenFromActivation != null) ||
+            (state.currentScreen == T04Screen.LICENSE_STATUS && onOpenOperationalWorkspace != null)
     ) {
         when (state.currentScreen) {
             T04Screen.STORE_PROFILE_EDIT -> viewModel.closeStoreProfileEdit()
             T04Screen.DEVICE_ACTIVATION -> viewModel.closeDeviceActivationBack()
+            T04Screen.LICENSE_STATUS -> onOpenOperationalWorkspace?.invoke()
             else -> Unit
         }
     }

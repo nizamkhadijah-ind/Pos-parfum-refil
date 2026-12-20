@@ -65,6 +65,20 @@ enum class T05Tab {
     USAGE_LIMITS
 }
 
+enum class WorkspaceDestination {
+    HOME,
+    CATALOG,
+    RECIPES,
+    USAGE_LIMITS;
+
+    fun toT05TabOrNull(): T05Tab? = when (this) {
+        HOME -> null
+        CATALOG -> T05Tab.CATALOG
+        RECIPES -> T05Tab.RECIPES
+        USAGE_LIMITS -> T05Tab.USAGE_LIMITS
+    }
+}
+
 data class T05Banner(
     val message: String,
     val severity: MessageSeverity,

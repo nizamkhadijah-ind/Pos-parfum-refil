@@ -1,6 +1,9 @@
 package com.sumberbarokah.posparfumrefill.presentation.t05
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,9 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +31,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -107,7 +113,17 @@ internal fun RecipesScreen(
             T05EmptyStateCard(
                 title = "Belum Ada Resep Racikan",
                 subtitle = "Tambahkan resep racikan (mis. 50% Bibit + 40% Alkohol + 10% DPG). Penjualan Bibit Murni tetap dapat berjalan tanpa resep.",
-                testTag = "t05_recipes_empty_state"
+                testTag = "t05_recipes_empty_state",
+                action = {
+                    Button(
+                        onClick = onOpenCreateRecipe,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Buat Resep Pertama")
+                    }
+                }
             )
         } else {
             LazyColumn(
@@ -119,68 +135,90 @@ internal fun RecipesScreen(
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(state.recipes, key = { it.id.value }) { recipe ->
-                    T05SectionCard(modifier = Modifier.testTag("t05_recipe_card_${recipe.id.value}")) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t05_recipe_card_${recipe.id.value}"),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${recipe.recipeName} • v${recipe.versionNumber}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (recipe.isUsedInTransactions) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Sudah digunakan transaksi (histori terkunci)",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "${recipe.recipeName} • v${recipe.versionNumber}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
+                                    if (recipe.isUsedInTransactions) {
+                                        Text(
+                                            text = "Sudah digunakan transaksi (histori terkunci)",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                T05StatusChip(
+                                    text = if (recipe.isActive) "Aktif" else "Nonaktif",
+                                    severity = if (recipe.isActive) MessageSeverity.SUCCESS else MessageSeverity.ERROR
+                                )
+                            }
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                recipe.components.sortedBy { it.componentOrder }.forEach { comp ->
+                                    Surface(
+                                        shape = MaterialTheme.shapes.small,
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                    ) {
+                                        Text(
+                                            text = "${comp.inventoryItemName}: ${comp.percentage.value}%",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
-                            T05StatusChip(
-                                text = if (recipe.isActive) "Aktif" else "Nonaktif",
-                                severity = if (recipe.isActive) MessageSeverity.SUCCESS else MessageSeverity.ERROR
-                            )
-                        }
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            recipe.components.sortedBy { it.componentOrder }.forEach { comp ->
-                                T05StatusChip(
-                                    text = "${comp.inventoryItemName}: ${comp.percentage.value}%",
-                                    severity = MessageSeverity.INFO
-                                )
-                            }
-                        }
+                            T05SubtleDivider()
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { onOpenEditRecipe(recipe) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t05_edit_recipe_${recipe.id.value}")
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Buat Versi Baru (Edit)")
-                            }
-                            OutlinedButton(
-                                onClick = { onToggleRecipeActive(recipe.id, !recipe.isActive) },
-                                enabled = !state.isSubmitting,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t05_toggle_recipe_${recipe.id.value}")
-                            ) {
-                                Text(if (recipe.isActive) "Nonaktifkan" else "Aktifkan")
+                                OutlinedButton(
+                                    onClick = { onOpenEditRecipe(recipe) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t05_edit_recipe_${recipe.id.value}")
+                                ) {
+                                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Buat Versi Baru")
+                                }
+                                OutlinedButton(
+                                    onClick = { onToggleRecipeActive(recipe.id, !recipe.isActive) },
+                                    enabled = !state.isSubmitting,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t05_toggle_recipe_${recipe.id.value}")
+                                ) {
+                                    Text(if (recipe.isActive) "Nonaktifkan" else "Aktifkan")
+                                }
                             }
                         }
                     }
@@ -216,115 +254,139 @@ internal fun RecipeFormDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
+                .widthIn(max = 560.dp)
+                .imePadding()
+                .navigationBarsPadding()
                 .testTag("t05_recipe_form_dialog"),
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface
         ) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = if (isNewVersion) "Buat Versi Resep Baru" else "Buat Resep Racikan Baru",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                OutlinedTextField(
-                    value = form.recipeName,
-                    onValueChange = onUpdateName,
-                    label = { Text("Nama Resep *") },
-                    singleLine = true,
-                    isError = form.fieldErrors.containsKey("recipe_name"),
-                    supportingText = form.fieldErrors["recipe_name"]?.let { err -> { Text(err) } },
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t05_recipe_name_input")
-                )
-
-                if (remainingCandidates.isNotEmpty()) {
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
-                        text = "Tambah Komponen Bahan (ML):",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = if (isNewVersion) "Buat Versi Resep Baru" else "Buat Resep Racikan Baru",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        remainingCandidates.forEach { candidate ->
-                            AssistChip(
-                                onClick = { onAddCandidate(candidate.id) },
-                                label = { Text("+ ${candidate.itemName}") },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t05_add_recipe_comp_${candidate.id.value}")
-                            )
-                        }
-                    }
-                }
 
-                form.rows.forEachIndexed { idx, row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${idx + 1}. ${row.inventoryItemName}",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = inventoryCategoryLabel(row.inventoryCategory),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        OutlinedTextField(
-                            value = row.percentageRaw,
-                            onValueChange = { onUpdatePercentage(row.inventoryItemId, it) },
-                            label = { Text("%") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier
-                                .width(88.dp)
-                                .testTag("t05_recipe_comp_pct_${row.inventoryItemId.value}")
+                    OutlinedTextField(
+                        value = form.recipeName,
+                        onValueChange = onUpdateName,
+                        label = { Text("Nama Resep *") },
+                        singleLine = true,
+                        isError = form.fieldErrors.containsKey("recipe_name"),
+                        supportingText = form.fieldErrors["recipe_name"]?.let { err -> { Text(err) } },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t05_recipe_name_input")
+                    )
+
+                    if (remainingCandidates.isNotEmpty()) {
+                        Text(
+                            text = "Tambah Komponen Bahan (ML)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        IconButton(
-                            onClick = { onRemoveRow(row.inventoryItemId) },
-                            modifier = Modifier.testTag("t05_remove_recipe_comp_${row.inventoryItemId.value}")
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = "Hapus komponen ${row.inventoryItemName}",
-                                tint = PosError
-                            )
+                            remainingCandidates.forEach { candidate ->
+                                AssistChip(
+                                    onClick = { onAddCandidate(candidate.id) },
+                                    label = { Text("+ ${candidate.itemName}") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t05_add_recipe_comp_${candidate.id.value}")
+                                )
+                            }
                         }
+                    }
+
+                    T05SubtleDivider()
+
+                    form.rows.forEachIndexed { idx, row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${idx + 1}. ${row.inventoryItemName}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = inventoryCategoryLabel(row.inventoryCategory),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            OutlinedTextField(
+                                value = row.percentageRaw,
+                                onValueChange = { onUpdatePercentage(row.inventoryItemId, it) },
+                                label = { Text("%") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .width(88.dp)
+                                    .testTag("t05_recipe_comp_pct_${row.inventoryItemId.value}")
+                            )
+                            IconButton(
+                                onClick = { onRemoveRow(row.inventoryItemId) },
+                                modifier = Modifier.testTag("t05_remove_recipe_comp_${row.inventoryItemId.value}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "Hapus komponen ${row.inventoryItemName}",
+                                    tint = PosError
+                                )
+                            }
+                        }
+                    }
+
+                    val totalColor = if (isTotalExact) PosSuccess else PosError
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(totalColor.copy(alpha = 0.10f))
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "Total Persentase: ${form.totalPercentage}% / 100%",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = totalColor,
+                            modifier = Modifier.testTag("t05_recipe_total_text")
+                        )
+                    }
+
+                    form.fieldErrors["recipe_components"]?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
 
-                Text(
-                    text = "Total Persentase: ${form.totalPercentage}% / 100%",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (isTotalExact) PosSuccess else PosError,
-                    modifier = Modifier.testTag("t05_recipe_total_text")
-                )
-
-                form.fieldErrors["recipe_components"]?.let { err ->
-                    Text(
-                        text = err,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                T05SubtleDivider()
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(
                         onClick = onDismiss,
@@ -374,7 +436,7 @@ internal fun UsageLimitsScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Batas maksimal ml per baris transaksi untuk kasir. Antrean persetujuan kelebihan batas tersedia pada tahap T07/T09.",
+                text = "Tetapkan batas maksimal ml per baris transaksi untuk kasir. Antrean persetujuan kelebihan batas tersedia pada tahap T07/T09.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -392,18 +454,30 @@ internal fun UsageLimitsScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .testTag("t05_limits_list"),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(state.mlInventoryItems, key = { it.id.value }) { item ->
                     val limit = limitsByItem[item.id]
-                    T05SectionCard(modifier = Modifier.testTag("t05_limit_card_${item.id.value}")) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t05_limit_card_${item.id.value}"),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
                                     text = item.itemName,
                                     style = MaterialTheme.typography.titleMedium,
@@ -419,13 +493,12 @@ internal fun UsageLimitsScreen(
                                     limit.isActive -> "Maksimal ${limit.maxMlPerSaleLine.value} ml / baris"
                                     else -> "Nonaktif (terakhir: ${limit.maxMlPerSaleLine.value} ml / baris)"
                                 }
-                                Text(
+                                T05StatusChip(
                                     text = limitLabel,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = if (limit != null && limit.isActive) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    severity = when {
+                                        limit == null -> MessageSeverity.INFO
+                                        limit.isActive -> MessageSeverity.SUCCESS
+                                        else -> MessageSeverity.WARNING
                                     }
                                 )
                             }
@@ -459,7 +532,10 @@ internal fun UsageLimitEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text("Atur Batas Kasir — ${editor.itemName}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "Masukkan volume maksimal (bilangan bulat ml > 0) yang dapat dipakai kasir per baris transaksi.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -473,18 +549,21 @@ internal fun UsageLimitEditorDialog(
                     isError = editor.fieldError != null,
                     supportingText = editor.fieldError?.let { err -> { Text(err) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("t05_limit_max_ml_input")
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "Batas Aktif",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
                     )
                     Switch(
                         checked = editor.isActive,

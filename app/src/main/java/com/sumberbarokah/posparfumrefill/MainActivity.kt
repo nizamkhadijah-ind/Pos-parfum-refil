@@ -9,10 +9,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
+import com.sumberbarokah.posparfumrefill.presentation.t04.DeviceActivationState
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04AppContainer
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04Screen
@@ -41,37 +43,53 @@ class MainActivity : ComponentActivity() {
         setContent {
             PosParfumTheme {
                 val t04State by viewModel.uiState.collectAsState()
-                var showT05Workspace by remember { mutableStateOf(false) }
+                var stayInLicenseStatus by rememberSaveable { mutableStateOf(false) }
                 val activeSession = t04State.activeSession
 
-                LaunchedEffect(activeSession, t04State.currentScreen, t04State.licenseSummary?.status) {
+                val authenticatedSession = activeSession?.takeIf {
+                    it.isAuthenticated &&
+                        t04State.currentScreen == T04Screen.LICENSE_STATUS &&
+                        t04State.deviceActivationState == DeviceActivationState.ACTIVE_MATCHED &&
+                        t04State.licenseSummary != null &&
+                        t04State.licenseSummary?.status != SubscriptionStatus.RECOVERY_MODE
+                }
+
+                LaunchedEffect(activeSession, t04State.licenseSummary?.status) {
                     if (activeSession == null ||
                         !activeSession.isAuthenticated ||
-                        t04State.currentScreen != T04Screen.LICENSE_STATUS ||
                         t04State.licenseSummary?.status == SubscriptionStatus.RECOVERY_MODE
                     ) {
-                        showT05Workspace = false
+                        stayInLicenseStatus = false
                     }
                 }
 
-                if (showT05Workspace && activeSession != null && activeSession.isAuthenticated) {
-                    val t05Deps = remember(activeSession.tenantId, activeSession.userId) {
+                if (authenticatedSession != null && !stayInLicenseStatus) {
+                    val t05Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId) {
                         (container.openT05Dependencies() as? DomainResult.Success)?.data
                     }
                     if (t05Deps != null) {
-                        val sessionKey = "t05_${activeSession.tenantId.value}_${activeSession.userId.value}_${activeSession.role.name}"
+                        val sessionKey = "t05_${authenticatedSession.tenantId.value}_${authenticatedSession.userId.value}_${authenticatedSession.role.name}"
                         val t05ViewModel = ViewModelProvider(
                             this,
                             T05ViewModel.Factory(
                                 deps = t05Deps,
-                                session = activeSession,
+                                session = authenticatedSession,
                                 storeName = t04State.tenant?.storeName.orEmpty()
                             )
                         )[sessionKey, T05ViewModel::class.java]
 
                         T05RootScreen(
                             viewModel = t05ViewModel,
-                            onExitWorkspace = { showT05Workspace = false }
+                            onExitWorkspace = { stayInLicenseStatus = true },
+                            userDisplayName = t04State.activeUser?.displayName.orEmpty(),
+                            licenseSummary = t04State.licenseSummary,
+                            onOpenLicenseStatus = { stayInLicenseStatus = true },
+                            onOpenQrActivation = { viewModel.openDeviceActivationFromGate() },
+                            onOpenStoreProfile = { viewModel.openStoreProfileEdit() },
+                            onLogout = {
+                                stayInLicenseStatus = false
+                                viewModel.logout()
+                            }
                         )
                     } else {
                         T04RootScreen(
@@ -82,10 +100,10 @@ class MainActivity : ComponentActivity() {
                 } else {
                     T04RootScreen(
                         viewModel = viewModel,
-                        onOpenOperationalWorkspace = {
-                            if (activeSession?.isAuthenticated == true) {
-                                showT05Workspace = true
-                            }
+                        onOpenOperationalWorkspace = if (authenticatedSession != null) {
+                            { stayInLicenseStatus = false }
+                        } else {
+                            null
                         }
                     )
                 }
