@@ -13,10 +13,10 @@ import java.util.UUID
 /**
  * Use case pembuatan tenant baru dengan tenant_id UUID yang unik dan immutable,
  * serta relasi store_profile 1:1 dalam satu transaksi atomik.
+ * Pengikatan perangkat aktif TIDAK dilakukan di sini dan wajib melalui verifikasi QR resmi.
  */
 class RegisterTenantUseCase(
     private val tenantRepository: TenantRepository,
-    private val deviceFingerprintProvider: DeviceFingerprintProvider,
     private val clockProvider: ClockProvider,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() }
 ) {
@@ -85,34 +85,9 @@ class RegisterTenantUseCase(
             updatedAtEpochMillis = now
         )
 
-        val initialBinding = if (input.bindCurrentDevice) {
-            val authRef = input.deviceAuthorizationReference?.trim().orEmpty()
-            if (authRef.isEmpty()) {
-                return DomainResult.Failure(
-                    code = ErrorCode.FIELD_REQUIRED,
-                    safeMessage = "Referensi otorisasi perangkat wajib tersedia untuk mengikat perangkat.",
-                    fieldErrors = mapOf("device_authorization_reference" to FieldValidationCode.REQUIRED),
-                    retryable = false
-                )
-            }
-            DeviceBindingRecord(
-                id = idGenerator(),
-                tenantId = generatedTenantId,
-                deviceFingerprint = deviceFingerprintProvider.currentDeviceFingerprint(),
-                status = DeviceBindingStatus.ACTIVE,
-                boundAtEpochMillis = now,
-                revokedAtEpochMillis = null,
-                authorizationReference = authRef,
-                createdAtEpochMillis = now
-            )
-        } else {
-            null
-        }
-
         return tenantRepository.createTenantOnboardingAtomic(
             tenant = tenant,
             storeProfile = storeProfile,
-            initialDeviceBinding = initialBinding,
             actorUserId = null
         )
     }

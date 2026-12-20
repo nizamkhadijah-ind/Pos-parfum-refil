@@ -111,12 +111,9 @@ class RoomTenantRepository(
     override suspend fun createTenantOnboardingAtomic(
         tenant: TenantProfile,
         storeProfile: StoreProfile,
-        initialDeviceBinding: DeviceBindingRecord?,
         actorUserId: UserId?
     ): DomainResult<TenantOnboardingResult> {
-        if (storeProfile.tenantId != tenant.id ||
-            (initialDeviceBinding != null && initialDeviceBinding.tenantId != tenant.id)
-        ) {
+        if (storeProfile.tenantId != tenant.id) {
             return DomainResult.Failure(
                 code = ErrorCode.TENANT_MISMATCH,
                 safeMessage = "Identitas toko tidak konsisten pada proses onboarding.",
@@ -128,14 +125,6 @@ class RoomTenantRepository(
             database.withTransaction {
                 dao.insertTenant(tenant.toEntity())
                 dao.insertStoreProfile(storeProfile.toEntity())
-                if (initialDeviceBinding != null) {
-                    dao.deactivateAllActiveBindings(
-                        tenantId = tenant.id.value,
-                        newStatus = DeviceBindingStatus.REPLACED.name,
-                        revokedAt = initialDeviceBinding.boundAtEpochMillis
-                    )
-                    dao.insertDeviceBinding(initialDeviceBinding.toEntity())
-                }
                 AuditHashChain.append(
                     dao = dao,
                     tenantId = tenant.id.value,
@@ -144,7 +133,7 @@ class RoomTenantRepository(
                     objectType = "tenant",
                     objectId = tenant.id.value,
                     reason = "INITIAL_ONBOARDING",
-                    changeSummary = "tenant_code=${tenant.tenantCode};bound=${initialDeviceBinding != null}",
+                    changeSummary = "tenant_code=${tenant.tenantCode};bound=false",
                     occurredAt = tenant.createdAtEpochMillis,
                     idGenerator = idGenerator
                 )
@@ -152,8 +141,7 @@ class RoomTenantRepository(
             DomainResult.Success(
                 TenantOnboardingResult(
                     tenant = tenant,
-                    storeProfile = storeProfile,
-                    deviceBinding = initialDeviceBinding
+                    storeProfile = storeProfile
                 )
             )
         } catch (_: SQLiteConstraintException) {
@@ -223,104 +211,6 @@ class RoomTenantRepository(
             )
         }
     }
-
-    override suspend fun replaceActiveDeviceBindingAtomic(
-        tenantId: TenantId,
-        newBinding: DeviceBindingRecord,
-        replaceStatus: DeviceBindingStatus,
-        actorUserId: UserId?,
-        reason: String
-    ): DomainResult<DeviceBindingRecord> {
-        if (newBinding.tenantId != tenantId || newBinding.status != DeviceBindingStatus.ACTIVE) {
-            return DomainResult.Failure(
-                code = ErrorCode.QR_BINDING_MISMATCH,
-                safeMessage = "Data pengikatan perangkat baru tidak valid.",
-                retryable = false
-            )
-        }
-
-        return try {
-            database.withTransaction {
-                dao.deactivateAllActiveBindings(
-                    tenantId = tenantId.value,
-                    newStatus = replaceStatus.name,
-                    revokedAt = newBinding.boundAtEpochMillis
-                )
-                dao.insertDeviceBinding(newBinding.toEntity())
-                AuditHashChain.append(
-                    dao = dao,
-                    tenantId = tenantId.value,
-                    actorUserId = actorUserId?.value,
-                    action = "DEVICE_BINDING_REPLACED",
-                    objectType = "device_binding",
-                    objectId = newBinding.id,
-                    reason = reason,
-                    changeSummary = "auth_ref=${newBinding.authorizationReference}",
-                    occurredAt = newBinding.boundAtEpochMillis,
-                    idGenerator = idGenerator
-                )
-            }
-            DomainResult.Success(newBinding)
-        } catch (_: SQLiteException) {
-            DomainResult.Failure(
-                code = ErrorCode.DATABASE_WRITE_FAILED,
-                safeMessage = "Gagal memperbarui pengikatan perangkat.",
-                retryable = false
-            )
-        }
-    }
-
-    override suspend fun revokeActiveDeviceBindingAtomic(
-        tenantId: TenantId,
-        revokedAtEpochMillis: Long,
-        authorizationReference: String,
-        actorUserId: UserId?,
-        reason: String
-    ): DomainResult<DeviceBindingRecord> {
-        return try {
-            var revokedRecord: DeviceBindingRecord? = null
-            database.withTransaction {
-                val active = dao.getActiveDeviceBindings(tenantId.value).firstOrNull() ?: return@withTransaction
-                dao.deactivateAllActiveBindings(
-                    tenantId = tenantId.value,
-                    newStatus = DeviceBindingStatus.REVOKED.name,
-                    revokedAt = revokedAtEpochMillis
-                )
-                revokedRecord = active.copy(
-                    bindingStatus = DeviceBindingStatus.REVOKED.name,
-                    revokedAt = revokedAtEpochMillis
-                ).toDomain()
-                AuditHashChain.append(
-                    dao = dao,
-                    tenantId = tenantId.value,
-                    actorUserId = actorUserId?.value,
-                    action = "DEVICE_BINDING_REVOKED",
-                    objectType = "device_binding",
-                    objectId = active.id,
-                    reason = reason,
-                    changeSummary = "auth_ref=$authorizationReference",
-                    occurredAt = revokedAtEpochMillis,
-                    idGenerator = idGenerator
-                )
-            }
-            val saved = revokedRecord
-            if (saved != null) {
-                DomainResult.Success(saved)
-            } else {
-                DomainResult.Failure(
-                    code = ErrorCode.VALIDATION_ERROR,
-                    safeMessage = "Tidak ada perangkat aktif untuk dicabut.",
-                    retryable = false
-                )
-            }
-        } catch (_: SQLiteException) {
-            DomainResult.Failure(
-                code = ErrorCode.DATABASE_WRITE_FAILED,
-                safeMessage = "Gagal mencabut pengikatan perangkat.",
-                retryable = false
-            )
-        }
-    }
 }
 
 /**
@@ -359,6 +249,23 @@ class RoomLicenseRepository(
             return DomainResult.Failure(
                 code = ErrorCode.TENANT_MISMATCH,
                 safeMessage = "Tenant lisensi tidak cocok dengan challenge QR.",
+                retryable = false
+            )
+        }
+
+        val hasVerifiedProof = newState.lastPayload != null &&
+            newState.lastPayload.isNotEmpty() &&
+            newState.lastSignature != null &&
+            newState.lastSignature.isNotEmpty() &&
+            newState.lastSequence > 0L
+        if (deviceBindingMutation != null &&
+            !deviceBindingMutation.revokeOnly &&
+            !deviceBindingMutation.newActiveFingerprint.isNullOrBlank() &&
+            !hasVerifiedProof
+        ) {
+            return DomainResult.Failure(
+                code = ErrorCode.QR_SIGNATURE_INVALID,
+                safeMessage = "Aktivasi perangkat memerlukan payload dan tanda tangan QR yang terverifikasi.",
                 retryable = false
             )
         }
@@ -580,17 +487,6 @@ private fun DeviceBindingEntity.toDomain(): DeviceBindingRecord = DeviceBindingR
     revokedAtEpochMillis = revokedAt,
     authorizationReference = authorizationReference,
     createdAtEpochMillis = createdAt
-)
-
-private fun DeviceBindingRecord.toEntity(): DeviceBindingEntity = DeviceBindingEntity(
-    id = id,
-    tenantId = tenantId.value,
-    deviceFingerprint = deviceFingerprint,
-    bindingStatus = status.name,
-    boundAt = boundAtEpochMillis,
-    revokedAt = revokedAtEpochMillis,
-    authorizationReference = authorizationReference,
-    createdAt = createdAtEpochMillis
 )
 
 private fun LicenseStateEntity.toDomain(): LicenseStateRecord = LicenseStateRecord(

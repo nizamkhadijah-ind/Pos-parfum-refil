@@ -228,8 +228,10 @@ data class QrLicenseResponse(
 
 /**
  * Perubahan device_binding yang ikut dieksekusi atomik saat QR response sah diterapkan.
+ * Konstruktor dibatasi internal agar hanya dibuat oleh jalur verifikasi QR.
  */
-data class LicenseDeviceBindingMutation(
+@ConsistentCopyVisibility
+data class LicenseDeviceBindingMutation internal constructor(
     val newActiveFingerprint: String? = null,
     val authorizationReference: String,
     val revokeOnly: Boolean = false,
@@ -256,7 +258,8 @@ data class LicenseEvaluation(
     val entitlements: Set<LicenseEntitlement>,
     val isTransactionAllowed: Boolean,
     val isDemoActive: Boolean,
-    val graceExpiresAtEpochMillis: Long?
+    val graceExpiresAtEpochMillis: Long?,
+    val isNotYetActive: Boolean = false
 )
 
 /**

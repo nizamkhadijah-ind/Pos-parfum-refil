@@ -380,4 +380,83 @@ class QrLicenseServiceTest {
         val badSize = verifyUseCase.executeWire(oversized, PendingQrRequest.fromRequest(req))
         assertEquals(ErrorCode.VALIDATION_ERROR, (badSize as DomainResult.Failure).code)
     }
+
+    @Test
+    fun qrWithFutureValidFrom_activeAndDemo_doNotAllowTransactionsBeforeStart() = runBlocking {
+        val kp = generateTestEcKeyPair()
+        val repo = InMemoryLicenseRepo()
+        val clock = ClockProvider { baseTime }
+        val createUseCase = CreateQrLicenseRequestUseCase(
+            productId = productId,
+            licenseRepository = repo,
+            deviceFingerprintProvider = FakeDeviceProvider(deviceId, deviceFingerprint),
+            clockProvider = clock
+        )
+        val verifyUseCase = VerifyAndApplyQrResponseUseCase(
+            expectedProductId = productId,
+            publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
+            signatureVerifier = EcdsaQrSignatureVerifier(),
+            licenseRepository = repo,
+            clockProvider = clock
+        )
+
+        val futureFrom = baseTime + 2L * dayMillis
+        val futureUntil = futureFrom + 30L * dayMillis
+
+        // 1. ACTIVE QR dengan valid_from di masa depan
+        val reqActive = (createUseCase.execute(tenantId, QrRequestType.ACTIVATE_LICENSE) as DomainResult.Success).data
+        val activeRes = signForTest(
+            kp,
+            buildResponse(
+                request = reqActive,
+                sequence = 1L,
+                status = SubscriptionStatus.ACTIVE,
+                plan = PlanCode.PREMIUM,
+                validFrom = futureFrom,
+                validUntil = futureUntil
+            )
+        )
+        val appliedActive = (verifyUseCase.execute(activeRes, PendingQrRequest.fromRequest(reqActive)) as DomainResult.Success).data
+        assertEquals(futureFrom, appliedActive.paidPeriodStartedAtEpochMillis)
+        assertEquals(futureUntil, appliedActive.paidPeriodExpiresAtEpochMillis)
+        val evalBefore = LicensePolicyEvaluator.evaluate(appliedActive, baseTime)
+        assertTrue(evalBefore.isNotYetActive)
+        assertFalse(evalBefore.isTransactionAllowed)
+        assertEquals(SubscriptionStatus.EXPIRED, evalBefore.effectiveStatus)
+
+        // 2. DEMO QR dengan valid_from di masa depan
+        val reqDemo = (createUseCase.execute(tenantId, QrRequestType.ACTIVATE_TRIAL) as DomainResult.Success).data
+        val demoRes = signForTest(
+            kp,
+            buildResponse(
+                request = reqDemo,
+                sequence = 2L,
+                status = SubscriptionStatus.DEMO,
+                plan = PlanCode.PREMIUM,
+                validFrom = futureFrom,
+                validUntil = futureFrom + 14L * dayMillis
+            )
+        )
+        val appliedDemo = (verifyUseCase.execute(demoRes, PendingQrRequest.fromRequest(reqDemo)) as DomainResult.Success).data
+        assertEquals(futureFrom, appliedDemo.demoStartedAtEpochMillis)
+        val evalDemoBefore = LicensePolicyEvaluator.evaluate(appliedDemo, baseTime)
+        assertTrue(evalDemoBefore.isNotYetActive)
+        assertFalse(evalDemoBefore.isDemoActive)
+        assertFalse(evalDemoBefore.isTransactionAllowed)
+        assertEquals(SubscriptionStatus.EXPIRED, evalDemoBefore.effectiveStatus)
+
+        // 3. Rentang valid_until <= valid_from ditolak
+        val reqZero = (createUseCase.execute(tenantId, QrRequestType.RENEW_LICENSE) as DomainResult.Success).data
+        val zeroRes = signForTest(
+            kp,
+            buildResponse(
+                request = reqZero,
+                sequence = 3L,
+                validFrom = baseTime,
+                validUntil = baseTime
+            )
+        )
+        val rejected = verifyUseCase.execute(zeroRes, PendingQrRequest.fromRequest(reqZero))
+        assertEquals(ErrorCode.VALIDATION_ERROR, (rejected as DomainResult.Failure).code)
+    }
 }

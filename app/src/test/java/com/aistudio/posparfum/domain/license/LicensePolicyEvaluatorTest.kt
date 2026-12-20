@@ -200,4 +200,61 @@ class LicensePolicyEvaluatorTest {
         assertTrue(clockEval.isRollbackDetected)
         assertTrue(clockEval.effectiveClockAnomaly)
     }
+
+    @Test
+    fun demo_withFutureStartDate_doesNotAllowTransactions() {
+        val futureStart = baseTime + 2L * dayMillis
+        val eval = LicensePolicyEvaluator.evaluate(demoState(startedAt = futureStart).copy(lastTrustedTimeEpochMillis = baseTime), baseTime)
+        assertTrue(eval.isNotYetActive)
+        assertFalse(eval.isDemoActive)
+        assertFalse(eval.isTransactionAllowed)
+        assertEquals(SubscriptionStatus.EXPIRED, eval.effectiveStatus)
+        assertFalse(eval.entitlements.contains(LicenseEntitlement.POS_TRANSACTION))
+        assertFalse(eval.entitlements.contains(LicenseEntitlement.CENTRAL_CATALOG))
+
+        val txCheck = LicensePolicyEvaluator.requireEntitlement(eval, LicenseEntitlement.POS_TRANSACTION)
+        assertTrue(txCheck is DomainResult.Failure)
+        assertEquals(ErrorCode.ENTITLEMENT_REQUIRED, (txCheck as DomainResult.Failure).code)
+
+        // Saat waktu mencapai futureStart, DEMO baru aktif dengan hak PREMIUM
+        val activeAtStart = LicensePolicyEvaluator.evaluate(demoState(startedAt = futureStart).copy(lastTrustedTimeEpochMillis = baseTime), futureStart)
+        assertFalse(activeAtStart.isNotYetActive)
+        assertTrue(activeAtStart.isDemoActive)
+        assertTrue(activeAtStart.isTransactionAllowed)
+        assertEquals(SubscriptionStatus.DEMO, activeAtStart.effectiveStatus)
+    }
+
+    @Test
+    fun active_withFutureValidFrom_doesNotAllowTransactionsOrSessionBypass() {
+        val futureStart = baseTime + 3L * dayMillis
+        val state = paidState(
+            planCode = PlanCode.PREMIUM,
+            startedAt = futureStart,
+            paidExpiresAt = futureStart + 30L * dayMillis,
+            lastTrustedTime = baseTime
+        )
+        val eval = LicensePolicyEvaluator.evaluate(state, baseTime)
+        assertTrue(eval.isNotYetActive)
+        assertFalse(eval.isTransactionAllowed)
+        assertEquals(SubscriptionStatus.EXPIRED, eval.effectiveStatus)
+        assertFalse(eval.entitlements.contains(LicenseEntitlement.POS_TRANSACTION))
+
+        val txCheck = LicensePolicyEvaluator.requireEntitlement(eval, LicenseEntitlement.POS_TRANSACTION)
+        assertEquals(ErrorCode.ENTITLEMENT_REQUIRED, (txCheck as DomainResult.Failure).code)
+
+        val snapshot = LicensePolicyEvaluator.toSessionSnapshot(eval, baseTime)
+        assertEquals(SubscriptionStatus.EXPIRED, snapshot.subscriptionStatus)
+        assertFalse(snapshot.activeEntitlements.contains(LicenseEntitlement.POS_TRANSACTION.name))
+
+        // Invalid zero/negative window fails closed
+        val zeroWindow = paidState(
+            planCode = PlanCode.BIASA,
+            startedAt = baseTime,
+            paidExpiresAt = baseTime,
+            lastTrustedTime = baseTime
+        )
+        val zeroEval = LicensePolicyEvaluator.evaluate(zeroWindow, baseTime)
+        assertFalse(zeroEval.isTransactionAllowed)
+        assertEquals(SubscriptionStatus.EXPIRED, zeroEval.effectiveStatus)
+    }
 }

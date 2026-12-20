@@ -60,16 +60,17 @@ data class DeviceBindingRecord(
 )
 
 /**
- * Hasil onboarding tenant baru (tenant + store_profile 1:1 + opsional binding perangkat awal).
+ * Hasil onboarding tenant baru (hanya tenant dan store_profile 1:1).
+ * Aktivasi device_binding wajib melalui verifikasi QR response resmi.
  */
 data class TenantOnboardingResult(
     val tenant: TenantProfile,
-    val storeProfile: StoreProfile,
-    val deviceBinding: DeviceBindingRecord?
+    val storeProfile: StoreProfile
 )
 
 /**
  * Input onboarding tenant & profil toko awal.
+ * Tidak menerima flag atau teks referensi otorisasi perangkat.
  */
 data class RegisterTenantInput(
     val storeName: String,
@@ -79,9 +80,7 @@ data class RegisterTenantInput(
     val storePhone: String? = null,
     val storeWhatsapp: String? = null,
     val receiptStoreName: String? = null,
-    val tenantCode: String? = null,
-    val bindCurrentDevice: Boolean = false,
-    val deviceAuthorizationReference: String? = null
+    val tenantCode: String? = null
 )
 
 /**
@@ -105,7 +104,8 @@ interface DeviceFingerprintProvider {
 }
 
 /**
- * Kontrak repositori domain untuk tenant, store_profile, dan device_binding.
+ * Kontrak repositori domain untuk tenant, store_profile, dan pembacaan device_binding.
+ * Pembuatan/pencabutan device_binding hanya boleh melalui LicenseRepository setelah QR terverifikasi.
  */
 interface TenantRepository {
     suspend fun getTenantById(tenantId: TenantId): TenantProfile?
@@ -115,13 +115,12 @@ interface TenantRepository {
     suspend fun getDeviceBindings(tenantId: TenantId): List<DeviceBindingRecord>
 
     /**
-     * Menyimpan tenant, store_profile 1:1, opsional device_binding awal,
-     * serta audit_log secara atomik dalam satu transaksi database.
+     * Menyimpan tenant, store_profile 1:1, serta audit_log secara atomik dalam satu transaksi database.
+     * Tidak mengaktifkan device_binding.
      */
     suspend fun createTenantOnboardingAtomic(
         tenant: TenantProfile,
         storeProfile: StoreProfile,
-        initialDeviceBinding: DeviceBindingRecord?,
         actorUserId: UserId? = null
     ): DomainResult<TenantOnboardingResult>
 
@@ -133,27 +132,4 @@ interface TenantRepository {
         actorUserId: UserId,
         reason: String
     ): DomainResult<StoreProfile>
-
-    /**
-     * Mencabut binding lama (bila ada) dan mengaktifkan perangkat baru secara atomik.
-     * Hanya dipanggil setelah validasi otorisasi lisensi QR yang sah.
-     */
-    suspend fun replaceActiveDeviceBindingAtomic(
-        tenantId: TenantId,
-        newBinding: DeviceBindingRecord,
-        replaceStatus: DeviceBindingStatus = DeviceBindingStatus.REPLACED,
-        actorUserId: UserId? = null,
-        reason: String
-    ): DomainResult<DeviceBindingRecord>
-
-    /**
-     * Mencabut binding perangkat aktif saat ini tanpa mengaktifkan perangkat pengganti.
-     */
-    suspend fun revokeActiveDeviceBindingAtomic(
-        tenantId: TenantId,
-        revokedAtEpochMillis: Long,
-        authorizationReference: String,
-        actorUserId: UserId? = null,
-        reason: String
-    ): DomainResult<DeviceBindingRecord>
 }

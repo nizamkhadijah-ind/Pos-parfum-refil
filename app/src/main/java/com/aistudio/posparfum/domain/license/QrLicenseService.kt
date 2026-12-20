@@ -451,8 +451,8 @@ class VerifyAndApplyQrResponseUseCase(
             )
         }
 
-        // 5. Absolute validity period sanity
-        if (response.validUntilEpochMillis < response.validFromEpochMillis ||
+        // 5. Absolute validity period sanity (rentang wajib valid dan strictly positive)
+        if (response.validUntilEpochMillis <= response.validFromEpochMillis ||
             response.issuedAtEpochMillis <= 0L ||
             response.validFromEpochMillis <= 0L ||
             response.validUntilEpochMillis <= 0L

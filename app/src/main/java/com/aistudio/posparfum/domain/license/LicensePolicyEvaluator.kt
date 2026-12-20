@@ -53,6 +53,13 @@ object LicensePolicyEvaluator {
         LicenseEntitlement.RENEW_LICENSE
     )
 
+    private val NOT_YET_ACTIVE_ENTITLEMENTS: Set<LicenseEntitlement> = setOf(
+        LicenseEntitlement.VIEW_HISTORY,
+        LicenseEntitlement.EXPORT_REPORT,
+        LicenseEntitlement.EXPORT_BACKUP,
+        LicenseEntitlement.RENEW_LICENSE
+    )
+
     /**
      * Menghitung batas akhir demo 14 hari secara deterministik (tidak pernah auto-convert ke berbayar).
      */
@@ -97,8 +104,10 @@ object LicensePolicyEvaluator {
 
     /**
      * Evaluasi status efektif berdasarkan state tersimpan dan waktu saat ini.
-     * - DEMO: 14 hari penuh akses PREMIUM; setelah lewat otomatis EXPIRED (TIDAK berubah ke berbayar).
-     * - ACTIVE (paid): aktif selama now <= paidPeriodExpiresAt.
+     * - DEMO: wajib demoStartedAt <= now <= min(demoExpiresAt, demoStartedAt + 14 hari).
+     *   Sebelum demoStartedAt transaksi ditahan; setelah lewat otomatis EXPIRED (tidak auto-paid).
+     * - ACTIVE (paid): wajib paidPeriodStartedAt <= now <= paidPeriodExpiresAt dengan rentang > 0.
+     *   Sebelum paidPeriodStartedAt transaksi ditahan (isNotYetActive = true, effectiveStatus = EXPIRED).
      * - GRACE_PERIOD: 30 hari setelah paidPeriodExpiresAt; transaksi baru dikunci.
      * - RECOVERY_MODE: setelah masa tenggang berakhir; hanya perpanjangan & ekspor backup.
      * - clockAnomaly: menahan transaksi baru namun menjaga akses lihat/ekspor/backup/revalidasi QR.
@@ -121,23 +130,42 @@ object LicensePolicyEvaluator {
         val effectiveStatus: SubscriptionStatus
         val effectivePlan: PlanCode
         var graceExpiresAt: Long? = state.graceExpiresAtEpochMillis
+        var isNotYetActive = false
 
         when (state.subscriptionStatus) {
             SubscriptionStatus.DEMO -> {
-                val demoExpiry = state.demoExpiresAtEpochMillis
-                    ?: state.demoStartedAtEpochMillis?.let(::calculateDemoExpiresAt)
-                if (demoExpiry != null && evaluationNow <= demoExpiry) {
-                    effectiveStatus = SubscriptionStatus.DEMO
-                    effectivePlan = PlanCode.PREMIUM
-                } else {
+                val demoStart = state.demoStartedAtEpochMillis
+                if (demoStart == null) {
                     effectiveStatus = SubscriptionStatus.EXPIRED
                     effectivePlan = PlanCode.BIASA
+                } else {
+                    val maxDemoExpiry = calculateDemoExpiresAt(demoStart)
+                    val demoExpiry = minOf(state.demoExpiresAtEpochMillis ?: maxDemoExpiry, maxDemoExpiry)
+                    if (demoExpiry <= demoStart) {
+                        effectiveStatus = SubscriptionStatus.EXPIRED
+                        effectivePlan = PlanCode.BIASA
+                    } else if (evaluationNow < demoStart) {
+                        isNotYetActive = true
+                        effectiveStatus = SubscriptionStatus.EXPIRED
+                        effectivePlan = PlanCode.BIASA
+                    } else if (evaluationNow <= demoExpiry) {
+                        effectiveStatus = SubscriptionStatus.DEMO
+                        effectivePlan = PlanCode.PREMIUM
+                    } else {
+                        effectiveStatus = SubscriptionStatus.EXPIRED
+                        effectivePlan = PlanCode.BIASA
+                    }
                 }
             }
 
             SubscriptionStatus.ACTIVE -> {
+                val paidStart = state.paidPeriodStartedAtEpochMillis
                 val paidExpiry = state.paidPeriodExpiresAtEpochMillis
-                if (paidExpiry == null) {
+                if (paidStart == null || paidExpiry == null || paidExpiry <= paidStart) {
+                    effectiveStatus = SubscriptionStatus.EXPIRED
+                    effectivePlan = state.planCode
+                } else if (evaluationNow < paidStart) {
+                    isNotYetActive = true
                     effectiveStatus = SubscriptionStatus.EXPIRED
                     effectivePlan = state.planCode
                 } else if (evaluationNow <= paidExpiry) {
@@ -179,13 +207,18 @@ object LicensePolicyEvaluator {
             }
         }
 
-        val entitlements = resolveEntitlements(
-            planCode = effectivePlan,
-            effectiveStatus = effectiveStatus,
-            clockAnomaly = clockEval.effectiveClockAnomaly
-        )
+        val entitlements = if (isNotYetActive) {
+            NOT_YET_ACTIVE_ENTITLEMENTS
+        } else {
+            resolveEntitlements(
+                planCode = effectivePlan,
+                effectiveStatus = effectiveStatus,
+                clockAnomaly = clockEval.effectiveClockAnomaly
+            )
+        }
 
         val transactionAllowed = !clockEval.effectiveClockAnomaly &&
+            !isNotYetActive &&
             (effectiveStatus == SubscriptionStatus.DEMO || effectiveStatus == SubscriptionStatus.ACTIVE)
 
         return LicenseEvaluation(
@@ -195,8 +228,9 @@ object LicensePolicyEvaluator {
             recoveryMode = effectiveStatus == SubscriptionStatus.RECOVERY_MODE || state.recoveryMode,
             entitlements = entitlements,
             isTransactionAllowed = transactionAllowed,
-            isDemoActive = effectiveStatus == SubscriptionStatus.DEMO,
-            graceExpiresAtEpochMillis = graceExpiresAt
+            isDemoActive = !isNotYetActive && effectiveStatus == SubscriptionStatus.DEMO,
+            graceExpiresAtEpochMillis = graceExpiresAt,
+            isNotYetActive = isNotYetActive
         )
     }
 
@@ -242,6 +276,14 @@ object LicensePolicyEvaluator {
             return DomainResult.Failure(
                 code = ErrorCode.CLOCK_ANOMALY,
                 safeMessage = "Perubahan waktu perangkat terdeteksi. Validasi ulang lisensi melalui QR diperlukan sebelum transaksi baru.",
+                retryable = false
+            )
+        }
+
+        if (evaluation.isNotYetActive) {
+            return DomainResult.Failure(
+                code = ErrorCode.ENTITLEMENT_REQUIRED,
+                safeMessage = "Lisensi belum memasuki masa berlaku.",
                 retryable = false
             )
         }

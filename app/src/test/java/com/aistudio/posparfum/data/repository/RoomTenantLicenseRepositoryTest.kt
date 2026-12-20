@@ -9,13 +9,16 @@ import com.aistudio.posparfum.data.local.entity.StoreProfileEntity
 import com.aistudio.posparfum.domain.auth.ClockProvider
 import com.aistudio.posparfum.domain.auth.PermissionCatalog
 import com.aistudio.posparfum.domain.license.CreateQrLicenseRequestUseCase
+import com.aistudio.posparfum.domain.license.LicenseDeviceBindingMutation
 import com.aistudio.posparfum.domain.license.LicensePolicyEvaluator
+import com.aistudio.posparfum.domain.license.LicenseStateRecord
 import com.aistudio.posparfum.domain.license.PendingQrRequest
 import com.aistudio.posparfum.domain.license.QrLicenseResponse
 import com.aistudio.posparfum.domain.license.QrPayloadSerializer
 import com.aistudio.posparfum.domain.license.QrRequestType
 import com.aistudio.posparfum.domain.license.TrustedPublicKeyEntry
 import com.aistudio.posparfum.domain.license.TrustedPublicKeyRegistry
+import com.aistudio.posparfum.domain.license.UsedLicenseChallengeRecord
 import com.aistudio.posparfum.domain.license.VerifyAndApplyQrResponseUseCase
 import com.aistudio.posparfum.domain.model.DeviceId
 import com.aistudio.posparfum.domain.model.PlanCode
@@ -120,23 +123,27 @@ class RoomTenantLicenseRepositoryTest {
     )
 
     @Test
-    fun onboarding_createsUniqueImmutableTenant_andOneToOneStoreProfile_withAuditHashChain() = runBlocking {
+    fun onboarding_createsUniqueImmutableTenant_andOneToOneStoreProfile_withoutActiveDeviceBinding() = runBlocking {
         var now = baseTime
         val clock = ClockProvider { now }
-        val registerUseCase = RegisterTenantUseCase(tenantRepo, deviceA, clock)
+        val registerUseCase = RegisterTenantUseCase(tenantRepo, clock)
 
         val res1 = registerUseCase.execute(
             RegisterTenantInput(
                 storeName = "Zara Parfum BWI",
                 ownerName = "Pemilik Satu",
                 whatsapp = "+6281234567890",
-                storeAddress = "Jl. Ahmad Yani No. 1",
-                bindCurrentDevice = true,
-                deviceAuthorizationReference = "INIT-REG-001"
+                storeAddress = "Jl. Ahmad Yani No. 1"
             )
         )
         assertTrue(res1 is DomainResult.Success)
         val onboarded1 = (res1 as DomainResult.Success).data
+
+        // Onboarding tidak boleh membuat device_binding ACTIVE secara otomatis.
+        assertTrue(tenantRepo.getDeviceBindings(onboarded1.tenant.id).isEmpty())
+        val unactivatedCheck = ValidateDeviceBindingUseCase(tenantRepo, deviceA).execute(onboarded1.tenant.id)
+        assertTrue(unactivatedCheck is DomainResult.Failure)
+        assertEquals(ErrorCode.QR_BINDING_MISMATCH, (unactivatedCheck as DomainResult.Failure).code)
 
         val res2 = registerUseCase.execute(
             RegisterTenantInput(
@@ -204,41 +211,83 @@ class RoomTenantLicenseRepositoryTest {
     }
 
     @Test
-    fun restoreToDifferentDevice_doesNotAutoActivate_requiresSignedTransferQr() = runBlocking {
+    fun deviceBinding_activatesOnlyViaVerifiedQr_andRestoreToDifferentDeviceDoesNotAutoActivate() = runBlocking {
         val kp = generateTestKeyPair()
         val clock = ClockProvider { baseTime }
-        val onboard = (RegisterTenantUseCase(tenantRepo, deviceA, clock).execute(
+        val onboard = (RegisterTenantUseCase(tenantRepo, clock).execute(
             RegisterTenantInput(
                 storeName = "Zara Parfum",
                 ownerName = "Owner",
-                whatsapp = "081234567890",
-                bindCurrentDevice = true,
-                deviceAuthorizationReference = "INIT-A"
+                whatsapp = "081234567890"
             )
         ) as DomainResult.Success).data
 
-        // Perangkat A sah
-        val validateOnA = ValidateDeviceBindingUseCase(tenantRepo, deviceA).execute(onboard.tenant.id)
-        assertTrue(validateOnA is DomainResult.Success)
+        // 1. Belum ada binding sebelum QR terverifikasi
+        assertTrue(tenantRepo.getDeviceBindings(onboard.tenant.id).isEmpty())
+        assertTrue(ValidateDeviceBindingUseCase(tenantRepo, deviceA).execute(onboard.tenant.id) is DomainResult.Failure)
 
-        // Simulasi restore ke perangkat B -> DITOLAK (tidak auto-aktif)
-        val validateOnB = ValidateDeviceBindingUseCase(tenantRepo, deviceB).execute(onboard.tenant.id)
-        assertTrue(validateOnB is DomainResult.Failure)
-        assertEquals(ErrorCode.QR_BINDING_MISMATCH, (validateOnB as DomainResult.Failure).code)
+        // 2. Defense-in-depth: repositori menolak aktivasi binding jika payload/signature QR kosong
+        val forgedAttempt = licenseRepo.applyVerifiedQrLicenseAtomic(
+            newState = LicenseStateRecord(
+                id = "lic-forged",
+                tenantId = onboard.tenant.id,
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.ACTIVE,
+                demoStartedAtEpochMillis = null,
+                demoExpiresAtEpochMillis = null,
+                paidPeriodStartedAtEpochMillis = baseTime,
+                paidPeriodExpiresAtEpochMillis = baseTime + 30L * dayMillis,
+                graceExpiresAtEpochMillis = null,
+                recoveryMode = false,
+                lastVerifiedAtEpochMillis = baseTime,
+                lastTrustedTimeEpochMillis = baseTime,
+                lastSequence = 1L,
+                lastPayload = null,
+                lastSignature = null,
+                clockAnomaly = false,
+                updatedAtEpochMillis = baseTime
+            ),
+            usedChallenge = UsedLicenseChallengeRecord(
+                id = "uc-forged",
+                tenantId = onboard.tenant.id,
+                challengeId = "fake-chal",
+                sequenceNumber = 1L,
+                usedAtEpochMillis = baseTime,
+                payloadHash = "0".repeat(64)
+            ),
+            deviceBindingMutation = LicenseDeviceBindingMutation(
+                newActiveFingerprint = deviceA.currentDeviceFingerprint(),
+                authorizationReference = "FAKE-TEXT-REF"
+            ),
+            actorUserId = null,
+            auditAction = "FORGED",
+            auditSummary = "forged"
+        )
+        assertEquals(ErrorCode.QR_SIGNATURE_INVALID, (forgedAttempt as DomainResult.Failure).code)
+        assertTrue(tenantRepo.getDeviceBindings(onboard.tenant.id).isEmpty())
 
-        // Transfer perangkat resmi melalui QR bertanda tangan untuk perangkat B
-        val createReq = CreateQrLicenseRequestUseCase(productId, licenseRepo, deviceB, clock)
-        val req = (createReq.execute(onboard.tenant.id, QrRequestType.TRANSFER_DEVICE) as DomainResult.Success).data
-        val response = signResponse(
+        // 3. Aktivasi resmi perangkat A melalui QR bertanda tangan
+        val verifyUseCase = VerifyAndApplyQrResponseUseCase(
+            expectedProductId = productId,
+            publicKeyRegistry = TrustedPublicKeyRegistry(
+                listOf(TrustedPublicKeyEntry("k1", EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM, kp.public.encoded))
+            ),
+            signatureVerifier = EcdsaQrSignatureVerifier(),
+            licenseRepository = licenseRepo,
+            clockProvider = clock
+        )
+        val reqA = (CreateQrLicenseRequestUseCase(productId, licenseRepo, deviceA, clock)
+            .execute(onboard.tenant.id, QrRequestType.ACTIVATE_LICENSE) as DomainResult.Success).data
+        val resA = signResponse(
             kp,
             QrLicenseResponse(
                 schemaVersion = "v1",
-                responseId = "res-transfer-1",
-                requestId = req.requestId,
-                challengeId = req.challengeId,
+                responseId = "res-act-a",
+                requestId = reqA.requestId,
+                challengeId = reqA.challengeId,
                 productId = productId,
                 tenantId = onboard.tenant.id,
-                deviceId = deviceB.currentDeviceId(),
+                deviceId = deviceA.currentDeviceId(),
                 licenseId = "lic-1",
                 planCode = PlanCode.PREMIUM,
                 subscriptionStatus = SubscriptionStatus.ACTIVE,
@@ -251,17 +300,40 @@ class RoomTenantLicenseRepositoryTest {
                 signature = ByteArray(0)
             )
         )
-        val verifyUseCase = VerifyAndApplyQrResponseUseCase(
-            expectedProductId = productId,
-            publicKeyRegistry = TrustedPublicKeyRegistry(
-                listOf(TrustedPublicKeyEntry("k1", EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM, kp.public.encoded))
-            ),
-            signatureVerifier = EcdsaQrSignatureVerifier(),
-            licenseRepository = licenseRepo,
-            clockProvider = clock
+        assertTrue(verifyUseCase.execute(resA, PendingQrRequest.fromRequest(reqA)) is DomainResult.Success)
+        assertTrue(ValidateDeviceBindingUseCase(tenantRepo, deviceA).execute(onboard.tenant.id) is DomainResult.Success)
+
+        // 4. Simulasi restore ke perangkat B -> DITOLAK (tidak auto-aktif)
+        val validateOnB = ValidateDeviceBindingUseCase(tenantRepo, deviceB).execute(onboard.tenant.id)
+        assertTrue(validateOnB is DomainResult.Failure)
+        assertEquals(ErrorCode.QR_BINDING_MISMATCH, (validateOnB as DomainResult.Failure).code)
+
+        // 5. Transfer perangkat resmi melalui QR bertanda tangan untuk perangkat B
+        val reqB = (CreateQrLicenseRequestUseCase(productId, licenseRepo, deviceB, clock)
+            .execute(onboard.tenant.id, QrRequestType.TRANSFER_DEVICE) as DomainResult.Success).data
+        val resB = signResponse(
+            kp,
+            QrLicenseResponse(
+                schemaVersion = "v1",
+                responseId = "res-transfer-2",
+                requestId = reqB.requestId,
+                challengeId = reqB.challengeId,
+                productId = productId,
+                tenantId = onboard.tenant.id,
+                deviceId = deviceB.currentDeviceId(),
+                licenseId = "lic-1",
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.ACTIVE,
+                entitlements = setOf("POS_TRANSACTION", "CENTRAL_CATALOG"),
+                issuedAtEpochMillis = baseTime,
+                validFromEpochMillis = baseTime,
+                validUntilEpochMillis = baseTime + 30L * dayMillis,
+                sequenceNumber = 2L,
+                keyId = "k1",
+                signature = ByteArray(0)
+            )
         )
-        val applyRes = verifyUseCase.execute(response, PendingQrRequest.fromRequest(req))
-        assertTrue(applyRes is DomainResult.Success)
+        assertTrue(verifyUseCase.execute(resB, PendingQrRequest.fromRequest(reqB)) is DomainResult.Success)
 
         // Kini hanya 1 perangkat ACTIVE (perangkat B), perangkat A berstatus REPLACED
         val bindings = tenantRepo.getDeviceBindings(onboard.tenant.id)
@@ -276,7 +348,7 @@ class RoomTenantLicenseRepositoryTest {
         val kp = generateTestKeyPair()
         var now = baseTime
         val clock = ClockProvider { now }
-        val onboard = (RegisterTenantUseCase(tenantRepo, deviceA, clock).execute(
+        val onboard = (RegisterTenantUseCase(tenantRepo, clock).execute(
             RegisterTenantInput(
                 storeName = "Zara Parfum",
                 ownerName = "Owner",
