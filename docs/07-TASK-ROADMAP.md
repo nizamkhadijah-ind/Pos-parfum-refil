@@ -200,6 +200,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Setelah login valid dan gate tenant/perangkat/lisensi terpenuhi, pengguna masuk ke Beranda; Recovery Mode tetap mengikuti gate dan pembatasan yang sudah ada.
 - Bottom navigation HP menampilkan tepat lima tujuan berurutan: Beranda, Transaksi, Riwayat, Pelanggan, Lainnya. Susunan sama untuk OWNER dan KASIR.
 - Menu Transaksi, Riwayat, atau Pelanggan yang modulnya belum tersedia boleh ditampilkan sebagai nonaktif/status belum tersedia, tetapi tidak membuka placeholder, data dummy, atau alur palsu.
+- Seluruh workspace menggunakan identitas visual hitam–gold sesuai token 04-UI-UX-DESIGN.md; tidak ada biru tua sebagai warna brand/primary/selected state, dan kontras tema terang/gelap lulus.
 - Header Beranda menampilkan nama toko dan label role aktif OWNER/KASIR berdampingan; search bar Cari produk/aroma berada di bagian atas.
 - Area tengah menampilkan ringkasan operasional hanya dari sumber data/use case nyata. Tidak ada angka, omzet, transaksi, stok, atau aktivitas dummy.
 - Lainnya menampilkan menu pengelolaan/pengaturan termasuk Katalog, Resep, dan Batas Bahan. Semua item tetap terlihat untuk OWNER dan KASIR.
