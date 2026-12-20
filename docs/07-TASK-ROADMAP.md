@@ -37,6 +37,7 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | Task | Tabel utama |
 |---|---|
 | T02–T04 | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
+| T05-USER-01 | `app_user`, `user_credential`, `user_permission`, `audit_log` |
 | T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `service_pricing`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
 | T06 | `supplier`, `purchase`, `purchase_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
 | T07 | `cart`, `cart_line`, `stock_usage_approval`, `sale_line_service` |
@@ -60,6 +61,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 | Task | Kolom kunci |
 |---|---|
 | T04 | `tenant.tenant_code`, `tenant.store_name`, `tenant.owner_name`, `store_profile.store_address`, `app_user.role`, `user_credential.pin_hash`, `device_binding.device_fingerprint`, `license_state.subscription_status`, `used_license_challenge.challenge_id`, `app_metadata.key` |
+| T05-USER-01 | `app_user.display_name`, `app_user.role`, `app_user.is_active`, `user_credential.pin_hash`, `user_credential.salt`, `user_permission.permission_code`, `user_permission.is_allowed`, `audit_log.actor_user_id`, `audit_log.action` |
 | T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.local_display_name`, `product_alias.normalized_alias`, `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `service_pricing.methanol_ml_per_bottle`, `recipe_component.percentage`, `cashier_usage_limit.max_ml_per_sale_line` |
 | T06 | `supplier.supplier_name`, `purchase.purchase_number`, `purchase_line.purchase_price_total`, `inventory_batch.remaining_quantity`, `inventory_batch.unit_cost_scaled`, `inventory_ledger.movement_type`, `inventory_ledger.quantity_delta`, `stock_batch_allocation.allocated_cost_scaled`, `stock_adjustment.reason_category` |
 | T07 | `cart.status`, `cart_line.item_type`, `cart_line.quantity`, `cart_line.actual_fill_ml`, `cart_line.container_capacity_ml`, `cart_line.methanol_wash_enabled`, `sale_line_service.ml_per_bottle`, `sale_line_service.total_ml` |
@@ -216,6 +218,24 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Tidak ada perubahan database/schema/migration/API/domain contract/harga/resep/role/permission/entitlement/tenant-device binding/QR-license verification.
 - Build DEBUG dan RELEASE serta unit/UI test terkait berhasil. Pemeriksaan layout dapat memakai automated test, preview, atau emulator; tidak boleh mensyaratkan uji perangkat fisik pada task ini. Skenario fisik role, lima menu, item terkunci, header/search, ringkasan, navigasi kembali, rotasi, keyboard, dan ukuran layar digabung ke verifikasi fisik akhir aplikasi melalui `08-TEST-CHECKLIST.md`.
 
+
+### T05-USER-01 — Pengelolaan Akun Kasir dan Hak Akses
+**Prasyarat:** T02, T03, T04 Foundation, dan T05-UI-01 LULUS. T05-UI-01 menyediakan pintu menu Pengguna & Hak Akses; task ini membangun modul pengelolaan akun secara utuh.  
+**Target file:** `data/local/entity/AppUser*`, `UserCredential*`, `UserPermission*`, DAO/repository pengguna, `domain/user/**` atau struktur domain pengguna yang sudah ada, audit integration, ViewModel dan Compose screen Pengguna & Hak Akses, unit/UI tests. Jangan membuat tabel baru atau mengubah skema kecuali ditemukan blocker schema yang dibuktikan dan dilaporkan terlebih dahulu.
+**Target:** OWNER mengelola akun CASHIER individual secara lokal/offline: daftar, tambah, ubah nama, aktif/nonaktif, reset PIN, dan permission override yang diizinkan.
+**Acceptance Criteria:**
+- OWNER dapat melihat daftar akun CASHIER dengan nama, status, dan hak akses ringkas.
+- OWNER dapat membuat akun CASHIER dengan nama tampilan dan PIN individual minimal 6 digit; tidak ada akun/PIN bersama.
+- OWNER dapat mengubah nama tampilan, menonaktifkan, dan mengaktifkan kembali akun CASHIER.
+- OWNER dapat mereset PIN CASHIER melalui autentikasi OWNER; PIN lama tidak dapat dilihat/dipulihkan.
+- OWNER dapat mengatur permission override per akun hanya untuk permission yang boleh diberikan kepada CASHIER; default-deny tetap berlaku dan OWNER-only tidak dapat di-override.
+- KASIR tidak dapat membuka layar atau menjalankan use case pengelolaan pengguna; pemeriksaan otorisasi berada di domain/use case, bukan hanya UI.
+- Akun nonaktif ditolak saat login dan tidak dapat melakukan operasi baru; histori transaksi, sesi kas, dan audit tetap utuh.
+- Akun CASHIER tidak dihapus permanen. Modul tidak membuat OWNER tambahan, tidak mengubah role CASHIER menjadi OWNER, dan tidak mengelola akun OWNER.
+- Minimal satu OWNER aktif tetap terlindungi.
+- Pembuatan, perubahan nama, aktivasi/nonaktif, reset PIN, dan perubahan permission menghasilkan audit log dengan aktor/waktu tanpa menyimpan PIN atau secret.
+- Operasi berjalan offline pada database terenkripsi; tidak menambah HTTP API/backend.
+- Unit/UI test mencakup validasi input, permission, proteksi akun OWNER, lockout/login akun nonaktif, dan audit. Build DEBUG/RELEASE serta test terkait lulus. Uji perangkat fisik tetap digabung ke verifikasi akhir aplikasi.
 
 ### T06 — Pembelian, Supplier Opsional, Batch, FIFO, dan Ledger
 **Prasyarat:** T03 dan T05 LULUS.  
