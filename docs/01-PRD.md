@@ -474,6 +474,19 @@ Aturan integritas:
 6. Setelah 30 hari, Recovery Mode berlaku; perpanjangan dan ekspor backup tetap tersedia.
 7. Data tidak dihapus otomatis.
 
+### 8.11 Pengelolaan Karyawan/Kasir
+1. Menu **Pengguna & Hak Akses** hanya dapat dikelola OWNER dan tersedia dari menu Lainnya.
+2. OWNER dapat melihat daftar akun CASHIER beserta nama tampilan dan status aktif/nonaktif.
+3. OWNER dapat membuat akun CASHIER baru dengan nama tampilan dan PIN individual minimal 6 digit. Sistem menyimpan PIN hanya dalam bentuk hash/KDF + salt.
+4. OWNER dapat mengubah nama tampilan akun CASHIER, mengaktifkan kembali akun yang sebelumnya dinonaktifkan, dan menonaktifkan akun.
+5. OWNER dapat mereset PIN CASHIER melalui autentikasi OWNER; PIN lama tidak ditampilkan atau dapat dibaca kembali.
+6. OWNER dapat mengatur permission override per akun CASHIER hanya untuk permission yang memang boleh diberikan kepada CASHIER. Permission OWNER-only tidak dapat diberikan melalui override. Default tetap deny.
+7. Akun CASHIER yang dinonaktifkan tidak dapat login atau menjalankan operasi baru. Histori transaksi, sesi kas, dan audit yang terkait tetap dipertahankan.
+8. Akun yang pernah memiliki histori tidak dapat dihapus permanen. Penghapusan akun bukan bagian MVP.
+9. Akun OWNER dibuat pada onboarding; modul ini tidak menyediakan pembuatan akun OWNER tambahan, perubahan role CASHIER menjadi OWNER, atau penonaktifan OWNER.
+10. Pembuatan akun, perubahan nama, aktivasi/nonaktif, reset PIN, dan perubahan permission dicatat pada audit log dengan aktor, waktu, dan ringkasan perubahan tanpa menyimpan PIN atau secret.
+11. Jika tidak ada akun CASHIER, OWNER tetap dapat menjalankan operasional toko sendiri.
+
 ## 9. Backlog V2 dan Kandidat yang Belum Menjadi Komitmen
 - Piutang pelanggan: transaksi bayar nanti, pencatatan saldo tagihan terbuka, pembayaran cicilan, dan pelacakan sisa tagihan. Fitur ini tidak termasuk MVP; MVP mewajibkan pelunasan penuh saat checkout.
 - Aroma Finder berdasarkan preferensi pelanggan.
