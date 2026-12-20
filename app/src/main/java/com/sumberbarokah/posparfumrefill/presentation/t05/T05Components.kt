@@ -60,6 +60,7 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import java.text.NumberFormat
@@ -205,7 +206,7 @@ internal fun T05RoleBadge(
         Text(
             text = if (isOwner) "OWNER" else "KASIR",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (isOwner) BrandGold else if (isDark) BrandGold else BrandBlack,
+            color = if (isOwner) BrandGold else if (isDark) BrandGold else PosTextPrimaryLight,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
@@ -242,7 +243,7 @@ internal fun T05ThemeSelectorRow(
                 },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-                    selectedLabelColor = if (isDark) BrandGold else BrandBlack
+                    selectedLabelColor = if (isDark) BrandGold else PosTextPrimaryLight
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,

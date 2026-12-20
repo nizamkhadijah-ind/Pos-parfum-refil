@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModelProvider
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
@@ -25,6 +26,9 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.T04Screen
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05ViewModel
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.ThemePreferences
@@ -142,7 +146,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyWindowBrandAppearance(useDarkTheme: Boolean) {
-        val backgroundColor = if (useDarkTheme) 0xFF111111.toInt() else 0xFFF7F5EF.toInt()
+        val backgroundColor = if (useDarkTheme) {
+            PosBackgroundDark.toArgb()
+        } else {
+            PosBackgroundLight.toArgb()
+        }
         window.setBackgroundDrawable(ColorDrawable(backgroundColor))
         if (useDarkTheme) {
             enableEdgeToEdge(
@@ -150,14 +158,15 @@ class MainActivity : ComponentActivity() {
                 navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
             )
         } else {
+            val lightFallbackScrim = BrandBlack.copy(alpha = 0.50f).toArgb()
             enableEdgeToEdge(
                 statusBarStyle = SystemBarStyle.light(
                     AndroidColor.TRANSPARENT,
-                    0x80111111.toInt()
+                    lightFallbackScrim
                 ),
                 navigationBarStyle = SystemBarStyle.light(
                     AndroidColor.TRANSPARENT,
-                    0x80111111.toInt()
+                    lightFallbackScrim
                 )
             )
         }

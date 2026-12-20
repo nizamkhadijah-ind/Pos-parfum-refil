@@ -21,11 +21,11 @@ val LightPosColorScheme = lightColorScheme(
     primary = BrandBlack,
     onPrimary = Color.White,
     primaryContainer = BrandGoldSoftLight,
-    onPrimaryContainer = BrandBlack,
+    onPrimaryContainer = PosTextPrimaryLight,
     secondary = BrandGoldDeep,
-    onSecondary = Color.White,
+    onSecondary = BrandBlack,
     secondaryContainer = BrandGoldSoftLight,
-    onSecondaryContainer = BrandBlack,
+    onSecondaryContainer = PosTextPrimaryLight,
     tertiary = BrandGold,
     onTertiary = BrandBlack,
     background = PosBackgroundLight,
@@ -35,8 +35,8 @@ val LightPosColorScheme = lightColorScheme(
     surfaceVariant = PosSurfaceVariantLight,
     onSurfaceVariant = PosTextSecondaryLight,
     surfaceContainerLowest = PosSurfaceLight,
-    surfaceContainerLow = PosBackgroundLight,
-    surfaceContainer = PosSurfaceLight,
+    surfaceContainerLow = PosSurfaceLight,
+    surfaceContainer = PosShellChromeLight,
     surfaceContainerHigh = PosSurfaceVariantLight,
     surfaceContainerHighest = PosBorderLight,
     outline = PosBorderLight,
@@ -63,8 +63,8 @@ val DarkPosColorScheme = darkColorScheme(
     surfaceVariant = PosSurfaceVariantDark,
     onSurfaceVariant = PosTextSecondaryDark,
     surfaceContainerLowest = PosBackgroundDark,
-    surfaceContainerLow = PosBackgroundDark,
-    surfaceContainer = PosSurfaceDark,
+    surfaceContainerLow = PosSurfaceDark,
+    surfaceContainer = PosShellChromeDark,
     surfaceContainerHigh = PosSurfaceVariantDark,
     surfaceContainerHighest = PosBorderDark,
     outline = PosBorderDark,
@@ -72,6 +72,14 @@ val DarkPosColorScheme = darkColorScheme(
     error = PosError,
     onError = Color.White
 )
+
+@Composable
+fun posShellChromeColor(): Color =
+    if (LocalPosDarkTheme.current) PosShellChromeDark else PosShellChromeLight
+
+@Composable
+fun posActiveMenuColor(): Color =
+    if (LocalPosDarkTheme.current) BrandGoldSoftDark else BrandGoldSoftLight
 
 @Composable
 fun isPosDarkThemeActive(themeMode: PosThemeMode): Boolean = when (themeMode) {

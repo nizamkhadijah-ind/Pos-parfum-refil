@@ -591,13 +591,14 @@ private fun OnboardingCompactHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val isDark = LocalPosDarkTheme.current
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(CircleShape),
-                color = BrandGold,
+                color = if (isDark) BrandGold else BrandGoldDeep,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
             )
         }

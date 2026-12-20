@@ -1,6 +1,7 @@
 package com.sumberbarokah.posparfumrefill.presentation.t05
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
@@ -41,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
@@ -49,6 +53,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -66,18 +71,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
 import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
+import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -190,24 +201,30 @@ fun T05RootScreen(
         val isInLainnyaSubPage = destination == MainWorkspaceDestination.LAINNYA &&
             lainnyaSubScreen != LainnyaSubScreen.MENU
 
+        val shellChromeColor = posShellChromeColor()
+        val activeMenuColor = posActiveMenuColor()
+        val activeAccentColor = if (isDark) BrandGold else BrandGoldDeep
+        val selectedNavContentColor = if (isDark) BrandGold else PosTextPrimaryLight
+        val navDividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.80f)
+
         val navBarColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = if (isDark) BrandGold else BrandBlack,
-            selectedTextColor = if (isDark) BrandGold else BrandBlack,
-            indicatorColor = BrandGold.copy(alpha = if (isDark) 0.24f else 0.30f),
+            selectedIconColor = selectedNavContentColor,
+            selectedTextColor = selectedNavContentColor,
+            indicatorColor = activeMenuColor,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f),
+            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
         )
 
         val navRailColors = NavigationRailItemDefaults.colors(
-            selectedIconColor = if (isDark) BrandGold else BrandBlack,
-            selectedTextColor = if (isDark) BrandGold else BrandBlack,
-            indicatorColor = BrandGold.copy(alpha = if (isDark) 0.24f else 0.30f),
+            selectedIconColor = selectedNavContentColor,
+            selectedTextColor = selectedNavContentColor,
+            indicatorColor = activeMenuColor,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f),
+            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
         )
 
         Scaffold(
@@ -217,137 +234,177 @@ fun T05RootScreen(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 if (!isPhoneDetailView) {
-                    Column {
-                        TopAppBar(
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                titleContentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            navigationIcon = {
-                                if (isInLainnyaSubPage) {
-                                    IconButton(
-                                        onClick = {
-                                            viewModel.closeProductDetail()
-                                            lainnyaSubScreen = LainnyaSubScreen.MENU
-                                        },
-                                        modifier = Modifier.testTag("t05_lainnya_sub_back")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                            contentDescription = "Kembali ke menu Lainnya"
-                                        )
-                                    }
-                                }
-                            },
-                            title = {
-                                if (isInLainnyaSubPage) {
-                                    Column {
-                                        Text(
-                                            text = lainnyaSubScreenTitle(lainnyaSubScreen),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = state.storeName.ifBlank { stringResource(R.string.app_name) },
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                } else {
-                                    // Store Name + read-only Role badge side-by-side (TC-UI-04)
-                                    Column {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        color = shellChromeColor,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
+                    ) {
+                        Column {
+                            TopAppBar(
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = shellChromeColor,
+                                    scrolledContainerColor = shellChromeColor,
+                                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                                    actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                navigationIcon = {
+                                    if (isInLainnyaSubPage) {
+                                        IconButton(
+                                            onClick = {
+                                                viewModel.closeProductDetail()
+                                                lainnyaSubScreen = LainnyaSubScreen.MENU
+                                            },
+                                            modifier = Modifier.testTag("t05_lainnya_sub_back")
                                         ) {
-                                            Text(
-                                                text = state.storeName.ifBlank { stringResource(R.string.app_name) },
-                                                style = MaterialTheme.typography.titleMedium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier
-                                                    .weight(1f, fill = false)
-                                                    .testTag("t05_header_store_name")
-                                            )
-                                            T05RoleBadge(
-                                                isOwner = state.isOwner,
-                                                modifier = Modifier.testTag("t05_header_role_badge")
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                                contentDescription = "Kembali ke menu Lainnya"
                                             )
                                         }
-                                        Text(
-                                            text = "$effectiveDisplayName • Offline Lokal",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
                                     }
-                                }
-                            },
-                            actions = {
-                                Row(
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (!isInLainnyaSubPage) {
-                                        T05StatusChip(
-                                            text = licenseSummaryChipText(licenseSummary),
-                                            severity = licenseSummarySeverity(licenseSummary)
-                                        )
+                                },
+                                title = {
+                                    if (isInLainnyaSubPage) {
+                                        Column {
+                                            Text(
+                                                text = lainnyaSubScreenTitle(lainnyaSubScreen),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = state.storeName.ifBlank { stringResource(R.string.app_name) },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    } else {
+                                        // Store Name + read-only Role badge side-by-side (TC-UI-04)
+                                        Column {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = state.storeName.ifBlank { stringResource(R.string.app_name) },
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier
+                                                        .weight(1f, fill = false)
+                                                        .testTag("t05_header_store_name")
+                                                )
+                                                T05RoleBadge(
+                                                    isOwner = state.isOwner,
+                                                    modifier = Modifier.testTag("t05_header_role_badge")
+                                                )
+                                            }
+                                            Text(
+                                                text = "$effectiveDisplayName • Offline Lokal",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                    IconButton(
-                                        onClick = { showAccountSheet = true },
-                                        modifier = Modifier.testTag("t05_account_menu_button")
+                                },
+                                actions = {
+                                    Row(
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AccountCircle,
-                                            contentDescription = "Menu akun, profil toko, dan lisensi",
-                                            tint = if (isDark) BrandGold else MaterialTheme.colorScheme.primary
-                                        )
+                                        if (!isInLainnyaSubPage) {
+                                            T05StatusChip(
+                                                text = licenseSummaryChipText(licenseSummary),
+                                                severity = licenseSummarySeverity(licenseSummary)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { showAccountSheet = true },
+                                            modifier = Modifier.testTag("t05_account_menu_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AccountCircle,
+                                                contentDescription = "Menu akun, profil toko, dan lisensi",
+                                                tint = selectedNavContentColor
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            )
+                            HorizontalDivider(thickness = 1.dp, color = navDividerColor)
+                        }
                     }
                 }
             },
             bottomBar = {
                 if (!isWide && !isPhoneDetailView) {
-                    Column(modifier = Modifier.navigationBarsPadding()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ) {
-                            MainWorkspaceDestination.entries.forEach { dest ->
-                                val selected = destination == dest
-                                val itemEnabled = isBottomDestinationEnabled(dest)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    enabled = itemEnabled,
-                                    onClick = { navigateBottom(dest) },
-                                    colors = navBarColors,
-                                    icon = {
-                                        Icon(
-                                            imageVector = mainDestinationIcon(dest, selected),
-                                            contentDescription = mainDestinationContentDescription(dest, itemEnabled)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = mainDestinationLabel(dest),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("t05_nav_${dest.name.lowercase()}")
-                                )
+                    Surface(
+                        color = shellChromeColor,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalDivider(thickness = 1.dp, color = navDividerColor)
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                MainWorkspaceDestination.entries.forEach { dest ->
+                                    val selected = destination == dest
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(3.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (selected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(34.dp)
+                                                    .height(3.dp)
+                                                    .clip(CircleShape)
+                                                    .background(activeAccentColor)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            NavigationBar(
+                                containerColor = shellChromeColor,
+                                tonalElevation = 0.dp,
+                                windowInsets = NavigationBarDefaults.windowInsets
+                            ) {
+                                MainWorkspaceDestination.entries.forEach { dest ->
+                                    val selected = destination == dest
+                                    val itemEnabled = isBottomDestinationEnabled(dest)
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        enabled = itemEnabled,
+                                        onClick = { navigateBottom(dest) },
+                                        colors = navBarColors,
+                                        icon = {
+                                            Icon(
+                                                imageVector = mainDestinationIcon(dest, selected),
+                                                contentDescription = mainDestinationContentDescription(dest, itemEnabled)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = mainDestinationLabel(dest),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("t05_nav_${dest.name.lowercase()}")
+                                    )
+                                }
                             }
                         }
                     }
@@ -361,7 +418,8 @@ fun T05RootScreen(
             ) {
                 if (isWide) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = shellChromeColor,
+                        windowInsets = WindowInsets(0),
                         modifier = Modifier.fillMaxHeight()
                     ) {
                         Spacer(modifier = Modifier.height(8.dp))
@@ -383,6 +441,9 @@ fun T05RootScreen(
                                 label = {
                                     Text(
                                         text = mainDestinationLabel(dest),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -391,7 +452,7 @@ fun T05RootScreen(
                             )
                         }
                     }
-                    VerticalDivider(color = MaterialTheme.colorScheme.outline)
+                    VerticalDivider(thickness = 1.dp, color = navDividerColor)
                 }
 
                 Box(
