@@ -28,8 +28,8 @@ Karakter visual:
 |---|---|---|
 | Brand Black | #111111 | Identitas utama, top bar, navigasi, teks/ikon utama |
 | Brand Black Surface | #1B1B1B | Surface gelap, panel, bottom navigation |
-| Brand Gold | #C6A15B | Aksen merek, indikator aktif, ikon/garis penekanan, detail premium |
-| Brand Gold Deep | #A98236 | Gold untuk state pressed dan elemen yang perlu kontras lebih kuat |
+| Brand Gold Bright | #FFC928 | Aksen merek, indikator aktif, ikon/garis penekanan, detail premium |
+| Brand Gold Deep | #D99A00 | Gold untuk state pressed dan elemen yang perlu kontras lebih kuat |
 | Background Light / Ivory | #F7F5EF | Latar tema terang bernuansa ivory hangat |
 | Surface Light | #FFFFFF | Kartu, dialog, form |
 | Text Primary Light | #171717 | Teks utama tema terang |
@@ -44,11 +44,11 @@ Karakter visual:
 | Warning | #B7791F | Peringatan |
 | Error | #C93636 | Error/destruktif |
 
-**Arah merek wajib: hitam + gold, bukan biru tua.** Hapus penggunaan biru tua/biru terang sebagai warna brand, primary action, selected navigation, atau highlight. Pertahankan Light, Dark, dan System dengan pasangan identitas yang konsisten: tema terang **Ivory–Champagne Gold–Black** (background #F7F5EF, surface #FFFFFF, teks #171717, aksen #C6A15B/#A98236); tema gelap **Black–Gold** (background #111111, surface #1B1B1B, teks #F5F2EA, aksen #C6A15B/#A98236). Keduanya harus terasa sebagai satu merek yang sama, bukan dua desain terpisah.
+**Arah merek wajib: hitam + gold, bukan biru tua.** Hapus penggunaan biru tua/biru terang sebagai warna brand, primary action, selected navigation, atau highlight. Pertahankan Light, Dark, dan System dengan pasangan identitas yang konsisten: tema terang **Ivory–Bright Gold–Black** (background #F7F5EF, surface #FFFFFF, teks #171717, aksen #FFC928/#D99A00); tema gelap **Black–Gold** (background #111111, surface #1B1B1B, teks #F5F2EA, aksen #FFC928/#D99A00). Keduanya harus terasa sebagai satu merek yang sama, bukan dua desain terpisah.
 
-Gold adalah aksen terarah, bukan warna semua permukaan atau semua teks. Gunakan gold untuk indikator navigasi aktif, garis/ikon penekanan, badge premium, dan CTA utama terpilih. Tombol utama dapat memakai latar hitam dengan teks gold/putih atau latar gold dengan teks hitam; pilih berdasarkan kontras dan hierarki. Jangan membuat semua tombol gold.
+Gold Bright #FFC928 menjadi aksen utama yang lebih terang dan hidup, bukan gold pucat. Gold Deep #D99A00 dipakai untuk teks/ikon kecil di latar terang dan pressed state. Gold tetap aksen terarah, bukan warna semua permukaan atau semua teks. Gunakan gold terang untuk indikator navigasi aktif, garis/ikon penekanan, badge premium, dan CTA utama terpilih. Pada tema terang, gunakan Gold Deep untuk teks/ikon kecil agar kontras cukup; pada tombol ber-background Gold Bright gunakan teks hitam. Tombol utama dapat memakai latar hitam dengan teks gold/putih atau latar gold dengan teks hitam; pilih berdasarkan kontras dan hierarki. Jangan membuat semua tombol gold.
 
-Jangan gunakan gold untuk teks kecil di atas latar putih jika kontras tidak memadai. Jangan mengubah warna status Success/Warning/Error menjadi gold; status tetap memiliki warna semantik sendiri dan selalu disertai teks/ikon. Hindari gradien metalik, efek glossy, glow, dan ornamen berlebihan. Hasil harus terasa premium, bersih, modern, dan mudah dibaca.
+Jangan gunakan gold untuk teks kecil di atas latar putih jika kontras tidak memadai. Jangan mengubah warna status Success/Warning/Error menjadi gold; status tetap memiliki warna semantik sendiri dan selalu disertai teks/ikon. Jangan memakai efek glow/blur berat atau gradien metalik; kesan menyala berasal dari warna gold yang lebih cerah dan kontras kuat, bukan efek dekoratif. Hasil harus terasa premium, bersih, modern, dan mudah dibaca.
 
 ### 2.2 Tipografi
 
@@ -118,7 +118,7 @@ Standar ini mengikat seluruh layar POS. Referensi kualitas UX adalah aplikasi pe
 
 ### 2.6 Identitas Visual Hitam–Gold (WAJIB)
 
-- Seluruh workspace dan layar operasional mengikuti pasangan tema pada bagian 2.1: **Light = Ivory–Champagne Gold–Black** dan **Dark = Black–Gold**; warna biru tua sebelumnya tidak boleh tersisa sebagai warna brand/aksi utama.
+- Seluruh workspace dan layar operasional mengikuti pasangan tema pada bagian 2.1: **Light = Ivory–Bright Gold–Black** dan **Dark = Black–Gold**; warna biru tua sebelumnya tidak boleh tersisa sebagai warna brand/aksi utama.
 - Warna brand harus konsisten pada onboarding, login, Beranda, bottom navigation, Lainnya, katalog, form, dialog, dan layar transaksi.
 - Selected navigation memakai indikator gold yang jelas dengan label tetap terbaca. Jangan mewarnai seluruh bottom bar dengan gold.
 - Gunakan hitam/charcoal sebagai anchor visual dan gold sebagai aksen premium terukur. Jaga ruang kosong, hierarki, dan keterbacaan; bukan sekadar mengganti semua elemen biru menjadi gold.
@@ -129,7 +129,7 @@ Standar ini mengikat seluruh layar POS. Referensi kualitas UX adalah aplikasi pe
 - Theme resolver dan design tokens harus tersedia sebelum layar aplikasi pertama dirender; hindari flash of unthemed content atau kilatan warna biru/default.
 - Splash/launch, loading awal, onboarding, registrasi toko, setup OWNER, login, aktivasi QR/lisensi, dan workspace memakai sistem warna yang sama. Layar yang belum memiliki akses ke preferensi tersimpan tetap memakai fallback brand yang sesuai System, bukan warna default framework.
 - Preferensi tema Light/Dark/System disimpan secara lokal. Instalasi baru memakai System sebagai default; bila preferensi sudah ada, terapkan sebelum UI utama tampil.
-- Light menggunakan Ivory #F7F5EF, surface #FFFFFF, teks #171717, aksen Champagne Gold #C6A15B dan Gold Deep #A98236. Dark menggunakan Black #111111, surface #1B1B1B, teks #F5F2EA, aksen gold yang sama.
+- Light menggunakan Ivory #F7F5EF, surface #FFFFFF, teks #171717, aksen Bright Gold #FFC928 dan Gold Deep #D99A00. Dark menggunakan Black #111111, surface #1B1B1B, teks #F5F2EA, aksen Bright Gold #FFC928 dan Gold Deep #D99A00 yang sama.
 - Jangan membuat halaman onboarding/aktivasi dengan palet terpisah. Komponen form, field focus, tombol, progress, dialog, status, dan navigasi mengikuti Material color scheme/token yang sama.
 - Perubahan tema tidak boleh mengubah alur onboarding, autentikasi, lisensi, data, atau izin. Pastikan status Success/Warning/Error tetap semantik dan kontras semua teks memenuhi aksesibilitas.
 
