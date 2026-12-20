@@ -27,7 +27,7 @@ Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO bol
 | Tenant, toko, pengguna, perangkat, lisensi | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
 | Katalog dan harga | `product_catalog`, `local_fragrance_profile`, `product_alias`, `central_catalog_item`, `inventory_item`, `item_pricing`, `service_pricing` |
 | Resep dan batas kasir | `refill_recipe`, `recipe_component`, `cashier_usage_limit`, `stock_usage_approval` |
-| Pembelian dan inventori | `supplier`, `purchase`, `purchase_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment`, `stock_opname`, `stock_opname_line`, `non_sale_stock_out` |
+| Pembelian dan inventori | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment`, `stock_opname`, `stock_opname_line`, `non_sale_stock_out` |
 | Keranjang dan transaksi | `cart`, `cart_line`, `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
 | Diskon dan promosi | `discount_policy`, `discount_application`, `promotion_rule`, `promotion_application` |
 | Kas dan refund | `cash_session`, `cash_movement`, `refund`, `refund_line`, `refund_payment` |
@@ -141,7 +141,7 @@ Pemetaan tabel dan kolom:
 - Identitas/status akun → `app_user.id`, `app_user.tenant_id`, `app_user.display_name`, `app_user.role`, `app_user.is_active`.
 - Kredensial PIN → `user_credential.user_id`, `user_credential.pin_hash`, `user_credential.salt`, `user_credential.kdf_name`, `user_credential.kdf_parameters`, `user_credential.failed_attempts`, `user_credential.locked_until`.
 - Permission override individual → `user_permission.user_id`, `user_permission.permission_code`, `user_permission.is_allowed`, `user_permission.updated_by`.
-- Aktor dan jejak perubahan → `audit_log.actor_user_id`, `audit_log.action`, `audit_log.created_at`, dan referensi target sesuai definisi schema.
+- Aktor dan jejak perubahan → `audit_log.actor_user_id`, `audit_log.action`, `audit_log.occurred_at`, dan referensi target sesuai definisi schema.
 
 Kontrak:
 - Semua use case pengelolaan akun hanya dapat dijalankan oleh sesi OWNER aktif pada tenant yang sama dan harus memeriksa permission `MANAGE_USERS`.
@@ -299,11 +299,17 @@ Aturan:
 
 ## 7. Kontrak Pembelian dan Persediaan
 
-**Use cases:** `RecordPurchase`, `GetPurchaseDetail`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`, `CreateStockOpname`, `ApproveStockOpname`, `RecordNonSaleStockOut`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
+**Use cases:** `RecordPurchase`, `GetPurchaseDetail`, `CorrectPurchase`, `GetPurchaseCorrectionHistory`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`, `CreateStockOpname`, `ApproveStockOpname`, `RecordNonSaleStockOut`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
 
 - Pembelian dan perubahan stok masuk hanya OWNER.
 - OWNER menyimpan satu nota pembelian multi-baris secara langsung; penyimpanan membuat `purchase`, `purchase_line`, `inventory_batch`, dan `inventory_ledger` dalam satu transaksi atomik. Tidak ada antrean persetujuan penerimaan stok.
 - Nota yang sudah tersimpan tidak diedit/ditimpa; koreksi memakai reversal/adjustment dengan alasan dan audit.
+- `CorrectPurchase` hanya OWNER, wajib alasan, autentikasi OWNER, referensi nota/baris/batch asal, serta nilai sebelum/sesudah. Koreksi membuat `purchase_correction` dan `purchase_correction_line`; tidak mengubah atau menghapus `purchase`, `purchase_line`, histori ledger, alokasi FIFO, transaksi, atau payment asal.
+- Field koreksi yang didukung: kuantitas penerimaan, harga beli total, snapshot pemasok, dan catatan. Identitas item inventori pada baris pembelian tidak dapat diganti melalui koreksi.
+- Kuantitas terkoreksi tidak boleh lebih kecil daripada kuantitas yang telah terpakai. Jika syarat ini gagal, koreksi ditolak tanpa mutasi stok/biaya; OWNER harus memakai proses rekonsiliasi/penyesuaian stok terpisah.
+- Dampak kuantitas terhadap stok tersisa diposting sebagai ledger append-only dan direferensikan oleh `purchase_correction_line.ledger_id`. Dampak nilai terhadap stok tersisa dicatat pada `remaining_inventory_value_delta`; dampak HPP dari kuantitas yang telah terpakai dicatat pada `consumed_cogs_delta`. Alokasi FIFO dan transaksi historis tidak ditulis ulang.
+- Seluruh header, baris koreksi, ledger, nilai dampak stok/HPP, dan audit harus commit atomik. Jika salah satu gagal, seluruh koreksi rollback. Koreksi yang ditolak tetap menyimpan alasan/status REJECTED tanpa perubahan finansial/stok.
+- `GetPurchaseCorrectionHistory` menampilkan nota asal, semua koreksi, pelaku, waktu, alasan, nilai sebelum/sesudah, status, dan dampak stok/HPP.
 - Harga pembelian adalah harga aktual; biaya tambahan dialokasikan sesuai aturan schema.
 - Stok dihitung dari ledger, bukan kolom saldo yang diedit manual.
 - FIFO memakai batch tertua, lalu batch id sebagai tie-break deterministik.
