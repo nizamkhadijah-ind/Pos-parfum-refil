@@ -72,6 +72,8 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-UI-03** Menu yang modulnya belum tersedia berstatus nonaktif dan tidak membuka placeholder, data dummy, atau alur palsu.
 - [ ] **TC-UI-15** Seluruh layar workspace menggunakan palet hitam–gold; tidak ada biru tua/biru terang sebagai warna brand, primary action, atau selected navigation.
 - [ ] **TC-UI-16** Kontras hitam/gold/teks pada tema Light, Dark, dan System terbaca untuk tombol, ikon, label, chip, disabled state, dan selected state.
+- [ ] **TC-UI-17** Instalasi bersih: splash/launch, loading awal, aktivasi/lisensi, pendaftaran toko, setup OWNER/PIN, dan login sejak frame pertama memakai tema brand; tidak ada kilatan warna biru/default.
+- [ ] **TC-UI-18** Preferensi Light/Dark/System diterapkan sebelum UI utama tampil, tersimpan setelah force close/restart, dan seluruh layar onboarding hingga workspace mengikuti pasangan warna Ivory–Champagne Gold–Black (Light) atau Black–Gold (Dark). Instalasi baru memakai System.
 - [ ] **TC-UI-04** Header menampilkan nama toko dan label role OWNER/KASIR berdampingan; label sesuai sesi aktif dan bukan kontrol pergantian role.
 - [ ] **TC-UI-05** Search bar produk/aroma terlihat di bagian atas dan pencarian memakai katalog lokal yang tersedia tanpa mengubah perilaku pencarian.
 - [ ] **TC-UI-06** Area tengah hanya menampilkan ringkasan/aktivitas dari sumber data nyata; data kosong memakai empty state dan tidak menampilkan angka dummy.
