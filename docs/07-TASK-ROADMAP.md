@@ -356,6 +356,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Acceptance Criteria:**
 - CASHIER dapat mencari riwayat dan cetak ulang sesuai izin; tidak dapat membuka laporan keuangan/modal.
 - OWNER dapat melihat penjualan, diskon, penjualan bersih, HPP FIFO, laba kotor, biaya operasional, dan laba operasional sesuai rumus PRD.
+- Laporan nilai persediaan dan HPP memasukkan delta koreksi pembelian (`remaining_inventory_value_delta` dan `consumed_cogs_delta`) tanpa menulis ulang transaksi atau alokasi FIFO historis.
 - Status demo, langganan, grace, Recovery Mode, entitlement, dan clock anomaly sesuai PRD.
 - Operasi lokal tetap berjalan offline sesuai hak lisensi.
 - Force close, reboot, storage full, migrasi, backup/restore, dan printer failure diuji.
