@@ -90,6 +90,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-149 / T06** — Koreksi harga batch belum terpakai mengubah seluruh nilai modal efektif; konsumsi pertama/terakhir merekonsiliasi biaya batch terkoreksi.
 - [ ] **TC-150 / T06** — Koreksi supplier/catatan tersimpan pada header nota; tidak membuat correction line/ledger palsu dan tidak mengubah stok/HPP.
 - [ ] **TC-151 / T06** — Koreksi multi-baris dan metadata header atomik; kegagalan satu perubahan tidak meninggalkan nilai modal efektif, ledger, atau audit parsial.
+- [ ] **TC-152 / T06** — Migrasi database lama mengisi `remaining_acquisition_cost_total` dari biaya awal dikurangi alokasi FIFO historis secara tepat; database dengan histori tidak konsisten gagal aman tanpa kehilangan/perubahan data aktif.
 
 ### 4.1 T05-UI-01 — App Shell, Beranda, dan Workspace
 
