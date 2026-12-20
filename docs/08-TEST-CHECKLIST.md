@@ -27,6 +27,16 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-005 / T02** — Database/log tidak menyimpan PIN plaintext, recovery key, atau private key.
 - [ ] **TC-006 / T02** — CASHIER ditolak saat memanggil use case OWNER-only walau UI dipaksa/diakses langsung.
 - [ ] **TC-007 / T03** — Database tersimpan dalam bentuk terenkripsi; tidak ada salinan plaintext tertinggal.
+- [ ] **TC-122 / T05-USER-01** — OWNER dapat melihat daftar akun CASHIER; daftar kosong menampilkan empty state tanpa data dummy.
+- [ ] **TC-123 / T05-USER-01** — OWNER membuat akun CASHIER dengan nama dan PIN valid; akun memiliki identitas unik dan PIN tidak tersimpan/terekam sebagai plaintext.
+- [ ] **TC-124 / T05-USER-01** — Nama tampilan CASHIER dapat diubah tanpa mengubah user ID atau histori transaksi/sesi.
+- [ ] **TC-125 / T05-USER-01** — OWNER dapat menonaktifkan dan mengaktifkan kembali akun CASHIER; akun nonaktif ditolak saat login, histori tetap ada.
+- [ ] **TC-126 / T05-USER-01** — Reset PIN memerlukan autentikasi OWNER, mengganti credential, dan tidak menampilkan PIN lama.
+- [ ] **TC-127 / T05-USER-01** — Permission override per CASHIER hanya menerima permission yang diizinkan; default-deny dan OWNER-only tetap tidak dapat diberikan.
+- [ ] **TC-128 / T05-USER-01** — CASHIER ditolak membuka layar maupun memanggil langsung seluruh use case pengelolaan pengguna.
+- [ ] **TC-129 / T05-USER-01** — Akun OWNER dilindungi; modul tidak dapat mengubah role, menonaktifkan OWNER, menghapus akun, atau menghilangkan OWNER aktif terakhir.
+- [ ] **TC-130 / T05-USER-01** — Pembuatan, perubahan nama, aktivasi/nonaktif, reset PIN, dan perubahan permission tercatat pada audit log tanpa PIN/hash/salt.
+- [ ] **TC-131 / T05-USER-01** — Pengelolaan akun tetap berjalan offline; kegagalan penyimpanan tidak menghasilkan perubahan parsial pada akun, credential, permission, atau audit.
 - [ ] **TC-008 / T03** — Foreign key dan composite tenant key menolak relasi lintas tenant.
 - [ ] **TC-009 / T03** — Constraint unique, not-null, check, dan index inti bekerja.
 - [ ] **TC-010 / T03** — Migration dari fixture versi lama mempertahankan seluruh data dan histori.
@@ -192,7 +202,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 Dilakukan pada perangkat Android nyata, bukan emulator saja:
 - [ ] Instalasi bersih dan upgrade dari versi sebelumnya.
-- [ ] Login OWNER/CASHIER, lockout PIN, dan pergantian kasir.
+- [ ] Login OWNER/CASHIER, lockout PIN, pengelolaan akun kasir (buat/edit/nonaktif/aktif/reset PIN/hak akses), dan pergantian kasir.
 - [ ] Transaksi refill dengan berbagai persentase resep, termasuk hasil pembulatan Largest Remainder.
 - [ ] Transaksi dengan bahan yang ditagihkan dan gratis.
 - [ ] Pilih cuci botol metanol untuk sebagian botol; pastikan stok metanol dan tagihan benar.
