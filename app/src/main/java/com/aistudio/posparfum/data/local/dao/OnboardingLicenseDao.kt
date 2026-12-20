@@ -30,6 +30,9 @@ interface OnboardingLicenseDao {
     @Query("SELECT * FROM tenant WHERE tenant_code = :tenantCode LIMIT 1")
     suspend fun getTenantByCode(tenantCode: String): TenantEntity?
 
+    @Query("SELECT * FROM tenant ORDER BY created_at ASC LIMIT 1")
+    suspend fun getFirstTenant(): TenantEntity?
+
     // Store profile (1:1 with tenant)
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertStoreProfile(profile: StoreProfileEntity)

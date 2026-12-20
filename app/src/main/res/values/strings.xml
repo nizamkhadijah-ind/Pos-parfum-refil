@@ -6,4 +6,20 @@
     <string name="bootstrap_status_label">Status Bootstrap</string>
     <string name="bootstrap_status_value">T00 Selesai</string>
     <string name="bootstrap_icon_description">Ikon aplikasi POS Parfum</string>
+    <string name="t04_offline_badge">Mode Offline Lokal</string>
+    <string name="t04_loading_message">Membuka database terenkripsi &amp; memeriksa status instalasi…</string>
+    <string name="t04_db_error_title">Gagal Membuka Database Lokal</string>
+    <string name="t04_onboarding_title">Pendaftaran Toko Baru</string>
+    <string name="t04_onboarding_subtitle">Lengkapi identitas toko untuk membuat Tenant ID permanen di perangkat ini.</string>
+    <string name="t04_onboarding_submit">Daftarkan Toko</string>
+    <string name="t04_owner_setup_title">Buat Akun &amp; PIN Pemilik</string>
+    <string name="t04_owner_setup_subtitle">Siapkan akun OWNER pertama dan PIN pribadi yang di-hash aman.</string>
+    <string name="t04_owner_setup_submit">Simpan Akun &amp; PIN Pemilik</string>
+    <string name="t04_activation_title">Aktivasi Perangkat &amp; Lisensi QR</string>
+    <string name="t04_activation_subtitle">Binding perangkat dan status lisensi hanya diterapkan melalui balasan QR resmi yang lolos verifikasi.</string>
+    <string name="t04_login_title">Masuk ke POS Parfum</string>
+    <string name="t04_login_subtitle">Pilih akun terdaftar dan masukkan PIN Anda untuk melihat status lisensi.</string>
+    <string name="t04_license_status_title">Status Aktivasi &amp; Lisensi</string>
+    <string name="t04_license_status_subtitle">Ringkasan entitlement lokal yang telah diverifikasi pada perangkat ini.</string>
+    <string name="t04_store_profile_title">Edit Profil Toko</string>
 </resources>
