@@ -140,21 +140,16 @@ Daftar menu final mengikuti modul MVP pada PRD dan tidak boleh menciptakan fitur
 
 ### 3.3 App Shell Operasional Setelah Login (WAJIB)
 
-- Setelah autentikasi dan pemeriksaan tenant/perangkat/lisensi berhasil, pengguna masuk ke workspace operasional; layar status lisensi bukan dashboard harian.
-- Status lisensi, aktivasi QR, profil toko, dan logout tetap dapat diakses melalui area akun/pengaturan. Recovery Mode tetap menjadi gate terbatas sesuai PRD dan tidak boleh dibypass.
-- HP memakai bottom navigation dengan maksimal 4 tujuan utama yang benar-benar tersedia pada build tersebut; tablet memakai navigation rail/sidebar. Tujuan sekunder ditempatkan dalam menu "Lainnya"/Akun.
-- Beranda menjadi tujuan awal workspace. Menu hanya menampilkan modul yang sudah tersedia dan diizinkan untuk role aktif. Jangan menampilkan tombol aktif menuju fitur yang belum diimplementasikan; jangan membuat halaman dummy.
-- OWNER dan KASIR memakai shell konsisten tetapi daftar tujuan, shortcut, dan data yang terlihat berbeda sesuai permission. Semua operasi tetap memvalidasi role pada domain/use case.
-- Header ringkas memuat nama toko, identitas pengguna/role, dan indikator status penting. Jangan menghabiskan area atas dengan metadata teknis.
-- Navigasi harus mempertahankan state pencarian/form yang relevan ketika pengguna membuka detail lalu kembali.
-- Tombol kembali Android mengikuti hierarki: tutup dialog/sheet → kembali dari detail → kembali ke Beranda; jangan langsung keluar dari workspace tanpa aksi yang jelas.
-
-
-- Tujuan utama maksimal satu atau dua ketukan dari area navigasi utama.
-- Gunakan nama menu yang konkret dan familiar dalam Bahasa Indonesia.
-- Menu OWNER dan KASIR tidak boleh tercampur sehingga kasir mengira dapat mengakses fungsi OWNER.
-- Dialog konfirmasi hanya untuk tindakan berisiko/destruktif; jangan meminta konfirmasi berulang untuk setiap input normal.
-- Pertahankan state form/keranjang saat berpindah ke detail yang masih menjadi bagian alur yang sama.
+- Setelah autentikasi dan pemeriksaan tenant/perangkat/lisensi berhasil, pengguna masuk ke workspace operasional; layar status lisensi bukan dashboard harian. Recovery Mode tetap mengikuti gate dan pembatasan PRD.
+- **Bottom navigation HP wajib berisi 5 tujuan yang sama untuk OWNER dan KASIR**, berurutan: **Beranda, Transaksi, Riwayat, Pelanggan, Lainnya**. Jangan menyembunyikan menu berdasarkan role.
+- **Lainnya** adalah pintu ke seluruh menu pendukung dan pengaturan, termasuk pengaturan khusus pemilik. Daftar menu terlihat oleh OWNER maupun KASIR. Item yang khusus OWNER tetap tampil pada akun KASIR tetapi nonaktif/tidak dapat dibuka, disertai label ringkas **Khusus Pemilik** atau ikon kunci. Jangan menyamarkan menu sebagai tersedia bagi KASIR.
+- OWNER dapat membuka item OWNER-only. KASIR tidak dapat membuka atau menjalankan tindakan OWNER-only. Pembatasan wajib ditegakkan pada domain/use case/repository sesuai arsitektur; disabled state UI bukan mekanisme keamanan.
+- Header Beranda menampilkan **nama toko dan label role akun aktif (OWNER/KASIR) berdampingan**. Label role hanya indikator identitas sesi, bukan kontrol pergantian role. Search bar **Cari produk/aroma** ditempatkan di bagian atas header, mudah ditemukan dan dapat membuka alur pencarian yang relevan.
+- Area tengah Beranda memuat ringkasan operasional dan aktivitas yang bersumber dari data nyata. Prioritaskan informasi yang berguna; jangan menampilkan angka/aktivitas dummy. Jika modul/sumber data belum tersedia, jangan mengarang metrik atau membuat shortcut aktif palsu.
+- Tablet dapat memakai navigation rail/sidebar, tetapi lima tujuan dan aturan visibilitas/otorisasi tetap konsisten; adaptasikan komposisi tanpa mengubah model navigasi.
+- Status lisensi, aktivasi QR, profil toko, perangkat, dan logout tetap dapat dijangkau dari area akun/pengaturan yang sesuai.
+- Pertahankan state pencarian/form yang relevan ketika pengguna membuka detail lalu kembali. Tombol kembali Android mengikuti hierarki: tutup dialog/sheet → kembali dari detail → kembali ke Beranda; jangan langsung keluar workspace tanpa aksi jelas.
+- Nama menu harus konkret dan familiar. Semua operasi tetap memvalidasi role pada domain/use case, bukan hanya UI.
 
 ## 4. Struktur Layar dan Wireframe Teks
 
@@ -186,32 +181,46 @@ Wireframe berikut menetapkan struktur dan prioritas informasi, bukan pixel-perfe
 - Tampilkan error aktivasi, lisensi, atau PIN secara spesifik tanpa membocorkan detail rahasia.
 - Jangan tampilkan halaman transaksi sebelum tenant, perangkat, dan sesi pengguna valid.
 
-### 4.2 Beranda OWNER
+### 4.2 Beranda Operasional (OWNER dan KASIR)
 
-**Susunan HP:**
-1. Header ringkas: nama pemilik, nama toko, indikator koneksi dan status lisensi dalam chip kecil.
-2. Area tindakan utama menampilkan shortcut hanya untuk modul yang sudah tersedia dan diizinkan. Pada baseline T05: Katalog, Resep, dan Batas Bahan. POS, Pembelian, Laporan, dan modul lain baru menjadi shortcut aktif setelah task modulnya tersedia.
-3. Ringkasan operasional hanya muncul jika sumber data dan use case sudah tersedia; jangan membuat angka transaksi, omzet, stok, atau laba dummy.
-4. Aktivitas terbaru hanya ditampilkan jika sumber histori sudah tersedia; jika kosong, tampilkan empty state singkat dengan tindakan relevan.
-5. Status offline/lisensi/peringatan diletakkan sebagai informasi ringkas, bukan hero card yang mendominasi.
+Susunan HP:
+1. **Header paling atas:** nama toko dan badge/label role aktif (OWNER atau KASIR) berdampingan. Jangan tampilkan nama toko dan role sebagai dua panel/kartu besar.
+2. **Pencarian produk:** search bar tepat di bawah/menyatu dengan header, berlabel "Cari produk / aroma parfum...". Pencarian harus mengarah ke katalog lokal yang tersedia; hasil tetap mengikuti izin dan status item.
+3. **Area tengah:** ringkasan operasional yang nyata dan relevan, misalnya jumlah transaksi hari ini, penjualan hari ini, pelanggan, dan peringatan stok hanya setelah modul/sumber datanya tersedia. Setiap ringkasan dapat membuka detail terkait bila modul tersedia.
+4. **Aktivitas terbaru/pemberitahuan:** tampilkan hanya bila sumber data tersedia; empty state harus informatif dan tidak memakai angka contoh.
+5. Jangan menjadikan Beranda kumpulan kartu statistik besar yang seragam. Gunakan hierarki, ukuran, dan kepadatan informasi yang seimbang; satu fokus visual utama dan ruang konten yang cukup.
 
-**Susunan tablet:** gunakan grid ringkas dengan prioritas tindakan; hindari dashboard berupa kumpulan kartu statistik seragam.
+OWNER dan KASIR menggunakan struktur Beranda yang sama. Perbedaan hanya pada data/tindakan yang diizinkan; jangan membuat dashboard terpisah yang menghilangkan konteks operasional kasir.
 
-### 4.3 Beranda KASIR
+### 4.3 Navigasi Bawah dan Menu Lainnya
 
-1. Header ringkas memuat nama toko, nama kasir, dan status koneksi/lisensi.
-2. Tindakan utama "Transaksi Baru" hanya aktif setelah modul POS tersedia. Pada baseline T05 yang belum memiliki T07, jangan menampilkan tombol transaksi palsu; tampilkan akses ke modul yang memang tersedia untuk KASIR.
-3. Ringkasan aktivitas kasir hanya berasal dari data yang boleh diakses dan telah tersedia.
-4. Pesan sistem hanya muncul bila membutuhkan perhatian atau tindakan.
-5. Tidak menampilkan harga modal, pembelian, stok masuk, resep/konfigurasi OWNER, batas pemakaian OWNER, atau refund OWNER.
+**Lima menu bottom navigation, urutan tetap:**
+1. **Beranda** — ringkasan operasional dan pencarian produk.
+2. **Transaksi** — alur penjualan/refill. Menu boleh tampil sebelum modul POS tersedia, tetapi harus menunjukkan status belum tersedia/nonaktif dan tidak boleh membuka halaman placeholder atau transaksi palsu. Aktifkan hanya setelah task POS lulus.
+3. **Riwayat** — riwayat transaksi dan nota; aktif hanya ketika modul/sumber riwayat tersedia.
+4. **Pelanggan** — pencarian dan profil pelanggan; aktif hanya ketika modul pelanggan tersedia.
+5. **Lainnya** — daftar menu pendukung, pengelolaan, dan pengaturan.
 
-### 4.3.1 Wireframe Workspace T05 Saat Ini
+Kelima menu tampil konsisten untuk OWNER dan KASIR. Status aktif/nonaktif ditentukan kesiapan modul; hak akses tindakan ditentukan role.
 
-- Beranda: identitas toko/pengguna, status singkat, dan shortcut sesuai role.
-- Katalog: pencarian utama, filter chip, daftar item ringkas, dan detail kontekstual.
-- Resep (OWNER): daftar resep, status aktif, dan tindakan tambah/edit yang jelas.
-- Batas Bahan (OWNER): daftar batas per bahan dengan status dan aksi edit.
-- Area Akun/Lainnya: status lisensi, aktivasi QR, profil toko, dan keluar sesi sesuai izin.
+**Isi Lainnya:**
+- Katalog parfum.
+- Resep dan komposisi.
+- Batas penggunaan bahan.
+- Stok/persediaan dan pembelian ketika modul tersedia.
+- Pengaturan toko dan pengguna.
+- Lisensi, aktivasi QR, perangkat, profil, dan logout.
+
+Semua item pengaturan tetap terlihat pada OWNER dan KASIR. Item OWNER-only pada akun KASIR tampil nonaktif dengan label **Khusus Pemilik**/ikon kunci. Ketika diketuk, tidak menjalankan navigasi atau mutasi; berikan penjelasan singkat bahwa akses hanya untuk pemilik. Jangan menyembunyikan item OWNER-only dan jangan mengandalkan disabled UI sebagai pengamanan.
+
+### 4.3.1 Baseline Modul dan Perilaku Navigasi
+
+- Beranda: header nama toko + label role, pencarian produk/aroma, dan ringkasan nyata yang tersedia.
+- Transaksi, Riwayat, dan Pelanggan: tujuan navigasi sudah ditetapkan, tetapi jangan membuat fungsi/halaman palsu sebelum modul terkait tersedia.
+- Lainnya: menampilkan Katalog, Resep, Batas Bahan, serta menu pendukung yang sudah tersedia. Resep, Katalog, dan Batas Bahan adalah area pengelolaan/pengaturan, bukan menu kerja utama kasir.
+- Pada baseline T05, Katalog/Resep/Batas Bahan tetap dapat dibuka dari Lainnya sesuai role. Item OWNER-only terlihat namun terkunci bagi KASIR.
+- Status lisensi, aktivasi QR, profil toko, dan logout tetap dapat diakses dari kelompok akun/pengaturan di Lainnya.
+- Tidak ada data dummy, shortcut aktif palsu, atau perubahan perilaku bisnis.
 
 ### 4.4 POS — pencarian dan pemilihan aroma
 
