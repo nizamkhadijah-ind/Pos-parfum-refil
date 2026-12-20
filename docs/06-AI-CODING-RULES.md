@@ -27,6 +27,23 @@ Sebelum setiap tugas:
 - Batasi perubahan pada target file tugas di Roadmap. Jika perlu menyentuh file lain, jelaskan alasan dan minta persetujuan terlebih dahulu.
 - Jangan menimpa perubahan pengguna yang belum di-commit.
 
+## 2.1 Identitas Android dan Migrasi Package Resmi
+
+Identitas target POS Parfum:
+- `applicationId = com.sumberbarokah.parfummatrix`
+- `namespace = com.sumberbarokah.posparfumrefill`
+- Root Kotlin package = `com.sumberbarokah.posparfumrefill`
+
+Saat Task migrasi identitas dijalankan:
+- Ubah applicationId, namespace, dan deklarasi package Kotlin secara konsisten; telusuri seluruh source set main/debug/release, test/androidTest, manifest, import, R, BuildConfig, dan konfigurasi build.
+- Pertahankan nama class, alur bisnis, database name/schema/version, Room migrations, product_id, tenant_id, license/QR contract, signing trust, serta behavior aplikasi.
+- Jangan mengubah nama tabel/kolom, application data key, database encryption key derivation, atau mekanisme backup/restore tanpa bukti bahwa perubahan identitas mengharuskannya; perubahan data compatibility harus dilaporkan dan disetujui terpisah.
+- Jangan membuat alias package, wrapper, atau duplikasi class hanya untuk mempertahankan package lama kecuali diperlukan oleh kontrak eksternal yang terbukti.
+- Cari seluruh kemunculan package lama dan pastikan tidak ada referensi kode aktif yang tertinggal; bedakan string historis/dokumentasi dari referensi runtime.
+- Build dan uji DEBUG serta RELEASE. Periksa merged manifest dan isi APK agar applicationId, namespace/generated references, serta pemisahan DEBUG/RELEASE tetap benar.
+- ApplicationId baru diperlakukan Android sebagai paket berbeda. Jangan mengklaim instalasi lama otomatis diperbarui atau datanya otomatis berpindah.
+- Jika package lama menjadi bagian binding QR, signature, atau integrasi eksternal, hentikan dan laporkan; jangan mengubah product_id atau payload diam-diam.
+
 ## 3. Aturan Struktur dan Kualitas Kode
 
 - Gunakan Kotlin, Android native, Jetpack Compose, MVVM/UDF, Room/SQLite sesuai Architecture.
