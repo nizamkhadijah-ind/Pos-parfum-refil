@@ -249,11 +249,13 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Konsumsi FIFO mengambil batch tertua dan mencatat alokasi kuantitas/biaya.
 - Stok tidak pernah negatif; batch habis tetap tersimpan.
 - Nota tersimpan tidak dapat diedit/dihapus; koreksi wajib membuat histori header/baris koreksi yang menunjuk nota, purchase line, dan batch asal, dengan alasan, aktor, waktu, serta nilai sebelum/sesudah.
-- Koreksi hanya mendukung kuantitas, harga beli total, snapshot pemasok, dan catatan; identitas item inventori tidak dapat diganti.
+- Koreksi kuantitas/harga beli total berada pada tingkat purchase line; snapshot pemasok/catatan berada pada tingkat header nota. Header menyimpan nilai sebelum/sesudah; correction line hanya QUANTITY/PURCHASE_PRICE_TOTAL. Identitas item tidak dapat diganti.
 - Koreksi kuantitas tidak boleh lebih kecil daripada kuantitas yang sudah terpakai. Jika melanggar, koreksi ditolak tanpa mutasi dan OWNER diarahkan ke rekonsiliasi/penyesuaian stok terpisah.
-- Dampak koreksi stok tersisa diposting melalui ledger append-only; dampak nilai stok tersisa dan HPP yang telah terpakai direkam terpisah. Histori transaksi, ledger, batch cost asli, dan alokasi FIFO tidak ditulis ulang.
+- Dampak koreksi stok tersisa diposting melalui ledger append-only; dampak nilai stok tersisa dan HPP terpakai direkam terpisah. `acquisition_cost_total` dan `unit_cost_scaled` awal immutable; `remaining_acquisition_cost_total` berubah sebesar `remaining_inventory_value_delta` dan menjadi basis FIFO konsumsi berikutnya. Setiap konsumsi mengurangi nilai modal tersisa; batch habis harus bernilai 0. Histori transaksi, ledger lama, biaya awal batch, dan alokasi FIFO historis tidak ditulis ulang.
 - Header koreksi, detail koreksi, ledger, dampak nilai stok/HPP, dan audit tersimpan atomik; kegagalan satu bagian me-rollback seluruh perubahan.
 - Riwayat koreksi dapat dilihat dan ditelusuri; koreksi ditolak tetap tercatat dengan alasan tanpa mengubah stok/biaya.
+- UI membedakan biaya awal batch dan nilai modal efektif tersisa; konfirmasi menampilkan nilai sebelum/sesudah, kuantitas terpakai/tersisa, delta persediaan, delta HPP, dan dampak ledger.
+- Test membuktikan koreksi harga batch yang sudah terpakai sebagian memengaruhi HPP konsumsi berikutnya tanpa mengubah alokasi historis.
 - Penyesuaian stok OWNER memerlukan kategori, alasan, aktor, waktu, dan audit; ledger append-only.
 - Metanol dan fixative dapat disimpan sebagai item inventori tersendiri.
 
