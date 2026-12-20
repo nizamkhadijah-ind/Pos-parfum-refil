@@ -191,6 +191,23 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Perubahan harga/resep tidak mengubah transaksi historis.
 - Pencarian alias tidak menghasilkan identitas produk duplikat.
 
+### T05-UI-01 — App Shell, Beranda, dan Penyegaran Workspace Operasional
+
+**Prasyarat:** T04 Foundation LULUS; implementasi T05 tersedia di branch aktif. Task ini hanya mengubah presentasi dan navigasi UI; tidak mengubah aturan bisnis T05. Uji fisik T05 yang tertunda tetap wajib dijalankan pada build hasil task ini.  
+**Target file:** `app/src/main/java/com/sumberbarokah/posparfumrefill/MainActivity.kt`, `presentation/t04/T04RootScreen.kt`, `presentation/t04/LoginAndLicenseScreens.kt` hanya untuk integrasi akses status/akun bila diperlukan, `presentation/t05/T05RootScreen.kt`, `CatalogAndDetailScreens.kt`, `OwnerFormsAndDialogs.kt`, `RecipeAndLimitScreens.kt`, `T05Components.kt`, dan `T05Models.kt` hanya jika state UI murni diperlukan. Jangan menyentuh data/domain/repository/DAO/database/schema/licensing contract.  
+**Target:** Membentuk satu workspace pasca-login dengan Beranda sebagai titik awal, navigasi modern berbasis role, dan visual konsisten untuk seluruh layar T05 yang sudah tersedia. Terapkan pola UX commerce modern (pencarian, filter chip, daftar ringkas, aksi kontekstual) tanpa menjadikan POS sebagai marketplace.  
+**Acceptance Criteria:**
+- Setelah login valid dan gate tenant/perangkat/lisensi terpenuhi, pengguna dapat masuk ke workspace operasional dengan Beranda sebagai tujuan awal; Recovery Mode tetap mengikuti gate dan pembatasan yang sudah ada.
+- OWNER melihat Beranda, Katalog, Resep, dan Batas Bahan; KASIR hanya melihat Beranda dan Katalog. Tidak ada menu OWNER yang bocor ke KASIR.
+- HP memakai bottom navigation ringkas; tablet memakai rail/sidebar adaptif. Maksimal 4 tujuan utama pada baseline T05.
+- Beranda OWNER/KASIR hanya menampilkan data yang benar-benar tersedia; tidak ada angka, aktivitas, stok, omzet, atau transaksi dummy.
+- Modul POS, Pembelian, Laporan, dan modul roadmap yang belum tersedia tidak diberi tombol aktif atau halaman placeholder palsu.
+- Katalog, detail, form, resep, dan batas bahan mengikuti design system modern; pencarian/filter mudah ditemukan; aksi utama/sekunder jelas; tidak ada kartu bertumpuk berlebihan.
+- Status lisensi, aktivasi QR, profil toko, dan logout tetap dapat dijangkau melalui area akun/aksi yang sesuai tanpa melemahkan gate keamanan.
+- Semua callback, testTag yang dipakai pengujian, state form, pencarian, validasi, dan perilaku bisnis yang ada tetap berfungsi.
+- Tidak ada perubahan database, schema/migration, API/domain contract, harga, resep, role/permission, entitlement, tenant/device binding, atau QR/license verification.
+- Build DEBUG dan RELEASE serta unit test terkait berhasil; uji fisik HP mencakup navigasi role, rotasi/ukuran layar, tombol kembali, state pencarian, form, dan akses status lisensi.
+
 ### T06 — Pembelian, Supplier Opsional, Batch, FIFO, dan Ledger
 **Prasyarat:** T03 dan T05 LULUS.  
 **Target file:** `data/local/entity/Purchase*`, `InventoryBatch*`, `InventoryLedger*`, `StockBatchAllocation*`, `Supplier*`, DAO/repository, `domain/inventory/**`, screen pembelian/stok OWNER.  
