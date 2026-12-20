@@ -44,6 +44,32 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Verify DEBUG merged manifest and APK identity
+        run: |
+          python3 - <<'PY'
+          import glob, os, subprocess, zipfile
+
+          manifest_paths = glob.glob("app/build/intermediates/merged_manifest/debug/*/AndroidManifest.xml")
+          assert manifest_paths, "Missing DEBUG merged manifest"
+          with open(manifest_paths[0], "r", encoding="utf-8") as f:
+              manifest = f.read()
+          assert 'package="com.sumberbarokah.parfummatrix"' in manifest, "DEBUG manifest package mismatch"
+          assert 'android:name="com.sumberbarokah.posparfumrefill.MainActivity"' in manifest, "DEBUG MainActivity mismatch"
+
+          aapt2 = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_SDK_ROOT", ""), "build-tools", "*", "aapt2")))
+          debug_apks = sorted(glob.glob("app/build/outputs/apk/debug/*.apk"))
+          assert debug_apks, "Missing DEBUG APK"
+          for apk_path in debug_apks:
+              if aapt2:
+                  badging = subprocess.check_output([aapt2[-1], "dump", "badging", apk_path], text=True)
+                  assert "package: name='com.sumberbarokah.parfummatrix'" in badging, "DEBUG APK badging applicationId mismatch"
+              with zipfile.ZipFile(apk_path) as zf:
+                  dex_bytes = b"".join(zf.read(n) for n in zf.namelist() if n.endswith(".dex"))
+                  assert b"Lcom/sumberbarokah/posparfumrefill/MainActivity;" in dex_bytes, "New MainActivity missing in DEBUG DEX"
+                  assert b"com/aistudio/posparfum" not in dex_bytes and b"zrpfrm" not in dex_bytes, "Old package found in DEBUG DEX"
+          print("PASS: DEBUG merged manifest and APK identity verified")
+          PY
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -113,11 +139,11 @@ jobs:
                           sys.exit(1)
 
           release_env_classes = [
-              p for p in glob.glob("app/build/**/PlatformQrLicenseEnvironment$bridge$1.class", recursive=True)
+              p for p in glob.glob("app/build/**/com/sumberbarokah/posparfumrefill/platform/qr/PlatformQrLicenseEnvironment$bridge$1.class", recursive=True)
               if "/release/" in p.replace("\\", "/")
           ]
           release_slot_classes = [
-              p for p in glob.glob("app/build/**/DebugQrSimulatorSlot.class", recursive=True)
+              p for p in glob.glob("app/build/**/com/sumberbarokah/posparfumrefill/presentation/t04/DebugQrSimulatorSlot.class", recursive=True)
               if "/release/" in p.replace("\\", "/")
           ]
           if not release_env_classes or not release_slot_classes:
@@ -160,10 +186,23 @@ jobs:
               b"Aktif Premium 30 Hari",
           ]
 
+          release_manifests = glob.glob("app/build/intermediates/merged_manifest/release/*/AndroidManifest.xml")
+          assert release_manifests, "Missing RELEASE merged manifest"
+          with open(release_manifests[0], "r", encoding="utf-8") as f:
+              rel_manifest = f.read()
+          assert 'package="com.sumberbarokah.parfummatrix"' in rel_manifest, "RELEASE manifest package mismatch"
+          assert 'android:name="com.sumberbarokah.posparfumrefill.MainActivity"' in rel_manifest, "RELEASE MainActivity mismatch"
+
+          aapt2 = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_SDK_ROOT", ""), "build-tools", "*", "aapt2")))
           for apk_path in release_apks:
+              if aapt2:
+                  badging = subprocess.check_output([aapt2[-1], "dump", "badging", apk_path], text=True)
+                  assert "package: name='com.sumberbarokah.parfummatrix'" in badging, "RELEASE APK badging applicationId mismatch"
               with zipfile.ZipFile(apk_path) as zf:
                   dex_bytes = b"".join(zf.read(n) for n in zf.namelist() if n.endswith(".dex"))
                   arsc_bytes = zf.read("resources.arsc") if "resources.arsc" in zf.namelist() else b""
+                  assert b"Lcom/sumberbarokah/posparfumrefill/MainActivity;" in dex_bytes, "Release DEX missing new MainActivity"
+                  assert b"com/aistudio/posparfum" not in dex_bytes and b"zrpfrm" not in dex_bytes, "Old package found in RELEASE DEX"
                   assert b"PlatformQrLicenseEnvironment" in dex_bytes, "Release DEX missing PlatformQrLicenseEnvironment"
                   assert b"DebugQrSimulatorSlot" in dex_bytes, "Release DEX missing DebugQrSimulatorSlot"
                   combined = dex_bytes + arsc_bytes
@@ -171,7 +210,7 @@ jobs:
                       if needle in combined:
                           print(f"FAIL: Forbidden bytes {needle!r} found inside {apk_path}")
                           sys.exit(1)
-              print(f"PASS: RELEASE isolation verified for {apk_path}")
+              print(f"PASS: RELEASE isolation and identity verified for {apk_path}")
           PY
 
       - name: Upload release APK

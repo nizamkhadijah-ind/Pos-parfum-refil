@@ -1,0 +1,576 @@
+package com.sumberbarokah.posparfumrefill.presentation.t04
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.sumberbarokah.posparfumrefill.R
+import com.sumberbarokah.posparfumrefill.domain.auth.AuthUserRecord
+import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
+import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
+import com.sumberbarokah.posparfumrefill.domain.model.UserId
+import com.sumberbarokah.posparfumrefill.domain.model.UserRole
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
+
+@Composable
+internal fun LoginScreen(
+    state: T04UiState,
+    onSelectUser: (UserId) -> Unit,
+    onPinChange: (String) -> Unit,
+    onSubmitLogin: () -> Unit,
+    onOpenActivation: () -> Unit,
+    onDismissBanner: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tenant = state.tenant
+    val form = state.loginForm
+    val summary = state.licenseSummary
+
+    T04AdaptiveContainer(
+        modifier = modifier.testTag("login_screen"),
+        supportingPane = {
+            T04BrandHeader(
+                title = stringResource(R.string.t04_login_title),
+                subtitle = stringResource(R.string.t04_login_subtitle)
+            )
+            T04StepIndicator(currentStep = 4)
+            if (tenant != null) {
+                T04SectionCard(title = "Identitas Toko & Lisensi") {
+                    T04InfoRow(label = "Nama Toko", value = tenant.storeName)
+                    T04InfoRow(label = "Kode Toko", value = tenant.tenantCode)
+                    if (summary != null) {
+                        val licenseSeverity = licenseStatusSeverity(summary)
+                        T04StatusChip(
+                            text = subscriptionStatusLabel(summary.status, summary.isNotYetActive),
+                            severity = licenseSeverity
+                        )
+                        if (summary.clockAnomaly) {
+                            Text(
+                                text = "Anomali waktu perangkat terdeteksi. Transaksi baru dikunci sementara; akses lihat/ekspor/revalidasi tetap tersedia.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PosWarning
+                            )
+                        } else if (summary.status == SubscriptionStatus.DEMO) {
+                            Text(
+                                text = "Demo tidak otomatis berubah menjadi langganan berbayar setelah masa berlaku berakhir.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    T04StatusChip(
+                        text = "Perangkat terverifikasi",
+                        severity = MessageSeverity.SUCCESS
+                    )
+                }
+            }
+        }
+    ) {
+        if (state.banner != null) {
+            T04FeedbackBannerView(banner = state.banner, onDismiss = onDismissBanner)
+        }
+
+        T04SectionCard(title = "Pilih Akun Pengguna") {
+            if (state.users.isEmpty()) {
+                Text(
+                    text = "Belum ada akun pengguna terdaftar untuk toko ini.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.users.forEach { user ->
+                        UserSelectionRow(
+                            user = user,
+                            selected = form.selectedUserId == user.id,
+                            onClick = { onSelectUser(user.id) }
+                        )
+                    }
+                }
+            }
+            form.fieldErrors["user_id"]?.let { err ->
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+
+        T04SectionCard(title = "Masukkan PIN") {
+            OutlinedTextField(
+                value = form.pin,
+                onValueChange = onPinChange,
+                label = { Text("PIN Pengguna") },
+                placeholder = { Text("Minimal 6 digit angka") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                isError = form.fieldErrors.containsKey("pin"),
+                supportingText = form.fieldErrors["pin"]?.let { msg -> { Text(msg) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("login_pin_input")
+            )
+
+            T04PrimaryButton(
+                text = "Masuk",
+                onClick = onSubmitLogin,
+                isLoading = state.isSubmitting,
+                enabled = form.selectedUserId != null && form.pin.isNotEmpty(),
+                icon = Icons.Rounded.Lock,
+                testTag = "login_submit_button"
+            )
+        }
+
+        T04SecondaryButton(
+            text = "Revalidasi / Perpanjang Lisensi QR",
+            onClick = onOpenActivation,
+            icon = Icons.Rounded.Refresh,
+            testTag = "login_open_activation_button"
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun UserSelectionRow(
+    user: AuthUserRecord,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val roleLabel = when (user.role) {
+        UserRole.OWNER -> "OWNER"
+        UserRole.CASHIER -> "CASHIER"
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .testTag("login_user_${user.role.name.lowercase()}_${user.id.value}"),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        },
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = onClick
+            )
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = "Ikon pengguna $roleLabel",
+                tint = if (user.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = user.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = roleLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            T04StatusChip(
+                text = if (user.isActive) "Aktif" else "Nonaktif",
+                severity = if (user.isActive) MessageSeverity.SUCCESS else MessageSeverity.ERROR
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LicenseStatusScreen(
+    state: T04UiState,
+    onOpenActivation: () -> Unit,
+    onOpenStoreProfile: () -> Unit,
+    onRefreshStatus: () -> Unit,
+    onLogout: () -> Unit,
+    onDismissBanner: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenOperationalWorkspace: (() -> Unit)? = null
+) {
+    val tenant = state.tenant
+    val profile = state.storeProfile
+    val summary = state.licenseSummary
+    val activeUser = state.activeUser
+    val roleLabel = state.activeSession?.role?.name ?: "-"
+
+    T04AdaptiveContainer(
+        modifier = modifier.testTag("license_status_screen"),
+        supportingPane = {
+            T04BrandHeader(
+                title = stringResource(R.string.t04_license_status_title),
+                subtitle = stringResource(R.string.t04_license_status_subtitle)
+            )
+
+            if (tenant != null) {
+                T04SectionCard(title = "Sesi & Identitas Toko") {
+                    T04InfoRow(
+                        label = "Pengguna Aktif",
+                        value = "${activeUser?.displayName ?: "-"} ($roleLabel)"
+                    )
+                    T04InfoRow(label = "Nama Toko", value = tenant.storeName)
+                    T04InfoRow(label = "Kode Toko", value = tenant.tenantCode)
+                    T04InfoRow(label = "Tenant ID (Permanen)", value = tenant.id.value)
+                    T04InfoRow(label = "Device ID Terikat", value = state.currentDeviceId?.value ?: "-")
+                    if (state.activeDeviceBinding != null) {
+                        T04InfoRow(
+                            label = "Status Binding Perangkat",
+                            value = "Aktif • Ref: ${state.activeDeviceBinding.authorizationReference}"
+                        )
+                    }
+                    if (profile != null) {
+                        profile.receiptStoreName?.takeIf { it.isNotBlank() }?.let { receiptName ->
+                            T04InfoRow(label = "Nama pada Struk", value = receiptName)
+                        }
+                        profile.storeAddress?.takeIf { it.isNotBlank() }?.let { address ->
+                            T04InfoRow(label = "Alamat Toko", value = address)
+                        }
+                        profile.storeWhatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
+                            T04InfoRow(label = "WhatsApp Toko", value = wa)
+                        }
+                    }
+                }
+            }
+        }
+    ) {
+        if (state.banner != null) {
+            T04FeedbackBannerView(banner = state.banner, onDismiss = onDismissBanner)
+        }
+
+        if (summary != null) {
+            val severity = licenseStatusSeverity(summary)
+            T04SectionCard(title = "Status Aktivasi & Lisensi Terverifikasi") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    T04StatusChip(
+                        text = subscriptionStatusLabel(summary.status, summary.isNotYetActive),
+                        severity = severity
+                    )
+                    T04StatusChip(
+                        text = "Paket ${summary.planCode.name}",
+                        severity = MessageSeverity.INFO
+                    )
+                }
+
+                val statusNotice = when {
+                    summary.clockAnomaly -> "Perubahan waktu perangkat terdeteksi. Transaksi baru diblokir sementara, tetapi akses lihat riwayat, ekspor, dan revalidasi QR tetap tersedia."
+                    summary.status == SubscriptionStatus.DEMO -> "Mode Demo gratis 14 hari (fitur Premium). Demo tidak otomatis berubah menjadi langganan berbayar setelah masa berakhir."
+                    summary.status == SubscriptionStatus.GRACE_PERIOD -> "Masa tenggang 30 hari aktif. Transaksi baru terkunci; akses lihat riwayat, ekspor laporan/backup, dan perpanjangan lisensi tetap tersedia."
+                    summary.status == SubscriptionStatus.RECOVERY_MODE -> "Recovery Mode aktif. Hanya perpanjangan/revalidasi lisensi dan ekspor backup data yang diizinkan."
+                    summary.status == SubscriptionStatus.EXPIRED -> "Masa lisensi telah berakhir. Lakukan perpanjangan melalui QR resmi dari Administrator Platform."
+                    summary.isNotYetActive -> "Periode lisensi belum aktif menurut waktu tepercaya perangkat."
+                    else -> "Lisensi aktif dan telah diverifikasi secara lokal. Aplikasi berjalan dalam mode offline jujur tanpa mengklaim validasi online."
+                }
+                Text(
+                    text = statusNotice,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (summary.clockAnomaly || summary.status == SubscriptionStatus.GRACE_PERIOD || summary.status == SubscriptionStatus.RECOVERY_MODE) {
+                        PosWarning
+                    } else if (summary.status == SubscriptionStatus.EXPIRED) {
+                        PosError
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+                if (summary.remainingDays != null) {
+                    T04InfoRow(
+                        label = "Sisa Masa Berlaku",
+                        value = "${summary.remainingDays} hari"
+                    )
+                }
+                if (summary.demoExpiresAtEpochMillis != null) {
+                    T04InfoRow(
+                        label = "Batas Demo 14 Hari",
+                        value = formatDateTimeId(summary.demoExpiresAtEpochMillis)
+                    )
+                }
+                if (summary.paidPeriodStartedAtEpochMillis != null) {
+                    T04InfoRow(
+                        label = "Mulai Langganan Berbayar",
+                        value = formatDateTimeId(summary.paidPeriodStartedAtEpochMillis)
+                    )
+                }
+                if (summary.paidPeriodExpiresAtEpochMillis != null) {
+                    T04InfoRow(
+                        label = "Berakhir Langganan Berbayar",
+                        value = formatDateTimeId(summary.paidPeriodExpiresAtEpochMillis)
+                    )
+                }
+                if (summary.graceExpiresAtEpochMillis != null) {
+                    T04InfoRow(
+                        label = "Batas Masa Tenggang 30 Hari",
+                        value = formatDateTimeId(summary.graceExpiresAtEpochMillis)
+                    )
+                }
+                T04InfoRow(
+                    label = "Verifikasi QR Terakhir",
+                    value = "${formatDateTimeId(summary.lastVerifiedAtEpochMillis)} (Sequence #${summary.lastSequence})"
+                )
+            }
+
+            T04SectionCard(title = "Hak Akses Fitur (Entitlement)") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LicenseEntitlement.entries.forEach { entitlement ->
+                        val allowed = entitlement in summary.entitlements
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (allowed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                                contentDescription = if (allowed) "Diizinkan" else "Terkunci",
+                                tint = if (allowed) PosSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = entitlementLabel(entitlement),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (allowed) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (allowed) "Aktif" else "Terkunci",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (allowed) PosSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        T04SectionCard(title = "Cakupan Modul Terverifikasi") {
+            Text(
+                text = if (onOpenOperationalWorkspace != null) {
+                    "Tenant, perangkat, lisensi, dan sesi pengguna telah diverifikasi. Modul Katalog Lokal, Harga Jual, Resep Racikan, dan Batas Kasir (T05) siap dibuka; modul keranjang dan checkout POS tersedia pada T07."
+                } else {
+                    "Tenant, perangkat, lisensi, dan sesi pengguna telah diverifikasi."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (onOpenOperationalWorkspace != null &&
+            state.activeSession?.isAuthenticated == true &&
+            summary?.status != SubscriptionStatus.RECOVERY_MODE
+        ) {
+            T04PrimaryButton(
+                text = "Buka Katalog, Harga & Resep",
+                onClick = onOpenOperationalWorkspace,
+                icon = Icons.Rounded.Edit,
+                testTag = "status_open_t05_button"
+            )
+        }
+
+        if (state.isOwnerSession) {
+            T04PrimaryButton(
+                text = "Kelola / Perpanjang Lisensi QR",
+                onClick = onOpenActivation,
+                icon = Icons.Rounded.Refresh,
+                testTag = "status_open_activation_button"
+            )
+            T04SecondaryButton(
+                text = "Edit Profil Toko",
+                onClick = onOpenStoreProfile,
+                icon = Icons.Rounded.Edit,
+                testTag = "status_edit_profile_button"
+            )
+        }
+
+        T04SecondaryButton(
+            text = "Muat Ulang Status Lokal",
+            onClick = onRefreshStatus,
+            icon = Icons.Rounded.Refresh,
+            testTag = "status_refresh_button"
+        )
+
+        T04SecondaryButton(
+            text = "Keluar dari Sesi",
+            onClick = onLogout,
+            icon = Icons.AutoMirrored.Rounded.ExitToApp,
+            testTag = "status_logout_button"
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+internal fun StoreProfileEditScreen(
+    state: T04UiState,
+    onAddressChange: (String) -> Unit,
+    onReceiptNameChange: (String) -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onWhatsappChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit,
+    onDismissBanner: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tenant = state.tenant
+    val form = state.storeProfileForm
+
+    T04AdaptiveContainer(
+        modifier = modifier.testTag("store_profile_edit_screen"),
+        supportingPane = {
+            T04BrandHeader(
+                title = stringResource(R.string.t04_store_profile_title),
+                subtitle = "Perbarui informasi profil struk toko. Identitas Tenant ID bersifat permanen."
+            )
+            if (tenant != null) {
+                T04SectionCard(title = "Identitas Permanen (Read-Only)") {
+                    T04InfoRow(label = "Nama Toko", value = tenant.storeName)
+                    T04InfoRow(label = "Kode Toko", value = tenant.tenantCode)
+                    T04InfoRow(label = "Tenant ID", value = tenant.id.value)
+                }
+            }
+        }
+    ) {
+        if (state.banner != null) {
+            T04FeedbackBannerView(banner = state.banner, onDismiss = onDismissBanner)
+        }
+
+        T04SectionCard(title = "Detail Profil Toko") {
+            OutlinedTextField(
+                value = form.storeAddress,
+                onValueChange = onAddressChange,
+                label = { Text("Alamat Toko") },
+                minLines = 2,
+                maxLines = 3,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_address_input")
+            )
+            OutlinedTextField(
+                value = form.receiptStoreName,
+                onValueChange = onReceiptNameChange,
+                label = { Text("Nama Tampilan pada Struk") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_receipt_name_input")
+            )
+            OutlinedTextField(
+                value = form.storePhone,
+                onValueChange = onPhoneChange,
+                label = { Text("Telepon Toko") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_phone_input")
+            )
+            OutlinedTextField(
+                value = form.storeWhatsapp,
+                onValueChange = onWhatsappChange,
+                label = { Text("WhatsApp Toko pada Struk") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_whatsapp_input")
+            )
+        }
+
+        T04PrimaryButton(
+            text = "Simpan Profil Toko",
+            onClick = onSave,
+            isLoading = state.isSubmitting,
+            icon = Icons.Rounded.CheckCircle,
+            testTag = "profile_save_button"
+        )
+
+        T04SecondaryButton(
+            text = "Kembali",
+            onClick = onBack,
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            testTag = "profile_back_button"
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+private fun licenseStatusSeverity(summary: LicenseSummaryUi): MessageSeverity = when {
+    summary.clockAnomaly -> MessageSeverity.WARNING
+    summary.isNotYetActive -> MessageSeverity.WARNING
+    summary.status == SubscriptionStatus.ACTIVE -> MessageSeverity.SUCCESS
+    summary.status == SubscriptionStatus.DEMO -> MessageSeverity.INFO
+    summary.status == SubscriptionStatus.GRACE_PERIOD -> MessageSeverity.WARNING
+    summary.status == SubscriptionStatus.RECOVERY_MODE -> MessageSeverity.WARNING
+    summary.status == SubscriptionStatus.EXPIRED -> MessageSeverity.ERROR
+    else -> MessageSeverity.INFO
+}

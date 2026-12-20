@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.aistudio.posparfum"
+    namespace = "com.sumberbarokah.posparfumrefill"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aistudio.posparfum.zrpfrm"
+        applicationId = "com.sumberbarokah.parfummatrix"
         minSdk = 29
         targetSdk = 36
         versionCode = 1

@@ -1,0 +1,1184 @@
+package com.sumberbarokah.posparfumrefill.presentation.t05
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchFilter
+import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemInput
+import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
+import com.sumberbarokah.posparfumrefill.domain.catalog.LocalFragranceProfileInput
+import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
+import com.sumberbarokah.posparfumrefill.domain.catalog.UpdateLocalCatalogItemInput
+import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
+import com.sumberbarokah.posparfumrefill.domain.model.ProductId
+import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
+import com.sumberbarokah.posparfumrefill.domain.model.UserRole
+import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
+import com.sumberbarokah.posparfumrefill.domain.pricing.ServicePricingRecord
+import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceInput
+import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
+import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeInput
+import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
+import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
+import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
+import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitInput
+import com.sumberbarokah.posparfumrefill.domain.validation.DomainValidators
+import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class T05ViewModel(
+    private val deps: T05Dependencies,
+    session: SessionContext,
+    storeName: String,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(
+        T05UiState(
+            session = session,
+            storeName = storeName
+        )
+    )
+    val uiState: StateFlow<T05UiState> = _uiState.asStateFlow()
+
+    init {
+        loadAll()
+    }
+
+    fun clearBanner() = _uiState.update { it.copy(banner = null) }
+
+    fun selectTab(tab: T05Tab) {
+        val state = _uiState.value
+        val allowedTab = if (state.isOwner) tab else T05Tab.CATALOG
+        _uiState.update { it.copy(selectedTab = allowedTab, banner = null) }
+    }
+
+    fun loadAll() {
+        val currentSession = _uiState.value.session
+        _uiState.update { it.copy(isLoading = true, catalogError = null) }
+        viewModelScope.launch {
+            val state = _uiState.value
+            val catalogRes = withContext(ioDispatcher) {
+                deps.searchCatalogUseCase.execute(
+                    session = currentSession,
+                    filter = CatalogSearchFilter(
+                        query = state.searchQuery,
+                        productTypes = state.selectedTypeFilter?.let { setOf(it) } ?: emptySet(),
+                        includeInactive = state.includeInactive
+                    )
+                )
+            }
+            val recipesRes = withContext(ioDispatcher) {
+                deps.getRecipesUseCase.execute(
+                    session = currentSession,
+                    includeInactive = state.isOwner
+                )
+            }
+            val recipeCandidatesRes = withContext(ioDispatcher) {
+                deps.listInventoryItemsUseCase.execute(
+                    session = currentSession,
+                    includeInactive = false,
+                    onlyRecipeComponents = true
+                )
+            }
+            val mlItemsRes = withContext(ioDispatcher) {
+                deps.listInventoryItemsUseCase.execute(
+                    session = currentSession,
+                    includeInactive = state.isOwner,
+                    onlyRecipeComponents = false,
+                    categories = setOf(
+                        InventoryCategory.SEED,
+                        InventoryCategory.ALCOHOL,
+                        InventoryCategory.DPG,
+                        InventoryCategory.FIXATIVE,
+                        InventoryCategory.METANOL,
+                        InventoryCategory.OTHER
+                    )
+                )
+            }
+            val limitsRes = withContext(ioDispatcher) {
+                deps.getCashierUsageLimitsUseCase.execute(
+                    session = currentSession,
+                    includeInactive = state.isOwner
+                )
+            }
+            val servicePricingRes = withContext(ioDispatcher) {
+                deps.getMethanolWashServicePricingUseCase.execute(currentSession)
+            }
+
+            _uiState.update { prev ->
+                val catalogError = (catalogRes as? DomainResult.Failure)?.safeMessage
+                val items = (catalogRes as? DomainResult.Success)?.data ?: prev.catalogItems
+                val recipes = (recipesRes as? DomainResult.Success)?.data ?: prev.recipes
+                val candidates = (recipeCandidatesRes as? DomainResult.Success)?.data ?: prev.recipeComponentCandidates
+                val mlItems = (mlItemsRes as? DomainResult.Success)?.data ?: prev.mlInventoryItems
+                val limits = (limitsRes as? DomainResult.Success)?.data ?: prev.usageLimits
+                val servicePrice = (servicePricingRes as? DomainResult.Success)?.data ?: prev.servicePricing
+                val activeRecipes = recipes.filter { it.isActive }
+                val defaultRecipeId = prev.refillPreview.selectedRecipeId
+                    ?.takeIf { id -> activeRecipes.any { it.id == id } }
+                    ?: activeRecipes.firstOrNull()?.id
+
+                prev.copy(
+                    isLoading = false,
+                    catalogItems = items,
+                    catalogError = catalogError,
+                    recipes = recipes,
+                    recipeComponentCandidates = candidates,
+                    mlInventoryItems = mlItems,
+                    usageLimits = limits,
+                    servicePricing = servicePrice,
+                    refillPreview = prev.refillPreview.copy(selectedRecipeId = defaultRecipeId)
+                )
+            }
+        }
+    }
+
+    // --- Catalog Search & Filter ---
+
+    fun updateSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        refreshCatalogOnly()
+    }
+
+    fun selectProductTypeFilter(type: ProductType?) {
+        _uiState.update { it.copy(selectedTypeFilter = type) }
+        refreshCatalogOnly()
+    }
+
+    fun toggleIncludeInactive(include: Boolean) {
+        if (!_uiState.value.isOwner) return
+        _uiState.update { it.copy(includeInactive = include) }
+        refreshCatalogOnly()
+    }
+
+    private fun refreshCatalogOnly() {
+        val snapshot = _uiState.value
+        viewModelScope.launch {
+            val res = withContext(ioDispatcher) {
+                deps.searchCatalogUseCase.execute(
+                    session = snapshot.session,
+                    filter = CatalogSearchFilter(
+                        query = snapshot.searchQuery,
+                        productTypes = snapshot.selectedTypeFilter?.let { setOf(it) } ?: emptySet(),
+                        includeInactive = snapshot.includeInactive
+                    )
+                )
+            }
+            _uiState.update { prev ->
+                when (res) {
+                    is DomainResult.Success -> prev.copy(
+                        catalogItems = res.data,
+                        catalogError = null
+                    )
+                    is DomainResult.Failure -> prev.copy(
+                        catalogError = res.safeMessage
+                    )
+                }
+            }
+        }
+    }
+
+    // --- Item Detail & Largest Remainder Preview ---
+
+    fun openProductDetail(productId: ProductId) {
+        val snapshot = _uiState.value
+        viewModelScope.launch {
+            val res = withContext(ioDispatcher) {
+                deps.getCatalogItemDetailUseCase.execute(snapshot.session, productId)
+            }
+            when (res) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            banner = T05Banner(
+                                message = res.safeMessage,
+                                severity = MessageSeverity.ERROR,
+                                errorCode = res.code
+                            )
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    val detail = res.data
+                    val activeRecipeId = _uiState.value.refillPreview.selectedRecipeId
+                        ?: _uiState.value.recipes.firstOrNull { it.isActive }?.id
+                    val pureSeedDefault = activeRecipeId == null && detail.product.productType.supportsFragranceProfile
+                    _uiState.update {
+                        it.copy(
+                            selectedDetail = detail,
+                            refillPreview = RefillPreviewState(
+                                selectedRecipeId = activeRecipeId,
+                                isPureSeedMode = pureSeedDefault,
+                                containerCapacityMlRaw = "30",
+                                actualFillMlRaw = "30"
+                            )
+                        )
+                    }
+                    if (detail.product.productType.supportsFragranceProfile && detail.activePricing != null) {
+                        recalculateRefillPreview()
+                    }
+                }
+            }
+        }
+    }
+
+    fun closeProductDetail() {
+        _uiState.update { it.copy(selectedDetail = null, refillPreview = RefillPreviewState()) }
+    }
+
+    fun selectPreviewRecipe(recipeId: RecipeId) {
+        _uiState.update {
+            it.copy(
+                refillPreview = it.refillPreview.copy(
+                    selectedRecipeId = recipeId,
+                    isPureSeedMode = false,
+                    errorMessage = null
+                )
+            )
+        }
+        recalculateRefillPreview()
+    }
+
+    fun setPreviewPureSeedMode(isPureSeed: Boolean) {
+        _uiState.update {
+            it.copy(
+                refillPreview = it.refillPreview.copy(
+                    isPureSeedMode = isPureSeed,
+                    errorMessage = null
+                )
+            )
+        }
+        recalculateRefillPreview()
+    }
+
+    fun updatePreviewCapacityMl(raw: String) {
+        _uiState.update {
+            it.copy(
+                refillPreview = it.refillPreview.copy(
+                    containerCapacityMlRaw = raw,
+                    fieldErrors = it.refillPreview.fieldErrors - "container_capacity_ml",
+                    errorMessage = null
+                )
+            )
+        }
+        recalculateRefillPreview()
+    }
+
+    fun updatePreviewActualFillMl(raw: String) {
+        _uiState.update {
+            it.copy(
+                refillPreview = it.refillPreview.copy(
+                    actualFillMlRaw = raw,
+                    fieldErrors = it.refillPreview.fieldErrors - "actual_fill_ml",
+                    errorMessage = null
+                )
+            )
+        }
+        recalculateRefillPreview()
+    }
+
+    fun recalculateRefillPreview() {
+        val state = _uiState.value
+        val detail = state.selectedDetail ?: return
+        val previewForm = state.refillPreview
+
+        val capValidation = DomainValidators.validateVolumeMlInput(
+            raw = previewForm.containerCapacityMlRaw,
+            requirePositive = true,
+            fieldName = "container_capacity_ml"
+        )
+        val fillValidation = DomainValidators.validateVolumeMlInput(
+            raw = previewForm.actualFillMlRaw,
+            requirePositive = true,
+            fieldName = "actual_fill_ml"
+        )
+
+        val localErrors = linkedMapOf<String, String>()
+        if (capValidation is DomainResult.Failure) {
+            localErrors["container_capacity_ml"] = capValidation.safeMessage
+        }
+        if (fillValidation is DomainResult.Failure) {
+            localErrors["actual_fill_ml"] = fillValidation.safeMessage
+        }
+        if (localErrors.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    refillPreview = it.refillPreview.copy(
+                        preview = null,
+                        fieldErrors = localErrors,
+                        errorMessage = localErrors.values.first()
+                    )
+                )
+            }
+            return
+        }
+
+        val capMl = (capValidation as DomainResult.Success).data.value
+        val fillMl = (fillValidation as DomainResult.Success).data.value
+
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                deps.calculateRefillCompositionPreviewUseCase.execute(
+                    session = state.session,
+                    productId = detail.product.id,
+                    recipeId = previewForm.selectedRecipeId,
+                    containerCapacityMl = capMl,
+                    actualFillMl = fillMl,
+                    isPureSeedMode = previewForm.isPureSeedMode
+                )
+            }
+            _uiState.update { prev ->
+                when (result) {
+                    is DomainResult.Success -> prev.copy(
+                        refillPreview = prev.refillPreview.copy(
+                            preview = result.data,
+                            fieldErrors = emptyMap(),
+                            errorMessage = null
+                        )
+                    )
+                    is DomainResult.Failure -> prev.copy(
+                        refillPreview = prev.refillPreview.copy(
+                            preview = null,
+                            fieldErrors = mapFieldErrors(result.fieldErrors),
+                            errorMessage = result.safeMessage
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    // --- OWNER Create / Edit / Toggle Catalog Item ---
+
+    fun openCreateCatalogForm() {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat menambah katalog lokal.")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                showCatalogForm = true,
+                catalogForm = CatalogItemFormState()
+            )
+        }
+    }
+
+    fun openEditCatalogForm(detail: CatalogItemDetail) {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengubah katalog lokal.")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                showCatalogForm = true,
+                catalogForm = CatalogItemFormState(
+                    editingProductId = detail.product.id,
+                    productType = detail.product.productType,
+                    inventoryCategory = detail.linkedInventoryItem?.inventoryCategory
+                        ?: detail.product.productType.defaultInventoryCategory,
+                    productName = detail.product.productName,
+                    brand = detail.product.brand.orEmpty(),
+                    localDisplayName = detail.fragranceProfile?.localDisplayName.orEmpty(),
+                    localAlias = detail.fragranceProfile?.localAlias.orEmpty(),
+                    fragranceFamily = detail.fragranceProfile?.fragranceFamily.orEmpty(),
+                    topNotes = detail.fragranceProfile?.topNotes.orEmpty(),
+                    middleNotes = detail.fragranceProfile?.middleNotes.orEmpty(),
+                    baseNotes = detail.fragranceProfile?.baseNotes.orEmpty(),
+                    overallNotes = detail.fragranceProfile?.overallNotes.orEmpty(),
+                    seasonRecommendation = detail.fragranceProfile?.seasonRecommendation.orEmpty(),
+                    timeOfDayRecommendation = detail.fragranceProfile?.timeOfDayRecommendation.orEmpty(),
+                    aliasesText = detail.aliases.joinToString(", ") { a -> a.aliasText },
+                    initialSellPriceRaw = detail.activePricing?.sellPrice?.amount?.toString().orEmpty()
+                )
+            )
+        }
+    }
+
+    fun closeCatalogForm() {
+        _uiState.update { it.copy(showCatalogForm = false) }
+    }
+
+    fun updateCatalogForm(transform: (CatalogItemFormState) -> CatalogItemFormState) {
+        _uiState.update { it.copy(catalogForm = transform(it.catalogForm)) }
+    }
+
+    fun submitCatalogForm() {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        val form = state.catalogForm
+
+        val editingId = form.editingProductId
+        val initialPriceParsed = if (editingId == null && form.initialSellPriceRaw.isNotBlank()) {
+            val rupiahRes = DomainValidators.validateRupiahInput(form.initialSellPriceRaw, "sell_price")
+            if (rupiahRes is DomainResult.Failure) {
+                _uiState.update {
+                    it.copy(
+                        catalogForm = it.catalogForm.copy(
+                            fieldErrors = mapOf("sell_price" to rupiahRes.safeMessage)
+                        )
+                    )
+                }
+                return
+            }
+            (rupiahRes as DomainResult.Success).data.amount
+        } else {
+            null
+        }
+
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        viewModelScope.launch {
+            val profileInput = if (form.productType.supportsFragranceProfile) {
+                LocalFragranceProfileInput(
+                    localDisplayName = form.localDisplayName,
+                    localAlias = form.localAlias,
+                    fragranceFamily = form.fragranceFamily,
+                    topNotes = form.topNotes,
+                    middleNotes = form.middleNotes,
+                    baseNotes = form.baseNotes,
+                    overallNotes = form.overallNotes,
+                    seasonRecommendation = form.seasonRecommendation,
+                    timeOfDayRecommendation = form.timeOfDayRecommendation
+                )
+            } else {
+                null
+            }
+
+            val result = withContext(ioDispatcher) {
+                if (editingId == null) {
+                    val aliases = form.aliasesText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    deps.createLocalCatalogItemUseCase.execute(
+                        session = state.session,
+                        input = CreateLocalCatalogItemInput(
+                            productType = form.productType,
+                            productName = form.productName,
+                            brand = form.brand,
+                            inventoryCategory = form.inventoryCategory,
+                            unitType = form.inventoryCategory.defaultUnitType,
+                            isRecipeComponent = form.inventoryCategory.defaultIsRecipeComponent,
+                            fragranceProfile = profileInput,
+                            aliases = aliases,
+                            initialSellPriceIdr = initialPriceParsed,
+                            initialPriceType = form.inventoryCategory.expectedPriceType
+                        )
+                    )
+                } else {
+                    deps.updateLocalCatalogItemUseCase.execute(
+                        session = state.session,
+                        input = UpdateLocalCatalogItemInput(
+                            productId = editingId,
+                            productName = form.productName,
+                            brand = form.brand,
+                            fragranceProfile = profileInput
+                        )
+                    )
+                }
+            }
+
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            catalogForm = it.catalogForm.copy(fieldErrors = mapFieldErrors(result.fieldErrors)),
+                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            showCatalogForm = false,
+                            selectedDetail = if (it.selectedDetail?.product?.id == result.data.product.id) {
+                                result.data
+                            } else {
+                                it.selectedDetail
+                            },
+                            banner = T05Banner(
+                                message = if (editingId == null) "Item katalog lokal berhasil ditambahkan." else "Item katalog berhasil diperbarui.",
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    fun toggleProductActive(productId: ProductId, targetActive: Boolean) {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                deps.setCatalogItemActiveUseCase.execute(state.session, productId, targetActive)
+            }
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            selectedDetail = if (it.selectedDetail?.product?.id == productId) {
+                                result.data
+                            } else {
+                                it.selectedDetail
+                            },
+                            banner = T05Banner(
+                                message = if (targetActive) "Item katalog diaktifkan kembali." else "Item katalog dinonaktifkan tanpa menghapus histori.",
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    fun attemptDeleteProduct(productId: ProductId) {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                deps.deleteCatalogItemUseCase.execute(state.session, productId)
+            }
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            banner = T05Banner(result.safeMessage, MessageSeverity.WARNING, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            selectedDetail = if (it.selectedDetail?.product?.id == productId) null else it.selectedDetail,
+                            banner = T05Banner("Item yang belum pernah dipakai berhasil dihapus.", MessageSeverity.SUCCESS)
+                        )
+                    }
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    // --- OWNER Aliases ---
+
+    fun openAliasEditor(detail: CatalogItemDetail) {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengatur alias.")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                aliasEditor = AliasEditorState(
+                    productId = detail.product.id,
+                    productTitle = detail.fragranceProfile?.localDisplayName ?: detail.product.productName,
+                    aliasesText = detail.aliases.joinToString(", ") { a -> a.aliasText }
+                )
+            )
+        }
+    }
+
+    fun updateAliasEditorText(raw: String) {
+        _uiState.update { it.copy(aliasEditor = it.aliasEditor?.copy(aliasesText = raw, fieldError = null)) }
+    }
+
+    fun closeAliasEditor() = _uiState.update { it.copy(aliasEditor = null) }
+
+    fun submitAliasEditor() {
+        val state = _uiState.value
+        val editor = state.aliasEditor ?: return
+        if (state.isSubmitting) return
+
+        val aliases = editor.aliasesText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                deps.manageProductAliasesUseCase.execute(state.session, editor.productId, aliases)
+            }
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            aliasEditor = null,
+                            banner = T05Banner("Alias produk berhasil disimpan dan menunjuk pada produk yang sama.", MessageSeverity.SUCCESS)
+                        )
+                    }
+                    openProductDetail(editor.productId)
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    // --- OWNER Item & Service Pricing ---
+
+    fun openPriceEditor(detail: CatalogItemDetail) {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengatur harga jual.")
+            return
+        }
+        val priceType = detail.linkedInventoryItem?.inventoryCategory?.expectedPriceType
+            ?: detail.product.productType.expectedPriceType
+        _uiState.update {
+            it.copy(
+                priceEditor = PriceEditorState(
+                    productId = detail.product.id,
+                    inventoryItemId = detail.linkedInventoryItem?.id,
+                    itemTitle = detail.fragranceProfile?.localDisplayName ?: detail.product.productName,
+                    priceType = priceType,
+                    sellPriceRaw = detail.activePricing?.sellPrice?.amount?.toString().orEmpty()
+                )
+            )
+        }
+    }
+
+    fun updatePriceEditorValue(raw: String) {
+        _uiState.update { it.copy(priceEditor = it.priceEditor?.copy(sellPriceRaw = raw, fieldError = null)) }
+    }
+
+    fun closePriceEditor() = _uiState.update { it.copy(priceEditor = null) }
+
+    fun submitPriceEditor() {
+        val state = _uiState.value
+        val editor = state.priceEditor ?: return
+        if (state.isSubmitting) return
+
+        val validation = DomainValidators.validateRupiahInput(editor.sellPriceRaw, "sell_price")
+        if (validation is DomainResult.Failure) {
+            _uiState.update {
+                it.copy(priceEditor = editor.copy(fieldError = validation.safeMessage))
+            }
+            return
+        }
+        val priceAmount = (validation as DomainResult.Success).data.amount
+
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                deps.setItemSellPriceUseCase.execute(
+                    session = state.session,
+                    input = SetItemSellPriceInput(
+                        productId = editor.productId,
+                        inventoryItemId = editor.inventoryItemId,
+                        priceType = editor.priceType,
+                        sellPriceIdr = priceAmount
+                    )
+                )
+            }
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            priceEditor = editor.copy(fieldError = result.safeMessage),
+                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            priceEditor = null,
+                            banner = T05Banner("Harga jual baru aktif berlaku; histori lama tetap terjaga.", MessageSeverity.SUCCESS)
+                        )
+                    }
+                    editor.productId?.let { openProductDetail(it) }
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    fun openServicePricingEditor() {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengatur layanan cuci botol metanol.")
+            return
+        }
+        val current = _uiState.value.servicePricing
+        _uiState.update {
+            it.copy(
+                servicePricingEditor = ServicePricingEditorState(
+                    serviceName = current?.serviceName ?: ServicePricingRecord.DEFAULT_METHANOL_WASH_NAME,
+                    methanolMlPerBottleRaw = (current?.methanolMlPerBottle?.value ?: 5).toString(),
+                    sellPricePerBottleRaw = (current?.sellPricePerUnit?.amount ?: 0L).toString(),
+                    isActive = current?.isActive ?: true
+                )
+            )
+        }
+    }
+
+    fun updateServicePricingEditor(transform: (ServicePricingEditorState) -> ServicePricingEditorState) {
+        _uiState.update { prev ->
+            prev.copy(servicePricingEditor = prev.servicePricingEditor?.let(transform))
+        }
+    }
+
+    fun closeServicePricingEditor() = _uiState.update { it.copy(servicePricingEditor = null) }
+
+    fun submitServicePricingEditor() {
+        val state = _uiState.value
+        val editor = state.servicePricingEditor ?: return
+        if (state.isSubmitting) return
+
+        val mlRes = DomainValidators.validateVolumeMlInput(editor.methanolMlPerBottleRaw, requirePositive = false, "methanol_ml_per_bottle")
+        val priceRes = DomainValidators.validateRupiahInput(editor.sellPricePerBottleRaw, "sell_price_per_unit")
+        val errors = linkedMapOf<String, String>()
+        if (mlRes is DomainResult.Failure) errors["methanol_ml_per_bottle"] = mlRes.safeMessage
+        if (priceRes is DomainResult.Failure) errors["sell_price_per_unit"] = priceRes.safeMessage
+        if (errors.isNotEmpty()) {
+            _uiState.update { it.copy(servicePricingEditor = editor.copy(fieldErrors = errors)) }
+            return
+        }
+
+        val ml = (mlRes as DomainResult.Success).data.value
+        val price = (priceRes as DomainResult.Success).data.amount
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                deps.setMethanolWashServicePricingUseCase.execute(
+                    session = state.session,
+                    input = SetMethanolWashServicePricingInput(
+                        serviceName = editor.serviceName,
+                        sellPricePerBottleIdr = price,
+                        methanolMlPerBottle = ml,
+                        isActive = editor.isActive
+                    )
+                )
+            }
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            servicePricing = result.data,
+                            servicePricingEditor = null,
+                            banner = T05Banner("Konfigurasi layanan cuci botol metanol tersimpan.", MessageSeverity.SUCCESS)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // --- OWNER Recipes ---
+
+    fun openCreateRecipeForm() {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat membuat resep racikan.")
+            return
+        }
+        val candidates = _uiState.value.recipeComponentCandidates
+            .sortedBy { if (it.inventoryCategory == InventoryCategory.SEED) 0 else 1 }
+        val defaultRows = candidates.take(2).map { item ->
+            RecipeComponentRowState(
+                inventoryItemId = item.id,
+                inventoryItemName = item.itemName,
+                inventoryCategory = item.inventoryCategory,
+                percentageRaw = "50"
+            )
+        }
+        _uiState.update {
+            it.copy(
+                showRecipeForm = true,
+                recipeForm = RecipeFormState(rows = defaultRows)
+            )
+        }
+    }
+
+    fun openEditRecipeForm(recipe: RefillRecipeRecord) {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengubah resep racikan.")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                showRecipeForm = true,
+                recipeForm = RecipeFormState(
+                    editingRecipeId = recipe.id,
+                    recipeName = recipe.recipeName,
+                    rows = recipe.components.sortedBy { c -> c.componentOrder }.map { comp ->
+                        RecipeComponentRowState(
+                            inventoryItemId = comp.inventoryItemId,
+                            inventoryItemName = comp.inventoryItemName,
+                            inventoryCategory = comp.inventoryCategory,
+                            percentageRaw = comp.percentage.value.toString()
+                        )
+                    }
+                )
+            )
+        }
+    }
+
+    fun closeRecipeForm() = _uiState.update { it.copy(showRecipeForm = false) }
+
+    fun updateRecipeName(name: String) {
+        _uiState.update {
+            it.copy(
+                recipeForm = it.recipeForm.copy(
+                    recipeName = name,
+                    fieldErrors = it.recipeForm.fieldErrors - "recipe_name"
+                )
+            )
+        }
+    }
+
+    fun addRecipeComponentCandidate(itemId: InventoryItemId) {
+        val item = _uiState.value.recipeComponentCandidates.firstOrNull { it.id == itemId } ?: return
+        _uiState.update { prev ->
+            if (prev.recipeForm.rows.any { it.inventoryItemId == itemId }) return@update prev
+            val newRows = prev.recipeForm.rows + RecipeComponentRowState(
+                inventoryItemId = item.id,
+                inventoryItemName = item.itemName,
+                inventoryCategory = item.inventoryCategory,
+                percentageRaw = "0"
+            )
+            prev.copy(recipeForm = prev.recipeForm.copy(rows = newRows))
+        }
+    }
+
+    fun removeRecipeComponentRow(itemId: InventoryItemId) {
+        _uiState.update { prev ->
+            prev.copy(
+                recipeForm = prev.recipeForm.copy(
+                    rows = prev.recipeForm.rows.filterNot { it.inventoryItemId == itemId }
+                )
+            )
+        }
+    }
+
+    fun updateRecipeComponentPercentage(itemId: InventoryItemId, raw: String) {
+        _uiState.update { prev ->
+            val updated = prev.recipeForm.rows.map { row ->
+                if (row.inventoryItemId == itemId) row.copy(percentageRaw = raw) else row
+            }
+            prev.copy(
+                recipeForm = prev.recipeForm.copy(
+                    rows = updated,
+                    fieldErrors = prev.recipeForm.fieldErrors - "recipe_components"
+                )
+            )
+        }
+    }
+
+    fun submitRecipeForm() {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        val form = state.recipeForm
+
+        val parsedComponents = mutableListOf<RecipeComponentInput>()
+        val localErrors = linkedMapOf<String, String>()
+        if (form.recipeName.trim().isEmpty()) {
+            localErrors["recipe_name"] = "Nama resep wajib diisi."
+        }
+        if (form.rows.isEmpty()) {
+            localErrors["recipe_components"] = "Tambahkan minimal satu komponen bahan ml."
+        }
+
+        form.rows.forEachIndexed { idx, row ->
+            val pctRes = DomainValidators.validateRecipePercentageInput(
+                raw = row.percentageRaw,
+                fieldName = "recipe_components[$idx].percentage"
+            )
+            when (pctRes) {
+                is DomainResult.Failure -> localErrors["recipe_components"] = pctRes.safeMessage
+                is DomainResult.Success -> parsedComponents += RecipeComponentInput(
+                    inventoryItemId = row.inventoryItemId,
+                    percentage = pctRes.data.value,
+                    componentOrder = idx + 1
+                )
+            }
+        }
+
+        if (localErrors.isEmpty()) {
+            val totalRes = DomainValidators.validateRecipeTotal(parsedComponents.map { it.percentage })
+            if (totalRes is DomainResult.Failure) {
+                localErrors["recipe_components"] = totalRes.safeMessage
+            }
+        }
+
+        if (localErrors.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    recipeForm = it.recipeForm.copy(fieldErrors = localErrors),
+                    banner = T05Banner(localErrors.values.first(), MessageSeverity.ERROR, ErrorCode.RECIPE_TOTAL_INVALID)
+                )
+            }
+            return
+        }
+
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                val editingId = form.editingRecipeId
+                if (editingId == null) {
+                    deps.createRecipeUseCase.execute(
+                        session = state.session,
+                        input = CreateRecipeInput(
+                            recipeName = form.recipeName,
+                            components = parsedComponents
+                        )
+                    )
+                } else {
+                    deps.updateRecipeUseCase.execute(
+                        session = state.session,
+                        input = UpdateRecipeInput(
+                            recipeId = editingId,
+                            recipeName = form.recipeName,
+                            components = parsedComponents
+                        )
+                    )
+                }
+            }
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            recipeForm = it.recipeForm.copy(fieldErrors = mapFieldErrors(result.fieldErrors)),
+                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            showRecipeForm = false,
+                            banner = T05Banner(
+                                message = if (form.editingRecipeId == null) {
+                                    "Resep racikan v1 berhasil dibuat."
+                                } else {
+                                    "Versi resep baru (v${result.data.versionNumber}) disimpan tanpa mengubah transaksi lama."
+                                },
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    fun toggleRecipeActive(recipeId: RecipeId, targetActive: Boolean) {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+
+        viewModelScope.launch {
+            val res = withContext(ioDispatcher) {
+                deps.setRecipeActiveUseCase.execute(state.session, recipeId, targetActive)
+            }
+            when (res) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            banner = T05Banner(res.safeMessage, MessageSeverity.ERROR, res.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            banner = T05Banner(
+                                message = if (targetActive) "Resep diaktifkan." else "Resep dinonaktifkan.",
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    // --- OWNER Cashier Usage Limits ---
+
+    fun openUsageLimitEditor(
+        inventoryItemId: InventoryItemId,
+        itemName: String,
+        category: InventoryCategory
+    ) {
+        if (!_uiState.value.isOwner) {
+            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengatur batas pemakaian bahan.")
+            return
+        }
+        val existing = _uiState.value.usageLimits.firstOrNull { it.inventoryItemId == inventoryItemId }
+        _uiState.update {
+            it.copy(
+                usageLimitEditor = UsageLimitEditorState(
+                    inventoryItemId = inventoryItemId,
+                    itemName = itemName,
+                    inventoryCategory = category,
+                    maxMlRaw = existing?.maxMlPerSaleLine?.value?.toString().orEmpty(),
+                    isActive = existing?.isActive ?: true
+                )
+            )
+        }
+    }
+
+    fun updateUsageLimitMaxMl(raw: String) {
+        _uiState.update {
+            it.copy(usageLimitEditor = it.usageLimitEditor?.copy(maxMlRaw = raw, fieldError = null))
+        }
+    }
+
+    fun updateUsageLimitActive(active: Boolean) {
+        _uiState.update {
+            it.copy(usageLimitEditor = it.usageLimitEditor?.copy(isActive = active))
+        }
+    }
+
+    fun closeUsageLimitEditor() = _uiState.update { it.copy(usageLimitEditor = null) }
+
+    fun submitUsageLimitEditor() {
+        val state = _uiState.value
+        val editor = state.usageLimitEditor ?: return
+        if (state.isSubmitting) return
+
+        val mlRes = DomainValidators.validateVolumeMlInput(
+            raw = editor.maxMlRaw,
+            requirePositive = true,
+            fieldName = "max_ml_per_sale_line"
+        )
+        if (mlRes is DomainResult.Failure) {
+            _uiState.update {
+                it.copy(
+                    usageLimitEditor = editor.copy(fieldError = mlRes.safeMessage),
+                    banner = T05Banner(mlRes.safeMessage, MessageSeverity.ERROR, mlRes.code)
+                )
+            }
+            return
+        }
+
+        val maxMl = (mlRes as DomainResult.Success).data.value
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                deps.setCashierUsageLimitUseCase.execute(
+                    session = state.session,
+                    input = SetCashierUsageLimitInput(
+                        inventoryItemId = editor.inventoryItemId,
+                        maxMlPerSaleLine = maxMl,
+                        isActive = editor.isActive
+                    )
+                )
+            }
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            usageLimitEditor = editor.copy(fieldError = result.safeMessage),
+                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            usageLimitEditor = null,
+                            banner = T05Banner(
+                                message = "Batas pemakaian kasir untuk ${editor.itemName} tersimpan (${maxMl} ml/baris).",
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    private fun emitDenied(message: String) {
+        _uiState.update {
+            it.copy(
+                banner = T05Banner(
+                    message = message,
+                    severity = MessageSeverity.ERROR,
+                    errorCode = ErrorCode.PERMISSION_DENIED
+                )
+            )
+        }
+    }
+
+    private fun mapFieldErrors(errors: Map<String, FieldValidationCode>): Map<String, String> =
+        errors.mapValues { (field, code) ->
+            when {
+                field == "product_name" -> "Nama produk wajib diisi."
+                field == "recipe_name" -> "Nama resep wajib diisi."
+                field == "actual_fill_ml" && code == FieldValidationCode.EXCEEDS_CAPACITY ->
+                    "Volume aktual tidak boleh melebihi kapasitas wadah."
+                code == FieldValidationCode.MUST_BE_INTEGER -> "Nilai harus berupa bilangan bulat tanpa desimal."
+                code == FieldValidationCode.NEGATIVE_NOT_ALLOWED -> "Nilai tidak boleh negatif."
+                code == FieldValidationCode.MUST_BE_POSITIVE -> "Nilai harus lebih besar dari 0."
+                code == FieldValidationCode.RECIPE_TOTAL_NOT_100 -> "Total persentase resep wajib tepat 100%."
+                else -> "Input belum valid."
+            }
+        }
+
+    class Factory(
+        private val deps: T05Dependencies,
+        private val session: SessionContext,
+        private val storeName: String
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            require(modelClass.isAssignableFrom(T05ViewModel::class.java))
+            return T05ViewModel(deps = deps, session = session, storeName = storeName) as T
+        }
+    }
+}

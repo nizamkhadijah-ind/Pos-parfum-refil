@@ -1,0 +1,407 @@
+package com.sumberbarokah.posparfumrefill.presentation.t04
+
+import android.content.Context
+import android.os.Looper
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
+import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
+import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomTenantRepository
+import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
+import com.sumberbarokah.posparfumrefill.domain.auth.SingleUseBootstrapAuthorizer
+import com.sumberbarokah.posparfumrefill.domain.license.CreateQrLicenseRequestUseCase
+import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
+import com.sumberbarokah.posparfumrefill.domain.license.QrLicenseResponse
+import com.sumberbarokah.posparfumrefill.domain.license.QrPayloadSerializer
+import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
+import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyEntry
+import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry
+import com.sumberbarokah.posparfumrefill.domain.license.VerifyAndApplyQrResponseUseCase
+import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
+import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
+import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
+import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
+import com.sumberbarokah.posparfumrefill.domain.tenant.RegisterTenantUseCase
+import com.sumberbarokah.posparfumrefill.domain.tenant.UpdateStoreProfileUseCase
+import com.sumberbarokah.posparfumrefill.domain.tenant.ValidateDeviceBindingUseCase
+import com.sumberbarokah.posparfumrefill.platform.device.LocalInstallationFingerprintProvider
+import com.sumberbarokah.posparfumrefill.platform.qr.EcdsaQrSignatureVerifier
+import com.sumberbarokah.posparfumrefill.platform.security.Pbkdf2PinHasher
+import kotlinx.coroutines.Dispatchers
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class T04ViewModelTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private lateinit var database: PosParfumDatabase
+    private var now = 1_760_000_000_000L
+    private val dayMillis = 24L * 60L * 60L * 1_000L
+    private var monotonicExpectedWallTime: Long? = null
+    private val productId = T04AppContainer.DEFAULT_PRODUCT_ID
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, PosParfumDatabase::class.java)
+            .addCallback(PosParfumDatabase.createIntegrityCallback())
+            .allowMainThreadQueries()
+            .build()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private fun generateTestKeyPair(): KeyPair {
+        val gen = KeyPairGenerator.getInstance("EC")
+        gen.initialize(ECGenParameterSpec("secp256r1"))
+        return gen.generateKeyPair()
+    }
+
+    private fun signResponse(keyPair: KeyPair, response: QrLicenseResponse): QrLicenseResponse {
+        val canonical = QrPayloadSerializer.canonicalResponseBytes(response)
+        val signer = Signature.getInstance(EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM)
+        signer.initSign(keyPair.private)
+        signer.update(canonical)
+        return response.copy(signature = signer.sign())
+    }
+
+    private fun buildDeps(
+        trustedEntries: List<TrustedPublicKeyEntry>,
+        deviceFolderName: String = "dev_a"
+    ): T04Dependencies {
+        val clock = ClockProvider { now }
+        val deviceProvider = LocalInstallationFingerprintProvider(tempFolder.newFolder(deviceFolderName))
+        val tenantRepo = RoomTenantRepository(database)
+        val licenseRepo = RoomLicenseRepository(database)
+        val authorizer = SingleUseBootstrapAuthorizer()
+        val authRepo = RoomAuthRepository(
+            database = database,
+            pinHasher = Pbkdf2PinHasher(),
+            clockProvider = clock,
+            bootstrapAuthorizer = authorizer
+        )
+        val registry = TrustedPublicKeyRegistry(trustedEntries)
+        return T04Dependencies(
+            productId = productId,
+            hasTrustedPublicKey = trustedEntries.isNotEmpty(),
+            clockProvider = { now },
+            monotonicExpectedWallTimeProvider = { monotonicExpectedWallTime },
+            deviceFingerprintProvider = deviceProvider,
+            installationStore = RoomInstallationStore(database),
+            tenantRepository = tenantRepo,
+            licenseRepository = licenseRepo,
+            authRepository = authRepo,
+            bootstrapAuthorizer = authorizer,
+            registerTenantUseCase = RegisterTenantUseCase(tenantRepo, clock),
+            updateStoreProfileUseCase = UpdateStoreProfileUseCase(tenantRepo, clock),
+            validateDeviceBindingUseCase = ValidateDeviceBindingUseCase(tenantRepo, deviceProvider),
+            createQrLicenseRequestUseCase = CreateQrLicenseRequestUseCase(productId, licenseRepo, deviceProvider, clock),
+            verifyAndApplyQrResponseUseCase = VerifyAndApplyQrResponseUseCase(
+                expectedProductId = productId,
+                publicKeyRegistry = registry,
+                signatureVerifier = EcdsaQrSignatureVerifier(),
+                licenseRepository = licenseRepo,
+                clockProvider = clock
+            )
+        )
+    }
+
+    private fun drainMain(vm: T04ViewModel? = null, condition: ((T04UiState) -> Boolean)? = null) {
+        val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (System.currentTimeMillis() < deadline) {
+            mainLooper.idle()
+            if (vm == null || (!vm.uiState.value.isSubmitting && (condition == null || condition(vm.uiState.value)))) {
+                mainLooper.idle()
+                return
+            }
+            Thread.sleep(10)
+        }
+        mainLooper.idle()
+    }
+
+    @Test
+    fun fullFlow_failClosedWithoutPublicKey_thenVerifiedDemoGraceRecoveryAndClockRollback() {
+        val kp = generateTestKeyPair()
+
+        // 1. Tanpa public key -> fail-closed
+        val noKeyVm = T04ViewModel(
+            dependenciesLoader = { DomainResult.Success(buildDeps(emptyList(), "dev_nokey")) },
+            ioDispatcher = Dispatchers.Unconfined
+        )
+        drainMain(noKeyVm) { it.currentScreen == T04Screen.ONBOARDING }
+        assertEquals(T04Screen.ONBOARDING, noKeyVm.uiState.value.currentScreen)
+        assertFalse(noKeyVm.uiState.value.hasTrustedPublicKey)
+
+        // Onboarding valid -> OWNER_SETUP, Tenant ID immutable
+        noKeyVm.updateOnboardingStoreName("Toko Melati Parfum")
+        noKeyVm.updateOnboardingOwnerName("Siti Aminah")
+        noKeyVm.updateOnboardingWhatsapp("+6281234567890")
+        noKeyVm.submitOnboarding()
+        drainMain(noKeyVm) { it.currentScreen == T04Screen.OWNER_SETUP }
+        assertEquals(T04Screen.OWNER_SETUP, noKeyVm.uiState.value.currentScreen)
+        val tenantId = noKeyVm.uiState.value.tenant!!.id
+
+        // Setup OWNER -> DEVICE_ACTIVATION (tidak langsung LOGIN)
+        noKeyVm.updateOwnerPin("123456")
+        noKeyVm.updateOwnerConfirmPin("123456")
+        noKeyVm.submitOwnerSetup()
+        drainMain(noKeyVm) { it.currentScreen == T04Screen.DEVICE_ACTIVATION }
+        assertEquals(T04Screen.DEVICE_ACTIVATION, noKeyVm.uiState.value.currentScreen)
+        assertFalse(noKeyVm.uiState.value.canNavigateToLogin)
+
+        // Percobaan bypass ke Login ditolak
+        noKeyVm.goToLoginIfAllowed()
+        assertEquals(T04Screen.DEVICE_ACTIVATION, noKeyVm.uiState.value.currentScreen)
+
+        // Request QR berhasil dibuat, namun balasan bertanda tangan DITOLAK karena registry kosong
+        noKeyVm.selectQrRequestType(QrRequestType.ACTIVATE_TRIAL)
+        noKeyVm.generateQrRequest()
+        drainMain(noKeyVm) { it.pendingQr != null }
+        val reqNoKey = noKeyVm.uiState.value.pendingQr!!.pendingRequest
+        val signedTrial = signResponse(
+            kp,
+            QrLicenseResponse(
+                schemaVersion = "v1",
+                responseId = "res-demo-1",
+                requestId = reqNoKey.requestId,
+                challengeId = reqNoKey.challengeId,
+                productId = productId,
+                tenantId = tenantId,
+                deviceId = noKeyVm.uiState.value.currentDeviceId!!,
+                licenseId = "lic-demo-1",
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.DEMO,
+                entitlements = setOf("POS_TRANSACTION", "CENTRAL_CATALOG"),
+                issuedAtEpochMillis = now,
+                validFromEpochMillis = now,
+                validUntilEpochMillis = now + 14L * dayMillis,
+                sequenceNumber = 1L,
+                keyId = "k-test",
+                signature = ByteArray(0)
+            )
+        )
+        noKeyVm.updateQrResponseInput(QrPayloadSerializer.encodeResponseToWire(signedTrial))
+        noKeyVm.submitQrResponse()
+        drainMain(noKeyVm) { it.banner != null }
+        assertEquals(ErrorCode.QR_SIGNATURE_INVALID, noKeyVm.uiState.value.banner?.errorCode)
+        assertEquals(T04Screen.DEVICE_ACTIVATION, noKeyVm.uiState.value.currentScreen)
+
+        // 2. Dengan public key resmi (hanya di unit test) -> aktivasi DEMO 14 hari berhasil
+        val trustedVm = T04ViewModel(
+            dependenciesLoader = {
+                DomainResult.Success(
+                    buildDeps(
+                        listOf(
+                            TrustedPublicKeyEntry(
+                                keyId = "k-test",
+                                algorithm = EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM,
+                                spkiPublicKeyBytes = kp.public.encoded
+                            )
+                        ),
+                        "dev_trusted"
+                    )
+                )
+            },
+            ioDispatcher = Dispatchers.Unconfined
+        )
+        drainMain(trustedVm) { it.currentScreen == T04Screen.DEVICE_ACTIVATION }
+        assertEquals(T04Screen.DEVICE_ACTIVATION, trustedVm.uiState.value.currentScreen)
+
+        trustedVm.selectQrRequestType(QrRequestType.ACTIVATE_TRIAL)
+        trustedVm.generateQrRequest()
+        drainMain(trustedVm) { it.pendingQr != null }
+        val reqDemo = trustedVm.uiState.value.pendingQr!!.pendingRequest
+        val demoResponse = signResponse(
+            kp,
+            QrLicenseResponse(
+                schemaVersion = "v1",
+                responseId = "res-demo-2",
+                requestId = reqDemo.requestId,
+                challengeId = reqDemo.challengeId,
+                productId = productId,
+                tenantId = tenantId,
+                deviceId = trustedVm.uiState.value.currentDeviceId!!,
+                licenseId = "lic-demo-1",
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.DEMO,
+                entitlements = setOf("POS_TRANSACTION", "CENTRAL_CATALOG"),
+                issuedAtEpochMillis = now,
+                validFromEpochMillis = now,
+                validUntilEpochMillis = now + 14L * dayMillis,
+                sequenceNumber = 1L,
+                keyId = "k-test",
+                signature = ByteArray(0)
+            )
+        )
+        trustedVm.updateQrResponseInput(QrPayloadSerializer.encodeResponseToWire(demoResponse))
+        trustedVm.submitQrResponse()
+        drainMain(trustedVm) { it.currentScreen == T04Screen.LOGIN }
+        assertEquals(T04Screen.LOGIN, trustedVm.uiState.value.currentScreen)
+        assertTrue(trustedVm.uiState.value.canNavigateToLogin)
+
+        // Login dengan PIN OWNER -> LICENSE_STATUS menampilkan DEMO 14 hari
+        trustedVm.updateLoginPin("123456")
+        trustedVm.submitLogin()
+        drainMain(trustedVm) { it.currentScreen == T04Screen.LICENSE_STATUS }
+        assertEquals(T04Screen.LICENSE_STATUS, trustedVm.uiState.value.currentScreen)
+        val demoSummary = trustedVm.uiState.value.licenseSummary!!
+        assertEquals(SubscriptionStatus.DEMO, demoSummary.status)
+        assertTrue(demoSummary.isDemoActive)
+        assertTrue(demoSummary.isTransactionAllowed)
+
+        // Edit profil toko mempertahankan tenantId immutable
+        trustedVm.openStoreProfileEdit()
+        assertEquals(T04Screen.STORE_PROFILE_EDIT, trustedVm.uiState.value.currentScreen)
+        trustedVm.updateStoreProfileField(
+            storeAddress = "Jl. Melati No. 12",
+            receiptStoreName = "Melati Parfum"
+        )
+        trustedVm.submitStoreProfileUpdate()
+        drainMain(trustedVm) { it.currentScreen == T04Screen.LICENSE_STATUS }
+        assertEquals(T04Screen.LICENSE_STATUS, trustedVm.uiState.value.currentScreen)
+        assertEquals(tenantId, trustedVm.uiState.value.tenant!!.id)
+        assertEquals("Melati Parfum", trustedVm.uiState.value.storeProfile?.receiptStoreName)
+
+        // Demo lewat 14 hari -> EXPIRED (bukan ACTIVE/paid otomatis)
+        now += 15L * dayMillis
+        trustedVm.refreshStatus()
+        drainMain(trustedVm) { it.licenseSummary?.status == SubscriptionStatus.EXPIRED }
+        val expiredDemo = trustedVm.uiState.value.licenseSummary!!
+        assertEquals(SubscriptionStatus.EXPIRED, expiredDemo.status)
+        assertFalse(expiredDemo.isDemoActive)
+        assertFalse(expiredDemo.isTransactionAllowed)
+
+        // Clock rollback -> clockAnomaly true, POS_TRANSACTION diblokir, VIEW/EXPORT/RENEW tetap ada
+        monotonicExpectedWallTime = now + 48L * 60L * 60L * 1_000L
+        trustedVm.refreshStatus()
+        drainMain(trustedVm) { it.licenseSummary?.clockAnomaly == true }
+        val anomalySummary = trustedVm.uiState.value.licenseSummary!!
+        assertTrue(anomalySummary.clockAnomaly)
+        assertFalse(anomalySummary.isTransactionAllowed)
+        assertFalse(LicenseEntitlement.POS_TRANSACTION in anomalySummary.entitlements)
+        assertTrue(LicenseEntitlement.VIEW_HISTORY in anomalySummary.entitlements)
+        assertTrue(LicenseEntitlement.EXPORT_REPORT in anomalySummary.entitlements)
+        assertTrue(LicenseEntitlement.RENEW_LICENSE in anomalySummary.entitlements)
+
+        // Logout mengembalikan ke LOGIN
+        trustedVm.logout()
+        drainMain(trustedVm) { it.currentScreen == T04Screen.LOGIN }
+        assertEquals(T04Screen.LOGIN, trustedVm.uiState.value.currentScreen)
+        assertNull(trustedVm.uiState.value.activeSession)
+        assertNotNull(trustedVm.uiState.value.licenseSummary)
+    }
+
+    @Test
+    fun restoreOnDifferentDevice_showsDeviceMismatch_andBlocksLogin() {
+        val kp = generateTestKeyPair()
+        val vmDeviceA = T04ViewModel(
+            dependenciesLoader = {
+                DomainResult.Success(
+                    buildDeps(
+                        listOf(
+                            TrustedPublicKeyEntry(
+                                keyId = "k-test",
+                                algorithm = EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM,
+                                spkiPublicKeyBytes = kp.public.encoded
+                            )
+                        ),
+                        "dev_restore_a"
+                    )
+                )
+            },
+            ioDispatcher = Dispatchers.Unconfined
+        )
+        drainMain(vmDeviceA) { it.currentScreen == T04Screen.ONBOARDING }
+        vmDeviceA.updateOnboardingStoreName("Parfum Asli")
+        vmDeviceA.updateOnboardingOwnerName("Pemilik")
+        vmDeviceA.updateOnboardingWhatsapp("081234567890")
+        vmDeviceA.submitOnboarding()
+        drainMain(vmDeviceA) { it.currentScreen == T04Screen.OWNER_SETUP }
+        val tenantId = vmDeviceA.uiState.value.tenant!!.id
+
+        vmDeviceA.updateOwnerPin("123456")
+        vmDeviceA.updateOwnerConfirmPin("123456")
+        vmDeviceA.submitOwnerSetup()
+        drainMain(vmDeviceA) { it.currentScreen == T04Screen.DEVICE_ACTIVATION }
+
+        vmDeviceA.selectQrRequestType(QrRequestType.ACTIVATE_LICENSE)
+        vmDeviceA.generateQrRequest()
+        drainMain(vmDeviceA) { it.pendingQr != null }
+        val reqA = vmDeviceA.uiState.value.pendingQr!!.pendingRequest
+        val resA = signResponse(
+            kp,
+            QrLicenseResponse(
+                schemaVersion = "v1",
+                responseId = "res-paid-a",
+                requestId = reqA.requestId,
+                challengeId = reqA.challengeId,
+                productId = productId,
+                tenantId = tenantId,
+                deviceId = vmDeviceA.uiState.value.currentDeviceId!!,
+                licenseId = "lic-paid-1",
+                planCode = PlanCode.BIASA,
+                subscriptionStatus = SubscriptionStatus.ACTIVE,
+                entitlements = setOf("POS_TRANSACTION"),
+                issuedAtEpochMillis = now,
+                validFromEpochMillis = now,
+                validUntilEpochMillis = now + 30L * dayMillis,
+                sequenceNumber = 1L,
+                keyId = "k-test",
+                signature = ByteArray(0)
+            )
+        )
+        vmDeviceA.updateQrResponseInput(QrPayloadSerializer.encodeResponseToWire(resA))
+        vmDeviceA.submitQrResponse()
+        drainMain(vmDeviceA) { it.currentScreen == T04Screen.LOGIN }
+        assertEquals(T04Screen.LOGIN, vmDeviceA.uiState.value.currentScreen)
+
+        // Simulasi DB yang sama dibuka pada perangkat B (fingerprint berbeda)
+        val vmDeviceB = T04ViewModel(
+            dependenciesLoader = {
+                DomainResult.Success(
+                    buildDeps(
+                        listOf(
+                            TrustedPublicKeyEntry(
+                                keyId = "k-test",
+                                algorithm = EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM,
+                                spkiPublicKeyBytes = kp.public.encoded
+                            )
+                        ),
+                        "dev_restore_b"
+                    )
+                )
+            },
+            ioDispatcher = Dispatchers.Unconfined
+        )
+        drainMain(vmDeviceB) { it.currentScreen == T04Screen.DEVICE_ACTIVATION }
+        assertEquals(T04Screen.DEVICE_ACTIVATION, vmDeviceB.uiState.value.currentScreen)
+        assertEquals(DeviceActivationState.DEVICE_MISMATCH, vmDeviceB.uiState.value.deviceActivationState)
+        assertFalse(vmDeviceB.uiState.value.canNavigateToLogin)
+    }
+}
