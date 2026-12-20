@@ -247,6 +247,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Biaya tambahan langsung dialokasikan proporsional dan total alokasi tepat sama dengan biaya tambahan nota.
 - Harga modal batch lama tidak berubah setelah pembelian baru.
 - Konsumsi FIFO mengambil batch tertua dan mencatat alokasi kuantitas/biaya.
+- Room Migration untuk `remaining_acquisition_cost_total` melakukan backfill deterministik dari biaya awal dikurangi alokasi FIFO historis; jika rekonsiliasi gagal, migrasi gagal aman tanpa destructive fallback.
 - Stok tidak pernah negatif; batch habis tetap tersimpan.
 - Nota tersimpan tidak dapat diedit/dihapus; koreksi wajib membuat histori header/baris koreksi yang menunjuk nota, purchase line, dan batch asal, dengan alasan, aktor, waktu, serta nilai sebelum/sesudah.
 - Koreksi kuantitas/harga beli total berada pada tingkat purchase line; snapshot pemasok/catatan berada pada tingkat header nota. Header menyimpan nilai sebelum/sesudah; correction line hanya QUANTITY/PURCHASE_PRICE_TOTAL. Identitas item tidak dapat diganti.
