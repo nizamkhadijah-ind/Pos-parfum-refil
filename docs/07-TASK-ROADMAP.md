@@ -149,7 +149,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Gate:** T04 Foundation dapat membuka T05. T04 QR Cross-App Integration wajib LULUS sebelum aktivasi lisensi produksi dan rilis komersial.
 
 ### T05 — Katalog Lokal, Alias, Harga, dan Resep
-**Prasyarat:** T03–T04 LULUS.  
+**Prasyarat:** T03 dan T04 Foundation LULUS; T04 QR Cross-App Integration tidak menghalangi pengujian fitur lokal T05.  
 **Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, `domain/usage/**`, `data/local/entity/CashierUsageLimit*`, DAO/repository, screen OWNER/KASIR terkait.  
 **Target:** Katalog lokal toko, pencarian nama/alias/notes, harga jual per ml, harga bahan, resep integer persen, versi resep.  
 **Acceptance Criteria:**
