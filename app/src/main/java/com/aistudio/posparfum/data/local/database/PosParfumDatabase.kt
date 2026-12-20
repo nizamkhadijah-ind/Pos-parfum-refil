@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.aistudio.posparfum.data.local.converter.RoomConverters
 import com.aistudio.posparfum.data.local.dao.AppMetadataDao
 import com.aistudio.posparfum.data.local.dao.CatalogStockCoreDao
+import com.aistudio.posparfum.data.local.dao.OnboardingLicenseDao
 import com.aistudio.posparfum.data.local.dao.SalesCoreDao
 import com.aistudio.posparfum.data.local.dao.TenantCoreDao
 import com.aistudio.posparfum.data.local.entity.AppMetadataEntity
@@ -119,6 +120,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun tenantCoreDao(): TenantCoreDao
     abstract fun catalogStockCoreDao(): CatalogStockCoreDao
     abstract fun salesCoreDao(): SalesCoreDao
+    abstract fun onboardingLicenseDao(): OnboardingLicenseDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"
