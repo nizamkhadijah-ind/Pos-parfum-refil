@@ -138,6 +138,18 @@ Daftar menu final mengikuti modul MVP pada PRD dan tidak boleh menciptakan fitur
 
 ### 3.2 Pola navigasi
 
+### 3.3 App Shell Operasional Setelah Login (WAJIB)
+
+- Setelah autentikasi dan pemeriksaan tenant/perangkat/lisensi berhasil, pengguna masuk ke workspace operasional; layar status lisensi bukan dashboard harian.
+- Status lisensi, aktivasi QR, profil toko, dan logout tetap dapat diakses melalui area akun/pengaturan. Recovery Mode tetap menjadi gate terbatas sesuai PRD dan tidak boleh dibypass.
+- HP memakai bottom navigation dengan maksimal 4 tujuan utama yang benar-benar tersedia pada build tersebut; tablet memakai navigation rail/sidebar. Tujuan sekunder ditempatkan dalam menu "Lainnya"/Akun.
+- Beranda menjadi tujuan awal workspace. Menu hanya menampilkan modul yang sudah tersedia dan diizinkan untuk role aktif. Jangan menampilkan tombol aktif menuju fitur yang belum diimplementasikan; jangan membuat halaman dummy.
+- OWNER dan KASIR memakai shell konsisten tetapi daftar tujuan, shortcut, dan data yang terlihat berbeda sesuai permission. Semua operasi tetap memvalidasi role pada domain/use case.
+- Header ringkas memuat nama toko, identitas pengguna/role, dan indikator status penting. Jangan menghabiskan area atas dengan metadata teknis.
+- Navigasi harus mempertahankan state pencarian/form yang relevan ketika pengguna membuka detail lalu kembali.
+- Tombol kembali Android mengikuti hierarki: tutup dialog/sheet → kembali dari detail → kembali ke Beranda; jangan langsung keluar dari workspace tanpa aksi yang jelas.
+
+
 - Tujuan utama maksimal satu atau dua ketukan dari area navigasi utama.
 - Gunakan nama menu yang konkret dan familiar dalam Bahasa Indonesia.
 - Menu OWNER dan KASIR tidak boleh tercampur sehingga kasir mengira dapat mengakses fungsi OWNER.
@@ -176,21 +188,30 @@ Wireframe berikut menetapkan struktur dan prioritas informasi, bukan pixel-perfe
 
 ### 4.2 Beranda OWNER
 
-1. Top bar: nama toko, status koneksi, status lisensi, profil.
-2. Ringkasan operasional MVP yang datanya tersedia: transaksi/penjualan hari ini dan status stok penting.
-3. Aksi cepat menuju POS, pembelian, katalog, dan laporan yang sudah termasuk scope.
-4. Daftar aktivitas terbaru bila tersedia.
-5. Status offline/backup/peringatan ditampilkan ringkas dan tidak menutupi pekerjaan utama.
+**Susunan HP:**
+1. Header ringkas: nama pemilik, nama toko, indikator koneksi dan status lisensi dalam chip kecil.
+2. Area tindakan utama menampilkan shortcut hanya untuk modul yang sudah tersedia dan diizinkan. Pada baseline T05: Katalog, Resep, dan Batas Bahan. POS, Pembelian, Laporan, dan modul lain baru menjadi shortcut aktif setelah task modulnya tersedia.
+3. Ringkasan operasional hanya muncul jika sumber data dan use case sudah tersedia; jangan membuat angka transaksi, omzet, stok, atau laba dummy.
+4. Aktivitas terbaru hanya ditampilkan jika sumber histori sudah tersedia; jika kosong, tampilkan empty state singkat dengan tindakan relevan.
+5. Status offline/lisensi/peringatan diletakkan sebagai informasi ringkas, bukan hero card yang mendominasi.
 
-Jangan menampilkan angka dummy seolah data nyata. Empty state harus menawarkan tindakan yang relevan.
+**Susunan tablet:** gunakan grid ringkas dengan prioritas tindakan; hindari dashboard berupa kumpulan kartu statistik seragam.
 
 ### 4.3 Beranda KASIR
 
-1. Top bar: nama toko, nama kasir, status koneksi/lisensi.
-2. Tombol utama "Transaksi Baru".
-3. Ringkasan aktivitas kasir yang diizinkan.
-4. Pesan status sistem hanya jika ada hal yang memerlukan perhatian.
-5. Tidak menampilkan kontrol harga modal, pembelian, stok masuk, atau refund OWNER.
+1. Header ringkas memuat nama toko, nama kasir, dan status koneksi/lisensi.
+2. Tindakan utama "Transaksi Baru" hanya aktif setelah modul POS tersedia. Pada baseline T05 yang belum memiliki T07, jangan menampilkan tombol transaksi palsu; tampilkan akses ke modul yang memang tersedia untuk KASIR.
+3. Ringkasan aktivitas kasir hanya berasal dari data yang boleh diakses dan telah tersedia.
+4. Pesan sistem hanya muncul bila membutuhkan perhatian atau tindakan.
+5. Tidak menampilkan harga modal, pembelian, stok masuk, resep/konfigurasi OWNER, batas pemakaian OWNER, atau refund OWNER.
+
+### 4.3.1 Wireframe Workspace T05 Saat Ini
+
+- Beranda: identitas toko/pengguna, status singkat, dan shortcut sesuai role.
+- Katalog: pencarian utama, filter chip, daftar item ringkas, dan detail kontekstual.
+- Resep (OWNER): daftar resep, status aktif, dan tindakan tambah/edit yang jelas.
+- Batas Bahan (OWNER): daftar batas per bahan dengan status dan aksi edit.
+- Area Akun/Lainnya: status lisensi, aktivasi QR, profil toko, dan keluar sesi sesuai izin.
 
 ### 4.4 POS — pencarian dan pemilihan aroma
 
