@@ -34,6 +34,14 @@ Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO bol
 | Pelanggan dan loyalitas | `customer_profile`, `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit` |
 | Audit | `audit_log` |
 
+## 1.2 Identitas Aplikasi Android dan Product ID
+
+Identitas resmi POS Android:
+- `applicationId`: `com.sumberbarokah.parfummatrix`
+- `namespace` dan root Kotlin package: `com.sumberbarokah.posparfumrefill`
+
+Identitas paket Android bukan pengganti `product_id`. Kontrak QR/license tetap menggunakan product_id permanen yang terdaftar pada Product Registry. Jangan mengubah product_id, tenant_id, device binding, payload QR, trusted key registry, atau aturan signature hanya karena applicationId/namespace berubah. Jika implementasi aktual ternyata mengikat salah satu nilai tersebut ke package ID, hentikan dan laporkan bukti serta dampaknya sebelum mengubah kontrak.
+
 ## 2. Pola Hasil Operasi
 
 Gunakan satu pola hasil domain yang konsisten:
