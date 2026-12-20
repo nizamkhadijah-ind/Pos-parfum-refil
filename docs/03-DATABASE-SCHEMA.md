@@ -309,6 +309,7 @@
 2. Recovery key OWNER ditampilkan satu kali saat setup, disimpan offline terpisah; tidak dimasukkan ke backup.
 3. Room Migration eksplisit; destructive migration dilarang untuk database pengguna.
 4. Setiap perubahan schema menaikkan schema_version di app_metadata. Jangan menambahkan schema version pada tenant.
+5. Penambahan `inventory_batch.remaining_acquisition_cost_total` wajib melalui Room Migration eksplisit. Untuk batch lama yang belum pernah dikoreksi, backfill nilai awal dari `acquisition_cost_total` dikurangi total biaya alokasi FIFO historis yang sudah tercatat untuk batch tersebut; validasi agar hasil tidak negatif dan cocok dengan `remaining_quantity`. Jika data historis tidak dapat direkonsiliasi, migrasi harus gagal dengan database aktif tetap utuh—dilarang mengisi nilai perkiraan atau menjalankan destructive migration.
 5. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit; jangan menghitung ulang snapshot historis.
 6. Uji migrasi memakai fixture DB versi lama. Kegagalan migrasi tidak boleh mengganti database aktif dengan database kosong.
 7. Backup otomatis lokal maksimal sekali sehari bila ada perubahan sejak backup terakhir; OWNER dapat backup manual. Maksimal tiga generasi.
