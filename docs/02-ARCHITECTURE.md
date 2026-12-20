@@ -1260,14 +1260,16 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Transaksi refill/racikan, bibit murni, botol, tas parfum, dan aksesori.
 - Harga per ml bibit per aroma, snapshot harga, keranjang, diskon sesuai batas, pembayaran lunas tunai/non-tunai/campuran, dan struk digital.
 - Resep campuran yang dikonfigurasi pemilik, snapshot komposisi, kalkulasi volume, validasi kapasitas, dan pemakaian bahan aktual.
-- Ledger inventori minimum untuk merekam saldo awal yang disetujui, penerimaan yang disetujui, konsumsi resep, dan saldo bahan agar transaksi refill tidak mengurangi stok secara tersembunyi atau tidak terlacak.
+- **Fondasi inventori transaksi wajib MVP Utama:** master item inventori, pembelian/nota OWNER dengan banyak baris, penerimaan per baris menjadi batch/lot, pencatatan biaya tambahan langsung, saldo awal melalui penyesuaian OWNER yang diaudit, inventory ledger append-only, alokasi konsumsi FIFO, perhitungan HPP dari biaya aktual batch, koreksi nota append-only, dan penyesuaian stok OWNER dengan alasan serta audit.
+- Seluruh pembelian, penerimaan batch, koreksi biaya, alokasi FIFO, konsumsi, dan penyesuaian stok harus menjaga saldo kuantitas serta nilai modal secara konsisten; stok tidak boleh negatif dan histori ledger/alokasi tidak boleh ditimpa.
 - Kontrol batas pemakaian bahan sesuai aturan OWNER; stok tidak cukup menolak checkout secara utuh.
 - Pembatalan keranjang sebelum checkout dan refund OWNER untuk transaksi settled, dengan alasan dan audit trail.
 - Backup/restore minimum yang aman, operasi offline, serta ekspor/berbagi struk.
 
 ### 25.3 MVP Lanjutan
-- Manajemen inventori lengkap dengan kategori kustom yang lebih luas, batch/lot, tanggal kedaluwarsa, stok minimum, rekomendasi pembelian ulang, dan analisis nilai modal tertahan.
 - Stock opname terjadwal/berulang, laporan selisih historis, dan analisis pola pemakaian.
+- Pengeluaran stok non-penjualan dengan alur persetujuan/analisis tambahan.
+- Kategori inventori kustom yang lebih luas, tanggal kedaluwarsa, stok minimum, rekomendasi pembelian ulang, analisis nilai modal tertahan, dan laporan inventori lanjutan.
 - Laporan penjualan/keuangan/operasional yang lebih lengkap dan dashboard analitik.
 - Manajemen pelanggan/member dan riwayat pembelian yang lebih lengkap.
 - Katalog parfum pusat skala besar dan pencarian lanjutan.
@@ -1276,12 +1278,14 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Produksi batch parfum jadi/BOM produksi tetap di luar MVP.
 
 ### 25.4 Batas penting untuk inventori MVP Utama
-- Ledger minimum bukan modul inventori lengkap. Tujuannya menjamin setiap konsumsi bahan refill dapat ditelusuri dan saldo bahan tidak dimanipulasi lewat edit langsung.
-- Penerimaan stok dan penyesuaian stok adalah kewenangan OWNER.
+- Inventori MVP Utama bukan sekadar saldo dan ledger konsumsi. Fondasinya mencakup pembelian, batch penerimaan, FIFO, HPP, koreksi nota, dan penyesuaian stok OWNER agar setiap transaksi refill memiliki kuantitas serta biaya modal yang dapat ditelusuri.
+- Setiap baris penerimaan pembelian menghasilkan batch/lot tersendiri. Batch lama tidak boleh ditimpa oleh pembelian baru.
+- Konsumsi bahan mengalokasikan kuantitas ke batch tertua yang masih memiliki saldo. Biaya HPP berasal dari total biaya alokasi FIFO dalam Rupiah integer; aturan presisi unit_cost_scaled, COST_SCALE, pembagian sisa, dan migrasi mengikuti Bagian 33.6 serta 03-DATABASE-SCHEMA.md.
+- Koreksi nota dan perubahan nilai modal dilakukan append-only. Nilai biaya yang sudah dialokasikan ke transaksi historis tidak dihitung ulang; koreksi hanya memengaruhi nilai stok yang masih tersisa sesuai kontrak schema/API.
+- Penerimaan stok dan penyesuaian stok adalah kewenangan OWNER. Saldo awal dicatat melalui mekanisme penyesuaian yang memiliki alasan dan audit, bukan dengan mengubah saldo langsung.
 - Pemakaian resep yang berada dalam batas konfigurasi diposting otomatis bersama transaksi. Pemakaian di atas batas yang diatur OWNER mengikuti alur persetujuan OWNER yang ditetapkan PRD; stok tidak cukup selalu menolak checkout secara utuh.
-- Jangan membangun laporan stok kompleks, forecasting, atau rekomendasi pembelian pada MVP Utama.
+- Stock opname terjadwal, pengeluaran stok non-penjualan lanjutan, forecasting, rekomendasi pembelian, dan laporan inventori kompleks tidak dibangun pada MVP Utama.
 - Jika toko belum memasukkan saldo awal/penerimaan bahan, sistem tidak boleh menganggap stok tersedia tanpa batas. Pemilik harus menginisialisasi saldo melalui proses yang disetujui.
-
 ### 25.5 Keputusan implementasi yang ditunda
 - Backend, VPS, sinkronisasi cloud, dan multi-device tidak dibangun pada MVP Utama.
 - Payment gateway dan verifikasi transfer/QRIS otomatis tidak dibangun; konfirmasi dilakukan manual oleh kasir.
