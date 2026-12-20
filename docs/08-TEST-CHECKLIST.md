@@ -117,6 +117,13 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-039 / T06** — Penyesuaian stok tanpa alasan/otorisasi OWNER ditolak.
 - [ ] **TC-040 / T06** — Koreksi stok membuat ledger baru; ledger asal tidak berubah.
 - [ ] **TC-041 / T06** — Metanol dan fixative dapat menjadi item inventori terpisah dengan satuan ml.
+- [ ] **TC-132 / T06** — Koreksi nota tersimpan sebagai histori terpisah dengan referensi nota/baris/batch, alasan, OWNER, waktu, dan nilai sebelum/sesudah; nota/baris asal tidak berubah.
+- [ ] **TC-133 / T06** — Koreksi kuantitas stok yang belum terpakai mem-posting ledger append-only dan memperbarui saldo secara atomik; stok tidak negatif.
+- [ ] **TC-134 / T06** — Koreksi pada batch yang sebagian terpakai memisahkan dampak nilai stok tersisa dan HPP terpakai; histori transaksi, alokasi FIFO, dan batch cost asli tidak ditulis ulang serta rekonsiliasi tetap seimbang.
+- [ ] **TC-135 / T06** — Koreksi kuantitas yang lebih kecil daripada kuantitas terpakai ditolak; tidak ada perubahan stok, nilai persediaan, HPP, atau ledger.
+- [ ] **TC-136 / T06** — Koreksi harga beli memperbarui dampak nilai stok tersisa dan HPP bagian terpakai melalui catatan koreksi; laporan HPP/nilai persediaan dapat direkonsiliasi tanpa mengubah alokasi historis.
+- [ ] **TC-137 / T06** — Koreksi multi-baris gagal di tengah proses melakukan rollback seluruh header, detail, ledger, nilai stok/HPP, dan audit finansial; tidak ada mutasi parsial.
+- [ ] **TC-138 / T06** — Koreksi yang ditolak tetap menyimpan status dan alasan, tetapi tidak menghasilkan pergerakan stok atau perubahan biaya.
 
 ## 6. Cart, Layanan Cuci Metanol, Diskon, dan Checkout
 
@@ -155,7 +162,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-069 / T11** — Refund metode campuran/terpilih tercatat; total refund payment sama dengan refund total.
 - [ ] **TC-070 / T11** — Stok hanya kembali untuk barang yang diterima dan layak jual; bahan refill terpakai tidak otomatis kembali.
 - [ ] **TC-071 / T12** — Struk menampilkan snapshot toko, kasir, nomor transaksi, item, komposisi, diskon, pembayaran, total.
-- [ ] **TC-072 / T12** — Member number dan nama snapshot tampil untuk pelanggan terdaftar.
+- [ ] **TC-072 / T16→T12** — Setelah T16 LULUS, transaksi pelanggan terdaftar menyimpan snapshot member number/nama dan struk menampilkannya; perubahan profil berikutnya tidak mengubah snapshot historis.
 - [ ] **TC-073 / T12** — Struk dapat dibagikan, diekspor PDF, dan dicetak Bluetooth.
 - [ ] **TC-074 / T12** — Cetak/ekspor ulang menampilkan SALINAN dan tidak membuat transaksi baru.
 - [ ] **TC-075 / T12** — Printer tidak tersedia/gagal; transaksi settled tetap utuh dan dapat dicetak ulang.
@@ -172,7 +179,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-083 / T14** — CASHIER tidak dapat membuka laporan keuangan, harga modal, atau nilai persediaan.
 - [ ] **TC-084 / T14** — Force close, reboot, storage full, DB write failure, dan migration failure tidak menghasilkan data parsial/hilang.
 - [ ] **TC-085 / T14** — Penggunaan offline tidak mengklaim validasi/sinkronisasi server yang belum terjadi.
-- [ ] **TC-086 / T14** — Uji HP fisik: login, transaksi refill, pembayaran campuran, kas, riwayat, struk, offline, restart aplikasi.
+
 
 ## 9. MVP Lanjutan
 
@@ -202,6 +209,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 Dilakukan pada perangkat Android nyata, bukan emulator saja:
 - [ ] Instalasi bersih dan upgrade dari versi sebelumnya.
+- [ ] **TC-086 / FINAL** — Uji HP fisik end-to-end: login, pengelolaan akun kasir, transaksi refill, pembayaran campuran, kas, riwayat, struk, offline, dan restart aplikasi; hanya dilakukan setelah seluruh modul rilis selesai.
 - [ ] Login OWNER/CASHIER, lockout PIN, pengelolaan akun kasir (buat/edit/nonaktif/aktif/reset PIN/hak akses), dan pergantian kasir.
 - [ ] Transaksi refill dengan berbagai persentase resep, termasuk hasil pembulatan Largest Remainder.
 - [ ] Transaksi dengan bahan yang ditagihkan dan gratis.
