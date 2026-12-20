@@ -213,8 +213,8 @@ fun T05RootScreen(
             indicatorColor = activeMenuColor,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.56f),
+            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f)
         )
 
         val navRailColors = NavigationRailItemDefaults.colors(
@@ -223,8 +223,8 @@ fun T05RootScreen(
             indicatorColor = activeMenuColor,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.56f),
+            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f)
         )
 
         Scaffold(
