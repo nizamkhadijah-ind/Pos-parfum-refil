@@ -76,6 +76,11 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-UI-18** Preferensi Light/Dark/System diterapkan sebelum UI utama tampil, tersimpan setelah force close/restart, dan seluruh layar onboarding hingga workspace mengikuti pasangan Emerald Luxe yang sama. Instalasi baru memakai System.
 - [ ] **TC-UI-19** Tema Light: background #F3F3EA, surface #FFFFFF, header/bottom navigation #E5EDE7, selected #D4E5DA, teks utama #1B2822; semua elemen menyatu tanpa panel putih polos.
 - [ ] **TC-UI-20** Tema Dark: background #141B18, surface #1D2822, header/bottom navigation #202D26, selected #30483A, teks utama #F1F5F1; semua elemen menyatu tanpa panel hitam terpisah.
+
+- [ ] **TC-UI-27** Header/menu tema Dark memakai Classic Jade #00A86B dan seluruh teks/ikon di atasnya putih #FFFFFF; tidak ada teks hijau di atas latar hijau.
+- [ ] **TC-UI-28** Header/menu tema Light memakai Imperial Jade #00A878 dan seluruh teks/ikon di atasnya putih #FFFFFF; tidak ada teks hijau di atas latar hijau.
+- [ ] **TC-UI-29** Teks konten Light memakai warna netral gelap (#252525/#666666), sedangkan teks konten Dark memakai warna netral terang (#F5F5F5/#C4D0CA); teks konten tidak seluruhnya hijau.
+- [ ] **TC-UI-30** Tombol utama, teks tombol, selected tint, disabled state, ikon, badge, dan status memiliki kontras memadai pada kedua tema; fungsi navigasi tetap berjalan.
 - [ ] **TC-UI-04** Header menampilkan nama toko dan label role OWNER/KASIR berdampingan; label sesuai sesi aktif dan bukan kontrol pergantian role.
 - [ ] **TC-UI-05** Search bar produk/aroma terlihat di bagian atas dan pencarian memakai katalog lokal yang tersedia tanpa mengubah perilaku pencarian.
 - [ ] **TC-UI-06** Area tengah hanya menampilkan ringkasan/aktivitas dari sumber data nyata; data kosong memakai empty state dan tidak menampilkan angka dummy.
