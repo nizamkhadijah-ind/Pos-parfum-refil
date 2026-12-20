@@ -860,7 +860,7 @@ private fun RefillPreviewSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(
@@ -871,7 +871,7 @@ private fun RefillPreviewSection(
                     Text(
                         text = "Total Terukur (${preview.totalAllocatedMl} ml)",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
                         text = formatRupiahId(preview.totalBilledAmount),

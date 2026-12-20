@@ -284,7 +284,7 @@ internal fun WorkspaceBerandaScreen(
                                     HomeFactualMetric(
                                         label = "Katalog Aktif",
                                         value = "$activeCatalogCount item",
-                                        highlightColor = MaterialTheme.colorScheme.primary
+                                        highlightColor = MaterialTheme.colorScheme.onSurface
                                     )
                                     HomeFactualMetric(
                                         label = "Resep Aktif",
@@ -508,7 +508,7 @@ internal fun WorkspaceLainnyaScreen(
             if (onSelectThemeMode != null) {
                 T05SectionGroup(
                     title = "Tampilan Aplikasi",
-                    subtitle = "Pilih tema Terang, Gelap (Emerald Luxe), atau ikuti Sistem perangkat.",
+                    subtitle = "Pilih tema Terang (Imperial Jade), Gelap (Classic Jade), atau ikuti Sistem perangkat.",
                     modifier = Modifier.testTag("t05_lainnya_theme_group")
                 ) {
                     Surface(

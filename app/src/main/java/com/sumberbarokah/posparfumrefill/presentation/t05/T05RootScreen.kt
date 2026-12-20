@@ -82,12 +82,20 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowInsetsControllerCompat
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectionAccent
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
-import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
-import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
-import com.sumberbarokah.posparfumrefill.presentation.theme.posSelectedNavContentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posShellContentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posShellDisabledContentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posShellSelectedIndicatorColor
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -200,29 +208,39 @@ fun T05RootScreen(
             lainnyaSubScreen != LainnyaSubScreen.MENU
 
         val shellChromeColor = posShellChromeColor()
-        val activeMenuColor = posActiveMenuColor()
-        val activeAccentColor = posBrandAccentColor()
-        val selectedNavContentColor = posSelectedNavContentColor()
-        val navDividerColor = MaterialTheme.colorScheme.outline
+        val shellContentColor = posShellContentColor()
+        val shellDisabledContentColor = posShellDisabledContentColor()
+        val shellSelectedIndicatorColor = posShellSelectedIndicatorColor()
+        val navDividerColor = shellContentColor.copy(alpha = 0.24f)
+        val isDark = LocalPosDarkTheme.current
+        val currentView = LocalView.current
+
+        LaunchedEffect(isPhoneDetailView, isDark) {
+            val window = currentView.context.findActivityOrNull()?.window ?: return@LaunchedEffect
+            val useLightStatusIcons = isDark || !isPhoneDetailView
+            val controller = WindowInsetsControllerCompat(window, currentView)
+            controller.isAppearanceLightStatusBars = !useLightStatusIcons
+            controller.isAppearanceLightNavigationBars = !useLightStatusIcons
+        }
 
         val navBarColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = selectedNavContentColor,
-            selectedTextColor = selectedNavContentColor,
-            indicatorColor = activeMenuColor,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+            selectedIconColor = shellContentColor,
+            selectedTextColor = shellContentColor,
+            indicatorColor = shellSelectedIndicatorColor,
+            unselectedIconColor = shellContentColor,
+            unselectedTextColor = shellContentColor,
+            disabledIconColor = shellDisabledContentColor,
+            disabledTextColor = shellDisabledContentColor
         )
 
         val navRailColors = NavigationRailItemDefaults.colors(
-            selectedIconColor = selectedNavContentColor,
-            selectedTextColor = selectedNavContentColor,
-            indicatorColor = activeMenuColor,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+            selectedIconColor = shellContentColor,
+            selectedTextColor = shellContentColor,
+            indicatorColor = shellSelectedIndicatorColor,
+            unselectedIconColor = shellContentColor,
+            unselectedTextColor = shellContentColor,
+            disabledIconColor = shellDisabledContentColor,
+            disabledTextColor = shellDisabledContentColor
         )
 
         Scaffold(
@@ -242,9 +260,9 @@ fun T05RootScreen(
                                 colors = TopAppBarDefaults.topAppBarColors(
                                     containerColor = shellChromeColor,
                                     scrolledContainerColor = shellChromeColor,
-                                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                                    actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                                    titleContentColor = shellContentColor,
+                                    navigationIconContentColor = shellContentColor,
+                                    actionIconContentColor = shellContentColor
                                 ),
                                 navigationIcon = {
                                     if (isInLainnyaSubPage) {
@@ -274,7 +292,7 @@ fun T05RootScreen(
                                             Text(
                                                 text = state.storeName.ifBlank { stringResource(R.string.app_name) },
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = shellContentColor,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -289,6 +307,7 @@ fun T05RootScreen(
                                                 Text(
                                                     text = state.storeName.ifBlank { stringResource(R.string.app_name) },
                                                     style = MaterialTheme.typography.titleMedium,
+                                                    color = shellContentColor,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier
@@ -303,7 +322,7 @@ fun T05RootScreen(
                                             Text(
                                                 text = "$effectiveDisplayName • Offline Lokal",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = shellContentColor,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -319,7 +338,8 @@ fun T05RootScreen(
                                         if (!isInLainnyaSubPage) {
                                             T05StatusChip(
                                                 text = licenseSummaryChipText(licenseSummary),
-                                                severity = licenseSummarySeverity(licenseSummary)
+                                                severity = licenseSummarySeverity(licenseSummary),
+                                                onJadeHeader = true
                                             )
                                         }
                                         IconButton(
@@ -329,7 +349,7 @@ fun T05RootScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.AccountCircle,
                                                 contentDescription = "Menu akun, profil toko, dan lisensi",
-                                                tint = selectedNavContentColor
+                                                tint = shellContentColor
                                             )
                                         }
                                     }
@@ -364,7 +384,7 @@ fun T05RootScreen(
                                                     .width(34.dp)
                                                     .height(3.dp)
                                                     .clip(CircleShape)
-                                                    .background(activeAccentColor)
+                                                    .background(PosSelectionAccent)
                                             )
                                         }
                                     }
@@ -679,7 +699,7 @@ fun T05RootScreen(
         ModalBottomSheet(
             onDismissRequest = { showAccountSheet = false },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = posElevatedSurfaceColor()
         ) {
             Column(
                 modifier = Modifier
@@ -797,7 +817,7 @@ fun T05RootScreen(
     if (showLogoutConfirm) {
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = posElevatedSurfaceColor(),
             title = { Text("Keluar dari Sesi?") },
             text = {
                 Text(
@@ -933,4 +953,10 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.CATALOG -> "Katalog & Harga Jual"
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
+}
+
+private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivityOrNull()
+    else -> null
 }

@@ -49,6 +49,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
+import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
@@ -96,7 +97,7 @@ internal fun CatalogItemFormDialog(
                 .navigationBarsPadding()
                 .testTag("t05_catalog_form_dialog"),
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface
+            color = posElevatedSurfaceColor()
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -409,7 +410,7 @@ internal fun AliasEditorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = posElevatedSurfaceColor(),
         title = { Text("Kelola Alias — ${editor.productTitle}") },
         text = {
             Column(
@@ -473,7 +474,7 @@ internal fun PriceEditorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = posElevatedSurfaceColor(),
         title = { Text("Atur Harga Jual — ${editor.itemTitle}") },
         text = {
             Column(
@@ -534,7 +535,7 @@ internal fun ServicePricingEditorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = posElevatedSurfaceColor(),
         title = { Text("Layanan Cuci Botol Metanol") },
         text = {
             Column(

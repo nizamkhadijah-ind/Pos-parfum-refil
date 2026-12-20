@@ -26,10 +26,10 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.T04Screen
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05ViewModel
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandEmeraldDeep
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectionText
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.ThemePreferences
 import com.sumberbarokah.posparfumrefill.presentation.theme.isPosDarkThemeActive
@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             PosThemeMode.DARK -> true
             PosThemeMode.SYSTEM -> initialSystemDark
         }
-        applyWindowBrandAppearance(initialDarkTheme)
+        applyWindowBrandAppearance(initialDarkTheme, useJadeChrome = false)
 
         super.onCreate(savedInstanceState)
 
@@ -66,10 +66,6 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(initialThemeMode) }
             val activeDarkTheme = isPosDarkThemeActive(themeMode)
 
-            LaunchedEffect(activeDarkTheme) {
-                applyWindowBrandAppearance(activeDarkTheme)
-            }
-
             PosParfumTheme(themeMode = themeMode) {
                 val t04State by viewModel.uiState.collectAsState()
                 var stayInLicenseStatus by rememberSaveable { mutableStateOf(false) }
@@ -83,6 +79,15 @@ class MainActivity : ComponentActivity() {
                         t04State.licenseSummary?.status != SubscriptionStatus.RECOVERY_MODE
                 }
 
+                val isWorkspaceVisible = authenticatedSession != null && !stayInLicenseStatus
+
+                LaunchedEffect(activeDarkTheme, isWorkspaceVisible) {
+                    applyWindowBrandAppearance(
+                        useDarkTheme = activeDarkTheme,
+                        useJadeChrome = isWorkspaceVisible
+                    )
+                }
+
                 LaunchedEffect(activeSession, t04State.licenseSummary?.status) {
                     if (activeSession == null ||
                         !activeSession.isAuthenticated ||
@@ -92,7 +97,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (authenticatedSession != null && !stayInLicenseStatus) {
+                if (isWorkspaceVisible) {
                     val t05Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId) {
                         (container.openT05Dependencies() as? DomainResult.Success)?.data
                     }
@@ -145,20 +150,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applyWindowBrandAppearance(useDarkTheme: Boolean) {
+    private fun applyWindowBrandAppearance(useDarkTheme: Boolean, useJadeChrome: Boolean) {
         val backgroundColor = if (useDarkTheme) {
             PosBackgroundDark.toArgb()
         } else {
             PosBackgroundLight.toArgb()
         }
         window.setBackgroundDrawable(ColorDrawable(backgroundColor))
-        if (useDarkTheme) {
+        if (useDarkTheme || useJadeChrome) {
             enableEdgeToEdge(
                 statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
                 navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
             )
         } else {
-            val lightFallbackScrim = BrandEmeraldDeep.copy(alpha = 0.50f).toArgb()
+            val lightFallbackScrim = PosSelectionText.copy(alpha = 0.50f).toArgb()
             enableEdgeToEdge(
                 statusBarStyle = SystemBarStyle.light(
                     AndroidColor.TRANSPARENT,

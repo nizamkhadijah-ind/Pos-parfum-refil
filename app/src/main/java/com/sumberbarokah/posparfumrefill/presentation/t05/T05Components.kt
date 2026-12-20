@@ -51,11 +51,14 @@ import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import androidx.compose.ui.graphics.lerp
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosHeaderMenuContent
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryAction
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectionAccent
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
-import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
@@ -63,7 +66,6 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
-import com.sumberbarokah.posparfumrefill.presentation.theme.posSelectedNavContentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 import java.text.NumberFormat
@@ -196,25 +198,24 @@ internal fun T05RoleBadge(
     isOwner: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val accentColor = posBrandAccentColor()
     val brandIdentity = posBrandIdentityColor()
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = if (isOwner) brandIdentity else posActiveMenuColor(),
+        color = if (isOwner) brandIdentity else PosPrimaryAction,
         border = BorderStroke(
             width = 1.dp,
             color = if (isOwner) {
-                brandIdentity
+                PosSelectionAccent.copy(alpha = 0.70f)
             } else {
-                accentColor.copy(alpha = 0.55f)
+                PosHeaderMenuContent.copy(alpha = 0.65f)
             }
         )
     ) {
         Text(
             text = if (isOwner) "OWNER" else "KASIR",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (isOwner) Color.White else posSelectedNavContentColor(),
+            color = PosHeaderMenuContent,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
@@ -459,32 +460,58 @@ internal fun T05AccountMenuRow(
 internal fun T05StatusChip(
     text: String,
     severity: MessageSeverity,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onJadeHeader: Boolean = false
 ) {
     val successInk = posSuccessInkColor()
     val warningInk = posWarningInkColor()
     val errorInk = posErrorInkColor()
-    val (bgColor, borderColor, textColor) = when (severity) {
-        MessageSeverity.INFO -> Triple(
-            posInfoSoftContainerColor(),
-            posInfoBorderColor(),
-            MaterialTheme.colorScheme.onPrimaryContainer
-        )
-        MessageSeverity.SUCCESS -> Triple(
-            PosSuccess.copy(alpha = 0.12f),
-            PosSuccess.copy(alpha = 0.30f),
-            successInk
-        )
-        MessageSeverity.WARNING -> Triple(
-            PosWarning.copy(alpha = 0.12f),
-            PosWarning.copy(alpha = 0.30f),
-            warningInk
-        )
-        MessageSeverity.ERROR -> Triple(
-            PosError.copy(alpha = 0.12f),
-            PosError.copy(alpha = 0.30f),
-            errorInk
-        )
+    val (bgColor, borderColor, textColor) = if (onJadeHeader) {
+        when (severity) {
+            MessageSeverity.INFO -> Triple(
+                PosPrimaryAction,
+                PosHeaderMenuContent.copy(alpha = 0.65f),
+                PosHeaderMenuContent
+            )
+            MessageSeverity.SUCCESS -> Triple(
+                PosSuccess,
+                PosHeaderMenuContent.copy(alpha = 0.70f),
+                PosHeaderMenuContent
+            )
+            MessageSeverity.WARNING -> Triple(
+                lerp(PosWarning, Color.Black, 0.18f),
+                PosHeaderMenuContent.copy(alpha = 0.70f),
+                PosHeaderMenuContent
+            )
+            MessageSeverity.ERROR -> Triple(
+                PosError,
+                PosHeaderMenuContent.copy(alpha = 0.75f),
+                PosHeaderMenuContent
+            )
+        }
+    } else {
+        when (severity) {
+            MessageSeverity.INFO -> Triple(
+                posInfoSoftContainerColor(),
+                posInfoBorderColor(),
+                MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            MessageSeverity.SUCCESS -> Triple(
+                PosSuccess.copy(alpha = 0.12f),
+                PosSuccess.copy(alpha = 0.30f),
+                successInk
+            )
+            MessageSeverity.WARNING -> Triple(
+                PosWarning.copy(alpha = 0.12f),
+                PosWarning.copy(alpha = 0.30f),
+                warningInk
+            )
+            MessageSeverity.ERROR -> Triple(
+                PosError.copy(alpha = 0.12f),
+                PosError.copy(alpha = 0.30f),
+                errorInk
+            )
+        }
     }
     Surface(
         modifier = modifier,

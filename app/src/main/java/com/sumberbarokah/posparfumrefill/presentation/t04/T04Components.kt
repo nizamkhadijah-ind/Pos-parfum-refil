@@ -217,7 +217,7 @@ internal fun T04BrandHeader(
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
-                    color = posBrandAccentColor()
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 OfflineModeChip()
             }

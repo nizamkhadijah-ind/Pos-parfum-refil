@@ -56,6 +56,7 @@ import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
@@ -186,12 +187,12 @@ internal fun RecipesScreen(
                                 recipe.components.sortedBy { it.componentOrder }.forEach { comp ->
                                     Surface(
                                         shape = MaterialTheme.shapes.small,
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                        color = MaterialTheme.colorScheme.primaryContainer
                                     ) {
                                         Text(
                                             text = "${comp.inventoryItemName}: ${comp.percentage.value}%",
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -263,7 +264,7 @@ internal fun RecipeFormDialog(
                 .navigationBarsPadding()
                 .testTag("t05_recipe_form_dialog"),
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface
+            color = posElevatedSurfaceColor()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -537,7 +538,7 @@ internal fun UsageLimitEditorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = posElevatedSurfaceColor(),
         title = { Text("Atur Batas Kasir — ${editor.itemName}") },
         text = {
             Column(

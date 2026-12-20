@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
-import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 
 @Composable
@@ -508,7 +508,7 @@ private fun OnboardingFocusedScaffold(
             if (useStickyBottomBar) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = posShellChromeColor()
+                    color = posElevatedSurfaceColor()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -567,7 +567,7 @@ private fun OnboardingCompactHeader(
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleMedium,
-                color = posBrandAccentColor()
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 

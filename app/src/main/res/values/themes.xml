@@ -3,9 +3,9 @@
     <style name="Theme.PosParfum" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/brand_bg_light</item>
         <item name="android:colorBackground">@color/brand_bg_light</item>
-        <item name="android:colorPrimary">@color/brand_emerald</item>
-        <item name="android:colorPrimaryDark">@color/brand_emerald_deep</item>
-        <item name="android:colorAccent">@color/brand_sage</item>
+        <item name="android:colorPrimary">@color/brand_primary_action</item>
+        <item name="android:colorPrimaryDark">@color/brand_header_light</item>
+        <item name="android:colorAccent">@color/brand_selection_accent</item>
         <item name="android:statusBarColor">@color/brand_bg_light</item>
         <item name="android:navigationBarColor">@color/brand_bg_light</item>
         <item name="android:windowLightStatusBar">true</item>
