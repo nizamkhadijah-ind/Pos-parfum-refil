@@ -2,7 +2,9 @@
 # POS-PARFUM-REFILL & SHARED PLATFORM
 
 **Status:** Fase 2 selesai; **Consistency Gate: GATE PASSED**. Bagian 33 menjadi baseline arsitektur POS. Detail Platform Administrator App dan Shared License Core tetap menjadi desain terpisah; Database Schema POS disusun berdasarkan PRD dan Bagian 33.  
-**Repository referensi:** `zaraparfumbwi/POS-Parfum-refill`  
+**Repository aktif POS:** `nizamkhadijah-ind/Pos-parfum-refil`  
+**Branch pengembangan:** `main`  
+**Repository sumber/cadangan:** `zaraparfumbwi/POS-Parfum-refill` (tidak otomatis tersinkron; bukan target commit/CI/pengembangan aktif).  
 **Branch:** `main`  
 **Dokumen induk:** `docs/01-PRD.md`  
 **Cakupan:** POS Parfum, Platform Administrator App, Shared License Core, dan evolusi Shared Backend Platform  
