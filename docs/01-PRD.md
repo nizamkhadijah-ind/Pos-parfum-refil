@@ -200,6 +200,12 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Fondasi sinkronisasi yang dapat dikembangkan untuk multi-perangkat.
 - Pencatatan aktivitas sensitif.
 
+#### F. Inventori Minimum untuk Operasional Transaksi (MVP Utama)
+- MVP Utama mencakup inventori minimum yang wajib agar transaksi refill, bibit murni, barang pendukung, dan layanan metanol dapat menghitung HPP serta mencegah stok negatif.
+- Cakupan MVP Utama: master item inventori dasar; pencatatan pembelian multi-baris langsung oleh OWNER; penerimaan stok yang otomatis membentuk batch; biaya tambahan langsung; supplier/catatan opsional; ledger append-only; alokasi FIFO; perhitungan HPP; koreksi nota append-only; dan penyesuaian stok OWNER dengan alasan serta audit.
+- Seluruh stok yang dibutuhkan transaksi harus tersedia dan divalidasi secara atomik saat checkout. Tanpa pembelian, batch, ledger, dan FIFO minimum ini, transaksi yang mengonsumsi stok tidak boleh dianggap selesai.
+- Stock opname, pengeluaran stok non-penjualan yang memerlukan alur persetujuan, analisis stok lanjutan, rekomendasi pembelian ulang, dan laporan stok mendalam tetap MVP Lanjutan.
+
 ### 5.2 MVP Lanjutan
 
 #### A. Katalog Parfum Pusat
@@ -220,7 +226,8 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Pembaruan katalog pusat tidak boleh menimpa perubahan lokal toko secara diam-diam; identitas sumber pusat dan data/kustomisasi lokal harus tetap dapat dibedakan.
 - Tidak ada fitur pengajuan koreksi katalog pusat dalam scope saat ini.
 
-#### B. Manajemen Stok
+#### B. Manajemen Stok Lanjutan
+**Batas tahap:** pembelian OWNER, batch penerimaan, ledger, FIFO/HPP, koreksi nota, dan penyesuaian stok dasar adalah MVP Utama sebagaimana dirinci pada Bagian 5.1.F. Bagian ini menjadi spesifikasi lanjutan untuk stock opname, pengeluaran stok non-penjualan, analisis stok, dan laporan/rekomendasi inventori lanjutan. Rincian pembelian dan FIFO di bawah tetap menjadi aturan bisnis acuan MVP Utama, bukan pemindahan fiturnya ke MVP Lanjutan.
 - Stok bahan bibit parfum dikelola terpisah berdasarkan aroma/bahan; stok alkohol dan DPG/fixative dicatat sebagai bahan inventori tersendiri; stok botol, kantong parfum, dan barang pendukung dikelola sebagai stok item masing-masing.
 - Pemakaian bibit, alkohol, dan DPG/fixative untuk produksi refill dihitung dari snapshot komposisi resep. Alkohol/DPG yang gratis kepada pelanggan tetap mengurangi stok.
 - Setiap catatan pembelian kulakan stok dibuat langsung oleh OWNER melalui satu form/nota pembelian dan boleh memuat beberapa baris item/bahan sekaligus, misalnya beberapa aroma bibit, alkohol, DPG/fixative, botol, kantong, atau perlengkapan. Setiap baris item menyimpan item/bahan, jumlah dan satuan atau volume kemasan, serta harga beli. Tanggal/waktu pembelian dicatat pada nota. Nama pemasok diisi manual oleh OWNER hanya jika ingin dicatat; kolom pemasok bersifat opsional dan boleh dikosongkan tanpa menghalangi penyimpanan pembelian atau penambahan stok. Catatan/nomor nota juga bersifat opsional. Harga beli yang dimasukkan OWNER adalah nilai pembelian aktual per item setelah negosiasi atau potongan pemasok; tidak ada form maupun mekanisme diskon pemasok terpisah. Biaya tambahan pembelian bersifat opsional. Biaya tambahan langsung terkait pembelian (misalnya ongkos kirim atau bongkar muat) dialokasikan secara proporsional terhadap nilai harga beli item yang dicatat; jika nota hanya berisi satu item, seluruh biaya tambahan dialokasikan ke item tersebut. Biaya operasional yang tidak terkait langsung dengan perolehan barang tidak dimasukkan ke harga modal stok. Setiap baris item membentuk batch/lot baru dengan rincian kuantitas, satuan, harga beli yang dicatat OWNER, alokasi biaya tambahan, dan harga modal akhir. Setelah OWNER menyimpan nota, stok resmi setiap item otomatis bertambah sesuai kuantitas barisnya dan batch baru terbentuk. Sistem menghitung harga modal per ml atau per unit dari nilai modal batch dan kuantitasnya. Harga modal batch lama tidak ditimpa oleh pembelian baru. Pemakaian stok dan HPP wajib menggunakan metode FIFO: batch tertua yang masih memiliki saldo digunakan terlebih dahulu. Detail struktur data, presisi perhitungan, dan implementasi alokasi ditetapkan pada desain database tanpa mengubah metode FIFO yang telah disepakati.
