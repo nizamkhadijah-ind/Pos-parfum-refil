@@ -51,6 +51,11 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-114 / T04-D DEBUG Simulator** — Signature/payload diubah, challenge expired/replay, dan tenant/product/device mismatch ditolak; tidak ada mutasi lisensi untuk kasus gagal.
 - [ ] **TC-115 / T04-D Release Isolation** — Build RELEASE tidak memuat/menampilkan simulator atau private key DEBUG dan tetap fail-closed tanpa public key resmi.
 
+## 3.1 Migrasi Identitas Android (T04-E)
+
+- [ ] **TC-116 / T04-E** — Build DEBUG dan RELEASE memakai applicationId `com.sumberbarokah.parfummatrix`; namespace serta root package Kotlin `com.sumberbarokah.posparfumrefill`; manifest, R, BuildConfig, test, dan import tidak mengalami unresolved reference.
+- [ ] **TC-117 / T04-E** — APK/merged manifest mengonfirmasi identitas baru; tidak ada package lama aktif; seluruh test dan release-isolation T04-D tetap lulus; database/schema/encryption, product_id, tenant/license binding, dan QR verification tidak berubah.
+
 ## 4. Katalog, Harga, Resep, dan Kalkulasi
 
 - [ ] **TC-023 / T05** — OWNER membuat, mengubah, menonaktifkan katalog lokal dan alias.
