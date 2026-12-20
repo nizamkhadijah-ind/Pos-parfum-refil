@@ -357,6 +357,17 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Pengaturan: profil toko, pengguna/hak akses, tema, dan preferensi yang benar-benar termasuk PRD.
 - Konfigurasi OWNER untuk layanan Cuci Botol dengan Metanol: takaran tetap ml per botol dan harga layanan per botol. Nilai harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol.
 
+### 4.12.1 Pengguna & Hak Akses (OWNER-only)
+- Lokasi: Lainnya → Pengguna & Hak Akses. Menu tetap terlihat untuk OWNER dan KASIR; pada KASIR tampil nonaktif dengan label Khusus Pemilik.
+- Daftar pengguna menampilkan nama tampilan, role, dan status aktif/nonaktif. Sediakan empty state yang menjelaskan OWNER dapat menambahkan kasir.
+- Aksi OWNER: Tambah Kasir, ubah nama tampilan, aktifkan/nonaktifkan, reset PIN, dan atur hak akses.
+- Form Tambah/Ubah Kasir berisi nama tampilan; pembuatan akun juga meminta PIN dan konfirmasi PIN minimal 6 digit. Reset PIN memakai form terpisah dan tidak pernah menampilkan PIN lama.
+- Hak akses ditampilkan sebagai daftar permission yang memang dapat diberikan kepada CASHIER. Permission OWNER-only tidak boleh muncul sebagai opsi yang dapat diaktifkan.
+- Aksi sensitif (reset PIN, nonaktif/aktifkan akun, perubahan hak akses) meminta konfirmasi/autentikasi OWNER sesuai kontrak keamanan.
+- Setelah simpan, tampilkan status berhasil/gagal secara jelas. Saat offline, seluruh pengelolaan berjalan pada database lokal terenkripsi.
+- Jangan sediakan tombol hapus permanen, pembuatan OWNER tambahan, atau pengubahan role CASHIER menjadi OWNER.
+- KASIR tidak dapat membuka layar atau menjalankan mutasi, termasuk melalui deep link/callback langsung.
+
 ### 4.13 Diskon OWNER dan batas pemakaian bahan
 - Layar Diskon OWNER: daftar policy, status aktif/periode, tipe nominal/persentase, nilai, syarat, dan form tambah/edit/nonaktif.
 - KASIR tidak melihat menu pengaturan diskon dan tidak dapat memasukkan/memilih diskon manual; hasil diskon otomatis terlihat di keranjang/checkout.
