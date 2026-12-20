@@ -200,10 +200,10 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Setelah login valid dan gate tenant/perangkat/lisensi terpenuhi, pengguna masuk ke Beranda; Recovery Mode tetap mengikuti gate dan pembatasan yang sudah ada.
 - Bottom navigation HP menampilkan tepat lima tujuan berurutan: Beranda, Transaksi, Riwayat, Pelanggan, Lainnya. Susunan sama untuk OWNER dan KASIR.
 - Menu Transaksi, Riwayat, atau Pelanggan yang modulnya belum tersedia boleh ditampilkan sebagai nonaktif/status belum tersedia, tetapi tidak membuka placeholder, data dummy, atau alur palsu.
-- Seluruh workspace menggunakan pasangan tema sesuai token 04-UI-UX-DESIGN.md: Light Ivory–Bright Gold–Black dan Dark Black–Gold; tidak ada biru tua sebagai warna brand/primary/selected state.
-- Header atas dan bottom navigation menggunakan surface hangat terkoordinasi sesuai token: Light #F0E9DC dengan selected #F2E6C8; Dark #211E17 dengan selected #3A301C. Keduanya menyatu dengan area tengah, bukan putih/hitam polos yang terpisah.
+- Seluruh aplikasi menggunakan identitas Royal Plum sesuai token 04-UI-UX-DESIGN.md: plum #402344 dan orchid #9A6AC2, dengan pasangan Light porcelain-lilac dan Dark charcoal-plum; identitas hitam–gold sebelumnya tidak berlaku.
+- Header atas dan bottom navigation menggunakan surface terkoordinasi sesuai token: Light #EFE8F2 dengan selected #E5D8ED; Dark #292131 dengan selected #40304D. Keduanya menyatu dengan area tengah, bukan putih/hitam polos yang terpisah.
 - Header dan bottom navigation konsisten pada seluruh tujuan; divider/shadow tipis, tidak ada hardcoded background yang memutus palet. State aktif/nonaktif tetap terbaca.
-- Identitas visual diterapkan sejak frame pertama aplikasi, termasuk splash/launch, loading awal, aktivasi/lisensi, onboarding, pendaftaran toko, setup OWNER/PIN, login, hingga workspace; tidak ada flash tema default/biru.
+- Identitas Royal Plum diterapkan sejak frame pertama aplikasi, termasuk splash/launch, loading awal, aktivasi/lisensi, onboarding, pendaftaran toko, setup OWNER/PIN, login, hingga workspace; tidak ada flash tema default.
 - Preferensi Light/Dark/System tersimpan dan diterapkan sebelum UI utama dirender; instalasi bersih memakai System sebagai default. Perubahan tema konsisten pada semua layar tanpa mengubah alur bisnis.
 - Header Beranda menampilkan nama toko dan label role aktif OWNER/KASIR berdampingan; search bar Cari produk/aroma berada di bagian atas.
 - Area tengah menampilkan ringkasan operasional hanya dari sumber data/use case nyata. Tidak ada angka, omzet, transaksi, stok, atau aktivitas dummy.
