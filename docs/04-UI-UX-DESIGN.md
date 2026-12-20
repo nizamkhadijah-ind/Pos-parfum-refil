@@ -22,37 +22,37 @@ Karakter visual:
 
 ## 2. Design System
 
-### 2.1 Palet warna baseline
+### 2.1 Palet warna identitas Royal Plum
 
 | Token | Hex | Pemakaian |
 |---|---|---|
-| Brand Black | #111111 | Identitas utama, top bar, navigasi, teks/ikon utama |
-| Brand Black Surface | #1B1B1B | Surface gelap, panel, bottom navigation |
-| Brand Gold Bright | #FFC928 | Aksen merek, indikator aktif, ikon/garis penekanan, detail premium |
-| Brand Gold Deep | #D99A00 | Gold untuk state pressed dan elemen yang perlu kontras lebih kuat |
-| Background Light / Ivory | #F7F5EF | Latar tema terang bernuansa ivory hangat |
-| Surface Light | #FFFFFF | Kartu, dialog, form |
-| Header / Navigation Light | #F0E9DC | Header atas dan bottom navigation; warm sand agar menyatu dengan ivory tanpa menjadi putih polos |
-| Navigation Selected Light | #F2E6C8 | Latar indikator menu aktif; teks/ikon memakai hitam atau Gold Deep sesuai kontras |
-| Text Primary Light | #171717 | Teks utama tema terang |
-| Text Secondary Light | #68645C | Label dan keterangan tema terang |
-| Border Light | #E6E1D6 | Garis pemisah dan outline tema terang |
-| Background Dark | #111111 | Latar tema gelap |
-| Surface Dark | #1B1B1B | Kartu, dialog, dan panel tema gelap |
-| Header / Navigation Dark | #211E17 | Header atas dan bottom navigation; charcoal hangat bernuansa bronze yang menyatu dengan background gelap |
-| Navigation Selected Dark | #3A301C | Latar indikator menu aktif; ikon/label Bright Gold dengan kontras terjaga |
-| Text Primary Dark | #F5F2EA | Teks utama tema gelap |
-| Text Secondary Dark | #B9B3A6 | Label dan keterangan tema gelap |
-| Border Dark | #39352D | Outline tema gelap |
+| Brand Plum | #402344 | Warna identitas utama; top app bar, elemen brand, dan penekanan terpilih |
+| Brand Plum Deep | #2B1832 | Anchor visual tema gelap dan pressed state |
+| Brand Orchid | #9A6AC2 | Aksen interaksi, indikator aktif, ikon, dan CTA terpilih |
+| Brand Orchid Soft | #E9DDF2 | Selected surface dan aksen lembut tema terang |
+| Background Light | #F7F4F8 | Latar tema terang bernuansa porcelain-lilac |
+| Surface Light | #FFFFFF | Kartu, dialog, dan form |
+| Header / Navigation Light | #EFE8F2 | Header dan bottom navigation |
+| Navigation Selected Light | #E5D8ED | Latar menu aktif |
+| Text Primary Light | #241D27 | Teks utama tema terang |
+| Text Secondary Light | #6E6572 | Label dan keterangan tema terang |
+| Border Light | #E4DCE8 | Garis pemisah dan outline tema terang |
+| Background Dark | #17131B | Latar tema gelap charcoal-plum |
+| Surface Dark | #211B27 | Kartu, dialog, dan panel tema gelap |
+| Header / Navigation Dark | #292131 | Header dan bottom navigation |
+| Navigation Selected Dark | #40304D | Latar menu aktif |
+| Text Primary Dark | #F7F1FA | Teks utama tema gelap |
+| Text Secondary Dark | #C4B8CC | Label dan keterangan tema gelap |
+| Border Dark | #44394B | Outline tema gelap |
 | Success | #16865B | Status berhasil |
 | Warning | #B7791F | Peringatan |
 | Error | #C93636 | Error/destruktif |
 
-**Arah merek wajib: hitam + gold, bukan biru tua.** Hapus penggunaan biru tua/biru terang sebagai warna brand, primary action, selected navigation, atau highlight. Pertahankan Light, Dark, dan System dengan pasangan identitas yang konsisten: tema terang **Ivory–Bright Gold–Black** (background #F7F5EF, surface #FFFFFF, teks #171717, aksen #FFC928/#D99A00); tema gelap **Black–Gold** (background #111111, surface #1B1B1B, teks #F5F2EA, aksen #FFC928/#D99A00). Keduanya harus terasa sebagai satu merek yang sama, bukan dua desain terpisah. Header dan bottom navigation tidak memakai putih murni/hitam permukaan yang kontras terpisah; gunakan token Header / Navigation masing-masing tema agar menyatu dengan area konten.
+**Identitas merek wajib: Royal Plum.** Tinggalkan identitas hitam–gold sebelumnya. Plum #402344 adalah warna pengenal merek; Orchid #9A6AC2 menjadi aksen interaksi. Gunakan keduanya secara terukur, bukan mengecat semua permukaan dengan ungu. Identitas harus terasa konsisten pada Light, Dark, dan System.
 
-Gold Bright #FFC928 menjadi aksen utama yang lebih terang dan hidup, bukan gold pucat. Gold Deep #D99A00 dipakai untuk teks/ikon kecil di latar terang dan pressed state. Gold tetap aksen terarah, bukan warna semua permukaan atau semua teks. Gunakan gold terang untuk indikator navigasi aktif, garis/ikon penekanan, badge premium, dan CTA utama terpilih. Pada tema terang, gunakan Gold Deep untuk teks/ikon kecil agar kontras cukup; pada tombol ber-background Gold Bright gunakan teks hitam. Tombol utama dapat memakai latar hitam dengan teks gold/putih atau latar gold dengan teks hitam; pilih berdasarkan kontras dan hierarki. Jangan membuat semua tombol gold.
+Light menggunakan porcelain-lilac #F7F4F8, surface putih #FFFFFF, header/navigation #EFE8F2, selected #E5D8ED, dan teks #241D27. Dark menggunakan charcoal-plum #17131B, surface #211B27, header/navigation #292131, selected #40304D, dan teks #F7F1FA. Plum/Orchid menjadi aksen utama pada kedua tema.
 
-Jangan gunakan gold untuk teks kecil di atas latar putih jika kontras tidak memadai. Jangan mengubah warna status Success/Warning/Error menjadi gold; status tetap memiliki warna semantik sendiri dan selalu disertai teks/ikon. Jangan memakai efek glow/blur berat atau gradien metalik; kesan menyala berasal dari warna gold yang lebih cerah dan kontras kuat, bukan efek dekoratif. Hasil harus terasa premium, bersih, modern, dan mudah dibaca.
+Gunakan Brand Plum untuk identitas, judul/ikon penting, dan CTA utama bila kontras memadai. Gunakan Orchid untuk selected state, focus, link, dan aksen; pada permukaan terang gunakan warna plum lebih gelap untuk teks tombol jika kontras tidak memadai. Pada tombol Orchid, gunakan teks gelap; pada tombol Plum, gunakan teks putih. Jangan memakai ungu neon, glow berat, gradien metalik, atau seluruh layar berwarna ungu. Warna status Success/Warning/Error tetap semantik dan tidak diganti oleh warna brand.
 
 ### 2.2 Tipografi
 
@@ -120,23 +120,24 @@ Standar ini mengikat seluruh layar POS. Referensi kualitas UX adalah aplikasi pe
 6. Layout nyaman pada HP; tidak sekadar mengecilkan layout tablet.
 7. Tampilan diuji pada perangkat fisik dan tidak terpotong saat keyboard terbuka/font scaling meningkat.
 
-### 2.6 Identitas Visual Hitam–Gold (WAJIB)
+### 2.6 Identitas Visual Royal Plum (WAJIB)
 
-- Seluruh workspace dan layar operasional mengikuti pasangan tema pada bagian 2.1: **Light = Ivory–Bright Gold–Black** dan **Dark = Black–Gold**; warna biru tua sebelumnya tidak boleh tersisa sebagai warna brand/aksi utama.
-- Warna brand harus konsisten pada onboarding, login, Beranda, bottom navigation, Lainnya, katalog, form, dialog, dan layar transaksi.
-- Header atas dan bottom navigation memakai surface hangat khusus: Light #F0E9DC dan Dark #211E17. Keduanya harus terasa menyatu dengan area tengah, bukan bidang putih/hitam terpisah.
-- Bottom navigation memakai warna dasar yang sama dengan header. Gunakan divider tipis saja bila pemisahan diperlukan; hindari shadow tebal atau garis kontras keras.
-- Selected navigation memakai latar indikator Light #F2E6C8 / Dark #3A301C, dengan ikon dan label aktif berkontras tinggi. Bright Gold #FFC928 menjadi aksen aktif terutama pada tema gelap; jangan mewarnai seluruh bottom bar dengan gold.
-- State nonaktif memakai warna netral sekunder yang tetap terbaca, bukan abu-abu terlalu pucat. Menu disabled harus jelas berbeda dari menu aktif tanpa tampak rusak.
-- Gunakan hitam/charcoal sebagai anchor visual dan gold sebagai aksen premium terukur. Jaga ruang kosong, hierarki, dan keterbacaan; bukan sekadar mengganti semua elemen biru menjadi gold.
-- Uji kontras pada tema terang dan gelap, termasuk teks tombol, ikon, chip, badge, field focus, disabled state, dan selected state.
+- Seluruh aplikasi menggunakan identitas **Royal Plum**: plum #402344 sebagai warna merek dan orchid #9A6AC2 sebagai aksen interaksi. Identitas hitam–gold sebelumnya tidak berlaku lagi.
+- Terapkan token pada splash/launch, onboarding, registrasi, setup OWNER, login, aktivasi QR/lisensi, Beranda, navigasi, katalog, form, dialog, dan seluruh workspace.
+- Light: background #F7F4F8, surface #FFFFFF, header/bottom navigation #EFE8F2, selected #E5D8ED, teks #241D27.
+- Dark: background #17131B, surface #211B27, header/bottom navigation #292131, selected #40304D, teks #F7F1FA.
+- Header dan bottom navigation memakai warna dasar yang sama pada masing-masing tema agar menjadi bagian dari satu app shell. Gunakan divider halus; hindari panel putih/hitam yang kontras terpisah dan shadow tebal.
+- Selected navigation harus mudah dikenali melalui surface plum lembut, ikon/label berkontras, dan aksen orchid. State nonaktif tetap terbaca tetapi jelas berbeda.
+- Gunakan plum/orchid sebagai identitas dan aksen terarah, bukan warna semua kartu, seluruh latar, atau semua tombol. Jangan gunakan ungu neon, glow berat, atau gradien dekoratif.
+- Status Success/Warning/Error tetap memakai warna semantik sendiri dan selalu disertai teks/ikon.
+- Uji kontras tombol, ikon, label, chip, badge, field focus, disabled state, dan selected state pada Light maupun Dark.
 
 ### 2.7 Penerapan Tema Sejak Pembukaan Aplikasi (WAJIB)
 
 - Theme resolver dan design tokens harus tersedia sebelum layar aplikasi pertama dirender; hindari flash of unthemed content atau kilatan warna biru/default.
 - Splash/launch, loading awal, onboarding, registrasi toko, setup OWNER, login, aktivasi QR/lisensi, dan workspace memakai sistem warna yang sama. Layar yang belum memiliki akses ke preferensi tersimpan tetap memakai fallback brand yang sesuai System, bukan warna default framework.
 - Preferensi tema Light/Dark/System disimpan secara lokal. Instalasi baru memakai System sebagai default; bila preferensi sudah ada, terapkan sebelum UI utama tampil.
-- Light menggunakan Ivory #F7F5EF, surface kartu #FFFFFF, header/bottom navigation #F0E9DC, selected navigation #F2E6C8, teks #171717, aksen Bright Gold #FFC928 dan Gold Deep #D99A00. Dark menggunakan Black #111111, surface kartu #1B1B1B, header/bottom navigation #211E17, selected navigation #3A301C, teks #F5F2EA, aksen Bright Gold #FFC928 dan Gold Deep #D99A00 yang sama.
+- Light menggunakan background #F7F4F8, surface #FFFFFF, header/bottom navigation #EFE8F2, selected navigation #E5D8ED, teks #241D27, Brand Plum #402344, dan Orchid #9A6AC2. Dark menggunakan background #17131B, surface #211B27, header/bottom navigation #292131, selected navigation #40304D, teks #F7F1FA, dan aksen plum/orchid yang sama.
 - Header dan bottom navigation harus memakai token warna yang sama pada seluruh layar workspace. Hindari hardcoded putih/hitam pada komponen top bar/navigation jika menyebabkan bidang terpisah dari konten.
 - Jangan membuat halaman onboarding/aktivasi dengan palet terpisah. Komponen form, field focus, tombol, progress, dialog, status, dan navigasi mengikuti Material color scheme/token yang sama.
 - Perubahan tema tidak boleh mengubah alur onboarding, autentikasi, lisensi, data, atau izin. Pastikan status Success/Warning/Error tetap semantik dan kontras semua teks memenuhi aksesibilitas.
