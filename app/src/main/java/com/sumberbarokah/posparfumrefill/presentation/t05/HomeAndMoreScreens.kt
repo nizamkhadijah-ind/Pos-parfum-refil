@@ -65,6 +65,7 @@ internal fun WorkspaceBerandaScreen(
     licenseSummary: LicenseSummaryUi?,
     isWide: Boolean,
     onSearchQueryChange: (String) -> Unit,
+    onResetTypeFilter: () -> Unit,
     onOpenProductDetail: (CatalogSearchItem) -> Unit,
     onOpenCatalogInLainnya: () -> Unit,
     onOpenQuickCreateCatalog: () -> Unit,
@@ -231,6 +232,22 @@ internal fun WorkspaceBerandaScreen(
                         ) {
                             CircularProgressIndicator()
                         }
+                    } else if (state.selectedTypeFilter != null) {
+                        T05EmptyStateCard(
+                            title = "Filter Kategori Aktif",
+                            subtitle = "Daftar katalog sedang difilter ke kategori ${productTypeLabel(state.selectedTypeFilter)} (${activeCatalogCount} item aktif cocok). Reset filter untuk melihat ringkasan katalog lengkap.",
+                            testTag = "t05_home_filtered_summary",
+                            action = {
+                                TextButton(
+                                    onClick = onResetTypeFilter,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t05_home_reset_type_filter")
+                                ) {
+                                    Text("Tampilkan Semua")
+                                }
+                            }
+                        )
                     } else if (activeCatalogCount == 0) {
                         T05EmptyStateCard(
                             title = "Katalog Aktif Masih Kosong",
@@ -416,6 +433,7 @@ internal fun WorkspaceLainnyaScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isCatalogUnfiltered = state.searchQuery.isBlank() && state.selectedTypeFilter == null
     val activeCatalogCount = state.catalogItems.count { it.isActive }
     val activeRecipesCount = state.recipes.count { it.isActive }
     val activeLimitsCount = state.usageLimits.count { it.isActive }
@@ -461,7 +479,7 @@ internal fun WorkspaceLainnyaScreen(
                     subtitle = "Cari parfum, notes, alias, harga jual, dan simulasi takaran refill",
                     icon = Icons.Rounded.ShoppingCart,
                     onClick = onOpenCatalog,
-                    badgeText = if (!state.isLoading) "$activeCatalogCount aktif" else null,
+                    badgeText = if (!state.isLoading && isCatalogUnfiltered) "$activeCatalogCount aktif" else null,
                     emphasized = true,
                     modifier = Modifier.testTag("t05_lainnya_catalog")
                 )

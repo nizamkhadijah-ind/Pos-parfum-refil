@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -339,7 +340,8 @@ fun T05RootScreen(
                                             T05StatusChip(
                                                 text = licenseSummaryChipText(licenseSummary),
                                                 severity = licenseSummarySeverity(licenseSummary),
-                                                onJadeHeader = true
+                                                onJadeHeader = true,
+                                                modifier = Modifier.widthIn(max = 136.dp)
                                             )
                                         }
                                         IconButton(
@@ -463,6 +465,7 @@ fun T05RootScreen(
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                         ),
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 },
@@ -491,6 +494,7 @@ fun T05RootScreen(
                                         licenseSummary = licenseSummary,
                                         isWide = true,
                                         onSearchQueryChange = viewModel::updateSearchQuery,
+                                        onResetTypeFilter = { viewModel.selectProductTypeFilter(null) },
                                         onOpenProductDetail = onSelectItem,
                                         onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
                                         onOpenQuickCreateCatalog = {
@@ -544,6 +548,7 @@ fun T05RootScreen(
                                     licenseSummary = licenseSummary,
                                     isWide = false,
                                     onSearchQueryChange = viewModel::updateSearchQuery,
+                                    onResetTypeFilter = { viewModel.selectProductTypeFilter(null) },
                                     onOpenProductDetail = onSelectItem,
                                     onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
                                     onOpenQuickCreateCatalog = {
