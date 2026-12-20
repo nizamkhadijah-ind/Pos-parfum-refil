@@ -303,7 +303,7 @@ Aturan:
 
 - Pembelian dan perubahan stok masuk hanya OWNER.
 - OWNER menyimpan satu nota pembelian multi-baris secara langsung; penyimpanan membuat `purchase`, `purchase_line`, `inventory_batch`, dan `inventory_ledger` dalam satu transaksi atomik. Tidak ada antrean persetujuan penerimaan stok.
-- Nota yang sudah tersimpan tidak diedit/ditimpa; koreksi memakai reversal/adjustment dengan alasan dan audit.
+- Nota yang sudah tersimpan tidak diedit/ditimpa; koreksi dilakukan melalui `CorrectPurchase` dan record koreksi append-only dengan alasan/audit. Ledger reversal/adjustment terpisah hanya digunakan untuk rekonsiliasi stok atau kesalahan identitas item, bukan untuk menggantikan koreksi harga/kuantitas yang didukung.
 - `CorrectPurchase` hanya OWNER, wajib alasan, autentikasi OWNER, referensi nota/baris/batch asal, serta nilai sebelum/sesudah. Koreksi membuat `purchase_correction` dan `purchase_correction_line`; tidak mengubah atau menghapus `purchase`, `purchase_line`, histori ledger, alokasi FIFO, transaksi, atau payment asal.
 - Field koreksi yang didukung: kuantitas penerimaan dan harga beli total pada tingkat purchase line; snapshot pemasok dan catatan pada tingkat header nota (`old_supplier_snapshot/new_supplier_snapshot`, `old_notes/new_notes` di `purchase_correction`). Identitas item inventori pada baris pembelian tidak dapat diganti. `purchase_correction_line.field_code` hanya QUANTITY/PURCHASE_PRICE_TOTAL.
 - Kuantitas terkoreksi tidak boleh lebih kecil daripada kuantitas yang telah terpakai. Jika syarat ini gagal, koreksi ditolak tanpa mutasi stok/biaya; OWNER harus memakai proses rekonsiliasi/penyesuaian stok terpisah.
