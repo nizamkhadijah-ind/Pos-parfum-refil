@@ -26,24 +26,29 @@ Karakter visual:
 
 | Token | Hex | Pemakaian |
 |---|---|---|
-| Primary | #3157D5 | Aksi utama, navigasi aktif, tautan penting |
-| Primary Dark | #2443A8 | State pressed/kontras pada tema terang |
-| Accent | #F2A541 | Penekanan terbatas, bukan warna semua tombol |
-| Background Light | #F5F7FB | Latar layar |
+| Brand Black | #111111 | Identitas utama, top bar, navigasi, teks/ikon utama |
+| Brand Black Surface | #1B1B1B | Surface gelap, panel, bottom navigation |
+| Brand Gold | #C6A15B | Aksen merek, indikator aktif, ikon/garis penekanan, detail premium |
+| Brand Gold Deep | #A98236 | Gold untuk state pressed dan elemen yang perlu kontras lebih kuat |
+| Background Light | #F7F6F2 | Latar tema terang bernuansa hangat |
 | Surface Light | #FFFFFF | Kartu, dialog, form |
-| Text Primary Light | #172033 | Teks utama |
-| Text Secondary Light | #667085 | Label dan keterangan |
-| Border Light | #E4E8F0 | Garis pemisah dan outline |
+| Text Primary Light | #171717 | Teks utama tema terang |
+| Text Secondary Light | #68645C | Label dan keterangan tema terang |
+| Border Light | #E6E1D6 | Garis pemisah dan outline tema terang |
+| Background Dark | #111111 | Latar tema gelap |
+| Surface Dark | #1B1B1B | Kartu, dialog, dan panel tema gelap |
+| Text Primary Dark | #F5F2EA | Teks utama tema gelap |
+| Text Secondary Dark | #B9B3A6 | Label dan keterangan tema gelap |
+| Border Dark | #39352D | Outline tema gelap |
 | Success | #16865B | Status berhasil |
 | Warning | #B7791F | Peringatan |
 | Error | #C93636 | Error/destruktif |
-| Background Dark | #111827 | Latar tema gelap |
-| Surface Dark | #1F2937 | Kartu dan dialog tema gelap |
-| Text Primary Dark | #F3F4F6 | Teks utama tema gelap |
-| Text Secondary Dark | #AAB4C3 | Teks sekunder tema gelap |
-| Border Dark | #374151 | Outline tema gelap |
 
-Warna status harus selalu disertai teks/ikon; jangan mengandalkan warna saja. Kontras teks dan kontrol wajib terbaca.
+**Arah merek wajib: hitam + gold, bukan biru tua.** Hapus penggunaan biru tua/biru terang sebagai warna brand, primary action, selected navigation, atau highlight. Pertahankan Light, Dark, dan System: tema terang memakai latar hangat/putih dengan teks hitam dan aksen gold; tema gelap memakai latar hitam dan surface charcoal dengan teks terang serta aksen gold.
+
+Gold adalah aksen terarah, bukan warna semua permukaan atau semua teks. Gunakan gold untuk indikator navigasi aktif, garis/ikon penekanan, badge premium, dan CTA utama terpilih. Tombol utama dapat memakai latar hitam dengan teks gold/putih atau latar gold dengan teks hitam; pilih berdasarkan kontras dan hierarki. Jangan membuat semua tombol gold.
+
+Jangan gunakan gold untuk teks kecil di atas latar putih jika kontras tidak memadai. Jangan mengubah warna status Success/Warning/Error menjadi gold; status tetap memiliki warna semantik sendiri dan selalu disertai teks/ikon. Hindari gradien metalik, efek glossy, glow, dan ornamen berlebihan. Hasil harus terasa premium, bersih, modern, dan mudah dibaca.
 
 ### 2.2 Tipografi
 
@@ -110,6 +115,14 @@ Standar ini mengikat seluruh layar POS. Referensi kualitas UX adalah aplikasi pe
 5. Tidak ada tumpukan kartu/panel yang tidak memiliki alasan informasi.
 6. Layout nyaman pada HP; tidak sekadar mengecilkan layout tablet.
 7. Tampilan diuji pada perangkat fisik dan tidak terpotong saat keyboard terbuka/font scaling meningkat.
+
+### 2.6 Identitas Visual Hitam–Gold (WAJIB)
+
+- Seluruh workspace dan layar operasional mengikuti palet hitam–gold pada bagian 2.1; warna biru tua sebelumnya tidak boleh tersisa sebagai warna brand/aksi utama.
+- Warna brand harus konsisten pada onboarding, login, Beranda, bottom navigation, Lainnya, katalog, form, dialog, dan layar transaksi.
+- Selected navigation memakai indikator gold yang jelas dengan label tetap terbaca. Jangan mewarnai seluruh bottom bar dengan gold.
+- Gunakan hitam/charcoal sebagai anchor visual dan gold sebagai aksen premium terukur. Jaga ruang kosong, hierarki, dan keterbacaan; bukan sekadar mengganti semua elemen biru menjadi gold.
+- Uji kontras pada tema terang dan gelap, termasuk teks tombol, ikon, chip, badge, field focus, disabled state, dan selected state.
 
 ## 3. Navigasi dan Hak Akses
 
