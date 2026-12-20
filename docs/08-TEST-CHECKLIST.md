@@ -70,6 +70,8 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-UI-01** OWNER dan KASIR login valid masuk ke Beranda setelah gate tenant/perangkat/lisensi terpenuhi.
 - [ ] **TC-UI-02** Bottom navigation HP menampilkan lima menu dalam urutan Beranda, Transaksi, Riwayat, Pelanggan, Lainnya; sama pada OWNER dan KASIR.
 - [ ] **TC-UI-03** Menu yang modulnya belum tersedia berstatus nonaktif dan tidak membuka placeholder, data dummy, atau alur palsu.
+- [ ] **TC-UI-15** Seluruh layar workspace menggunakan palet hitam–gold; tidak ada biru tua/biru terang sebagai warna brand, primary action, atau selected navigation.
+- [ ] **TC-UI-16** Kontras hitam/gold/teks pada tema Light, Dark, dan System terbaca untuk tombol, ikon, label, chip, disabled state, dan selected state.
 - [ ] **TC-UI-04** Header menampilkan nama toko dan label role OWNER/KASIR berdampingan; label sesuai sesi aktif dan bukan kontrol pergantian role.
 - [ ] **TC-UI-05** Search bar produk/aroma terlihat di bagian atas dan pencarian memakai katalog lokal yang tersedia tanpa mengubah perilaku pencarian.
 - [ ] **TC-UI-06** Area tengah hanya menampilkan ringkasan/aktivitas dari sumber data nyata; data kosong memakai empty state dan tidak menampilkan angka dummy.
