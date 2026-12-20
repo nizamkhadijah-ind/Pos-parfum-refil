@@ -131,7 +131,7 @@ Standar ini mengikat seluruh layar POS. Referensi kualitas UX adalah aplikasi pe
 4. Pencarian/filter/list mengikuti pola aplikasi perdagangan digital modern bila konteksnya berupa katalog atau daftar.
 5. Tidak ada tumpukan kartu/panel yang tidak memiliki alasan informasi.
 6. Layout nyaman pada HP; tidak sekadar mengecilkan layout tablet.
-7. Tampilan diuji pada perangkat fisik dan tidak terpotong saat keyboard terbuka/font scaling meningkat.
+7. Pada tahap implementasi, layout diverifikasi melalui preview, automated UI/layout test, atau emulator untuk memastikan tidak terpotong saat keyboard terbuka/font scaling meningkat. Verifikasi perangkat fisik dilakukan satu kali pada fase uji akhir setelah seluruh aplikasi selesai.
 
 ### 2.6 Identitas Visual Emerald Luxe — Classic Jade / Imperial Jade (WAJIB)
 
