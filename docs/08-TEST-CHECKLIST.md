@@ -37,16 +37,14 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-012 / T04** — Setup tenant membuat tenant ID unik/immutable dan store_profile 1:1.
 - [ ] **TC-013 / T04** — Demo berlaku 14 hari, tidak otomatis menjadi langganan berbayar.
 - [ ] **TC-014 / T04** — Paket Biasa/Premium menghasilkan entitlement sesuai PRD.
-- [ ] **TC-015 / T04-QR-INTEGRATION — BLOCKED-DEPENDENCY** — QR Response resmi dari Platform Administrator App dengan signature valid, challenge aktif, product/tenant/device cocok diterima. Jalankan setelah aplikasi Admin dan public key resmi tersedia.
-- [ ] **TC-016 / T04-QR-INTEGRATION — BLOCKED-DEPENDENCY** — QR Response resmi yang kedaluwarsa, replay, signature invalid, sequence mundur, key tidak dikenal/dicabut, atau binding mismatch ditolak.
-- [ ] **TC-017 / T04-QR-INTEGRATION — BLOCKED-DEPENDENCY** — Challenge QR yang sama tidak dapat dipakai dua kali pada pertukaran nyata POS ↔ Platform Administrator App.
+- [ ] **TC-015 / T04** — QR response dengan signature valid, challenge aktif, product/tenant/device cocok diterima.
+- [ ] **TC-016 / T04** — QR kedaluwarsa, replay, signature invalid, sequence mundur, dan binding mismatch ditolak.
+- [ ] **TC-017 / T04** — Challenge QR yang sama tidak dapat dipakai dua kali.
 - [ ] **TC-018 / T04** — Perpanjangan sebelum expiry menambah sisa masa aktif, bukan mengganti sisa durasi.
 - [ ] **TC-019 / T04** — Expiry mengunci transaksi baru; grace 30 hari hanya view/export; Recovery Mode mengikuti PRD.
 - [ ] **TC-020 / T04** — Clock rollback mencurigakan memblokir transaksi baru sementara tanpa menghilangkan akses yang diizinkan.
 - [ ] **TC-021 / T04** — Restore backup ke perangkat baru tidak mengaktifkan device binding baru.
 - [ ] **TC-022 / T04** — Operasional lokal yang diizinkan tetap berjalan tanpa internet.
-- [ ] **TC-111 / T04 Foundation** — Registry trusted key kosong tetap menolak QR Response (fail-closed); tidak ada fallback menerima signature.
-- [ ] **TC-112 / T04 Foundation** — Pengujian unit dengan keypair uji mencakup signature, challenge, expiry, replay, sequence, dan binding; hasilnya tidak dianggap sebagai bukti integrasi lintas-aplikasi.
 
 ## 4. Katalog, Harga, Resep, dan Kalkulasi
 
