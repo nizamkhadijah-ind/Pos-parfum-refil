@@ -56,6 +56,13 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-116 / T04-E** — Build DEBUG dan RELEASE memakai applicationId `com.sumberbarokah.parfummatrix`; namespace serta root package Kotlin `com.sumberbarokah.posparfumrefill`; manifest, R, BuildConfig, test, dan import tidak mengalami unresolved reference.
 - [ ] **TC-117 / T04-E** — APK/merged manifest mengonfirmasi identitas baru; tidak ada package lama aktif; seluruh test dan release-isolation T04-D tetap lulus; database/schema/encryption, product_id, tenant/license binding, dan QR verification tidak berubah.
 
+### 3.2 Verifikasi Visual Onboarding T04
+
+- [ ] **TC-118 / T04 UI Correction** — Pada HP, layar Pendaftaran Toko memakai satu kolom form fokus, progres ringkas, informasi struk opsional dapat dilipat, dan tidak menampilkan Tenant ID/UUID/ID perangkat pada alur normal.
+- [ ] **TC-119 / T04 UI Correction** — Setup OWNER mengikuti pola visual yang sama; helper keamanan PIN singkat dan tidak memaparkan istilah teknis yang tidak dibutuhkan pengguna.
+- [ ] **TC-120 / T04 UI Correction** — Seluruh field wajib/opsional, validasi, banner, submit/loading, keyboard, rotasi, dan state form tetap berfungsi; tidak ada clipping/overflow pada HP target.
+- [ ] **TC-121 / T04 UI Correction** — Pendaftaran tenant dan setup OWNER tetap menghasilkan data yang sama sesuai TC-012; tidak ada perubahan domain, database, lisensi, device binding, atau urutan alur.
+
 ## 4. Katalog, Harga, Resep, dan Kalkulasi
 
 - [ ] **TC-023 / T05** — OWNER membuat, mengubah, menonaktifkan katalog lokal dan alias.
