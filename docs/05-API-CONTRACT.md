@@ -137,11 +137,11 @@ Kontrak harga:
 ### 4.5 Pengguna Toko dan Pengelolaan Kasir (MVP Utama)
 **Use cases:** `ListCashierAccounts`, `CreateCashierAccount`, `UpdateCashierDisplayName`, `SetCashierAccountActive`, `ResetCashierPin`, `GetCashierPermissions`, `UpdateCashierPermissions`.
 
-Pemetaan tabel:
-- Identitas/status akun → `app_user`.
-- Kredensial PIN → `user_credential`.
-- Permission override individual → `user_permission`.
-- Aktor dan jejak perubahan → `audit_log`.
+Pemetaan tabel dan kolom:
+- Identitas/status akun → `app_user.id`, `app_user.tenant_id`, `app_user.display_name`, `app_user.role`, `app_user.is_active`.
+- Kredensial PIN → `user_credential.user_id`, `user_credential.pin_hash`, `user_credential.salt`, `user_credential.kdf_name`, `user_credential.kdf_parameters`, `user_credential.failed_attempts`, `user_credential.locked_until`.
+- Permission override individual → `user_permission.user_id`, `user_permission.permission_code`, `user_permission.is_allowed`, `user_permission.updated_by`.
+- Aktor dan jejak perubahan → `audit_log.actor_user_id`, `audit_log.action`, `audit_log.created_at`, dan referensi target sesuai definisi schema.
 
 Kontrak:
 - Semua use case pengelolaan akun hanya dapat dijalankan oleh sesi OWNER aktif pada tenant yang sama dan harus memeriksa permission `MANAGE_USERS`.
