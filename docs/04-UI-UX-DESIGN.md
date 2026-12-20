@@ -71,6 +71,46 @@ Warna status harus selalu disertai teks/ikon; jangan mengandalkan warna saja. Ko
 - Tidak boleh ada horizontal overflow, tombol tertutup keyboard, atau dialog yang terpotong.
 - Uji pada lebar layar kecil dan perangkat target RAM 4 GB.
 
+### 2.5 Pola Visual dan Komposisi UI Modern (WAJIB)
+
+Standar ini mengikat seluruh layar POS. Referensi kualitas UX adalah aplikasi perdagangan digital modern seperti Shopee/Tokopedia: navigasi jelas, pencarian mudah ditemukan, kategori visual, konten berbasis daftar/kartu yang ringkas, filter chip, aksi kontekstual, dan hierarki informasi yang kuat. Terapkan pola interaksi yang relevan untuk POS; jangan meniru fitur marketplace.
+
+**Larangan tampilan generik:**
+- Jangan membuat setiap kelompok field menjadi kartu berbingkai sendiri. Hindari nested cards, panel bertumpuk, dan border pada setiap elemen.
+- Jangan menjadikan layar sebagai rangkaian judul + kotak input + tombol yang monoton.
+- Jangan memakai wizard/stepper besar yang menghabiskan area konten. Progres multi-langkah harus ringkas dan tidak mendominasi.
+- Jangan menampilkan ID teknis, metadata internal, atau istilah database sebagai konten utama pengguna. Letakkan pada detail/diagnostik bila memang diperlukan.
+- Jangan memakai dashboard berupa kumpulan kartu angka tanpa prioritas, konteks, atau tindakan yang jelas.
+- Jangan membuat menu berupa daftar panjang tombol besar yang seragam tanpa pengelompokan dan hierarki.
+
+**Pola layar yang wajib dipilih sesuai konteks:**
+- **App shell:** top app bar ringkas; identitas toko dan status sistem tidak mengambil alih ruang. Area utama memakai bottom navigation untuk tujuan utama pada HP (maksimal 4–5 tujuan tingkat atas) dan navigation rail/sidebar pada tablet. Tujuan sekunder dikelompokkan di halaman "Lainnya"/Pengaturan, bukan dijejalkan ke navigasi utama.
+- **Beranda:** salam/konteks toko seperlunya, satu aksi utama yang paling sering dipakai, ringkasan operasional yang relevan, lalu aktivitas/shortcut dalam kelompok visual. Prioritaskan tindakan, bukan dekorasi atau angka dummy.
+- **Katalog/produk:** search bar menonjol di bagian atas, filter kategori/brand/status dalam chip atau filter sheet, hasil dalam list/card produk yang mudah dipindai, informasi utama dan harga jelas, aksi sekunder melalui menu kontekstual.
+- **Daftar data:** gunakan search + filter + sort bila relevan; baris/list lebih diutamakan daripada kartu besar berulang. Tampilkan status sebagai chip ringkas dan sediakan empty state dengan satu tindakan yang relevan.
+- **Form:** kelompokkan field berdasarkan makna dengan section heading dan jarak yang cukup; gunakan satu surface utama bila perlu. Field opsional/lanjutan dapat dilipat. Label, bantuan, validasi, dan error berada dekat field terkait.
+- **Wizard/onboarding:** satu langkah fokus per layar; indikator langkah berupa progress tipis/label "Langkah X dari Y", bukan panel stepper besar. Tampilkan hanya data yang dibutuhkan pada langkah itu. Ringkasan teknis disembunyikan dari alur normal.
+- **Detail:** identitas/summary di bagian atas, informasi dikelompokkan di bawahnya, dan aksi utama konsisten pada posisi yang mudah dijangkau (sticky bottom action bila sesuai).
+- **Dialog/sheet:** gunakan untuk pilihan cepat, filter, konfirmasi, dan aksi kontekstual; jangan memindahkan form panjang ke dialog sempit.
+
+**Aturan komposisi:**
+- Setiap layar harus memiliki satu fokus visual utama dan satu aksi primer yang jelas.
+- Gunakan whitespace untuk memisahkan kelompok; jangan mengganti whitespace dengan border/kartu tambahan.
+- Batasi surface/kartu besar hanya untuk kelompok yang benar-benar perlu dipisahkan. Gunakan divider halus atau spacing untuk pemisah biasa.
+- Gunakan ikon bersama label untuk navigasi; jangan mengandalkan ikon tanpa label pada tujuan utama.
+- Gunakan thumbnail hanya jika membantu identifikasi aroma/produk; jangan menambah gambar dekoratif yang memperlambat perangkat.
+- Aksi destruktif/sekunder tidak boleh bersaing secara visual dengan aksi primer.
+- Terapkan pola yang sama pada OWNER dan KASIR, dengan konten/aksi disesuaikan role.
+
+**Definition of visual acceptance untuk setiap layar:**
+1. Dalam 3 detik pengguna dapat mengenali tujuan layar dan aksi utamanya.
+2. Navigasi dan hierarki konten terlihat jelas tanpa membaca seluruh teks.
+3. Konten utama tidak tenggelam oleh header, stepper, kartu dekoratif, atau metadata teknis.
+4. Pencarian/filter/list mengikuti pola aplikasi perdagangan digital modern bila konteksnya berupa katalog atau daftar.
+5. Tidak ada tumpukan kartu/panel yang tidak memiliki alasan informasi.
+6. Layout nyaman pada HP; tidak sekadar mengecilkan layout tablet.
+7. Tampilan diuji pada perangkat fisik dan tidak terpotong saat keyboard terbuka/font scaling meningkat.
+
 ## 3. Navigasi dan Hak Akses
 
 ### 3.1 Prinsip navigasi
