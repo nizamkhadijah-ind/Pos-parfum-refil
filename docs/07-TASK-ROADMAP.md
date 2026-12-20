@@ -239,7 +239,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T06 — Pembelian, Koreksi Nota, Batch, FIFO, dan Ledger
 **Prasyarat:** T03 dan T05 LULUS.  
-**Target file:** `data/local/entity/Purchase*`, `PurchaseCorrection*`, `InventoryBatch*`, `InventoryLedger*`, `StockBatchAllocation*`, `StockAdjustment*`, `Supplier*`, DAO/repository, `domain/inventory/**`, screen pembelian/riwayat koreksi/stok OWNER, unit dan integration tests.  
+**Target file:** `data/local/entity/Purchase*`, `PurchaseCorrection*`, `InventoryBatch*`, `InventoryLedger*`, `StockBatchAllocation*`, `StockAdjustment*`, `Supplier*`, Room migration, DAO/repository, `domain/inventory/**`, screen pembelian/riwayat koreksi/stok OWNER, unit dan integration tests.  
 **Target:** Nota multi-item OWNER, koreksi nota immutable, batch baru setiap penerimaan, FIFO, HPP, dan koreksi stok OWNER.  
 **Acceptance Criteria:**
 - OWNER menyimpan nota multi-baris; supplier dan catatan opsional.
