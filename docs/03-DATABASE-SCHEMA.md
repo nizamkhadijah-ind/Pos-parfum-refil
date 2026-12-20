@@ -130,6 +130,15 @@
 - `id`, `tenant_id`; `purchase_id`; `inventory_item_id`; `quantity` INTEGER; `unit_type` TEXT; `purchase_price_total` INTEGER; `allocated_additional_cost` INTEGER; `acquisition_cost_total` INTEGER; `created_at`.
 - Quantity > 0. Biaya tambahan langsung dialokasikan proporsional terhadap nilai pembelian baris; pembulatan Rupiah harus direkonsiliasi agar jumlah alokasi tepat sama dengan biaya tambahan nota.
 
+### 6.3.1 purchase_correction
+- `id`, `tenant_id`; `purchase_id`; `correction_number` TEXT; `reason` TEXT NOT NULL; `status` TEXT CHECK APPLIED/REJECTED; `created_by`; `created_at`; `applied_at` INTEGER NULL.
+- Satu record mewakili satu pengajuan koreksi terhadap nota yang sudah tersimpan. Record sumber `purchase` dan `purchase_line` tidak pernah diubah atau dihapus. Koreksi yang ditolak tetap tersimpan sebagai histori dengan alasan/status; koreksi yang diterapkan harus atomik.
+
+### 6.3.2 purchase_correction_line
+- `id`, `tenant_id`; `purchase_correction_id`; `purchase_line_id`; `inventory_batch_id`; `field_code` TEXT CHECK QUANTITY/PURCHASE_PRICE_TOTAL/SUPPLIER_SNAPSHOT/NOTES; `old_value` TEXT; `new_value` TEXT; `quantity_delta` INTEGER DEFAULT 0; `consumed_quantity_snapshot` INTEGER; `remaining_quantity_before` INTEGER; `remaining_quantity_after` INTEGER; `remaining_inventory_value_delta` INTEGER DEFAULT 0; `consumed_cogs_delta` INTEGER DEFAULT 0; `ledger_id` TEXT NULL; `created_at`.
+- Setiap baris menyimpan nilai sebelum/sesudah dan dampak koreksi. Kuantitas terkoreksi tidak boleh lebih kecil dari kuantitas yang sudah terpakai. Pengurangan/pengembalian stok yang sah diposting melalui ledger append-only; perubahan nilai HPP bagian yang telah terpakai dicatat sebagai `consumed_cogs_delta`, bukan dengan menulis ulang alokasi/penjualan historis. Perubahan nilai stok tersisa dicatat sebagai `remaining_inventory_value_delta`; nilai modal asli pada batch dan histori alokasi tetap utuh.
+- Koreksi item inventori pada purchase line tidak didukung; jika item salah, koreksi nota ditolak dan OWNER melakukan proses pembalik/penyesuaian stok yang terpisah lalu mencatat penerimaan yang benar. Semua baris koreksi dan ledger terkait harus satu transaksi atomik.
+
 ### 6.4 inventory_batch
 - `id`, `tenant_id`; `inventory_item_id`; `purchase_line_id`; `received_at`; `expiry_date` INTEGER NULL; `initial_quantity` INTEGER; `remaining_quantity` INTEGER; `unit_type`; `acquisition_cost_total` INTEGER; `unit_cost_scaled` INTEGER; `created_at`.
 - Setiap penerimaan membuat batch baru. Batch habis tetap disimpan. Harga modal batch lama tidak ditimpa. FIFO berdasarkan received_at tertua lalu id deterministik.
