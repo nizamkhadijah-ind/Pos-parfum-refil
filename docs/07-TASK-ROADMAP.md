@@ -17,7 +17,7 @@
 
 ## 2. Konvensi Target File
 
-Gunakan struktur package yang ditemukan di repository; jangan mengganti namespace/applicationId yang sudah ada. Target logis:
+Gunakan identitas resmi yang ditetapkan di `02-ARCHITECTURE.md`; perubahan identitas hanya boleh dilakukan pada Task migrasi resmi yang tercantum di roadmap. Target logis:
 
 - `app/src/main/java/<package>/presentation/**`
 - `app/src/main/java/<package>/domain/**`
@@ -160,6 +160,22 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Pengujian unit dengan keypair uji tidak dianggap sebagai bukti integrasi lintas-aplikasi.
 
 **Gate:** T04 Foundation dapat membuka T05. T04 QR Cross-App Integration wajib LULUS sebelum aktivasi lisensi produksi dan rilis komersial.
+
+### T04-E — Migrasi Identitas Resmi Android dan Kotlin Package
+
+**Prasyarat:** T04-D LULUS; keputusan identitas resmi telah disetujui. Task ini wajib selesai sebelum T05 agar modul berikutnya dibangun di package final.  
+**Target file:** `app/build.gradle.kts`; seluruh file Kotlin di `app/src/main/**`, `app/src/debug/**`, `app/src/release/**`, `app/src/test/**`, `app/src/androidTest/**` yang memiliki deklarasi/import package lama; manifest dan konfigurasi build/test yang relevan. Jangan mengubah file database/schema atau kontrak lisensi kecuali ada blocker terbukti dan disetujui.  
+**Target:** Migrasikan identitas aplikasi dari applicationId `com.aistudio.posparfum.zrpfrm`, namespace `com.aistudio.posparfum`, dan package Kotlin lama ke identitas resmi pada Bagian 3.1.1 `02-ARCHITECTURE.md`.
+
+**Acceptance Criteria:**
+- Gradle menggunakan applicationId `com.sumberbarokah.parfummatrix` dan namespace `com.sumberbarokah.posparfumrefill`.
+- Seluruh source package Kotlin aplikasi diselaraskan ke `com.sumberbarokah.posparfumrefill`; import internal, R, BuildConfig, manifest class name, test, dan konfigurasi terkait tetap resolve.
+- Tidak ada referensi package lama yang aktif/terpakai pada source set atau konfigurasi build; temuan string historis dijelaskan.
+- Build DEBUG dan RELEASE berhasil; unit test relevan berhasil.
+- Merged manifest dan APK hasil build menunjukkan identitas package yang benar; pemeriksaan release isolation T04-D tetap lulus.
+- Database name/schema/version, Room migrations, database encryption/backup behavior, product_id, tenant_id, device binding, license/QR payload, trusted key registry, dan alur verifikasi tidak berubah.
+- Tidak ada refactor bisnis, perubahan dependency, atau fitur tambahan.
+- Laporan menjelaskan bahwa applicationId baru merupakan identitas instalasi berbeda dan tidak menjanjikan upgrade/data migration otomatis dari paket lama.
 
 ### T05 — Katalog Lokal, Alias, Harga, dan Resep
 **Prasyarat:** T03 dan T04 Foundation LULUS; T04 QR Cross-App Integration tidak menghalangi pengujian fitur lokal T05.  
