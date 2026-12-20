@@ -67,6 +67,8 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ### 4.1 T05-UI-01 — App Shell, Beranda, dan Workspace
 
+**Waktu pelaksanaan:** TC-UI-01 sampai TC-UI-14 dan TC-UI-27 sampai TC-UI-30 dapat diverifikasi dengan unit/UI test, preview, atau emulator selama implementasi. Pemeriksaan pada perangkat Android fisik untuk seluruh aspek UI ditunda dan digabung ke Bagian 10 setelah seluruh modul aplikasi selesai; tidak menjadi syarat untuk melanjutkan roadmap.
+
 - [ ] **TC-UI-01** OWNER dan KASIR login valid masuk ke Beranda setelah gate tenant/perangkat/lisensi terpenuhi.
 - [ ] **TC-UI-02** Bottom navigation HP menampilkan lima menu dalam urutan Beranda, Transaksi, Riwayat, Pelanggan, Lainnya; sama pada OWNER dan KASIR.
 - [ ] **TC-UI-03** Menu yang modulnya belum tersedia berstatus nonaktif dan tidak membuka placeholder, data dummy, atau alur palsu.
