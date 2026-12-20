@@ -346,6 +346,11 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Form pembelian multi-item, supplier opsional, harga aktual, biaya tambahan bila berlaku.
 - Penyimpanan nota oleh OWNER langsung mem-posting penerimaan, membuat batch, dan menambah stok secara atomik; tidak ada antrean persetujuan penerimaan.
 - Detail batch dan histori pergerakan stok termasuk bibit, alkohol, DPG, fixative, metanol, botol, kantong, dan aksesori.
+- Detail nota menyediakan tindakan Koreksi khusus OWNER; nota asal read-only dan tidak menyediakan edit/hapus langsung.
+- Form koreksi memisahkan metadata header (supplier/catatan) dari baris item (kuantitas/harga beli total); wajib alasan serta nilai lama dan baru.
+- Konfirmasi menampilkan kuantitas terpakai/tersisa, delta nilai persediaan tersisa, delta HPP terpakai, dan dampak ledger. Kuantitas baru di bawah jumlah terpakai ditolak dengan alasan jelas.
+- Riwayat koreksi menampilkan status, nomor, pelaku, waktu, alasan, perubahan sebelum/sesudah, dan dampak stok/HPP; koreksi ditolak tetap dapat dibuka.
+- Detail batch membedakan biaya perolehan awal (histori) dan nilai modal efektif stok tersisa; jangan menyajikan biaya awal sebagai dasar HPP berikutnya setelah koreksi harga.
 - Penyesuaian stok wajib alasan dan otorisasi OWNER.
 - Saldo stok berasal dari ledger; UI tidak menyediakan edit saldo langsung.
 
