@@ -65,14 +65,22 @@ enum class T05Tab {
     USAGE_LIMITS
 }
 
-enum class WorkspaceDestination {
-    HOME,
+enum class MainWorkspaceDestination {
+    BERANDA,
+    TRANSAKSI,
+    RIWAYAT,
+    PELANGGAN,
+    LAINNYA
+}
+
+enum class LainnyaSubScreen {
+    MENU,
     CATALOG,
     RECIPES,
     USAGE_LIMITS;
 
     fun toT05TabOrNull(): T05Tab? = when (this) {
-        HOME -> null
+        MENU -> null
         CATALOG -> T05Tab.CATALOG
         RECIPES -> T05Tab.RECIPES
         USAGE_LIMITS -> T05Tab.USAGE_LIMITS

@@ -38,12 +38,14 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,6 +65,12 @@ import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
@@ -128,25 +136,44 @@ internal fun CatalogScreen(
         )
 
         // Category chips
+        val isDark = LocalPosDarkTheme.current
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 2.dp)
         ) {
             item {
+                val selected = state.selectedTypeFilter == null
                 FilterChip(
-                    selected = state.selectedTypeFilter == null,
+                    selected = selected,
                     onClick = { onSelectTypeFilter(null) },
                     label = { Text("Semua") },
+                    colors = goldFilterChipColors(isDark),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selected,
+                        selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                        selectedBorderWidth = 1.5.dp,
+                        borderColor = MaterialTheme.colorScheme.outline
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("t05_filter_all")
                 )
             }
             items(ProductType.entries) { type ->
+                val selected = state.selectedTypeFilter == type
                 FilterChip(
-                    selected = state.selectedTypeFilter == type,
-                    onClick = { onSelectTypeFilter(if (state.selectedTypeFilter == type) null else type) },
+                    selected = selected,
+                    onClick = { onSelectTypeFilter(if (selected) null else type) },
                     label = { Text(productTypeLabel(type)) },
+                    colors = goldFilterChipColors(isDark),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selected,
+                        selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                        selectedBorderWidth = 1.5.dp,
+                        borderColor = MaterialTheme.colorScheme.outline
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("t05_filter_${type.name.lowercase()}")
@@ -325,11 +352,12 @@ internal fun CatalogScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CatalogItemCard(
+internal fun CatalogItemCard(
     item: CatalogSearchItem,
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val isDark = LocalPosDarkTheme.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -337,14 +365,14 @@ private fun CatalogItemCard(
             .testTag("t05_catalog_item_${item.productId.value}"),
         shape = MaterialTheme.shapes.large,
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            if (isDark) BrandGoldSoftDark else BrandGoldSoftLight
         } else {
             MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) {
-                MaterialTheme.colorScheme.primary
+                if (isDark) BrandGold else BrandGoldDeep
             } else {
                 MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
             }
@@ -709,6 +737,7 @@ private fun RefillPreviewSection(
     val previewState = state.refillPreview
     val activeRecipes = state.recipes.filter { it.isActive }
 
+    val isDark = LocalPosDarkTheme.current
     T05SectionCard(title = "Simulasi Takaran Refill & Bibit Murni") {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -718,6 +747,14 @@ private fun RefillPreviewSection(
                 selected = !previewState.isPureSeedMode,
                 onClick = { onSetPureSeedMode(false) },
                 label = { Text("Pakai Resep") },
+                colors = goldFilterChipColors(isDark),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = !previewState.isPureSeedMode,
+                    selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                    selectedBorderWidth = 1.5.dp,
+                    borderColor = MaterialTheme.colorScheme.outline
+                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("t05_preview_mode_recipe")
@@ -726,6 +763,14 @@ private fun RefillPreviewSection(
                 selected = previewState.isPureSeedMode,
                 onClick = { onSetPureSeedMode(true) },
                 label = { Text("Bibit Murni (Tanpa Resep)") },
+                colors = goldFilterChipColors(isDark),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = previewState.isPureSeedMode,
+                    selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                    selectedBorderWidth = 1.5.dp,
+                    borderColor = MaterialTheme.colorScheme.outline
+                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("t05_preview_mode_pure")
@@ -745,10 +790,19 @@ private fun RefillPreviewSection(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     activeRecipes.forEach { recipe ->
+                        val recipeSelected = previewState.selectedRecipeId == recipe.id
                         FilterChip(
-                            selected = previewState.selectedRecipeId == recipe.id,
+                            selected = recipeSelected,
                             onClick = { onSelectRecipe(recipe.id) },
                             label = { Text("${recipe.recipeName} (v${recipe.versionNumber})") },
+                            colors = goldFilterChipColors(isDark),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = recipeSelected,
+                                selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                                selectedBorderWidth = 1.5.dp,
+                                borderColor = MaterialTheme.colorScheme.outline
+                            ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("t05_preview_recipe_${recipe.id.value}")
@@ -883,6 +937,13 @@ private fun DetailRow(label: String, value: String) {
         )
     }
 }
+
+@Composable
+private fun goldFilterChipColors(isDark: Boolean): SelectableChipColors =
+    FilterChipDefaults.filterChipColors(
+        selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+        selectedLabelColor = if (isDark) BrandGold else BrandBlack
+    )
 
 private fun priceTypeDisplayLabel(type: PriceType): String = when (type) {
     PriceType.SEED_SELL_PER_ML -> "Harga Bibit / ml"

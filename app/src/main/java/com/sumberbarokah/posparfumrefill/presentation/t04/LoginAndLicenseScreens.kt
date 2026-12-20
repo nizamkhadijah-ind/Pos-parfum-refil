@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +44,11 @@ import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
@@ -180,6 +186,7 @@ private fun UserSelectionRow(
         UserRole.OWNER -> "OWNER"
         UserRole.CASHIER -> "CASHIER"
     }
+    val isDark = LocalPosDarkTheme.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -188,13 +195,17 @@ private fun UserSelectionRow(
             .testTag("login_user_${user.role.name.lowercase()}_${user.id.value}"),
         shape = MaterialTheme.shapes.medium,
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            if (isDark) BrandGoldSoftDark else BrandGoldSoftLight
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         },
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) {
+                if (isDark) BrandGold else BrandGoldDeep
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
         )
     ) {
         Row(
@@ -206,12 +217,19 @@ private fun UserSelectionRow(
         ) {
             RadioButton(
                 selected = selected,
-                onClick = onClick
+                onClick = onClick,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = if (isDark) BrandGold else BrandGoldDeep
+                )
             )
             Icon(
                 imageVector = Icons.Rounded.Person,
                 contentDescription = "Ikon pengguna $roleLabel",
-                tint = if (user.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (user.isActive) {
+                    if (selected) if (isDark) BrandGold else BrandGoldDeep else MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(22.dp)
             )
             Column(modifier = Modifier.weight(1f)) {

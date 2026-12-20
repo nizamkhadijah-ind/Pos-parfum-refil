@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,6 +38,12 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
 import com.sumberbarokah.posparfumrefill.platform.qr.SimulatedQrLicenseOption
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -150,15 +157,28 @@ internal fun DeviceActivationScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            val isDark = LocalPosDarkTheme.current
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 requestTypes.forEach { type ->
+                    val selected = state.selectedQrRequestType == type
                     FilterChip(
-                        selected = state.selectedQrRequestType == type,
+                        selected = selected,
                         onClick = { onSelectRequestType(type) },
                         label = { Text(qrRequestTypeLabel(type)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+                            selectedLabelColor = if (isDark) BrandGold else BrandBlack
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                            selectedBorderWidth = 1.5.dp,
+                            borderColor = MaterialTheme.colorScheme.outline
+                        ),
                         modifier = Modifier.testTag("qr_type_chip_${type.name.lowercase()}")
                     )
                 }

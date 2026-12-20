@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +50,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 
 private val MATERIAL_CATEGORIES = listOf(
     InventoryCategory.ALCOHOL,
@@ -111,6 +118,11 @@ internal fun CatalogItemFormDialog(
                     )
 
                     if (!isEdit) {
+                        val isDark = LocalPosDarkTheme.current
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+                            selectedLabelColor = if (isDark) BrandGold else BrandBlack
+                        )
                         Text(
                             text = "Jenis Produk",
                             style = MaterialTheme.typography.labelLarge,
@@ -121,8 +133,9 @@ internal fun CatalogItemFormDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ProductType.entries.forEach { type ->
+                                val selected = form.productType == type
                                 FilterChip(
-                                    selected = form.productType == type,
+                                    selected = selected,
                                     onClick = {
                                         onUpdateForm {
                                             it.copy(
@@ -133,6 +146,14 @@ internal fun CatalogItemFormDialog(
                                         }
                                     },
                                     label = { Text(productTypeLabel(type)) },
+                                    colors = chipColors,
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                                        selectedBorderWidth = 1.5.dp,
+                                        borderColor = MaterialTheme.colorScheme.outline
+                                    ),
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("t05_form_type_${type.name.lowercase()}")
@@ -151,10 +172,19 @@ internal fun CatalogItemFormDialog(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 MATERIAL_CATEGORIES.forEach { cat ->
+                                    val selected = form.inventoryCategory == cat
                                     FilterChip(
-                                        selected = form.inventoryCategory == cat,
+                                        selected = selected,
                                         onClick = { onUpdateForm { it.copy(inventoryCategory = cat) } },
                                         label = { Text(inventoryCategoryLabel(cat)) },
+                                        colors = chipColors,
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = selected,
+                                            selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                                            selectedBorderWidth = 1.5.dp,
+                                            borderColor = MaterialTheme.colorScheme.outline
+                                        ),
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .testTag("t05_form_material_cat_${cat.name.lowercase()}")

@@ -57,6 +57,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 
 @Composable
@@ -548,13 +551,19 @@ private fun OnboardingCompactHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_launcher_art_1797681940263),
-                contentDescription = stringResource(R.string.bootstrap_icon_description),
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(MaterialTheme.shapes.small)
-            )
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                border = BorderStroke(1.2.dp, BrandGold),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_art_1797681940263),
+                    contentDescription = stringResource(R.string.bootstrap_icon_description),
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(MaterialTheme.shapes.small)
+                )
+            }
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleMedium,
@@ -588,7 +597,7 @@ private fun OnboardingCompactHeader(
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary,
+                color = BrandGold,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
             )
         }
@@ -612,10 +621,13 @@ private fun OnboardingCompactHeader(
 }
 
 @Composable
-private fun onboardingTextFieldColors(): TextFieldColors =
-    OutlinedTextFieldDefaults.colors(
+private fun onboardingTextFieldColors(): TextFieldColors {
+    val isDark = LocalPosDarkTheme.current
+    return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = MaterialTheme.colorScheme.surface,
         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
         errorContainerColor = MaterialTheme.colorScheme.surface,
+        focusedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
         unfocusedBorderColor = MaterialTheme.colorScheme.outline
     )
+}

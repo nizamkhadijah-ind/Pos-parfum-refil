@@ -55,6 +55,11 @@ import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
@@ -192,13 +197,19 @@ internal fun T04BrandHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_launcher_art_1797681940263),
-                contentDescription = stringResource(R.string.bootstrap_icon_description),
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(MaterialTheme.shapes.medium)
-            )
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.5.dp, BrandGold),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_art_1797681940263),
+                    contentDescription = stringResource(R.string.bootstrap_icon_description),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                )
+            }
             Column {
                 Text(
                     text = stringResource(R.string.app_name),
@@ -296,8 +307,12 @@ internal fun T04StepIndicator(
                     } else {
                         Text(
                             text = step.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (active) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     }
                 }
@@ -354,17 +369,42 @@ internal fun T04StatusChip(
     severity: MessageSeverity,
     modifier: Modifier = Modifier
 ) {
-    val (tint, icon) = when (severity) {
-        MessageSeverity.SUCCESS -> PosSuccess to Icons.Rounded.CheckCircle
-        MessageSeverity.WARNING -> PosWarning to Icons.Rounded.Warning
-        MessageSeverity.ERROR -> PosError to Icons.Rounded.Warning
-        MessageSeverity.INFO -> MaterialTheme.colorScheme.primary to Icons.Rounded.Info
+    val isDark = LocalPosDarkTheme.current
+    val (bgColor, borderColor, iconTint, textTint, icon) = when (severity) {
+        MessageSeverity.SUCCESS -> ChipPalette(
+            bgColor = PosSuccess.copy(alpha = 0.12f),
+            borderColor = PosSuccess.copy(alpha = 0.35f),
+            iconTint = PosSuccess,
+            textTint = PosSuccess,
+            icon = Icons.Rounded.CheckCircle
+        )
+        MessageSeverity.WARNING -> ChipPalette(
+            bgColor = PosWarning.copy(alpha = 0.12f),
+            borderColor = PosWarning.copy(alpha = 0.35f),
+            iconTint = PosWarning,
+            textTint = PosWarning,
+            icon = Icons.Rounded.Warning
+        )
+        MessageSeverity.ERROR -> ChipPalette(
+            bgColor = PosError.copy(alpha = 0.12f),
+            borderColor = PosError.copy(alpha = 0.35f),
+            iconTint = PosError,
+            textTint = PosError,
+            icon = Icons.Rounded.Warning
+        )
+        MessageSeverity.INFO -> ChipPalette(
+            bgColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+            borderColor = if (isDark) BrandGold.copy(alpha = 0.45f) else BrandGoldDeep.copy(alpha = 0.45f),
+            iconTint = if (isDark) BrandGold else BrandGoldDeep,
+            textTint = MaterialTheme.colorScheme.primary,
+            icon = Icons.Rounded.Info
+        )
     }
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = tint.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f))
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -374,17 +414,32 @@ internal fun T04StatusChip(
             Icon(
                 imageVector = icon,
                 contentDescription = text,
-                tint = tint,
+                tint = iconTint,
                 modifier = Modifier.size(16.dp)
             )
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = tint
+                color = textTint
             )
         }
     }
 }
+
+private data class ChipPalette(
+    val bgColor: Color,
+    val borderColor: Color,
+    val iconTint: Color,
+    val textTint: Color,
+    val icon: ImageVector
+)
+
+private data class BannerPalette(
+    val bgColor: Color,
+    val borderColor: Color,
+    val tint: Color,
+    val icon: ImageVector
+)
 
 @Composable
 internal fun T04FeedbackBannerView(
@@ -392,19 +447,40 @@ internal fun T04FeedbackBannerView(
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val (tint, icon) = when (banner.severity) {
-        MessageSeverity.SUCCESS -> PosSuccess to Icons.Rounded.CheckCircle
-        MessageSeverity.WARNING -> PosWarning to Icons.Rounded.Warning
-        MessageSeverity.ERROR -> PosError to Icons.Rounded.Warning
-        MessageSeverity.INFO -> MaterialTheme.colorScheme.primary to Icons.Rounded.Info
+    val isDark = LocalPosDarkTheme.current
+    val (bgColor, borderColor, tint, icon) = when (banner.severity) {
+        MessageSeverity.SUCCESS -> BannerPalette(
+            bgColor = PosSuccess.copy(alpha = 0.10f),
+            borderColor = PosSuccess.copy(alpha = 0.45f),
+            tint = PosSuccess,
+            icon = Icons.Rounded.CheckCircle
+        )
+        MessageSeverity.WARNING -> BannerPalette(
+            bgColor = PosWarning.copy(alpha = 0.10f),
+            borderColor = PosWarning.copy(alpha = 0.45f),
+            tint = PosWarning,
+            icon = Icons.Rounded.Warning
+        )
+        MessageSeverity.ERROR -> BannerPalette(
+            bgColor = PosError.copy(alpha = 0.10f),
+            borderColor = PosError.copy(alpha = 0.45f),
+            tint = PosError,
+            icon = Icons.Rounded.Warning
+        )
+        MessageSeverity.INFO -> BannerPalette(
+            bgColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+            borderColor = if (isDark) BrandGold.copy(alpha = 0.55f) else BrandGoldDeep.copy(alpha = 0.50f),
+            tint = if (isDark) BrandGold else BrandGoldDeep,
+            icon = Icons.Rounded.Info
+        )
     }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("feedback_banner"),
         shape = MaterialTheme.shapes.medium,
-        color = tint.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.45f))
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier

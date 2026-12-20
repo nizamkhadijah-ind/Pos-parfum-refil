@@ -21,7 +21,10 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,10 +34,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,8 +52,15 @@ import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import java.text.NumberFormat
 import java.util.Locale
@@ -175,6 +188,79 @@ internal fun T05SectionGroup(
 }
 
 @Composable
+internal fun T05RoleBadge(
+    isOwner: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalPosDarkTheme.current
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = if (isOwner) BrandBlack else if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isOwner) BrandGold else if (isDark) BrandGold.copy(alpha = 0.55f) else BrandGoldDeep.copy(alpha = 0.65f)
+        )
+    ) {
+        Text(
+            text = if (isOwner) "OWNER" else "KASIR",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = if (isOwner) BrandGold else if (isDark) BrandGold else BrandBlack,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
+internal fun T05ThemeSelectorRow(
+    currentThemeMode: PosThemeMode,
+    onSelectThemeMode: (PosThemeMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalPosDarkTheme.current
+    val options = listOf(
+        Triple(PosThemeMode.SYSTEM, "Sistem", "t05_theme_system"),
+        Triple(PosThemeMode.LIGHT, "Terang", "t05_theme_light"),
+        Triple(PosThemeMode.DARK, "Gelap", "t05_theme_dark")
+    )
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { (mode, label, tag) ->
+            val selected = currentThemeMode == mode
+            FilterChip(
+                selected = selected,
+                onClick = { onSelectThemeMode(mode) },
+                label = {
+                    Text(
+                        text = label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+                    selectedLabelColor = if (isDark) BrandGold else BrandBlack
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected,
+                    selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                    selectedBorderWidth = 1.5.dp,
+                    borderColor = MaterialTheme.colorScheme.outline
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag(tag)
+            )
+        }
+    }
+}
+
+@Composable
 internal fun T05ActionListRow(
     title: String,
     subtitle: String,
@@ -183,31 +269,42 @@ internal fun T05ActionListRow(
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     badgeText: String? = null,
-    emphasized: Boolean = false
+    emphasized: Boolean = false,
+    enabled: Boolean = true,
+    lockedLabel: String? = null,
+    onDisabledClick: (() -> Unit)? = null
 ) {
+    val isDark = LocalPosDarkTheme.current
+    val resolvedAccent = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant else accentColor
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick),
+            .semantics {
+                if (!enabled) disabled()
+            }
+            .clickable {
+                if (enabled) onClick() else onDisabledClick?.invoke()
+            },
         shape = MaterialTheme.shapes.large,
-        color = if (emphasized) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
-        } else {
-            MaterialTheme.colorScheme.surface
+        color = when {
+            !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            emphasized -> if (isDark) BrandGoldSoftDark else BrandGoldSoftLight
+            else -> MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
-            width = 1.dp,
-            color = if (emphasized) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-            } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.70f)
+            width = if (emphasized && enabled) 1.2.dp else 1.dp,
+            color = when {
+                !enabled -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                emphasized -> if (isDark) BrandGold.copy(alpha = 0.60f) else BrandGoldDeep.copy(alpha = 0.55f)
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.70f)
             }
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.68f)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -216,19 +313,19 @@ internal fun T05ActionListRow(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(MaterialTheme.shapes.medium)
-                    .background(accentColor.copy(alpha = 0.14f)),
+                    .background(resolvedAccent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = resolvedAccent,
                     modifier = Modifier.size(22.dp)
                 )
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -237,10 +334,15 @@ internal fun T05ActionListRow(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (!badgeText.isNullOrBlank()) {
+                    if (!enabled && !lockedLabel.isNullOrBlank()) {
+                        T05StatusChip(
+                            text = lockedLabel,
+                            severity = MessageSeverity.WARNING
+                        )
+                    } else if (!badgeText.isNullOrBlank()) {
                         T05StatusChip(
                             text = badgeText,
                             severity = MessageSeverity.INFO
@@ -256,10 +358,10 @@ internal fun T05ActionListRow(
                 )
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Buka $title",
+                imageVector = if (enabled) Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.Rounded.Lock,
+                contentDescription = if (enabled) "Buka $title" else "$title khusus pemilik",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -273,15 +375,28 @@ internal fun T05AccountMenuRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     destructive: Boolean = false,
+    enabled: Boolean = true,
+    lockedLabel: String? = null,
+    onDisabledClick: (() -> Unit)? = null,
     trailingChip: (@Composable () -> Unit)? = null
 ) {
-    val tint = if (destructive) PosError else MaterialTheme.colorScheme.onSurface
+    val tint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        destructive -> PosError
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
+            .semantics {
+                if (!enabled) disabled()
+            }
+            .clickable {
+                if (enabled) onClick() else onDisabledClick?.invoke()
+            }
+            .alpha(if (enabled) 1f else 0.65f)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -289,7 +404,11 @@ internal fun T05AccountMenuRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (destructive) PosError else MaterialTheme.colorScheme.primary,
+            tint = when {
+                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                destructive -> PosError
+                else -> MaterialTheme.colorScheme.primary
+            },
             modifier = Modifier.size(22.dp)
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -306,15 +425,33 @@ internal fun T05AccountMenuRow(
                 )
             }
         }
-        if (trailingChip != null) {
-            trailingChip()
-        } else {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+        when {
+            !enabled && !lockedLabel.isNullOrBlank() -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    T05StatusChip(
+                        text = lockedLabel,
+                        severity = MessageSeverity.WARNING
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = "$title khusus pemilik",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            trailingChip != null -> trailingChip()
+            else -> {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
@@ -325,22 +462,39 @@ internal fun T05StatusChip(
     severity: MessageSeverity,
     modifier: Modifier = Modifier
 ) {
-    val accent = when (severity) {
-        MessageSeverity.INFO -> MaterialTheme.colorScheme.primary
-        MessageSeverity.SUCCESS -> PosSuccess
-        MessageSeverity.WARNING -> PosWarning
-        MessageSeverity.ERROR -> PosError
+    val isDark = LocalPosDarkTheme.current
+    val (bgColor, borderColor, textColor) = when (severity) {
+        MessageSeverity.INFO -> Triple(
+            if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+            if (isDark) BrandGold.copy(alpha = 0.45f) else BrandGoldDeep.copy(alpha = 0.45f),
+            MaterialTheme.colorScheme.primary
+        )
+        MessageSeverity.SUCCESS -> Triple(
+            PosSuccess.copy(alpha = 0.12f),
+            PosSuccess.copy(alpha = 0.30f),
+            PosSuccess
+        )
+        MessageSeverity.WARNING -> Triple(
+            PosWarning.copy(alpha = 0.12f),
+            PosWarning.copy(alpha = 0.30f),
+            PosWarning
+        )
+        MessageSeverity.ERROR -> Triple(
+            PosError.copy(alpha = 0.12f),
+            PosError.copy(alpha = 0.30f),
+            PosError
+        )
     }
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = accent.copy(alpha = 0.11f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = accent,
+            color = textColor,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
@@ -352,25 +506,40 @@ internal fun T05BannerView(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = when (banner.severity) {
-        MessageSeverity.INFO -> MaterialTheme.colorScheme.primary
-        MessageSeverity.SUCCESS -> PosSuccess
-        MessageSeverity.WARNING -> PosWarning
-        MessageSeverity.ERROR -> PosError
-    }
-    val icon = when (banner.severity) {
-        MessageSeverity.INFO -> Icons.Rounded.Info
-        MessageSeverity.SUCCESS -> Icons.Rounded.CheckCircle
-        MessageSeverity.WARNING -> Icons.Rounded.Warning
-        MessageSeverity.ERROR -> Icons.Rounded.Warning
+    val isDark = LocalPosDarkTheme.current
+    val (bgColor, borderColor, accent, icon) = when (banner.severity) {
+        MessageSeverity.INFO -> BannerTint(
+            bgColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+            borderColor = if (isDark) BrandGold.copy(alpha = 0.50f) else BrandGoldDeep.copy(alpha = 0.45f),
+            accent = if (isDark) BrandGold else BrandGoldDeep,
+            icon = Icons.Rounded.Info
+        )
+        MessageSeverity.SUCCESS -> BannerTint(
+            bgColor = PosSuccess.copy(alpha = 0.10f),
+            borderColor = PosSuccess.copy(alpha = 0.35f),
+            accent = PosSuccess,
+            icon = Icons.Rounded.CheckCircle
+        )
+        MessageSeverity.WARNING -> BannerTint(
+            bgColor = PosWarning.copy(alpha = 0.10f),
+            borderColor = PosWarning.copy(alpha = 0.35f),
+            accent = PosWarning,
+            icon = Icons.Rounded.Warning
+        )
+        MessageSeverity.ERROR -> BannerTint(
+            bgColor = PosError.copy(alpha = 0.10f),
+            borderColor = PosError.copy(alpha = 0.35f),
+            accent = PosError,
+            icon = Icons.Rounded.Warning
+        )
     }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("t05_banner"),
         shape = MaterialTheme.shapes.medium,
-        color = accent.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier
@@ -413,6 +582,13 @@ internal fun T05BannerView(
         }
     }
 }
+
+private data class BannerTint(
+    val bgColor: Color,
+    val borderColor: Color,
+    val accent: Color,
+    val icon: ImageVector
+)
 
 @Composable
 internal fun T05EmptyStateCard(

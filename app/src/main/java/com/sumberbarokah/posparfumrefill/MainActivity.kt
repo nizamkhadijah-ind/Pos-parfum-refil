@@ -1,7 +1,11 @@
 package com.sumberbarokah.posparfumrefill
 
+import android.content.res.Configuration
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
@@ -22,14 +26,28 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.T04ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
+import com.sumberbarokah.posparfumrefill.presentation.theme.ThemePreferences
+import com.sumberbarokah.posparfumrefill.presentation.theme.isPosDarkThemeActive
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var viewModel: T04ViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val themePreferences = ThemePreferences(applicationContext)
+        val initialThemeMode = themePreferences.loadThemeMode()
+        val initialSystemDark =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val initialDarkTheme = when (initialThemeMode) {
+            PosThemeMode.LIGHT -> false
+            PosThemeMode.DARK -> true
+            PosThemeMode.SYSTEM -> initialSystemDark
+        }
+        applyWindowBrandAppearance(initialDarkTheme)
+
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
 
         val container = T04AppContainer(applicationContext)
         viewModel = ViewModelProvider(
@@ -41,7 +59,14 @@ class MainActivity : ComponentActivity() {
         )[T04ViewModel::class.java]
 
         setContent {
-            PosParfumTheme {
+            var themeMode by remember { mutableStateOf(initialThemeMode) }
+            val activeDarkTheme = isPosDarkThemeActive(themeMode)
+
+            LaunchedEffect(activeDarkTheme) {
+                applyWindowBrandAppearance(activeDarkTheme)
+            }
+
+            PosParfumTheme(themeMode = themeMode) {
                 val t04State by viewModel.uiState.collectAsState()
                 var stayInLicenseStatus by rememberSaveable { mutableStateOf(false) }
                 val activeSession = t04State.activeSession
@@ -83,6 +108,11 @@ class MainActivity : ComponentActivity() {
                             onExitWorkspace = { stayInLicenseStatus = true },
                             userDisplayName = t04State.activeUser?.displayName.orEmpty(),
                             licenseSummary = t04State.licenseSummary,
+                            currentThemeMode = themeMode,
+                            onSelectThemeMode = { selectedMode ->
+                                themeMode = selectedMode
+                                themePreferences.saveThemeMode(selectedMode)
+                            },
                             onOpenLicenseStatus = { stayInLicenseStatus = true },
                             onOpenQrActivation = { viewModel.openDeviceActivationFromGate() },
                             onOpenStoreProfile = { viewModel.openStoreProfileEdit() },
@@ -110,4 +140,27 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun applyWindowBrandAppearance(useDarkTheme: Boolean) {
+        val backgroundColor = if (useDarkTheme) 0xFF111111.toInt() else 0xFFF7F5EF.toInt()
+        window.setBackgroundDrawable(ColorDrawable(backgroundColor))
+        if (useDarkTheme) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            )
+        } else {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(
+                    AndroidColor.TRANSPARENT,
+                    0x80111111.toInt()
+                ),
+                navigationBarStyle = SystemBarStyle.light(
+                    AndroidColor.TRANSPARENT,
+                    0x80111111.toInt()
+                )
+            )
+        }
+    }
 }
+
