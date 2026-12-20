@@ -324,8 +324,6 @@ POS wajib:
 
 Format byte/canonical serialization, algoritme signature, dan final key rotation harus ditinjau keamanan pada implementasi; dokumen ini tidak mengarang algoritme yang belum ditetapkan.
 
-**Status implementasi bertahap:** POS saat ini menyediakan QR Request, parser/verifier, pemeriksaan challenge/binding/sequence/replay, dan perilaku fail-closed. Karena Platform Administrator App belum tersedia, public key produksi dan QR Response lintas-aplikasi belum dapat diuji. Ketiadaan key resmi bukan alasan membuat key palsu atau menerima response tanpa signature. Keterbatasan ini tidak menghalangi penyelesaian fondasi POS dan task katalog T05; integrasi lintas-aplikasi tetap menjadi gate sebelum aktivasi lisensi produksi dan rilis komersial.
-
 ## 10. Backup, Restore, Migrasi, dan Perangkat Eksternal
 
 - Backup/restore mengikuti `02-ARCHITECTURE.md` dan Bagian 12 `03-DATABASE-SCHEMA.md`.
