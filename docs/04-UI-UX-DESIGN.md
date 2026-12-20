@@ -22,34 +22,50 @@ Karakter visual:
 
 ## 2. Design System
 
-### 2.1 Palet warna identitas Emerald Luxe
+### 2.1 Palet warna identitas Emerald Luxe — Classic Jade / Imperial Jade
+
+**Keputusan merek yang mengikat:**
+- **Tema Dark:** Classic Jade `#00A86B` menjadi warna latar header dan seluruh area navigasi utama.
+- **Tema Light:** Imperial Jade `#00A878` menjadi warna latar header dan seluruh area navigasi utama.
+- Teks dan ikon pada header/menu wajib **putih `#FFFFFF`**, bukan hijau. Jangan gunakan teks hijau di atas latar Jade.
+- Teks konten memakai warna netral terang pada Dark dan netral gelap pada Light. Warna brand tidak boleh mengorbankan keterbacaan.
 
 | Token | Hex | Pemakaian |
 |---|---|---|
-| Brand Emerald Deep | #123F36 | Identitas merek utama, logo, elemen brand, CTA utama |
-| Brand Emerald | #176B58 | Aksi utama, navigasi aktif, indikator interaksi |
-| Brand Sage | #A8C9B7 | Aksen lembut, chip/selected tint dan ilustrasi fungsional seperlunya |
-| Background Light | #F3F3EA | Latar tema terang bernuansa ivory |
-| Surface Light | #FFFFFF | Kartu, dialog, dan form |
-| Header / Navigation Light | #E5EDE7 | Header dan bottom navigation |
-| Navigation Selected Light | #D4E5DA | Latar menu aktif |
-| Text Primary Light | #1B2822 | Teks utama tema terang |
-| Text Secondary Light | #627168 | Label dan keterangan tema terang |
-| Border Light | #DCE5DE | Garis pemisah dan outline tema terang |
-| Background Dark | #141B18 | Latar tema gelap charcoal kehijauan |
-| Surface Dark | #1D2822 | Kartu, dialog, dan panel tema gelap |
-| Header / Navigation Dark | #202D26 | Header dan bottom navigation |
-| Navigation Selected Dark | #30483A | Latar menu aktif |
-| Text Primary Dark | #F1F5F1 | Teks utama tema gelap |
-| Text Secondary Dark | #B8C7BD | Label dan keterangan tema gelap |
-| Border Dark | #3A4B40 | Outline tema gelap |
+| Header / Navigation Dark — Classic Jade | #00A86B | Latar header, bottom navigation, navigation rail/sidebar Dark |
+| Header / Navigation Light — Imperial Jade | #00A878 | Latar header, bottom navigation, navigation rail/sidebar Light |
+| Header/Menu Text — Both | #FFFFFF | Semua judul, label, ikon, dan kontrol pada header/menu Jade |
+| Header/Menu Disabled | #D7E9E1 | Teks/ikon nonaktif pada header/menu; tetap terbaca |
+| Background Light | #F3F7F1 | Latar utama Light |
+| Surface Light | #E1EEE5 | Kartu, dialog, dan panel utama Light |
+| Surface Elevated Light | #FFFFFF | Dialog/permukaan yang perlu pemisahan |
+| Selected Surface Light | #D9EADF | Latar item terpilih di area konten |
+| Text Primary Light | #252525 | Teks utama konten Light |
+| Text Secondary Light | #666666 | Label/keterangan konten Light |
+| Border Light | #C4D9CA | Garis pembatas Light |
+| Background Dark | #102A24 | Latar utama Dark |
+| Surface Dark | #193A30 | Kartu, dialog, dan panel utama Dark |
+| Surface Elevated Dark | #285344 | Permukaan tingkat kedua Dark |
+| Selected Surface Dark | #285344 | Latar item terpilih di area konten Dark |
+| Text Primary Dark | #F5F5F5 | Teks utama konten Dark |
+| Text Secondary Dark | #C4D0CA | Label/keterangan konten Dark |
+| Border Dark | #386B57 | Garis pembatas Dark |
+| Primary Action | #047857 | Latar tombol utama pada konten |
+| Primary Action Text | #FFFFFF | Teks/ikon tombol utama |
+| Selection Accent | #A8E6CF | Indikator/sorotan pilihan |
+| Selection Text | #123D2D | Teks pada sorotan terang |
 | Success | #16865B | Status berhasil |
 | Warning | #B7791F | Peringatan |
 | Error | #C93636 | Error/destruktif |
 
-**Identitas merek wajib: Emerald Luxe.** Gunakan emerald deep #123F36 sebagai warna pengenal dan emerald #176B58 untuk aksi/interaksi. Sage #A8C9B7 hanya aksen pendamping. Jangan menggunakan plum/orchid, hitam-gold, atau menjadikan seluruh permukaan layar hijau.
-
-Light memakai latar ivory #F3F3EA, kartu putih #FFFFFF, header/navigation #E5EDE7, selected #D4E5DA, dan teks #1B2822. Dark memakai latar charcoal kehijauan #141B18, surface #1D2822, header/navigation #202D26, selected #30483A, dan teks #F1F5F1. Pastikan teks dan ikon pada tombol memenuhi kontras; gunakan teks putih pada emerald gelap. Status Success/Warning/Error tetap semantik dan tidak diganti warna brand.
+**Aturan teks dan kontras:**
+- Header dan menu Jade: teks, judul, label, ikon, badge netral, serta ikon navigasi menggunakan putih `#FFFFFF`. State nonaktif menggunakan `#D7E9E1`; jangan memakai hijau pada latar hijau.
+- Konten Light: teks utama `#252525`, sekunder `#666666`; jangan mewarnai semua tulisan menjadi hijau.
+- Konten Dark: teks utama `#F5F5F5`, sekunder `#C4D0CA`.
+- Tombol utama pada konten memakai latar `#047857` dengan teks/ikon putih. Teks tombol tidak boleh hijau di atas tombol hijau.
+- Sorotan/selected di area konten boleh memakai tint Jade/Sage dengan teks gelap yang kontras. Jangan menerapkan warna teks sorotan ke header/menu.
+- Status Success/Warning/Error tetap semantik, tidak diganti warna brand, dan disertai teks/ikon.
+- Semua kombinasi teks/latar wajib diperiksa kontrasnya; bila token tertentu gagal, gelapkan/terangkan token latarnya atau gunakan teks netral yang memenuhi kontras tanpa mengubah keputusan warna header/menu.
 
 ### 2.2 Tipografi
 
@@ -117,24 +133,26 @@ Standar ini mengikat seluruh layar POS. Referensi kualitas UX adalah aplikasi pe
 6. Layout nyaman pada HP; tidak sekadar mengecilkan layout tablet.
 7. Tampilan diuji pada perangkat fisik dan tidak terpotong saat keyboard terbuka/font scaling meningkat.
 
-### 2.6 Identitas Visual Emerald Luxe (WAJIB)
+### 2.6 Identitas Visual Emerald Luxe — Classic Jade / Imperial Jade (WAJIB)
 
-- Seluruh aplikasi menggunakan identitas Emerald Luxe: emerald deep #123F36 sebagai warna pengenal, emerald #176B58 untuk aksi/interaksi, dan sage #A8C9B7 sebagai aksen lembut. Identitas Royal Plum dan hitam–gold tidak berlaku.
-- Terapkan token pada splash/launch, onboarding, registrasi, setup OWNER, login, aktivasi QR/lisensi, Beranda, navigasi, katalog, form, dialog, dan seluruh workspace.
-- Light: background #F3F3EA, surface #FFFFFF, header/bottom navigation #E5EDE7, selected #D4E5DA, teks #1B2822.
-- Dark: background #141B18, surface #1D2822, header/bottom navigation #202D26, selected #30483A, teks #F1F5F1.
-- Header dan bottom navigation memakai warna dasar yang sama pada masing-masing tema agar menjadi satu app shell. Gunakan divider halus; hindari bidang putih/hitam polos yang terpisah dan shadow tebal.
-- Selected navigation harus mudah dikenali melalui surface hijau lembut, ikon/label berkontras, dan indikator emerald. State nonaktif tetap terbaca tetapi jelas berbeda.
-- Gunakan warna brand secara terarah, bukan mewarnai semua kartu, seluruh latar, atau semua tombol. Hindari hijau neon, glow berat, dan gradien dekoratif.
+- Tema Dark memakai Classic Jade `#00A86B` sebagai latar header dan navigasi; tema Light memakai Imperial Jade `#00A878` sebagai latar header dan navigasi.
+- Teks dan ikon di atas kedua latar Jade wajib putih `#FFFFFF`. Dilarang memakai teks hijau di atas header/menu hijau.
+- Konten Light memakai latar `#F3F7F1`, surface `#E1EEE5`, elevated surface `#FFFFFF`, teks utama `#252525`, teks sekunder `#666666`.
+- Konten Dark memakai latar `#102A24`, surface `#193A30`, elevated surface `#285344`, teks utama `#F5F5F5`, teks sekunder `#C4D0CA`.
+- Tombol utama konten memakai `#047857` dengan teks/ikon putih. Sorotan pilihan memakai tint `#A8E6CF` / `#D9EADF` dan teks gelap yang kontras.
+- Header dan bottom navigation menggunakan warna identitas tema yang sama. Terapkan juga pada navigation rail/sidebar di tablet.
+- Warna Jade adalah warna latar brand, bukan warna default seluruh teks. Teks konten tidak boleh semuanya hijau.
+- Jangan mewarnai seluruh layar dengan satu warna; permukaan header/menu, background, kartu, dialog, dan konten harus punya hierarki yang jelas.
+- Tidak boleh ada Royal Plum, Orchid, atau hitam–gold sebagai identitas visual.
 - Status Success/Warning/Error tetap memakai warna semantik sendiri dan selalu disertai teks/ikon.
-- Uji kontras tombol, ikon, label, chip, badge, field focus, disabled state, dan selected state pada Light maupun Dark.
+- Verifikasi kontras teks/ikon, selected, disabled, focus, tombol, badge, dan chip pada Light maupun Dark.
 
 ### 2.7 Penerapan Tema Sejak Pembukaan Aplikasi (WAJIB)
 
 - Theme resolver dan design tokens harus tersedia sebelum layar aplikasi pertama dirender; hindari flash of unthemed content atau kilatan warna default.
 - Splash/launch, loading awal, onboarding, registrasi toko, setup OWNER, login, aktivasi QR/lisensi, dan workspace memakai sistem warna Emerald Luxe yang sama.
 - Preferensi tema Light/Dark/System disimpan secara lokal. Instalasi baru memakai System sebagai default; preferensi tersimpan diterapkan sebelum UI utama tampil.
-- Light memakai background #F3F3EA, surface #FFFFFF, header/navigation #E5EDE7, selected #D4E5DA, teks #1B2822, Brand Emerald Deep #123F36, dan Emerald #176B58. Dark memakai background #141B18, surface #1D2822, header/navigation #202D26, selected #30483A, teks #F1F5F1.
+- Light memakai header/navigation Imperial Jade #00A878 dengan teks/ikon putih #FFFFFF; background #F3F7F1, surface #E1EEE5, elevated surface #FFFFFF, selected tint #D9EADF, teks konten #252525/#666666. Dark memakai header/navigation Classic Jade #00A86B dengan teks/ikon putih #FFFFFF; background #102A24, surface #193A30, elevated surface #285344, selected surface #285344, teks konten #F5F5F5/#C4D0CA.
 - Header dan bottom navigation menggunakan token yang sama pada seluruh workspace. Hindari hardcoded putih/hitam pada top bar/navigation bila memutus kesatuan palet.
 - Jangan membuat onboarding/aktivasi dengan palet terpisah. Komponen form, field focus, tombol, progress, dialog, status, dan navigasi mengikuti token yang sama.
 - Perubahan tema tidak boleh mengubah alur onboarding, autentikasi, lisensi, data, atau izin. Status Success/Warning/Error tetap semantik dan kontras teks harus terjaga.
