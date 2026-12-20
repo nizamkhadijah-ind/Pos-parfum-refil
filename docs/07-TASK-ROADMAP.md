@@ -193,7 +193,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T05-UI-01 — App Shell, Beranda, dan Penyegaran Workspace Operasional
 
-**Prasyarat:** T04 Foundation LULUS; implementasi T05 tersedia di branch aktif. Task ini hanya mengubah presentasi dan navigasi UI; tidak mengubah aturan bisnis T05. Uji fisik T05 yang tertunda tetap wajib dijalankan pada build hasil task ini.  
+**Prasyarat:** T04 Foundation LULUS; implementasi T05 tersedia di branch aktif. Task ini hanya mengubah presentasi dan navigasi UI; tidak mengubah aturan bisnis T05. Tidak ada uji perangkat fisik sebagai prasyarat atau acceptance task ini; seluruh uji fisik aplikasi ditunda ke fase verifikasi akhir setelah semua modul aplikasi selesai.  
 **Target file:** `app/src/main/java/com/sumberbarokah/posparfumrefill/MainActivity.kt`, `presentation/t04/T04RootScreen.kt`, `presentation/t04/LoginAndLicenseScreens.kt` hanya untuk integrasi akses status/akun bila diperlukan, `presentation/t05/T05RootScreen.kt`, `CatalogAndDetailScreens.kt`, `OwnerFormsAndDialogs.kt`, `RecipeAndLimitScreens.kt`, `T05Components.kt`, dan `T05Models.kt` hanya jika state UI murni diperlukan. Jangan menyentuh data/domain/repository/DAO/database/schema/licensing contract.  
 **Target:** Membentuk workspace operasional modern dengan lima navigasi bawah konsisten untuk OWNER/KASIR, Beranda berisi header toko/role, pencarian produk, dan ringkasan nyata; pengaturan dikelompokkan di Lainnya dengan item OWNER-only tetap terlihat tetapi terkunci bagi KASIR.  
 **Acceptance Criteria:**
@@ -214,7 +214,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Tablet memakai rail/sidebar adaptif tanpa mengubah lima tujuan dan aturan role.
 - Semua callback, testTag, state form, pencarian, validasi, serta perilaku bisnis yang ada tetap berfungsi.
 - Tidak ada perubahan database/schema/migration/API/domain contract/harga/resep/role/permission/entitlement/tenant-device binding/QR-license verification.
-- Build DEBUG dan RELEASE serta unit test terkait berhasil; uji fisik mencakup role, lima menu, item terkunci, header/search, ringkasan, navigasi kembali, rotasi, keyboard, dan ukuran layar.
+- Build DEBUG dan RELEASE serta unit/UI test terkait berhasil. Pemeriksaan layout dapat memakai automated test, preview, atau emulator; tidak boleh mensyaratkan uji perangkat fisik pada task ini. Skenario fisik role, lima menu, item terkunci, header/search, ringkasan, navigasi kembali, rotasi, keyboard, dan ukuran layar digabung ke verifikasi fisik akhir aplikasi melalui `08-TEST-CHECKLIST.md`.
 
 
 ### T06 — Pembelian, Supplier Opsional, Batch, FIFO, dan Ledger
