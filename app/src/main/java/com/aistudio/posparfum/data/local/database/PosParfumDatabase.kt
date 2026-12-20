@@ -9,6 +9,7 @@ import com.aistudio.posparfum.data.local.dao.AppMetadataDao
 import com.aistudio.posparfum.data.local.dao.CatalogStockCoreDao
 import com.aistudio.posparfum.data.local.dao.OnboardingLicenseDao
 import com.aistudio.posparfum.data.local.dao.SalesCoreDao
+import com.aistudio.posparfum.data.local.dao.T05CatalogRecipeDao
 import com.aistudio.posparfum.data.local.dao.TenantCoreDao
 import com.aistudio.posparfum.data.local.entity.AppMetadataEntity
 import com.aistudio.posparfum.data.local.entity.AppUserEntity
@@ -121,6 +122,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun catalogStockCoreDao(): CatalogStockCoreDao
     abstract fun salesCoreDao(): SalesCoreDao
     abstract fun onboardingLicenseDao(): OnboardingLicenseDao
+    abstract fun t05CatalogRecipeDao(): T05CatalogRecipeDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

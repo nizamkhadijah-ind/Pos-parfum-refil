@@ -22,4 +22,5 @@
     <string name="t04_license_status_title">Status Aktivasi &amp; Lisensi</string>
     <string name="t04_license_status_subtitle">Ringkasan entitlement lokal yang telah diverifikasi pada perangkat ini.</string>
     <string name="t04_store_profile_title">Edit Profil Toko</string>
+    <string name="t05_workspace_subtitle">Katalog Lokal, Harga &amp; Resep Racikan</string>
 </resources>

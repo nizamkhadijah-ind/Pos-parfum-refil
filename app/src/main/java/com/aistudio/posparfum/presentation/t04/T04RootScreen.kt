@@ -34,7 +34,8 @@ import com.aistudio.posparfum.presentation.theme.PosError
 @Composable
 fun T04RootScreen(
     viewModel: T04ViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenOperationalWorkspace: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -112,7 +113,8 @@ fun T04RootScreen(
                     onOpenStoreProfile = viewModel::openStoreProfileEdit,
                     onRefreshStatus = viewModel::refreshStatus,
                     onLogout = viewModel::logout,
-                    onDismissBanner = viewModel::clearBanner
+                    onDismissBanner = viewModel::clearBanner,
+                    onOpenOperationalWorkspace = onOpenOperationalWorkspace
                 )
                 T04Screen.STORE_PROFILE_EDIT -> StoreProfileEditScreen(
                     state = state,

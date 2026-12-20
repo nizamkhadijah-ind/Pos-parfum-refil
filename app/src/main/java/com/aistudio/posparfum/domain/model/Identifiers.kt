@@ -66,3 +66,24 @@ value class DeviceId(val value: String) {
             }
     }
 }
+
+@JvmInline
+value class ProductId(val value: String) {
+    init {
+        require(value.isNotBlank()) { "ProductId must not be blank" }
+    }
+}
+
+@JvmInline
+value class InventoryItemId(val value: String) {
+    init {
+        require(value.isNotBlank()) { "InventoryItemId must not be blank" }
+    }
+}
+
+@JvmInline
+value class RecipeId(val value: String) {
+    init {
+        require(value.isNotBlank()) { "RecipeId must not be blank" }
+    }
+}

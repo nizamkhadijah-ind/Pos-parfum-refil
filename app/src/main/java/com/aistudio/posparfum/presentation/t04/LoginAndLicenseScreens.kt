@@ -242,7 +242,8 @@ internal fun LicenseStatusScreen(
     onRefreshStatus: () -> Unit,
     onLogout: () -> Unit,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenOperationalWorkspace: (() -> Unit)? = null
 ) {
     val tenant = state.tenant
     val profile = state.storeProfile
@@ -406,11 +407,27 @@ internal fun LicenseStatusScreen(
             }
         }
 
-        T04SectionCard(title = "Cakupan Tahap T04") {
+        T04SectionCard(title = "Cakupan Modul Terverifikasi") {
             Text(
-                text = "Tenant, perangkat, lisensi, dan sesi pengguna telah diverifikasi. Modul operasional POS (katalog, keranjang, dan transaksi) tidak termasuk dalam tahap T04 dan akan tersedia pada tahap T05 berikutnya.",
+                text = if (onOpenOperationalWorkspace != null) {
+                    "Tenant, perangkat, lisensi, dan sesi pengguna telah diverifikasi. Modul Katalog Lokal, Harga Jual, Resep Racikan, dan Batas Kasir (T05) siap dibuka; modul keranjang dan checkout POS tersedia pada T07."
+                } else {
+                    "Tenant, perangkat, lisensi, dan sesi pengguna telah diverifikasi."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (onOpenOperationalWorkspace != null &&
+            state.activeSession?.isAuthenticated == true &&
+            summary?.status != SubscriptionStatus.RECOVERY_MODE
+        ) {
+            T04PrimaryButton(
+                text = "Buka Katalog, Harga & Resep",
+                onClick = onOpenOperationalWorkspace,
+                icon = Icons.Rounded.Edit,
+                testTag = "status_open_t05_button"
             )
         }
 
