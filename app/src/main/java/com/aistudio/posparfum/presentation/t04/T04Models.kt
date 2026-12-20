@@ -16,6 +16,7 @@ import com.aistudio.posparfum.domain.session.SessionContext
 import com.aistudio.posparfum.domain.tenant.DeviceBindingRecord
 import com.aistudio.posparfum.domain.tenant.StoreProfile
 import com.aistudio.posparfum.domain.tenant.TenantProfile
+import com.aistudio.posparfum.platform.qr.SimulatedQrLicenseOption
 
 /**
  * Layar alur T04 (Onboarding, Setup OWNER, Aktivasi QR, Login, Status Lisensi).
@@ -177,6 +178,8 @@ data class T04UiState(
     val selectedQrRequestType: QrRequestType = QrRequestType.ACTIVATE_TRIAL,
     val pendingQr: PendingQrUiState? = null,
     val qrResponseInput: String = "",
+    val isDebugSimulationAvailable: Boolean = false,
+    val selectedDebugSimulationOption: SimulatedQrLicenseOption = SimulatedQrLicenseOption.DEMO_14_DAYS,
     val loginForm: LoginFormState = LoginFormState(),
     val returnScreenFromActivation: T04Screen? = null
 ) {

@@ -95,6 +95,8 @@ fun T04RootScreen(
                     onGenerateQrRequest = viewModel::generateQrRequest,
                     onQrResponseChange = viewModel::updateQrResponseInput,
                     onSubmitQrResponse = viewModel::submitQrResponse,
+                    onSelectDebugSimulationOption = viewModel::selectDebugSimulationOption,
+                    onSimulateDebugQrResponse = viewModel::simulateDebugQrResponse,
                     onGoToLogin = viewModel::goToLoginIfAllowed,
                     onBack = state.returnScreenFromActivation?.let { { viewModel.closeDeviceActivationBack() } },
                     onDismissBanner = viewModel::clearBanner

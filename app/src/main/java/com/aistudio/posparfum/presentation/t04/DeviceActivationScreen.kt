@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.aistudio.posparfum.R
 import com.aistudio.posparfum.domain.license.QrRequestType
+import com.aistudio.posparfum.platform.qr.SimulatedQrLicenseOption
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -46,6 +47,8 @@ internal fun DeviceActivationScreen(
     onGenerateQrRequest: () -> Unit,
     onQrResponseChange: (String) -> Unit,
     onSubmitQrResponse: () -> Unit,
+    onSelectDebugSimulationOption: (SimulatedQrLicenseOption) -> Unit,
+    onSimulateDebugQrResponse: () -> Unit,
     onGoToLogin: () -> Unit,
     onBack: (() -> Unit)?,
     onDismissBanner: () -> Unit,
@@ -250,6 +253,15 @@ internal fun DeviceActivationScreen(
                 testTag = "verify_qr_response_button"
             )
         }
+
+        DebugQrSimulatorSlot.Content(
+            isAvailable = state.isDebugSimulationAvailable,
+            hasPendingRequest = pending != null,
+            isSubmitting = state.isSubmitting,
+            selectedOption = state.selectedDebugSimulationOption,
+            onSelectOption = onSelectDebugSimulationOption,
+            onSimulateAndVerify = onSimulateDebugQrResponse
+        )
 
         if (state.canNavigateToLogin && state.returnScreenFromActivation == null) {
             T04SecondaryButton(

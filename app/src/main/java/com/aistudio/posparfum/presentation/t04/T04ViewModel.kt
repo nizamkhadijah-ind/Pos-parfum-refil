@@ -16,6 +16,7 @@ import com.aistudio.posparfum.domain.result.FieldValidationCode
 import com.aistudio.posparfum.domain.tenant.DeviceBindingStatus
 import com.aistudio.posparfum.domain.tenant.RegisterTenantInput
 import com.aistudio.posparfum.domain.tenant.UpdateStoreProfileInput
+import com.aistudio.posparfum.platform.qr.SimulatedQrLicenseOption
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -463,6 +464,106 @@ class T04ViewModel(
                             message = "Lisensi dan pengikatan perangkat berhasil diverifikasi.",
                             severity = MessageSeverity.SUCCESS
                         )
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectDebugSimulationOption(option: SimulatedQrLicenseOption) {
+        if (deps?.qrDebugBridge?.isDebugSimulationAvailable != true) return
+        _uiState.update {
+            it.copy(
+                selectedDebugSimulationOption = option,
+                banner = null
+            )
+        }
+    }
+
+    fun simulateDebugQrResponse() {
+        val currentDeps = deps ?: return
+        val bridge = currentDeps.qrDebugBridge ?: return
+        if (!bridge.isDebugSimulationAvailable || _uiState.value.isSubmitting) return
+
+        val pendingState = _uiState.value.pendingQr
+        if (pendingState == null) {
+            _uiState.update {
+                it.copy(
+                    banner = FeedbackBanner(
+                        message = "Buat permintaan QR aktif terlebih dahulu sebelum menjalankan simulasi DEBUG.",
+                        severity = MessageSeverity.ERROR,
+                        errorCode = ErrorCode.VALIDATION_ERROR
+                    )
+                )
+            }
+            return
+        }
+
+        val option = _uiState.value.selectedDebugSimulationOption
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+
+        viewModelScope.launch {
+            val actorId = _uiState.value.activeSession?.userId
+            val wirePayload = withContext(ioDispatcher) {
+                bridge.simulateSignedResponseWire(
+                    pendingRequest = pendingState.pendingRequest,
+                    currentSequence = pendingState.currentSequence,
+                    option = option,
+                    nowEpochMillis = currentDeps.clockProvider()
+                )
+            }
+
+            if (wirePayload.isNullOrBlank()) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        banner = FeedbackBanner(
+                            message = "Simulator QR hanya tersedia pada build DEBUG.",
+                            severity = MessageSeverity.ERROR,
+                            errorCode = ErrorCode.PERMISSION_DENIED
+                        )
+                    )
+                }
+                return@launch
+            }
+
+            val result = withContext(ioDispatcher) {
+                currentDeps.verifyAndApplyQrResponseUseCase.executeWire(
+                    wirePayload = wirePayload,
+                    pendingRequest = pendingState.pendingRequest,
+                    actorUserId = actorId
+                )
+            }
+
+            when (result) {
+                is DomainResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            qrResponseInput = wirePayload,
+                            banner = FeedbackBanner(
+                                message = result.safeMessage,
+                                severity = MessageSeverity.ERROR,
+                                errorCode = result.code
+                            )
+                        )
+                    }
+                }
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            pendingQr = null,
+                            qrResponseInput = ""
+                        )
+                    }
+                    refreshLocalState(
+                        preserveSession = _uiState.value.activeSession != null,
+                        bannerAfter = bridge.debugSuccessBannerMessage?.let { msg ->
+                            FeedbackBanner(
+                                message = msg,
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        }
                     )
                 }
             }
@@ -954,6 +1055,7 @@ class T04ViewModel(
                         isSubmitting = false,
                         productId = currentDeps.productId,
                         hasTrustedPublicKey = currentDeps.hasTrustedPublicKey,
+                        isDebugSimulationAvailable = currentDeps.qrDebugBridge?.isDebugSimulationAvailable == true,
                         currentDeviceId = deviceId,
                         currentDeviceFingerprintShort = fpShort,
                         currentTimeEpochMillis = now,
@@ -1021,6 +1123,7 @@ class T04ViewModel(
                         isSubmitting = false,
                         productId = currentDeps.productId,
                         hasTrustedPublicKey = currentDeps.hasTrustedPublicKey,
+                        isDebugSimulationAvailable = currentDeps.qrDebugBridge?.isDebugSimulationAvailable == true,
                         currentDeviceId = deviceId,
                         currentDeviceFingerprintShort = fpShort,
                         currentTimeEpochMillis = now,

@@ -40,6 +40,8 @@ import com.aistudio.posparfum.domain.usage.GetCashierUsageLimitsUseCase
 import com.aistudio.posparfum.domain.usage.SetCashierUsageLimitUseCase
 import com.aistudio.posparfum.platform.device.LocalInstallationFingerprintProvider
 import com.aistudio.posparfum.platform.qr.EcdsaQrSignatureVerifier
+import com.aistudio.posparfum.platform.qr.PlatformQrLicenseEnvironment
+import com.aistudio.posparfum.platform.qr.QrLicenseDebugBridge
 import com.aistudio.posparfum.platform.security.Pbkdf2PinHasher
 import com.aistudio.posparfum.platform.security.database.EncryptedDatabaseOpener
 import com.aistudio.posparfum.platform.time.SystemMonotonicClockProvider
@@ -63,7 +65,8 @@ data class T04Dependencies(
     val updateStoreProfileUseCase: UpdateStoreProfileUseCase,
     val validateDeviceBindingUseCase: ValidateDeviceBindingUseCase,
     val createQrLicenseRequestUseCase: CreateQrLicenseRequestUseCase,
-    val verifyAndApplyQrResponseUseCase: VerifyAndApplyQrResponseUseCase
+    val verifyAndApplyQrResponseUseCase: VerifyAndApplyQrResponseUseCase,
+    val qrDebugBridge: QrLicenseDebugBridge? = null
 )
 
 /**
@@ -83,10 +86,11 @@ class T04AppContainer(context: Context) {
     private val pinHasher = Pbkdf2PinHasher()
     private val signatureVerifier = EcdsaQrSignatureVerifier()
 
-    // Public key Platform Administrator belum disediakan dalam repository/build ini.
-    // Dibiarkan kosong agar verifikasi QR gagal aman (fail-closed), bukan menggunakan kunci palsu.
-    private val trustedPublicKeys = TrustedPublicKeyRegistry(entries = emptyList())
-    private val hasTrustedPublicKey: Boolean = false
+    // Pada RELEASE, registry tetap kosong (fail-closed) hingga public key SPKI resmi Platform Administrator tersedia.
+    // Pada DEBUG, source set `src/debug` menyediakan keypair runtime sementara khusus simulator pengujian.
+    private val qrBridge: QrLicenseDebugBridge = PlatformQrLicenseEnvironment.bridge
+    private val trustedPublicKeys = TrustedPublicKeyRegistry(entries = qrBridge.trustedPublicKeysForBuild())
+    private val hasTrustedPublicKey: Boolean = qrBridge.trustedPublicKeysForBuild().any { !it.revoked }
 
     @Volatile
     private var openDatabase: PosParfumDatabase? = null
@@ -144,7 +148,8 @@ class T04AppContainer(context: Context) {
                     signatureVerifier = signatureVerifier,
                     licenseRepository = licenseRepository,
                     clockProvider = clock
-                )
+                ),
+                qrDebugBridge = qrBridge
             )
         )
     }
