@@ -38,12 +38,12 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
 import com.sumberbarokah.posparfumrefill.platform.qr.SimulatedQrLicenseOption
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -169,13 +169,13 @@ internal fun DeviceActivationScreen(
                         onClick = { onSelectRequestType(type) },
                         label = { Text(qrRequestTypeLabel(type)) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-                            selectedLabelColor = if (isDark) BrandGold else BrandBlack
+                            selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
+                            selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandPlum
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = selected,
-                            selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                            selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                             selectedBorderWidth = 1.5.dp,
                             borderColor = MaterialTheme.colorScheme.outline
                         ),

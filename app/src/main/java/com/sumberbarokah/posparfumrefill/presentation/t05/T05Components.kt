@@ -52,15 +52,15 @@ import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchidSoft
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import java.text.NumberFormat
@@ -197,16 +197,20 @@ internal fun T05RoleBadge(
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = if (isOwner) BrandBlack else if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
+        color = if (isOwner) BrandPlum else if (isDark) PosSelectedNavDark else PosSelectedNavLight,
         border = BorderStroke(
             width = 1.dp,
-            color = if (isOwner) BrandGold else if (isDark) BrandGold.copy(alpha = 0.55f) else BrandGoldDeep.copy(alpha = 0.65f)
+            color = if (isOwner) {
+                if (isDark) BrandOrchid else BrandPlum
+            } else {
+                if (isDark) BrandOrchid.copy(alpha = 0.65f) else BrandPlum.copy(alpha = 0.40f)
+            }
         )
     ) {
         Text(
             text = if (isOwner) "OWNER" else "KASIR",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (isOwner) BrandGold else if (isDark) BrandGold else PosTextPrimaryLight,
+            color = if (isOwner) Color.White else if (isDark) PosTextPrimaryDark else BrandPlum,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
@@ -242,13 +246,13 @@ internal fun T05ThemeSelectorRow(
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-                    selectedLabelColor = if (isDark) BrandGold else PosTextPrimaryLight
+                    selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
+                    selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandPlum
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = selected,
-                    selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                    selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                     selectedBorderWidth = 1.5.dp,
                     borderColor = MaterialTheme.colorScheme.outline
                 ),
@@ -290,14 +294,14 @@ internal fun T05ActionListRow(
         shape = MaterialTheme.shapes.large,
         color = when {
             !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            emphasized -> if (isDark) BrandGoldSoftDark else BrandGoldSoftLight
+            emphasized -> if (isDark) PosSelectedNavDark else BrandOrchidSoft
             else -> MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
             width = if (emphasized && enabled) 1.2.dp else 1.dp,
             color = when {
                 !enabled -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                emphasized -> if (isDark) BrandGold.copy(alpha = 0.60f) else BrandGoldDeep.copy(alpha = 0.55f)
+                emphasized -> BrandOrchid.copy(alpha = 0.65f)
                 else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.70f)
             }
         )
@@ -466,8 +470,8 @@ internal fun T05StatusChip(
     val isDark = LocalPosDarkTheme.current
     val (bgColor, borderColor, textColor) = when (severity) {
         MessageSeverity.INFO -> Triple(
-            if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-            if (isDark) BrandGold.copy(alpha = 0.45f) else BrandGoldDeep.copy(alpha = 0.45f),
+            if (isDark) PosSelectedNavDark else BrandOrchidSoft,
+            BrandOrchid.copy(alpha = 0.55f),
             MaterialTheme.colorScheme.primary
         )
         MessageSeverity.SUCCESS -> Triple(
@@ -510,9 +514,9 @@ internal fun T05BannerView(
     val isDark = LocalPosDarkTheme.current
     val (bgColor, borderColor, accent, icon) = when (banner.severity) {
         MessageSeverity.INFO -> BannerTint(
-            bgColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-            borderColor = if (isDark) BrandGold.copy(alpha = 0.50f) else BrandGoldDeep.copy(alpha = 0.45f),
-            accent = if (isDark) BrandGold else BrandGoldDeep,
+            bgColor = if (isDark) PosSelectedNavDark else BrandOrchidSoft,
+            borderColor = BrandOrchid.copy(alpha = 0.55f),
+            accent = if (isDark) BrandOrchid else BrandPlum,
             icon = Icons.Rounded.Info
         )
         MessageSeverity.SUCCESS -> BannerTint(

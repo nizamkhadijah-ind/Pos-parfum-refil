@@ -55,12 +55,12 @@ import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchidSoft
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import java.text.SimpleDateFormat
@@ -199,7 +199,7 @@ internal fun T04BrandHeader(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.5.dp, BrandGold),
+                border = BorderStroke(1.5.dp, BrandOrchid),
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Image(
@@ -393,9 +393,9 @@ internal fun T04StatusChip(
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.INFO -> ChipPalette(
-            bgColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-            borderColor = if (isDark) BrandGold.copy(alpha = 0.45f) else BrandGoldDeep.copy(alpha = 0.45f),
-            iconTint = if (isDark) BrandGold else BrandGoldDeep,
+            bgColor = if (isDark) PosSelectedNavDark else BrandOrchidSoft,
+            borderColor = if (isDark) BrandOrchid.copy(alpha = 0.55f) else BrandOrchid.copy(alpha = 0.65f),
+            iconTint = if (isDark) BrandOrchid else BrandPlum,
             textTint = MaterialTheme.colorScheme.primary,
             icon = Icons.Rounded.Info
         )
@@ -468,9 +468,9 @@ internal fun T04FeedbackBannerView(
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.INFO -> BannerPalette(
-            bgColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-            borderColor = if (isDark) BrandGold.copy(alpha = 0.55f) else BrandGoldDeep.copy(alpha = 0.50f),
-            tint = if (isDark) BrandGold else BrandGoldDeep,
+            bgColor = if (isDark) PosSelectedNavDark else BrandOrchidSoft,
+            borderColor = BrandOrchid.copy(alpha = 0.55f),
+            tint = if (isDark) BrandOrchid else BrandPlum,
             icon = Icons.Rounded.Info
         )
     }

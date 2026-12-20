@@ -44,12 +44,12 @@ import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 
@@ -195,14 +195,14 @@ private fun UserSelectionRow(
             .testTag("login_user_${user.role.name.lowercase()}_${user.id.value}"),
         shape = MaterialTheme.shapes.medium,
         color = if (selected) {
-            if (isDark) BrandGoldSoftDark else BrandGoldSoftLight
+            if (isDark) PosSelectedNavDark else PosSelectedNavLight
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         },
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) {
-                if (isDark) BrandGold else BrandGoldDeep
+                if (isDark) BrandOrchid else BrandPlum
             } else {
                 MaterialTheme.colorScheme.outline
             }
@@ -219,14 +219,14 @@ private fun UserSelectionRow(
                 selected = selected,
                 onClick = onClick,
                 colors = RadioButtonDefaults.colors(
-                    selectedColor = if (isDark) BrandGold else BrandGoldDeep
+                    selectedColor = if (isDark) BrandOrchid else BrandPlum
                 )
             )
             Icon(
                 imageVector = Icons.Rounded.Person,
                 contentDescription = "Ikon pengguna $roleLabel",
                 tint = if (user.isActive) {
-                    if (selected) if (isDark) BrandGold else BrandGoldDeep else MaterialTheme.colorScheme.primary
+                    if (selected) if (isDark) BrandOrchid else BrandPlum else MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

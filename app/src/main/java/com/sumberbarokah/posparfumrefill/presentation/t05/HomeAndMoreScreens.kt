@@ -51,8 +51,8 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
@@ -104,7 +104,7 @@ internal fun WorkspaceBerandaScreen(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = "Cari produk atau aroma",
-                        tint = if (isDark) BrandGold else BrandGoldDeep
+                        tint = if (isDark) BrandOrchid else BrandPlum
                     )
                 },
                 trailingIcon = {
@@ -125,7 +125,7 @@ internal fun WorkspaceBerandaScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                    focusedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline
                 ),
                 modifier = Modifier
@@ -362,7 +362,7 @@ internal fun WorkspaceBerandaScreen(
                         Icon(
                             imageVector = Icons.Rounded.Info,
                             contentDescription = "Informasi status modul",
-                            tint = if (isDark) BrandGold else BrandGoldDeep,
+                            tint = if (isDark) BrandOrchid else BrandPlum,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -512,7 +512,7 @@ internal fun WorkspaceLainnyaScreen(
             if (onSelectThemeMode != null) {
                 T05SectionGroup(
                     title = "Tampilan Aplikasi",
-                    subtitle = "Pilih tema Ivory–Gold (Terang), Black–Gold (Gelap), atau ikuti Sistem perangkat.",
+                    subtitle = "Pilih tema Terang, Gelap (Royal Plum), atau ikuti Sistem perangkat.",
                     modifier = Modifier.testTag("t05_lainnya_theme_group")
                 ) {
                     Surface(

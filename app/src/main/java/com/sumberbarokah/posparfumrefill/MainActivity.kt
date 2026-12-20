@@ -26,7 +26,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.T04Screen
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05ViewModel
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlumDeep
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
                 navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
             )
         } else {
-            val lightFallbackScrim = BrandBlack.copy(alpha = 0.50f).toArgb()
+            val lightFallbackScrim = BrandPlumDeep.copy(alpha = 0.50f).toArgb()
             enableEdgeToEdge(
                 statusBarStyle = SystemBarStyle.light(
                     AndroidColor.TRANSPARENT,

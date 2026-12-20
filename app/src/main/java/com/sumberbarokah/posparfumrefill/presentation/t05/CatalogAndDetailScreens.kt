@@ -65,14 +65,14 @@ import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -147,11 +147,11 @@ internal fun CatalogScreen(
                     selected = selected,
                     onClick = { onSelectTypeFilter(null) },
                     label = { Text("Semua") },
-                    colors = goldFilterChipColors(isDark),
+                    colors = plumFilterChipColors(isDark),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = selected,
-                        selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                        selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                         selectedBorderWidth = 1.5.dp,
                         borderColor = MaterialTheme.colorScheme.outline
                     ),
@@ -166,11 +166,11 @@ internal fun CatalogScreen(
                     selected = selected,
                     onClick = { onSelectTypeFilter(if (selected) null else type) },
                     label = { Text(productTypeLabel(type)) },
-                    colors = goldFilterChipColors(isDark),
+                    colors = plumFilterChipColors(isDark),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = selected,
-                        selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                        selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                         selectedBorderWidth = 1.5.dp,
                         borderColor = MaterialTheme.colorScheme.outline
                     ),
@@ -365,14 +365,14 @@ internal fun CatalogItemCard(
             .testTag("t05_catalog_item_${item.productId.value}"),
         shape = MaterialTheme.shapes.large,
         color = if (selected) {
-            if (isDark) BrandGoldSoftDark else BrandGoldSoftLight
+            if (isDark) PosSelectedNavDark else PosSelectedNavLight
         } else {
             MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) {
-                if (isDark) BrandGold else BrandGoldDeep
+                if (isDark) BrandOrchid else BrandPlum
             } else {
                 MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
             }
@@ -747,11 +747,11 @@ private fun RefillPreviewSection(
                 selected = !previewState.isPureSeedMode,
                 onClick = { onSetPureSeedMode(false) },
                 label = { Text("Pakai Resep") },
-                colors = goldFilterChipColors(isDark),
+                colors = plumFilterChipColors(isDark),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = !previewState.isPureSeedMode,
-                    selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                    selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                     selectedBorderWidth = 1.5.dp,
                     borderColor = MaterialTheme.colorScheme.outline
                 ),
@@ -763,11 +763,11 @@ private fun RefillPreviewSection(
                 selected = previewState.isPureSeedMode,
                 onClick = { onSetPureSeedMode(true) },
                 label = { Text("Bibit Murni (Tanpa Resep)") },
-                colors = goldFilterChipColors(isDark),
+                colors = plumFilterChipColors(isDark),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = previewState.isPureSeedMode,
-                    selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                    selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                     selectedBorderWidth = 1.5.dp,
                     borderColor = MaterialTheme.colorScheme.outline
                 ),
@@ -795,11 +795,11 @@ private fun RefillPreviewSection(
                             selected = recipeSelected,
                             onClick = { onSelectRecipe(recipe.id) },
                             label = { Text("${recipe.recipeName} (v${recipe.versionNumber})") },
-                            colors = goldFilterChipColors(isDark),
+                            colors = plumFilterChipColors(isDark),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = recipeSelected,
-                                selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                                selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                                 selectedBorderWidth = 1.5.dp,
                                 borderColor = MaterialTheme.colorScheme.outline
                             ),
@@ -939,10 +939,10 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun goldFilterChipColors(isDark: Boolean): SelectableChipColors =
+private fun plumFilterChipColors(isDark: Boolean): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
-        selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-        selectedLabelColor = if (isDark) BrandGold else BrandBlack
+        selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
+        selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandPlum
     )
 
 private fun priceTypeDisplayLabel(type: PriceType): String = when (type) {

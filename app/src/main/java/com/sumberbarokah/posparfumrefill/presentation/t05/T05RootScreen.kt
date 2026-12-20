@@ -82,10 +82,10 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
@@ -203,9 +203,9 @@ fun T05RootScreen(
 
         val shellChromeColor = posShellChromeColor()
         val activeMenuColor = posActiveMenuColor()
-        val activeAccentColor = if (isDark) BrandGold else BrandGoldDeep
-        val selectedNavContentColor = if (isDark) BrandGold else PosTextPrimaryLight
-        val navDividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.80f)
+        val activeAccentColor = BrandOrchid
+        val selectedNavContentColor = if (isDark) PosTextPrimaryDark else BrandPlum
+        val navDividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
 
         val navBarColors = NavigationBarItemDefaults.colors(
             selectedIconColor = selectedNavContentColor,

@@ -50,12 +50,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandBlack
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftDark
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldSoftLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavLight
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextPrimaryDark
 
 private val MATERIAL_CATEGORIES = listOf(
     InventoryCategory.ALCOHOL,
@@ -120,8 +120,8 @@ internal fun CatalogItemFormDialog(
                     if (!isEdit) {
                         val isDark = LocalPosDarkTheme.current
                         val chipColors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = if (isDark) BrandGoldSoftDark else BrandGoldSoftLight,
-                            selectedLabelColor = if (isDark) BrandGold else BrandBlack
+                            selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
+                            selectedLabelColor = if (isDark) PosTextPrimaryDark else BrandPlum
                         )
                         Text(
                             text = "Jenis Produk",
@@ -150,7 +150,7 @@ internal fun CatalogItemFormDialog(
                                     border = FilterChipDefaults.filterChipBorder(
                                         enabled = true,
                                         selected = selected,
-                                        selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                                        selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                                         selectedBorderWidth = 1.5.dp,
                                         borderColor = MaterialTheme.colorScheme.outline
                                     ),
@@ -181,7 +181,7 @@ internal fun CatalogItemFormDialog(
                                         border = FilterChipDefaults.filterChipBorder(
                                             enabled = true,
                                             selected = selected,
-                                            selectedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+                                            selectedBorderColor = if (isDark) BrandOrchid else BrandPlum,
                                             selectedBorderWidth = 1.5.dp,
                                             borderColor = MaterialTheme.colorScheme.outline
                                         ),

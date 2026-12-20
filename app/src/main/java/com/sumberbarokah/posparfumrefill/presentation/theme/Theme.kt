@@ -18,16 +18,16 @@ enum class PosThemeMode {
 val LocalPosDarkTheme = staticCompositionLocalOf { false }
 
 val LightPosColorScheme = lightColorScheme(
-    primary = BrandBlack,
+    primary = BrandPlum,
     onPrimary = Color.White,
-    primaryContainer = BrandGoldSoftLight,
-    onPrimaryContainer = PosTextPrimaryLight,
-    secondary = BrandGoldDeep,
-    onSecondary = BrandBlack,
-    secondaryContainer = BrandGoldSoftLight,
-    onSecondaryContainer = PosTextPrimaryLight,
-    tertiary = BrandGold,
-    onTertiary = BrandBlack,
+    primaryContainer = PosSelectedNavLight,
+    onPrimaryContainer = BrandPlum,
+    secondary = BrandOrchid,
+    onSecondary = PosBackgroundDark,
+    secondaryContainer = BrandOrchidSoft,
+    onSecondaryContainer = BrandPlum,
+    tertiary = BrandPlumDeep,
+    onTertiary = Color.White,
     background = PosBackgroundLight,
     onBackground = PosTextPrimaryLight,
     surface = PosSurfaceLight,
@@ -46,16 +46,16 @@ val LightPosColorScheme = lightColorScheme(
 )
 
 val DarkPosColorScheme = darkColorScheme(
-    primary = BrandGold,
-    onPrimary = BrandBlack,
-    primaryContainer = BrandGoldSoftDark,
+    primary = BrandOrchid,
+    onPrimary = PosBackgroundDark,
+    primaryContainer = PosSelectedNavDark,
     onPrimaryContainer = PosTextPrimaryDark,
-    secondary = BrandGoldDeep,
-    onSecondary = BrandBlack,
-    secondaryContainer = BrandGoldSoftDark,
-    onSecondaryContainer = BrandGold,
-    tertiary = BrandGold,
-    onTertiary = BrandBlack,
+    secondary = BrandPlum,
+    onSecondary = PosTextPrimaryDark,
+    secondaryContainer = PosSelectedNavDark,
+    onSecondaryContainer = PosTextPrimaryDark,
+    tertiary = BrandPlumDeep,
+    onTertiary = PosTextPrimaryDark,
     background = PosBackgroundDark,
     onBackground = PosTextPrimaryDark,
     surface = PosSurfaceDark,
@@ -79,7 +79,11 @@ fun posShellChromeColor(): Color =
 
 @Composable
 fun posActiveMenuColor(): Color =
-    if (LocalPosDarkTheme.current) BrandGoldSoftDark else BrandGoldSoftLight
+    if (LocalPosDarkTheme.current) PosSelectedNavDark else PosSelectedNavLight
+
+@Composable
+fun posBrandAccentColor(): Color =
+    if (LocalPosDarkTheme.current) BrandOrchid else BrandPlum
 
 @Composable
 fun isPosDarkThemeActive(themeMode: PosThemeMode): Boolean = when (themeMode) {

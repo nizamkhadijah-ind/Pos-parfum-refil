@@ -57,8 +57,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGold
-import com.sumberbarokah.posparfumrefill.presentation.theme.BrandGoldDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandOrchid
+import com.sumberbarokah.posparfumrefill.presentation.theme.BrandPlum
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 
@@ -553,7 +553,7 @@ private fun OnboardingCompactHeader(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.2.dp, BrandGold),
+                border = BorderStroke(1.2.dp, BrandOrchid),
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Image(
@@ -598,7 +598,7 @@ private fun OnboardingCompactHeader(
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(CircleShape),
-                color = if (isDark) BrandGold else BrandGoldDeep,
+                color = if (isDark) BrandOrchid else BrandPlum,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
             )
         }
@@ -628,7 +628,7 @@ private fun onboardingTextFieldColors(): TextFieldColors {
         focusedContainerColor = MaterialTheme.colorScheme.surface,
         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
         errorContainerColor = MaterialTheme.colorScheme.surface,
-        focusedBorderColor = if (isDark) BrandGold else BrandGoldDeep,
+        focusedBorderColor = if (isDark) BrandOrchid else BrandPlum,
         unfocusedBorderColor = MaterialTheme.colorScheme.outline
     )
 }
