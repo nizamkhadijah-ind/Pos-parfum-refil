@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -166,7 +166,9 @@ internal fun DeviceActivationScreen(
                         label = { Text(qrRequestTypeLabel(type)) },
                         colors = posFilterChipColors(),
                         border = posFilterChipBorder(selected = selected),
-                        modifier = Modifier.testTag("qr_type_chip_${type.name.lowercase()}")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("qr_type_chip_${type.name.lowercase()}")
                     )
                 }
             }

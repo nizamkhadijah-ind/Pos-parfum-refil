@@ -56,10 +56,10 @@ import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -354,13 +354,13 @@ internal fun RecipeFormDialog(
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
                                     contentDescription = "Hapus komponen ${row.inventoryItemName}",
-                                    tint = PosError
+                                    tint = posErrorInkColor()
                                 )
                             }
                         }
                     }
 
-                    val totalColor = if (isTotalExact) PosSuccess else PosError
+                    val totalColor = if (isTotalExact) posSuccessInkColor() else posErrorInkColor()
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -537,6 +537,7 @@ internal fun UsageLimitEditorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("Atur Batas Kasir — ${editor.itemName}") },
         text = {
             Column(

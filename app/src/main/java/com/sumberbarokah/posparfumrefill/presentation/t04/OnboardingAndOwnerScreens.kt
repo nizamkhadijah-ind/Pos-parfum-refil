@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
@@ -57,11 +56,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 
 @Composable
 internal fun OnboardingScreen(
@@ -105,7 +104,7 @@ internal fun OnboardingScreen(
             T04FeedbackBannerView(banner = state.banner, onDismiss = onDismissBanner)
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -177,7 +176,7 @@ internal fun OnboardingScreen(
             )
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -362,7 +361,7 @@ internal fun OwnerSetupScreen(
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = PosSuccess,
+                        tint = posSuccessInkColor(),
                         modifier = Modifier.size(18.dp)
                     )
                     Column(
@@ -390,7 +389,7 @@ internal fun OwnerSetupScreen(
             T04FeedbackBannerView(banner = state.banner, onDismiss = onDismissBanner)
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -554,11 +553,11 @@ private fun OnboardingCompactHeader(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.2.dp, posBrandIdentityColor()),
-                color = MaterialTheme.colorScheme.surface
+                border = BorderStroke(1.dp, posBrandIdentityColor()),
+                color = posBrandIdentityColor()
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.ic_launcher_art_1797681940263),
+                    painter = painterResource(id = R.drawable.ic_launcher_emerald_1797781090080),
                     contentDescription = stringResource(R.string.bootstrap_icon_description),
                     modifier = Modifier
                         .size(34.dp)

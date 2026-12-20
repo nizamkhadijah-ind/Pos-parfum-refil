@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -25,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.platform.qr.SimulatedQrLicenseOption
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
 /**
  * UI Simulator QR Response KHUSUS source set DEBUG.
@@ -63,16 +67,17 @@ internal object DebugQrSimulatorSlot {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val warningInk = posWarningInkColor()
                     Icon(
                         imageVector = Icons.Rounded.Warning,
                         contentDescription = "Peringatan simulasi debug",
-                        tint = PosWarning,
+                        tint = warningInk,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "SIMULASI DEBUG — BUKAN LISENSI PRODUKSI",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = PosWarning,
+                        color = warningInk,
                         modifier = Modifier.testTag("debug_simulator_warning_label")
                     )
                 }
@@ -88,11 +93,16 @@ internal object DebugQrSimulatorSlot {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SimulatedQrLicenseOption.entries.forEach { option ->
+                        val selected = selectedOption == option
                         FilterChip(
-                            selected = selectedOption == option,
+                            selected = selected,
                             onClick = { onSelectOption(option) },
                             label = { Text(optionLabel(option)) },
-                            modifier = Modifier.testTag("debug_sim_option_${option.name.lowercase()}")
+                            colors = posFilterChipColors(),
+                            border = posFilterChipBorder(selected = selected),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("debug_sim_option_${option.name.lowercase()}")
                         )
                     }
                 }

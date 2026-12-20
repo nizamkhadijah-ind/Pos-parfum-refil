@@ -409,6 +409,7 @@ internal fun AliasEditorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("Kelola Alias — ${editor.productTitle}") },
         text = {
             Column(
@@ -472,6 +473,7 @@ internal fun PriceEditorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("Atur Harga Jual — ${editor.itemTitle}") },
         text = {
             Column(
@@ -532,6 +534,7 @@ internal fun ServicePricingEditorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("Layanan Cuci Botol Metanol") },
         text = {
             Column(

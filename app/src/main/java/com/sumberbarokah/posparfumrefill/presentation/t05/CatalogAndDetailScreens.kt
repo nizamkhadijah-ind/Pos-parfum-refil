@@ -62,15 +62,15 @@ import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -454,7 +454,7 @@ internal fun CatalogItemCard(
                 Text(
                     text = priceLabel,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (item.activeSellPrice == null) PosWarning else MaterialTheme.colorScheme.primary
+                    color = if (item.activeSellPrice == null) posWarningInkColor() else MaterialTheme.colorScheme.primary
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -567,7 +567,7 @@ internal fun CatalogDetailPane(
                     Text(
                         text = "Belum diatur",
                         style = MaterialTheme.typography.titleLarge,
-                        color = PosWarning
+                        color = posWarningInkColor()
                     )
                 } else {
                     val priceText = if (activePrice.isFreeForCustomer && activePrice.priceType == PriceType.MATERIAL_SELL_PER_ML) {
@@ -648,9 +648,10 @@ internal fun CatalogDetailPane(
                                 .heightIn(min = 48.dp)
                                 .testTag("t05_detail_delete_button")
                         ) {
-                            Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = PosError)
+                            val errorInk = posErrorInkColor()
+                            Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = errorInk)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Hapus", color = PosError)
+                            Text("Hapus", color = errorInk)
                         }
                     }
                 }
@@ -753,7 +754,7 @@ private fun RefillPreviewSection(
                 Text(
                     text = "Belum ada resep racikan aktif. Gunakan mode Bibit Murni atau buat resep terlebih dahulu.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = PosWarning
+                    color = posWarningInkColor()
                 )
             } else {
                 FlowRow(
@@ -836,7 +837,7 @@ private fun RefillPreviewSection(
                             Text(
                                 text = "Melebihi batas kasir (${line.cashierUsageLimitMl?.value ?: 0} ml)",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = PosWarning
+                                color = posWarningInkColor()
                             )
                         }
                     }
@@ -875,7 +876,7 @@ private fun RefillPreviewSection(
                     Text(
                         text = formatRupiahId(preview.totalBilledAmount),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = PosSuccess,
+                        color = posSuccessInkColor(),
                         modifier = Modifier.testTag("t05_preview_total_billed")
                     )
                 }

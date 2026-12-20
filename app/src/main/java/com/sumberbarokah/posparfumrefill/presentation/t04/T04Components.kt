@@ -60,9 +60,12 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -199,11 +202,11 @@ internal fun T04BrandHeader(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.5.dp, posBrandIdentityColor()),
-                color = MaterialTheme.colorScheme.surface
+                border = BorderStroke(1.dp, posBrandIdentityColor()),
+                color = posBrandIdentityColor()
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.ic_launcher_art_1797681940263),
+                    painter = painterResource(id = R.drawable.ic_launcher_emerald_1797781090080),
                     contentDescription = stringResource(R.string.bootstrap_icon_description),
                     modifier = Modifier
                         .size(48.dp)
@@ -369,26 +372,29 @@ internal fun T04StatusChip(
     severity: MessageSeverity,
     modifier: Modifier = Modifier
 ) {
+    val successInk = posSuccessInkColor()
+    val warningInk = posWarningInkColor()
+    val errorInk = posErrorInkColor()
     val (bgColor, borderColor, iconTint, textTint, icon) = when (severity) {
         MessageSeverity.SUCCESS -> ChipPalette(
             bgColor = PosSuccess.copy(alpha = 0.12f),
             borderColor = PosSuccess.copy(alpha = 0.35f),
-            iconTint = PosSuccess,
-            textTint = PosSuccess,
+            iconTint = successInk,
+            textTint = successInk,
             icon = Icons.Rounded.CheckCircle
         )
         MessageSeverity.WARNING -> ChipPalette(
             bgColor = PosWarning.copy(alpha = 0.12f),
             borderColor = PosWarning.copy(alpha = 0.35f),
-            iconTint = PosWarning,
-            textTint = PosWarning,
+            iconTint = warningInk,
+            textTint = warningInk,
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.ERROR -> ChipPalette(
             bgColor = PosError.copy(alpha = 0.12f),
             borderColor = PosError.copy(alpha = 0.35f),
-            iconTint = PosError,
-            textTint = PosError,
+            iconTint = errorInk,
+            textTint = errorInk,
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.INFO -> ChipPalette(
@@ -446,23 +452,26 @@ internal fun T04FeedbackBannerView(
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val successInk = posSuccessInkColor()
+    val warningInk = posWarningInkColor()
+    val errorInk = posErrorInkColor()
     val (bgColor, borderColor, tint, icon) = when (banner.severity) {
         MessageSeverity.SUCCESS -> BannerPalette(
             bgColor = PosSuccess.copy(alpha = 0.10f),
             borderColor = PosSuccess.copy(alpha = 0.45f),
-            tint = PosSuccess,
+            tint = successInk,
             icon = Icons.Rounded.CheckCircle
         )
         MessageSeverity.WARNING -> BannerPalette(
             bgColor = PosWarning.copy(alpha = 0.10f),
             borderColor = PosWarning.copy(alpha = 0.45f),
-            tint = PosWarning,
+            tint = warningInk,
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.ERROR -> BannerPalette(
             bgColor = PosError.copy(alpha = 0.10f),
             borderColor = PosError.copy(alpha = 0.45f),
-            tint = PosError,
+            tint = errorInk,
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.INFO -> BannerPalette(
@@ -595,10 +604,17 @@ internal fun T04SecondaryButton(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.outline
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+            }
+        ),
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .testTag(testTag)
     ) {
         if (icon != null) {

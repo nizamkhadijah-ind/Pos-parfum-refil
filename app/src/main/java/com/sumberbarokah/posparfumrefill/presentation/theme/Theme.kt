@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 enum class PosThemeMode {
@@ -155,6 +156,22 @@ fun posInfoSoftContainerColor(): Color =
 @Composable
 fun posInfoBorderColor(): Color =
     if (LocalPosDarkTheme.current) BrandSage.copy(alpha = 0.45f) else BrandSage
+
+@Composable
+fun posSuccessInkColor(): Color =
+    if (LocalPosDarkTheme.current) lerp(PosSuccess, Color.White, 0.30f) else PosSuccess
+
+@Composable
+fun posWarningInkColor(): Color =
+    if (LocalPosDarkTheme.current) {
+        lerp(PosWarning, Color.White, 0.25f)
+    } else {
+        lerp(PosWarning, Color.Black, 0.20f)
+    }
+
+@Composable
+fun posErrorInkColor(): Color =
+    if (LocalPosDarkTheme.current) lerp(PosError, Color.White, 0.35f) else PosError
 
 @Composable
 fun isPosDarkThemeActive(themeMode: PosThemeMode): Boolean = when (themeMode) {

@@ -50,12 +50,13 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -152,7 +153,7 @@ internal fun WorkspaceBerandaScreen(
                         Icon(
                             imageVector = Icons.Rounded.Warning,
                             contentDescription = "Peringatan lisensi",
-                            tint = PosWarning,
+                            tint = posWarningInkColor(),
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -279,6 +280,7 @@ internal fun WorkspaceBerandaScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    val successInk = posSuccessInkColor()
                                     HomeFactualMetric(
                                         label = "Katalog Aktif",
                                         value = "$activeCatalogCount item",
@@ -287,7 +289,7 @@ internal fun WorkspaceBerandaScreen(
                                     HomeFactualMetric(
                                         label = "Resep Aktif",
                                         value = "$activeRecipesCount resep",
-                                        highlightColor = PosSuccess
+                                        highlightColor = successInk
                                     )
                                     if (state.isOwner) {
                                         HomeFactualMetric(
@@ -303,7 +305,7 @@ internal fun WorkspaceBerandaScreen(
                                             washPricing.isActive -> "Aktif (${washPricing.methanolMlPerBottle.value} ml)"
                                             else -> "Nonaktif"
                                         },
-                                        highlightColor = if (washPricing?.isActive == true) PosSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+                                        highlightColor = if (washPricing?.isActive == true) successInk else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
@@ -470,7 +472,7 @@ internal fun WorkspaceLainnyaScreen(
                     icon = Icons.Rounded.Build,
                     onClick = onOpenRecipes,
                     badgeText = if (state.isOwner && !state.isLoading) "$activeRecipesCount aktif" else null,
-                    accentColor = PosSuccess,
+                    accentColor = posSuccessInkColor(),
                     enabled = state.isOwner,
                     lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                     onDisabledClick = { onOwnerOnlyLockedClick("Resep Racikan") },
@@ -483,7 +485,7 @@ internal fun WorkspaceLainnyaScreen(
                     icon = Icons.Rounded.Settings,
                     onClick = onOpenUsageLimits,
                     badgeText = if (state.isOwner && !state.isLoading) "$activeLimitsCount diatur" else null,
-                    accentColor = PosWarning,
+                    accentColor = posWarningInkColor(),
                     enabled = state.isOwner,
                     lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                     onDisabledClick = { onOwnerOnlyLockedClick("Batas Pemakaian Bahan") },

@@ -44,12 +44,12 @@ import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
 @Composable
 internal fun LoginScreen(
@@ -87,7 +87,7 @@ internal fun LoginScreen(
                             Text(
                                 text = "Anomali waktu perangkat terdeteksi. Transaksi baru dikunci sementara; akses lihat/ekspor/revalidasi tetap tersedia.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = PosWarning
+                                color = posWarningInkColor()
                             )
                         } else if (summary.status == SubscriptionStatus.DEMO) {
                             Text(
@@ -339,9 +339,9 @@ internal fun LicenseStatusScreen(
                     text = statusNotice,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (summary.clockAnomaly || summary.status == SubscriptionStatus.GRACE_PERIOD || summary.status == SubscriptionStatus.RECOVERY_MODE) {
-                        PosWarning
+                        posWarningInkColor()
                     } else if (summary.status == SubscriptionStatus.EXPIRED) {
-                        PosError
+                        posErrorInkColor()
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
@@ -397,7 +397,7 @@ internal fun LicenseStatusScreen(
                             Icon(
                                 imageVector = if (allowed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                                 contentDescription = if (allowed) "Diizinkan" else "Terkunci",
-                                tint = if (allowed) PosSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (allowed) posSuccessInkColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
@@ -413,7 +413,7 @@ internal fun LicenseStatusScreen(
                             Text(
                                 text = if (allowed) "Aktif" else "Terkunci",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (allowed) PosSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (allowed) posSuccessInkColor() else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,11 +58,14 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandIdentityColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSelectedNavContentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -376,9 +378,10 @@ internal fun T05AccountMenuRow(
     onDisabledClick: (() -> Unit)? = null,
     trailingChip: (@Composable () -> Unit)? = null
 ) {
+    val errorInk = posErrorInkColor()
     val tint = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-        destructive -> PosError
+        destructive -> errorInk
         else -> MaterialTheme.colorScheme.onSurface
     }
     Row(
@@ -402,7 +405,7 @@ internal fun T05AccountMenuRow(
             contentDescription = null,
             tint = when {
                 !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                destructive -> PosError
+                destructive -> errorInk
                 else -> MaterialTheme.colorScheme.primary
             },
             modifier = Modifier.size(22.dp)
@@ -458,6 +461,9 @@ internal fun T05StatusChip(
     severity: MessageSeverity,
     modifier: Modifier = Modifier
 ) {
+    val successInk = posSuccessInkColor()
+    val warningInk = posWarningInkColor()
+    val errorInk = posErrorInkColor()
     val (bgColor, borderColor, textColor) = when (severity) {
         MessageSeverity.INFO -> Triple(
             posInfoSoftContainerColor(),
@@ -467,17 +473,17 @@ internal fun T05StatusChip(
         MessageSeverity.SUCCESS -> Triple(
             PosSuccess.copy(alpha = 0.12f),
             PosSuccess.copy(alpha = 0.30f),
-            PosSuccess
+            successInk
         )
         MessageSeverity.WARNING -> Triple(
             PosWarning.copy(alpha = 0.12f),
             PosWarning.copy(alpha = 0.30f),
-            PosWarning
+            warningInk
         )
         MessageSeverity.ERROR -> Triple(
             PosError.copy(alpha = 0.12f),
             PosError.copy(alpha = 0.30f),
-            PosError
+            errorInk
         )
     }
     Surface(
@@ -501,6 +507,9 @@ internal fun T05BannerView(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val successInk = posSuccessInkColor()
+    val warningInk = posWarningInkColor()
+    val errorInk = posErrorInkColor()
     val (bgColor, borderColor, accent, icon) = when (banner.severity) {
         MessageSeverity.INFO -> BannerTint(
             bgColor = posInfoSoftContainerColor(),
@@ -511,19 +520,19 @@ internal fun T05BannerView(
         MessageSeverity.SUCCESS -> BannerTint(
             bgColor = PosSuccess.copy(alpha = 0.10f),
             borderColor = PosSuccess.copy(alpha = 0.35f),
-            accent = PosSuccess,
+            accent = successInk,
             icon = Icons.Rounded.CheckCircle
         )
         MessageSeverity.WARNING -> BannerTint(
             bgColor = PosWarning.copy(alpha = 0.10f),
             borderColor = PosWarning.copy(alpha = 0.35f),
-            accent = PosWarning,
+            accent = warningInk,
             icon = Icons.Rounded.Warning
         )
         MessageSeverity.ERROR -> BannerTint(
             bgColor = PosError.copy(alpha = 0.10f),
             borderColor = PosError.copy(alpha = 0.35f),
-            accent = PosError,
+            accent = errorInk,
             icon = Icons.Rounded.Warning
         )
     }
