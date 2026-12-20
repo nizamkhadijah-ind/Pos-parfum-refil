@@ -150,10 +150,27 @@ Wireframe berikut menetapkan struktur dan prioritas informasi, bukan pixel-perfe
 
 ### 4.1 Aktivasi, setup, dan login
 
-- Logo/nama aplikasi dan status setup.
-- Form aktivasi/QR sesuai alur lisensi.
-- Setup toko dan OWNER hanya sesuai data PRD.
-- Login/PIN dengan identitas pengguna yang jelas.
+**Pendaftaran Toko Baru (HP):**
+- Gunakan satu kolom konten utama yang fokus, bukan layout dua panel atau kartu informasi teknis di samping form.
+- Header ringkas: logo/nama produk kecil, judul "Buat Toko", dan deskripsi satu kalimat yang menjelaskan tujuan.
+- Progres 2 tahap ditampilkan sebagai indikator tipis/label "1 dari 2 — Data Toko"; jangan gunakan stepper besar atau panel terpisah.
+- Kelompok utama "Informasi Toko": Nama Toko, Nama Pemilik, dan WhatsApp Pemilik. Ketiganya terlihat berurutan dalam satu alur form yang bersih.
+- Kelompok "Informasi Struk (Opsional)" dibuat sebagai bagian sekunder yang dapat dibuka/tutup; field alamat, nama tampilan struk, telepon toko, dan WhatsApp toko tidak boleh mendominasi layar awal.
+- Tombol utama "Lanjutkan" ditempatkan konsisten di bawah konten atau sticky bottom action yang tidak tertutup keyboard.
+- Jangan tampilkan Tenant ID, UUID, ID perangkat instalasi, atau penjelasan permanen ID pada proses pendaftaran normal. Informasi teknis hanya muncul di halaman detail/diagnostik setelah tenant terbentuk dan bila memang dibutuhkan.
+- Banner validasi/error muncul dekat bagian atas konten dan tidak mengubah urutan input.
+- Jangan membungkus setiap kelompok field ke dalam kartu berbingkai. Gunakan spacing, heading, dan divider halus.
+- Pada HP, hindari supporting pane. Pada tablet, boleh gunakan komposisi dua kolom hanya bila benar-benar memberi manfaat; form tetap menjadi fokus utama.
+
+**Setup OWNER:**
+- Pertahankan pola visual onboarding yang sama.
+- Tampilkan nama toko sebagai konteks ringkas; kode/ID tenant tidak menjadi headline dan dapat ditempatkan pada detail teknis.
+- Kelompokkan nama tampilan dan PIN pada satu form fokus. Penjelasan keamanan PIN cukup berupa helper text singkat; detail algoritma hash tidak ditampilkan kepada pengguna awam.
+- Indikator progres tetap ringkas; satu aksi utama jelas.
+
+**Aktivasi QR dan Login:**
+- Form aktivasi/QR sesuai alur lisensi dengan status, instruksi, dan aksi utama yang jelas; informasi teknis/challenge hanya ditampilkan bila diperlukan untuk proses QR.
+- Login/PIN menampilkan identitas toko dan pemilihan pengguna dengan hierarki jelas; jangan tampilkan detail lisensi yang tidak diperlukan untuk login.
 - Tampilkan error aktivasi, lisensi, atau PIN secara spesifik tanpa membocorkan detail rahasia.
 - Jangan tampilkan halaman transaksi sebelum tenant, perangkat, dan sesi pengguna valid.
 
