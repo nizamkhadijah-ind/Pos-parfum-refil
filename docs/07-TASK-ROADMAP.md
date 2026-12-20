@@ -123,18 +123,30 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Migration eksplisit; destructive migration tidak digunakan.
 - Uji insert/read/update, constraint, tenant mismatch, dan migration fixture berhasil.
 
-### T04 — Tenant Onboarding, Store Profile, Device Binding, dan Lisensi QR
+### T04 — Tenant Onboarding, Store Profile, Device Binding, dan Lisensi QR Foundation
 **Prasyarat:** T02–T03 LULUS.  
 **Target file:** `domain/tenant/**`, `domain/license/**`, `data/repository/tenant/**`, `data/repository/license/**`, `platform/qr/**`, layar onboarding/aktivasi/login.  
-**Target:** Setup tenant/OWNER, profil toko, satu device aktif, demo 14 hari, status lisensi, QR request/response, replay protection, clock anomaly.  
+**Target:** Setup tenant/OWNER, profil toko, satu device aktif, demo 14 hari, status lisensi, QR Request, dan fail-closed QR Response.  
 **Acceptance Criteria:**
 - Tenant ID immutable; store_profile 1:1.
 - Perangkat aktif terikat tenant; restore tidak mengaktifkan perangkat baru.
-- QR memeriksa signature, challenge, masa berlaku, product/tenant/device binding, sequence, dan replay.
+- QR Request dapat dibuat dan memuat challenge acak dengan TTL maksimal 10 menit.
+- Jika trusted public-key registry kosong, QR Response ditolak aman; tidak ada fallback atau private key di POS.
 - Demo 14 hari tidak otomatis menjadi langganan berbayar.
 - Expiry, grace 30 hari, Recovery Mode, dan entitlement mengikuti PRD.
 - Clock rollback mencurigakan memblokir transaksi baru sementara tanpa menghilangkan akses view/export yang diizinkan.
-- Tidak ada private signing key di POS.
+
+**T04 QR Cross-App Integration — BLOCKED-DEPENDENCY**
+**Prasyarat:** Platform Administrator App tersedia; protokol QR lintas aplikasi, Administrator Signing Key, dan Product Verification Public Key resmi telah ditetapkan.
+**Target:** Pertukaran QR POS ↔ Platform Administrator App dan pemasangan public key resmi pada POS.
+**Acceptance Criteria:**
+- QR Response bertanda tangan resmi diterima hanya jika signature, key_id, challenge, expiry, product/tenant/device binding, sequence, dan replay valid.
+- QR kedaluwarsa, replay, signature invalid, key tidak dikenal/dicabut, sequence mundur, serta binding mismatch ditolak.
+- Challenge yang sama tidak dapat diterapkan dua kali.
+- Tidak ada private signing key di APK POS.
+- Pengujian unit dengan keypair uji tidak dianggap sebagai bukti integrasi lintas-aplikasi.
+
+**Gate:** T04 Foundation dapat membuka T05. T04 QR Cross-App Integration wajib LULUS sebelum aktivasi lisensi produksi dan rilis komersial.
 
 ### T05 — Katalog Lokal, Alias, Harga, dan Resep
 **Prasyarat:** T03–T04 LULUS.  
