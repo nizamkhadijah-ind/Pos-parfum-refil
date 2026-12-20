@@ -186,7 +186,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-079 / T13** — Backup rusak/recovery key salah ditolak tanpa merusak DB aktif.
 - [ ] **TC-080 / T13** — Restore staging memvalidasi tenant, schema, FK, ledger, dan binding sebelum swap.
 - [ ] **TC-081 / T13** — Restore tidak mengotorisasi perangkat baru.
-- [ ] **TC-082 / T14** — Laporan OWNER merekonsiliasi penjualan kotor, diskon, refund, penjualan bersih, HPP FIFO, laba kotor, biaya operasional, laba operasional.
+- [ ] **TC-082 / T14** — Laporan OWNER merekonsiliasi penjualan kotor, diskon, refund, penjualan bersih, HPP FIFO, delta koreksi pembelian pada stok tersisa/HPP terpakai, nilai persediaan, laba kotor, biaya operasional, dan laba operasional tanpa mengubah transaksi/alokasi historis.
 - [ ] **TC-083 / T14** — CASHIER tidak dapat membuka laporan keuangan, harga modal, atau nilai persediaan.
 - [ ] **TC-084 / T14** — Force close, reboot, storage full, DB write failure, dan migration failure tidak menghasilkan data parsial/hilang.
 - [ ] **TC-085 / T14** — Penggunaan offline tidak mengklaim validasi/sinkronisasi server yang belum terjadi.
