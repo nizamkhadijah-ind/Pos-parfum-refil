@@ -453,3 +453,26 @@ Komponen tidak boleh memuat aturan bisnis penting yang hanya berjalan di UI.
 ## 9. Status
 
 Dokumen ini menetapkan standar pengalaman UI profesional modern dan wireframe tekstual untuk modul POS sesuai PRD. Detail implementasi Compose, komponen, dan navigasi akan dikerjakan bertahap mengikuti Roadmap. Dokumen belum menjadi izin mulai coding.
+
+### 2.8 Komposisi Merek Emerald Luxe — Aturan Visual yang Mengikat
+
+Bagian ini memperjelas dan mengutamakan **komposisi visual**, bukan sekadar penggantian token warna. Jika penerapan lama masih menghasilkan layar dominan putih/hitam dengan sedikit aksen hijau, berarti identitas merek BELUM terpenuhi.
+
+**Anchor identitas pada app shell:**
+- Buat satu bidang brand header yang jelas dan konsisten. Nama toko/identitas aplikasi, role, dan status tetap terbaca; gunakan emerald deep sebagai bidang pengenal dengan teks/ikon berkontras tinggi, bukan hanya ikon hijau di atas bidang netral.
+- Bottom navigation menjadi pasangan visual header: gunakan emerald/forest-tinted surface yang nyata. Menu aktif memiliki indikator emerald yang kuat dan label/ikon jelas; menu nonaktif tetap terbaca.
+- Aksi primer memakai emerald brand yang konsisten. Jangan biarkan tombol utama kembali ke warna default Material atau warna lama.
+- Logo/wordmark dan elemen identitas memakai emerald deep; jangan menambahkan ornamen parfum dekoratif yang mengganggu.
+
+**Hierarki surface:**
+- Light: gunakan latar ivory/sage sangat muda; shell/header/navigation harus terlihat berbeda dari area konten. Area konten memakai kombinasi surface putih hangat dan surface hijau pucat untuk kelompok penting. Jangan membuat seluruh layar putih dengan garis hijau kecil.
+- Dark: gunakan beberapa tingkat forest/green-charcoal yang benar-benar berbeda secara visual. Header/navigation harus tampak sebagai brand surface, konten memakai surface hijau gelap yang lebih tenang, dan kartu elevated memiliki pemisahan yang terbaca. Jangan menjadikan hampir seluruh layar hitam lalu menaruh aksen hijau kecil.
+- Pertahankan kontras teks; bidang emerald gelap memakai teks terang. Warna sage bukan warna teks kecil di atas putih bila kontrasnya tidak cukup.
+- Tidak semua kartu harus hijau. Gunakan emerald untuk anchor merek, navigasi, aksi primer, state aktif, dan kelompok konten terpilih; gunakan neutral/tinted surfaces untuk menjaga keterbacaan.
+
+**Batas implementasi:**
+- Jangan mengganti identitas Emerald Luxe, jangan mengusulkan palet baru, dan jangan sekadar mengubah HEX tanpa mengubah komposisi.
+- Jangan mengecat seluruh layar menjadi satu warna hijau, memakai gradien/glow dekoratif, atau mengurangi kontras.
+- Terapkan melalui theme tokens dan komponen bersama; hindari hardcoded warna per layar. Audit semua penggunaan token lama Plum/Orchid agar tidak tersisa pada UI.
+- Prioritaskan app shell T05 sebagai demonstrasi identitas. Setelah shell benar, pastikan komponen bersama dan layar lain mewarisi sistem tema yang sama.
+- Screenshot Light dan Dark harus memperlihatkan identitas Emerald dengan jelas bahkan saat dilihat sebagai thumbnail; bila keduanya masih tampak hitam-putih, acceptance gagal.
