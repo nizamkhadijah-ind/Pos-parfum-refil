@@ -279,7 +279,6 @@ Rilis internal MVP Utama hanya setelah seluruh checklist T00–T14 yang berlaku 
 - [ ] PMTX mengikuti format PMTX + enam digit; generator aman terhadap dua penambahan bersamaan.
 - [ ] Benturan PMTX hanya mengubah kode sekunder item lokal; UUID, relasi harga/stok, transaksi, snapshot, dan histori tetap utuh.
 - [ ] Sequence lokal tidak ditentukan dari jumlah item pusat yang diunduh; uji toko yang hanya mengunduh subset katalog.
-- [ ] Standar kolom katalog pusat belum dianggap final sebelum keputusan kolom disahkan.
 
 ## Addendum — Skenario Uji Standar Katalog Final
 
