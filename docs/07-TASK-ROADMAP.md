@@ -474,3 +474,10 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Setelah LULUS, buat Git commit checkpoint dan catat SHA sebelum task berikutnya.
 - Temuan minor dicatat tanpa memperluas scope.
 - Task yang bergantung pada keputusan belum final ditahan, bukan ditebak.
+
+## Ketentuan Tambahan Roadmap — Dashboard dan Katalog
+- T05/App Shell menghasilkan satu dashboard OWNER/KASIR dengan proyeksi data berdasarkan role. Ringkasan penjualan, performa aroma, transaksi terakhir, peringatan stok, dan shortcut memakai data nyata; data keuangan sensitif hanya OWNER. Modul belum tersedia tidak memiliki shortcut aktif palsu.
+- T15 mencakup Harga Belum Diatur setelah download selektif, pengaturan harga per ml individual/massal oleh OWNER, validasi larangan transaksi tanpa harga, serta pemisahan data sumber pusat dan operasional toko.
+- T15 memakai UUID permanen sebagai primary key dan PMTX enam digit sebagai kode internal sekunder tersembunyi. Penomoran item lokal memakai sequence pusat, bukan jumlah item unduhan tenant.
+- T15 menguji update pusat yang menambah, mengubah, dan mengarsipkan item serta benturan PMTX. Benturan hanya mengubah kode sekunder lokal; UUID, harga, stok, transaksi, dan histori tetap.
+- Prasyarat T15 tetap mengikuti roadmap. Standar kolom katalog pusat tidak boleh dibekukan/diimplementasikan sebelum keputusan kolom selesai dan dokumen terkait diperbarui.
