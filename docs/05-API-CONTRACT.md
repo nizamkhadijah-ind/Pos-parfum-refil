@@ -25,7 +25,7 @@ Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO bol
 | Domain/operasi | Tabel |
 |---|---|
 | Tenant, toko, pengguna, perangkat, lisensi | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
-| Katalog dan harga | `product_catalog`, `local_fragrance_profile`, `product_alias`, `central_catalog_item`, `inventory_item`, `item_pricing`, `methanol_wash_config` |
+| Katalog dan harga | `product_catalog`, `local_fragrance_profile`, `central_catalog_item`, `inventory_item`, `item_pricing`, `methanol_wash_config` |
 | Resep dan batas kasir | `refill_recipe`, `recipe_component`, `cashier_usage_limit`, `stock_usage_approval` |
 | Pembelian dan inventori | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment`, `stock_opname`, `stock_opname_line`, `non_sale_stock_out` |
 | Keranjang dan transaksi | `cart`, `cart_line`, `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
@@ -86,12 +86,12 @@ Input pencarian:
 - `pageSize` dan `continuationKey` bila paging digunakan
 
 Output:
-- daftar item dengan `product_catalog.id`, `product_type`, `product_name`, `is_active`, alias dari `product_alias.alias_text`, serta informasi harga dari `item_pricing.sell_price` sesuai role.
-- Detail aroma dapat menyertakan `product_catalog.brand`, `local_fragrance_profile.local_display_name`, `local_alias`, `fragrance_family`, `top_notes`, `middle_notes`, `base_notes`, `overall_notes`, `season_recommendation`, dan `time_of_day_recommendation` bila tersedia.
+- daftar item dengan `product_catalog.id`, `product_type`, `product_name`, `is_active`, informasi harga dari `item_pricing.sell_price` sesuai role.
+- Detail aroma dapat menyertakan `product_catalog.brand`, `fragrance_family` dari `central_catalog_item`, `top_notes`, `middle_notes`, `base_notes`, `overall_notes`, `season_recommendation`, dan `time_of_day_recommendation` bila tersedia.
 - Jangan mengirim seluruh katalog ke UI sekaligus.
 
 Aturan:
-- Pencarian nama/alias harus mengembalikan identitas katalog yang sama untuk alias yang cocok.
+- Pencarian berdasarkan Brand/Nama Parfum/metadata aroma harus mengembalikan UUID parfum yang sama untuk seluruh kata kunci yang cocok.
 - KASIR hanya melihat item aktif dan harga jual; tidak menerima harga modal.
 - OWNER dapat mengelola katalog lokal dan data operasional toko.
 - Katalog pusat bersifat read-only. Data sumber pusat tidak dapat diedit; OWNER hanya memilih/download ke katalog aktif toko ketika entitlement Premium valid.
