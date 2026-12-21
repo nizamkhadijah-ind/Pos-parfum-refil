@@ -1057,7 +1057,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 
 ### 19.4 Perhitungan volume, harga, dan HPP
 - Volume campuran mengikuti volume isi yang dimasukkan kasir dan tidak boleh melebihi kapasitas botol. Resep OWNER menentukan persentase setiap bahan.
-- Harga refill menghitung setiap komponen resep secara terpisah: volume bibit × harga jual bibit/ml, ditambah volume alkohol, DPG, dan/atau fixative × harga jual/ml masing-masing hanya jika OWNER mengaktifkan penagihan bahan tersebut. Harga jual 0 berarti gratis. Harga bahan yang gratis tetap mengurangi stok dan masuk HPP. Harga layanan cuci botol metanol, bila dipilih per botol, ditambahkan terpisah sebagai biaya layanan; bukan harga jual metanol/ml.
+- Harga refill menghitung setiap komponen resep secara terpisah: volume bibit × harga jual bibit/ml, ditambah volume alkohol, DPG, dan/atau fixative × harga jual/ml masing-masing hanya jika OWNER mengaktifkan penagihan bahan tersebut. Harga jual 0 berarti gratis. Harga bahan yang gratis tetap mengurangi stok dan masuk HPP. Cuci botol metanol selalu gratis bagi pelanggan dan tidak menambah grand total; biaya konsumsi metanol hanya masuk HPP internal.
 - HPP menghitung biaya bibit, alkohol, DPG, bahan lain, dan kemasan yang benar-benar digunakan berdasarkan biaya per satuan inventori.
 - Pemakaian bahan campuran tetap dicatat dan mengurangi stok walaupun bahan tersebut tidak ditagihkan terpisah.
 - Harga jual per ml dan harga perolehan bahan disimpan sebagai snapshot yang relevan agar histori transaksi dan laporan lama tidak berubah saat katalog/harga modal diperbarui.
@@ -1705,7 +1705,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Tidak ada payment gateway, verifikasi bank otomatis, piutang, cicilan, atau pembayaran bertahap.
 - Jika hasil checkout tidak pasti, simpan status PROCESSING / NEEDS_VERIFICATION; setelah aplikasi dibuka kembali, periksa menggunakan ID yang sama. Jangan mengirim checkout baru untuk keranjang yang sama sebelum hasil dipastikan.
 - Retry idempotent tidak boleh membuat transaksi, pembayaran, pengurangan stok, atau audit finansial ganda.
-- Untuk setiap sale line botol/refill, KASIR dapat mengaktifkan layanan Cuci Botol dengan Metanol secara independen. OWNER mengatur takaran tetap ml/botol dan harga layanan/botol; harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol. Metanol harus tersedia, dikonsumsi melalui FIFO dan ledger, masuk HPP, serta diposting atomik bersama transaksi. Jika stok metanol tidak cukup, seluruh checkout ditolak tanpa perubahan parsial. Takaran dan harga layanan yang berlaku disimpan sebagai snapshot transaksi.
+- OWNER mengatur status aktif fitur cuci botol dan takaran tetap integer ml/botol. Jika aktif, KASIR dapat memilih cuci botol secara independen untuk setiap cart line botol/refill; pilihan default nonaktif dan tidak bergantung pada kapasitas botol. Cuci botol selalu gratis. Halaman pembayaran hanya menampilkan keterangan “Cuci botol gratis”; volume metanol dan HPP tidak ditampilkan. Kebutuhan metanol disimpan sebagai snapshot internal, lalu T09 memvalidasi stok dan memposting konsumsi melalui FIFO/ledger serta HPP secara atomik. Jika stok tidak cukup, seluruh checkout ditolak tanpa perubahan parsial.
 
 ### 33.8 Pembatalan, refund, dan audit
 - Keranjang sebelum checkout dapat diubah/dihapus tanpa ledger stok.
