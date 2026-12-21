@@ -571,3 +571,37 @@ Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah de
 - Item pusat yang tidak lagi tersedia pada sumber terbaru tidak otomatis dihapus dari toko, terutama jika pernah digunakan dalam transaksi. Histori tetap dapat dibaca.
 
 **Catatan ruang lingkup:** standar/daftar kolom katalog pusat dan pemetaan finalnya ke database/form belum diputuskan. Jangan menganggap jumlah atau nama kolom katalog yang ada saat ini sebagai final sampai pembahasan standar kolom selesai.
+
+## Addendum — Standar Final Katalog Pusat dan Identitas Parfum
+
+Addendum ini menjadi ketentuan terbaru dan menggantikan ketentuan terdahulu yang bertentangan mengenai jumlah kolom katalog, alias/nama tampilan, dan identitas parfum.
+
+### Standar workbook katalog pusat
+Workbook katalog pusat tepat memiliki 11 kolom berikut, dengan urutan tetap:
+1. `ID Parfum` — berisi kode `PMTX` + enam digit, contoh `PMTX000001`.
+2. `Brand`.
+3. `Nama Parfum`.
+4. `Gender`.
+5. `Karakter / Keluarga Aroma`.
+6. `Top Notes`.
+7. `Middle Notes`.
+8. `Base Notes`.
+9. `Keseluruhan Notes`.
+10. `Rekomendasi Musim`.
+11. `Waktu Pemakaian`.
+
+Kolom `ID Parfum` yang sebelumnya berisi nomor urut file asal diganti nilainya menjadi kode PMTX. PMTX bukan kolom tambahan. Hapus dari workbook pusat: `Nama Alternatif / Alias`, `Nama Tampilan`, `Tahun Rilis`, `Potensi Refill`, `Tingkat Keyakinan`, `Sumber Data`, dan `Status Verifikasi Data`. Tidak membuat alias otomatis.
+
+### Identitas database dan sinkronisasi
+- Setiap parfum memiliki UUID permanen sebagai primary key database lokal. UUID tidak menjadi kolom workbook dan tidak ditampilkan kepada pengguna.
+- PMTX adalah kode parfum sekunder yang berasal dari kolom `ID Parfum`; bukan primary key/foreign key database.
+- Sistem menyimpan metadata identitas sumber internal yang stabil untuk mencocokkan rekaman saat impor/pembaruan katalog. Metadata ini bukan kolom workbook dan tidak ditampilkan.
+- PMTX pusat dikelola oleh katalog pusat. Kode PMTX untuk entri lokal harus mengikuti allocator yang aman terhadap konflik; jika kode sekunder lokal perlu dialokasikan ulang, UUID dan seluruh relasi/riwayat tetap tidak berubah.
+
+### Pemisahan data toko
+- Data katalog pusat bersifat read-only. Toko hanya memilih dan mengunduh item.
+- Harga jual bibit per ml, status aktif lokal, stok, resep, dan hubungan pemasok/pembelian disimpan di data operasional toko, bukan di workbook pusat.
+- Pemasok dicatat pada transaksi pembelian/batch karena satu parfum dapat dibeli dari pemasok berbeda pada waktu berbeda; jangan memaksakan satu supplier permanen sebagai atribut katalog.
+- Tidak ada kolom alias atau nama tampilan lokal sebagai kebutuhan MVP. Pencarian menggunakan Brand, Nama Parfum, dan metadata aroma yang tersedia.
+- Item yang diunduh tanpa harga per ml valid masuk daftar turunan `Harga Belum Diatur`; bukan tabel/duplikasi parfum baru. NULL/kosong bukan Rp0 dan item tidak boleh dipakai transaksi sampai harga valid ditetapkan.
+- Update katalog pusat tidak boleh menimpa harga, stok, status aktif, resep, data pembelian/pemasok, atau riwayat transaksi lokal.
