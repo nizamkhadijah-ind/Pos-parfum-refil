@@ -38,7 +38,7 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 |---|---|
 | T02–T04 | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
 | T05-USER-01 | `app_user`, `user_credential`, `user_permission`, `audit_log` |
-| T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `methanol_wash_config`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
+| T05 | `product_catalog`, `local_fragrance_profile`, `inventory_item`, `item_pricing`, `methanol_wash_config`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
 | T06 | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
 | T07 | `cart`, `cart_line`, `stock_usage_approval`, `sale_line_service` |
 | T08 | `discount_policy`, `discount_application` |
@@ -62,7 +62,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 |---|---|
 | T04 | `tenant.tenant_code`, `tenant.store_name`, `tenant.owner_name`, `store_profile.store_address`, `app_user.role`, `user_credential.pin_hash`, `device_binding.device_fingerprint`, `license_state.subscription_status`, `used_license_challenge.challenge_id`, `app_metadata.key` |
 | T05-USER-01 | `app_user.display_name`, `app_user.role`, `app_user.is_active`, `user_credential.pin_hash`, `user_credential.salt`, `user_permission.permission_code`, `user_permission.is_allowed`, `audit_log.actor_user_id`, `audit_log.action` |
-| T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.local_display_name`, `product_alias.normalized_alias`, `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `methanol_wash_config.ml_per_bottle`, `methanol_wash_config.enabled`, `recipe_component.percentage`, `cashier_usage_limit.max_ml_per_sale_line` |
+| T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.is_active`,  `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `methanol_wash_config.ml_per_bottle`, `methanol_wash_config.enabled`, `recipe_component.percentage`, `cashier_usage_limit.max_ml_per_sale_line` |
 | T06 | `supplier.supplier_name`, `purchase.purchase_number`, `purchase_line.purchase_price_total`, `inventory_batch.purchase_line_id`, `inventory_batch.source_stock_adjustment_id`, `inventory_batch.remaining_quantity`, `inventory_batch.unit_cost_scaled`, `inventory_ledger.movement_type`, `inventory_ledger.quantity_delta`, `stock_batch_allocation.allocated_cost_total`, `stock_adjustment.adjustment_direction`, `stock_adjustment.acquisition_cost_total`, `stock_adjustment.reason_category` |
 | T07 | `cart.status`, `cart_line.item_type`, `cart_line.quantity`, `cart_line.actual_fill_ml`, `cart_line.container_capacity_ml`, `cart_line.methanol_wash_enabled`, `sale_line_service.ml_per_bottle`, `sale_line_service.total_ml` |
 | T08 | `discount_policy.discount_type`, `discount_policy.value`, `discount_policy.conditions_json`, `discount_application.policy_name_snapshot`, `discount_application.value_snapshot`, `discount_application.actual_discount` |
@@ -71,7 +71,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 | T11 | `refund.total_amount`, `refund.reason`, `refund_line.sale_line_id`, `refund_line.quantity`, `refund_line.refund_amount`, `refund_payment.method`, `refund_payment.amount` |
 | T12 | `sale_transaction.cashier_name_snapshot`, `sale_transaction.store_address_snapshot`, `sale_transaction.customer_member_number_snapshot`, `sale_line.item_name_snapshot`, `sale_line_component.component_name_snapshot` |
 | T13–T14 | `app_metadata.key` (value `schema_version`/`migration_state`), `app_metadata.value`, `audit_log.actor_user_id`, `audit_log.action`, `audit_log.entry_hash` |
-| T15 | `central_catalog_item.central_catalog_id`, `central_catalog_item.perfume_name`, `central_catalog_item.top_notes`, `central_catalog_item.overall_notes` |
+| T15 | `central_catalog_item.central_catalog_code`, `central_catalog_item.source_identity`,  `central_catalog_item.perfume_name`, `central_catalog_item.top_notes`, `central_catalog_item.overall_notes` |
 | T16 | `customer_profile.member_number`, `customer_profile.name`, `customer_profile.whatsapp_marketing_consent` |
 | T17 | `promotion_rule.promotion_type`, `promotion_application.actual_discount`, `loyalty_point_ledger.points_delta`, `loyalty_visit.transaction_id` |
 | T18 | `stock_opname.started_at`, `stock_opname_line.system_quantity_snapshot`, `stock_opname_line.physical_quantity`, `stock_opname_line.variance`, `non_sale_stock_out.reason_category` |
@@ -182,16 +182,16 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 ### T05 — Katalog Lokal, Alias, Harga, dan Resep
 **Prasyarat:** T03 dan T04 Foundation LULUS; T04 QR Cross-App Integration tidak menghalangi pengujian fitur lokal T05.  
 **Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, `domain/usage/**`, `data/local/entity/CashierUsageLimit*`, DAO/repository, screen OWNER/KASIR terkait.  
-**Target:** Katalog lokal toko, pencarian nama/alias/notes, harga jual per ml, harga bahan, resep integer persen, versi resep.  
+**Target:** Katalog lokal toko, pencarian Brand/Nama Parfum/notes, harga jual per ml, harga bahan, resep integer persen, versi resep.  
 **Acceptance Criteria:**
-- OWNER dapat membuat/mengubah/nonaktifkan katalog lokal dan alias.
+- OWNER dapat membuat/mengubah/nonaktifkan katalog lokal; tidak ada pengelolaan alias parfum pada MVP.
 - KASIR hanya mencari/memilih item aktif dan melihat harga jual, bukan harga modal.
 - Harga bibit per ml terpisah dari harga modal batch.
 - Alkohol, DPG, fixative dapat memiliki harga jual per ml; nilai 0 berarti gratis.
 - Resep integer 0–100 dengan total tepat 100; pure seed tidak memakai resep.
 - Largest Remainder menghasilkan total komponen ml tepat sama dengan volume aktual.
 - Perubahan harga/resep tidak mengubah transaksi historis.
-- Pencarian alias tidak menghasilkan identitas produk duplikat.
+- Pencarian kata kunci metadata aroma selalu mengembalikan identitas parfum yang sama dan tidak membuat produk duplikat.
 
 ### T05-UI-01 — App Shell, Beranda, dan Penyegaran Workspace Operasional
 
@@ -377,9 +377,9 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Prasyarat:** T14 LULUS; sumber katalog pusat tersedia dan entitlement Premium terdefinisi.  
 **Target file:** `domain/centralcatalog/**`, `data/local/entity/CentralCatalogItem*`, import/download repository, katalog UI, tests.  
 **Acceptance Criteria:**
-- Katalog pusat 14 kolom sesuai PRD; field opsional boleh kosong.
+- Katalog pusat tepat 11 kolom sesuai PRD; field opsional boleh kosong.
 - Overall Notes dibentuk dari Top/Middle/Base Notes saat impor bila dibutuhkan.
-- Search nama, brand, alias, notes, family, keyword.
+- Search Brand, Nama Parfum, Gender, notes, family, keyword.
 - OWNER memilih baris untuk download; data pusat read-only.
 - Data operasional toko tetap terpisah; pembaruan sumber tidak menimpa data lokal.
 - Paket Biasa tidak dapat mengakses katalog Premium; data yang sudah diunduh mengikuti aturan entitlement PRD.
