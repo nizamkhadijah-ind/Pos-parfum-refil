@@ -544,3 +544,30 @@ PRD ini menjadi baseline kebutuhan produk Fase 1 dan telah diaudit terhadap kepu
 Detail teknis yang memang menjadi ranah fase berikutnya tetap ditunda: struktur penyimpanan dan presisi FIFO/HPP pada desain database; konflik multi-perangkat pada arsitektur sinkronisasi; serta kontrol teknis anti-penyalahgunaan demo pada desain pendaftaran/entitlement. Aturan bisnis promosi, poin, pembalikan reward, dan batas operasional Essential Oil Assistant yang telah disetujui menjadi baseline PRD dan tidak boleh ditafsirkan ulang saat implementasi.
 
 Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah demo berakhir telah disepakati. Pemetaan paket pada Bagian 4.2 adalah baseline yang disetujui untuk perencanaan; penyesuaian akhir dapat dilakukan sebelum komersialisasi.
+
+## Keputusan Tambahan — Dashboard dan Identitas Katalog (2026-12-21)
+
+### Dashboard OWNER/KASIR
+- OWNER dan KASIR menggunakan satu dashboard/struktur Beranda yang sama. Komponen, angka, detail, dan tindakan mengikuti hak akses role; bukan dua desain terpisah.
+- Dashboard menjadi pusat ringkasan operasional: penjualan hari ini dan bulan berjalan, jumlah transaksi, performa aroma (terlaris dan paling sedikit terjual berdasarkan periode), volume bibit terjual per aroma, transaksi terakhir, peringatan stok, serta shortcut ke Transaksi, Laporan, Riwayat, Katalog, Pelanggan, dan Inventori.
+- Informasi keuangan sensitif (HPP, modal, laba, nilai persediaan, pengeluaran dan laporan keuangan) hanya terlihat OWNER. KASIR hanya melihat ringkasan operasional yang diizinkan.
+- Semua angka dan peringkat berasal dari transaksi/ledger aktual. Tidak boleh ada angka dummy. Periode tanpa transaksi menampilkan empty state.
+- Shortcut hanya membuka modul tersedia dan diizinkan; modul belum tersedia tidak boleh membuka placeholder atau alur palsu.
+
+### Harga parfum setelah download katalog pusat
+- Download katalog pusat hanya menambahkan identitas/informasi parfum pilihan; download tidak menetapkan harga jual.
+- Parfum hasil download tanpa harga jual per ml otomatis masuk halaman/daftar **Harga Belum Diatur**.
+- OWNER dapat menetapkan harga satu per satu atau massal untuk item yang dipilih; harga massal dapat dikoreksi per item.
+- Parfum tanpa harga jual per ml valid tidak boleh dipilih untuk transaksi, tidak boleh dianggap bernilai nol, dan tidak boleh lolos checkout.
+- Harga jual, harga modal, stok, pemasok, status aktif, dan penyesuaian/nama lokal berada di data operasional tenant; pembaruan pusat tidak boleh menimpanya.
+
+### Identitas parfum dan kode PMTX
+- Setiap item parfum memiliki UUID permanen sebagai primary key/identitas relasional database.
+- Kode bisnis internal menggunakan format PMTX diikuti enam digit nomor urut, contoh PMTX000001. Kode dibuat otomatis dan tidak ditampilkan pada UI.
+- Nomor awal item lokal mengikuti nomor urut tertinggi katalog pusat yang diketahui dari sumber pusat, bukan jumlah item yang kebetulan diunduh tenant.
+- Kode PMTX bukan primary key atau foreign key. Semua relasi harga, stok, resep, transaksi, dan histori menggunakan UUID.
+- Jika pembaruan pusat menimbulkan benturan kode dengan item lokal, sistem boleh mengalokasikan ulang kode PMTX item lokal yang bertabrakan. UUID dan seluruh relasi/data operasional wajib tetap sama.
+- Item pusat dikenali menggunakan identitas sumber yang stabil dan versi sumber; pembaruan harus idempoten dan tidak membuat duplikasi.
+- Item pusat yang tidak lagi tersedia pada sumber terbaru tidak otomatis dihapus dari toko, terutama jika pernah digunakan dalam transaksi. Histori tetap dapat dibaca.
+
+**Catatan ruang lingkup:** standar/daftar kolom katalog pusat dan pemetaan finalnya ke database/form belum diputuskan. Jangan menganggap jumlah atau nama kolom katalog yang ada saat ini sebagai final sampai pembahasan standar kolom selesai.
