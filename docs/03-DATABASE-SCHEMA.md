@@ -346,7 +346,7 @@
 Dokumen ini adalah rancangan skema database POS yang diturunkan dari PRD dan keputusan teknis Fase 2. Setiap konflik dengan PRD wajib diselesaikan dengan mengubah dokumen teknis agar kembali selaras; perubahan aturan bisnis harus terlebih dahulu disetujui dan dicatat di PRD. **Consistency Gate Fase 4.5: GATE PASSED.** Implementasi boleh dimulai bertahap mengikuti Task T00 pada Roadmap.
 
 ## Keputusan Skema Tambahan — Identitas, Harga, dan Dashboard
-Ketentuan berikut wajib dipenuhi saat pemetaan final ke tabel/kolom dilakukan. Bagian ini tidak mengesahkan daftar kolom katalog pusat; pembahasan standar kolom masih terbuka.
+Ketentuan berikut wajib dipenuhi saat pemetaan final ke tabel/kolom dilakukan. Standar workbook katalog pusat telah final dan dirinci pada addendum skema di bawah.
 - UUID item parfum merupakan primary key permanen. Foreign key harga, profil lokal, stok, resep, transaksi, dan histori mengacu ke UUID.
 - PMTX + enam digit adalah kode internal sekunder yang unik pada ruang lingkup tenant/katalog yang ditentukan arsitektur. Bukan primary key/foreign key dan tidak ditampilkan kepada pengguna.
 - Nomor PMTX lokal dialokasikan dari sequence global katalog pusat yang dipublikasikan, bukan COUNT item yang diunduh tenant. Sequence dan alokasi harus aman terhadap konkurensi.
