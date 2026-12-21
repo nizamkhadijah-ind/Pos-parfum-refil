@@ -34,6 +34,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.SaleTransactionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ServicePricingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.StockBatchAllocationEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.StoreProfileEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.SupplierEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.UsedLicenseChallengeEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.UserCredentialEntity
@@ -155,6 +156,18 @@ interface CatalogStockCoreDao {
     @Query("SELECT * FROM inventory_item WHERE tenant_id = :tenantId AND id = :itemId LIMIT 1")
     suspend fun getInventoryItem(tenantId: String, itemId: String): InventoryItemEntity?
 
+    @Query("SELECT * FROM inventory_item WHERE id = :itemId LIMIT 1")
+    suspend fun getInventoryItemByIdAnyTenant(itemId: String): InventoryItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSupplier(supplier: SupplierEntity)
+
+    @Query("SELECT * FROM supplier WHERE tenant_id = :tenantId AND id = :supplierId LIMIT 1")
+    suspend fun getSupplier(tenantId: String, supplierId: String): SupplierEntity?
+
+    @Query("SELECT * FROM supplier WHERE id = :supplierId LIMIT 1")
+    suspend fun getSupplierByIdAnyTenant(supplierId: String): SupplierEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertItemPricing(pricing: ItemPricingEntity)
 
@@ -170,17 +183,55 @@ interface CatalogStockCoreDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPurchase(purchase: PurchaseEntity)
 
+    @Query("SELECT * FROM purchase WHERE tenant_id = :tenantId AND id = :purchaseId LIMIT 1")
+    suspend fun getPurchase(tenantId: String, purchaseId: String): PurchaseEntity?
+
+    @Query("SELECT * FROM purchase WHERE tenant_id = :tenantId AND purchase_number = :purchaseNumber LIMIT 1")
+    suspend fun getPurchaseByNumber(tenantId: String, purchaseNumber: String): PurchaseEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPurchaseLine(line: PurchaseLineEntity)
 
+    @Query("SELECT * FROM purchase_line WHERE tenant_id = :tenantId AND purchase_id = :purchaseId ORDER BY rowid ASC")
+    suspend fun getPurchaseLines(tenantId: String, purchaseId: String): List<PurchaseLineEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertInventoryBatch(batch: InventoryBatchEntity)
+
+    @Query(
+        """
+        SELECT ib.* FROM inventory_batch ib
+        INNER JOIN purchase_line pl ON pl.tenant_id = ib.tenant_id AND pl.id = ib.purchase_line_id
+        WHERE ib.tenant_id = :tenantId AND pl.purchase_id = :purchaseId
+        ORDER BY pl.rowid ASC
+        """
+    )
+    suspend fun getInventoryBatchesByPurchase(tenantId: String, purchaseId: String): List<InventoryBatchEntity>
+
+    @Query("SELECT * FROM inventory_batch WHERE tenant_id = :tenantId AND id = :batchId LIMIT 1")
+    suspend fun getInventoryBatch(tenantId: String, batchId: String): InventoryBatchEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertInventoryLedger(ledger: InventoryLedgerEntity)
 
     @Query("SELECT * FROM inventory_ledger WHERE tenant_id = :tenantId AND id = :ledgerId LIMIT 1")
     suspend fun getLedger(tenantId: String, ledgerId: String): InventoryLedgerEntity?
+
+    @Query("SELECT * FROM inventory_ledger WHERE tenant_id = :tenantId AND idempotency_key = :idempotencyKey LIMIT 1")
+    suspend fun getLedgerByIdempotencyKey(tenantId: String, idempotencyKey: String): InventoryLedgerEntity?
+
+    @Query(
+        """
+        SELECT * FROM inventory_ledger
+        WHERE tenant_id = :tenantId AND reference_type = :referenceType AND reference_id = :referenceId
+        ORDER BY rowid ASC
+        """
+    )
+    suspend fun getInventoryLedgersByReference(
+        tenantId: String,
+        referenceType: String,
+        referenceId: String
+    ): List<InventoryLedgerEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertStockBatchAllocation(allocation: StockBatchAllocationEntity)
@@ -190,6 +241,20 @@ interface CatalogStockCoreDao {
 
     @Query("SELECT * FROM audit_log WHERE tenant_id = :tenantId ORDER BY occurred_at ASC")
     suspend fun getAuditLogs(tenantId: String): List<AuditLogEntity>
+
+    @Query(
+        """
+        SELECT * FROM audit_log
+        WHERE tenant_id = :tenantId AND object_type = :objectType AND object_id = :objectId AND action = :action
+        ORDER BY occurred_at ASC
+        """
+    )
+    suspend fun getAuditLogsForObject(
+        tenantId: String,
+        objectType: String,
+        objectId: String,
+        action: String
+    ): List<AuditLogEntity>
 }
 
 /**
