@@ -1,7 +1,6 @@
 package com.sumberbarokah.posparfumrefill.presentation.t05
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,26 +19,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,7 +42,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
+import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryBalanceSummary
+import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
@@ -63,27 +60,22 @@ private val MATERIAL_CATEGORIES = listOf(
     InventoryCategory.OTHER
 )
 
+private val COMMON_GENDERS = listOf("Pria", "Wanita", "Unisex")
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CatalogItemFormDialog(
     form: CatalogItemFormState,
     isSubmitting: Boolean,
+    inventoryBalance: InventoryBalanceSummary? = null,
     onUpdateForm: ((CatalogItemFormState) -> CatalogItemFormState) -> Unit,
+    onOpenPurchases: (() -> Unit)? = null,
+    onOpenStockInventory: (() -> Unit)? = null,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val isEdit = form.editingProductId != null
-    val hasInitialProfileData = isEdit ||
-        form.localDisplayName.isNotBlank() ||
-        form.localAlias.isNotBlank() ||
-        form.fragranceFamily.isNotBlank() ||
-        form.topNotes.isNotBlank() ||
-        form.middleNotes.isNotBlank() ||
-        form.baseNotes.isNotBlank() ||
-        form.overallNotes.isNotBlank()
-    var showFragranceDetails by rememberSaveable(form.editingProductId?.value) {
-        mutableStateOf(hasInitialProfileData)
-    }
+    val chipColors = posFilterChipColors()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -99,9 +91,7 @@ internal fun CatalogItemFormDialog(
             shape = MaterialTheme.shapes.large,
             color = posElevatedSurfaceColor()
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -109,16 +99,34 @@ internal fun CatalogItemFormDialog(
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (isEdit) "Edit Katalog Parfum / Item" else "Tambah Katalog Manual",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (isEdit) {
+                                "Identitas internal & transaksi historis tetap terjaga saat data diubah."
+                            } else {
+                                "Tanda (*) wajib diisi. Kolom tanpa tanda bersifat opsional."
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Bagian 1: Identitas Parfum (Standar 11 Kolom — ID Parfum/PMTX & UUID internal disembunyikan)
+                    T05SubtleDivider()
                     Text(
-                        text = if (isEdit) "Edit Item Katalog Lokal" else "Tambah Item Katalog Lokal",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "Identitas Parfum / Produk",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
                     )
 
                     if (!isEdit) {
-                        val chipColors = posFilterChipColors()
                         Text(
-                            text = "Jenis Produk",
+                            text = "Jenis Produk *",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -151,7 +159,7 @@ internal fun CatalogItemFormDialog(
 
                         if (form.productType == ProductType.MATERIAL) {
                             Text(
-                                text = "Kategori Bahan Campuran",
+                                text = "Kategori Bahan Campuran *",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -176,14 +184,24 @@ internal fun CatalogItemFormDialog(
                         }
                     }
 
-                    T05SubtleDivider()
+                    OutlinedTextField(
+                        value = form.brand,
+                        onValueChange = { value -> onUpdateForm { it.copy(brand = value) } },
+                        label = { Text("Brand (opsional)") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = posOutlinedTextFieldColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t05_form_brand_input")
+                    )
 
                     OutlinedTextField(
                         value = form.productName,
                         onValueChange = { value ->
                             onUpdateForm { it.copy(productName = value, fieldErrors = it.fieldErrors - "product_name") }
                         },
-                        label = { Text("Nama Produk *") },
+                        label = { Text("Nama Parfum / Produk *") },
                         singleLine = true,
                         isError = form.fieldErrors.containsKey("product_name"),
                         supportingText = form.fieldErrors["product_name"]?.let { err -> { Text(err) } },
@@ -194,45 +212,154 @@ internal fun CatalogItemFormDialog(
                             .testTag("t05_form_product_name_input")
                     )
 
-                    OutlinedTextField(
-                        value = form.brand,
-                        onValueChange = { value -> onUpdateForm { it.copy(brand = value) } },
-                        label = { Text("Merk / Brand (opsional)") },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        colors = posOutlinedTextFieldColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("t05_form_brand_input")
-                    )
+                    if (form.productType.supportsFragranceProfile) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Gender (opsional)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                COMMON_GENDERS.forEach { preset ->
+                                    val selected = form.gender.trim().equals(preset, ignoreCase = true)
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            onUpdateForm { it.copy(gender = if (selected) "" else preset) }
+                                        },
+                                        label = { Text(preset) },
+                                        colors = chipColors,
+                                        border = posFilterChipBorder(selected = selected),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("t05_form_gender_chip_${preset.lowercase()}")
+                                    )
+                                }
+                            }
+                            OutlinedTextField(
+                                value = form.gender,
+                                onValueChange = { v -> onUpdateForm { it.copy(gender = v) } },
+                                label = { Text("Gender kustom / teks bebas (opsional)") },
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
+                                colors = posOutlinedTextFieldColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("t05_form_gender_input")
+                            )
+                        }
 
-                    if (!isEdit) {
                         OutlinedTextField(
-                            value = form.aliasesText,
-                            onValueChange = { v -> onUpdateForm { it.copy(aliasesText = v) } },
-                            label = { Text("Alias Pencarian (pisahkan koma)") },
-                            placeholder = { Text("Contoh: BR540, Bacarat Merah") },
+                            value = form.fragranceFamily,
+                            onValueChange = { v -> onUpdateForm { it.copy(fragranceFamily = v) } },
+                            label = { Text("Karakter / Keluarga Aroma (opsional)") },
+                            placeholder = { Text("Contoh: Woody, Floral, Citrus, Fresh") },
+                            singleLine = true,
                             shape = MaterialTheme.shapes.medium,
                             colors = posOutlinedTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("t05_form_aliases_input")
+                                .testTag("t05_form_family_input")
                         )
+                        OutlinedTextField(
+                            value = form.topNotes,
+                            onValueChange = { v -> onUpdateForm { it.copy(topNotes = v) } },
+                            label = { Text("Top Notes (opsional)") },
+                            shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("t05_form_top_notes_input")
+                        )
+                        OutlinedTextField(
+                            value = form.middleNotes,
+                            onValueChange = { v -> onUpdateForm { it.copy(middleNotes = v) } },
+                            label = { Text("Middle Notes (opsional)") },
+                            shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("t05_form_middle_notes_input")
+                        )
+                        OutlinedTextField(
+                            value = form.baseNotes,
+                            onValueChange = { v -> onUpdateForm { it.copy(baseNotes = v) } },
+                            label = { Text("Base Notes (opsional)") },
+                            shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("t05_form_base_notes_input")
+                        )
+                        OutlinedTextField(
+                            value = form.overallNotes,
+                            onValueChange = { v -> onUpdateForm { it.copy(overallNotes = v) } },
+                            label = { Text("Keseluruhan Notes (opsional)") },
+                            supportingText = {
+                                Text("Jika dikosongkan, dibentuk otomatis dari Top, Middle, dan Base Notes.")
+                            },
+                            shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("t05_form_overall_notes_input")
+                        )
+                        OutlinedTextField(
+                            value = form.seasonRecommendation,
+                            onValueChange = { v -> onUpdateForm { it.copy(seasonRecommendation = v) } },
+                            label = { Text("Rekomendasi Musim (opsional)") },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("t05_form_season_input")
+                        )
+                        OutlinedTextField(
+                            value = form.timeOfDayRecommendation,
+                            onValueChange = { v -> onUpdateForm { it.copy(timeOfDayRecommendation = v) } },
+                            label = { Text("Waktu Pemakaian (opsional)") },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("t05_form_time_input")
+                        )
+                    }
 
-                        val priceHint = when (form.inventoryCategory.expectedPriceType) {
-                            PriceType.SEED_SELL_PER_ML -> "Harga Jual Bibit per ml (Rp, bulat)"
-                            PriceType.MATERIAL_SELL_PER_ML -> "Harga Jual Bahan per ml (Rp, 0 = Gratis)"
-                            PriceType.UNIT_SELL -> "Harga Jual Satuan per pcs (Rp, bulat)"
+                    // Bagian 2: Data Operasional Toko (terpisah dari identitas katalog pusat)
+                    T05SubtleDivider()
+                    Text(
+                        text = "Data Operasional Toko",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    if (!isEdit) {
+                        val priceLabel = when (form.inventoryCategory.expectedPriceType) {
+                            PriceType.SEED_SELL_PER_ML -> "Harga Jual per ml bibit/refill (Rp, opsional)"
+                            PriceType.MATERIAL_SELL_PER_ML -> "Harga Jual Bahan per ml (Rp, 0 = Gratis, opsional)"
+                            PriceType.UNIT_SELL -> "Harga Jual Satuan per pcs (Rp, opsional)"
                         }
                         OutlinedTextField(
                             value = form.initialSellPriceRaw,
                             onValueChange = { v ->
                                 onUpdateForm { it.copy(initialSellPriceRaw = v, fieldErrors = it.fieldErrors - "sell_price") }
                             },
-                            label = { Text("$priceHint (opsional)") },
+                            label = { Text(priceLabel) },
+                            placeholder = { Text("Kosongkan jika belum ditetapkan") },
                             singleLine = true,
                             isError = form.fieldErrors.containsKey("sell_price"),
-                            supportingText = form.fieldErrors["sell_price"]?.let { err -> { Text(err) } },
+                            supportingText = {
+                                Text(
+                                    form.fieldErrors["sell_price"]
+                                        ?: "Masukkan angka Rupiah bulat tanpa titik/koma. Jika kosong, item masuk daftar Harga Belum Diatur (bukan Rp 0)."
+                                )
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = MaterialTheme.shapes.medium,
                             colors = posOutlinedTextFieldColors(),
@@ -240,127 +367,110 @@ internal fun CatalogItemFormDialog(
                                 .fillMaxWidth()
                                 .testTag("t05_form_initial_price_input")
                         )
-                    }
-
-                    if (form.productType.supportsFragranceProfile) {
-                        T05SubtleDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clip(MaterialTheme.shapes.medium)
-                                .clickable { showFragranceDetails = !showFragranceDetails }
-                                .padding(vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    } else {
+                        val currentPriceText = form.initialSellPriceRaw.toLongOrNull()
+                            ?.let { "${formatRupiahId(Rupiah(it))}${priceTypeUnitSuffix(form.inventoryCategory.expectedPriceType)}" }
+                            ?: "Belum diatur"
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
-                                    text = "Detail Profil & Notes Aroma (Opsional)",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text = "Harga Jual Saat Ini",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = currentPriceText,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Keluarga aroma, top/middle/base notes, dan rekomendasi",
+                                    text = "Gunakan tombol Atur Harga Jual pada halaman detail agar riwayat harga & transaksi historis tetap terjaga.",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Icon(
-                                imageVector = if (showFragranceDetails) {
-                                    Icons.Rounded.KeyboardArrowUp
-                                } else {
-                                    Icons.Rounded.KeyboardArrowDown
-                                },
-                                contentDescription = if (showFragranceDetails) "Tutup detail aroma" else "Buka detail aroma",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
                         }
+                    }
 
-                        AnimatedVisibility(visible = showFragranceDetails) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedTextField(
-                                    value = form.localDisplayName,
-                                    onValueChange = { v -> onUpdateForm { it.copy(localDisplayName = v) } },
-                                    label = { Text("Nama Tampilan Lokal (opsional)") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
+                    // Stok & Pemasok dikelola terpisah pada modul Pembelian / Batch FIFO sesuai docs/
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t05_form_stock_supplier_notice"),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = "Informasi stok dan pemasok",
+                                    tint = posBrandAccentColor(),
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                OutlinedTextField(
-                                    value = form.localAlias,
-                                    onValueChange = { v -> onUpdateForm { it.copy(localAlias = v) } },
-                                    label = { Text("Alias Singkat Profil (opsional)") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
+                                Text(
+                                    text = "Stok & Pemasok (Inventori Terpisah)",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                OutlinedTextField(
-                                    value = form.fragranceFamily,
-                                    onValueChange = { v -> onUpdateForm { it.copy(fragranceFamily = v) } },
-                                    label = { Text("Keluarga Aroma (mis. Woody, Floral)") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
+                            }
+
+                            if (isEdit && inventoryBalance != null) {
+                                val unitLabel = inventoryBalance.item.unitType.name.lowercase()
+                                Text(
+                                    text = "Stok tersisa: ${inventoryBalance.totalRemainingQuantity} $unitLabel • Pemasok terakhir: ${inventoryBalance.latestSupplierName ?: "Belum tercatat"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                OutlinedTextField(
-                                    value = form.topNotes,
-                                    onValueChange = { v -> onUpdateForm { it.copy(topNotes = v) } },
-                                    label = { Text("Top Notes") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = form.middleNotes,
-                                    onValueChange = { v -> onUpdateForm { it.copy(middleNotes = v) } },
-                                    label = { Text("Middle Notes") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = form.baseNotes,
-                                    onValueChange = { v -> onUpdateForm { it.copy(baseNotes = v) } },
-                                    label = { Text("Base Notes") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = form.overallNotes,
-                                    onValueChange = { v -> onUpdateForm { it.copy(overallNotes = v) } },
-                                    label = { Text("Overall Notes (otomatis jika kosong)") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = form.seasonRecommendation,
-                                    onValueChange = { v -> onUpdateForm { it.copy(seasonRecommendation = v) } },
-                                    label = { Text("Rekomendasi Musim (opsional)") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = form.timeOfDayRecommendation,
-                                    onValueChange = { v -> onUpdateForm { it.copy(timeOfDayRecommendation = v) } },
-                                    label = { Text("Rekomendasi Waktu Pakai (opsional)") },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                            }
+
+                            Text(
+                                text = "Sesuai aturan pencatatan toko, stok dan pemasok tidak disimpan sebagai kolom katalog dan tidak diberi nilai default. Pencatatan stok & pemasok dilakukan melalui Nota Pembelian (FIFO & harga modal batch) atau Penyesuaian Stok.",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            if (onOpenPurchases != null || onOpenStockInventory != null) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (onOpenPurchases != null) {
+                                        OutlinedButton(
+                                            onClick = onOpenPurchases,
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("t05_form_open_purchases_button")
+                                        ) {
+                                            Text("Pembelian & Pemasok")
+                                        }
+                                    }
+                                    if (onOpenStockInventory != null) {
+                                        OutlinedButton(
+                                            onClick = onOpenStockInventory,
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("t05_form_open_stock_button")
+                                        ) {
+                                            Text("Stok & Batch")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

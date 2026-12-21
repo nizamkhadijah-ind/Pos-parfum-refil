@@ -194,7 +194,10 @@ data class CatalogSearchItem(
     val linkedInventoryCategory: InventoryCategory?,
     val unitType: UnitType,
     val activeSellPrice: Rupiah?,
-    val activePriceType: PriceType?
+    val activePriceType: PriceType?,
+    val gender: String? = null,
+    val seasonRecommendation: String? = null,
+    val timeOfDayRecommendation: String? = null
 ) {
     val displayTitle: String
         get() = localDisplayName?.takeIf { it.isNotBlank() } ?: productName

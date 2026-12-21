@@ -546,26 +546,64 @@ fun T05RootScreen(
                                         state = state,
                                         licenseSummary = licenseSummary,
                                         isWide = true,
+                                        t06State = if (state.isOwner) t06State else null,
                                         onSearchQueryChange = viewModel::updateSearchQuery,
                                         onResetTypeFilter = { viewModel.selectProductTypeFilter(null) },
                                         onOpenProductDetail = onSelectItem,
                                         onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
+                                        onOpenUnpricedCatalog = {
+                                            viewModel.resetAllCatalogFilters()
+                                            viewModel.toggleUnpricedFilter(true)
+                                            openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
+                                        },
                                         onOpenQuickCreateCatalog = {
                                             openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
                                             viewModel.openCreateCatalogForm()
+                                        },
+                                        onOpenRecipes = if (state.isOwner) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.RECIPES) }
+                                        } else {
+                                            null
+                                        },
+                                        onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                        } else {
+                                            null
+                                        },
+                                        onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                        } else {
+                                            null
                                         },
                                         onDismissBanner = viewModel::clearBanner,
                                         modifier = Modifier.weight(if (detail != null) 0.50f else 1f)
                                     )
                                     if (detail != null) {
+                                        val detailBalance = if (state.isOwner) {
+                                            detail.linkedInventoryItem?.id?.let { itemId ->
+                                                t06State?.balances?.firstOrNull { it.item.id == itemId }
+                                            }
+                                        } else {
+                                            null
+                                        }
                                         VerticalDivider(color = MaterialTheme.colorScheme.outline)
                                         CatalogDetailPane(
                                             detail = detail,
                                             state = state,
+                                            inventoryBalance = detailBalance,
                                             onBack = viewModel::closeProductDetail,
                                             onOpenEdit = viewModel::openEditCatalogForm,
-                                            onOpenAliasEditor = viewModel::openAliasEditor,
                                             onOpenPriceEditor = viewModel::openPriceEditor,
+                                            onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                            } else {
+                                                null
+                                            },
                                             onToggleActive = {
                                                 viewModel.toggleProductActive(it.product.id, !it.product.isActive)
                                             },
@@ -579,13 +617,30 @@ fun T05RootScreen(
                                     }
                                 }
                             } else if (detail != null) {
+                                val detailBalance = if (state.isOwner) {
+                                    detail.linkedInventoryItem?.id?.let { itemId ->
+                                        t06State?.balances?.firstOrNull { it.item.id == itemId }
+                                    }
+                                } else {
+                                    null
+                                }
                                 CatalogDetailPane(
                                     detail = detail,
                                     state = state,
+                                    inventoryBalance = detailBalance,
                                     onBack = viewModel::closeProductDetail,
                                     onOpenEdit = viewModel::openEditCatalogForm,
-                                    onOpenAliasEditor = viewModel::openAliasEditor,
                                     onOpenPriceEditor = viewModel::openPriceEditor,
+                                    onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
+                                        { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                    } else {
+                                        null
+                                    },
+                                    onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
+                                        { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                    } else {
+                                        null
+                                    },
                                     onToggleActive = {
                                         viewModel.toggleProductActive(it.product.id, !it.product.isActive)
                                     },
@@ -600,13 +655,34 @@ fun T05RootScreen(
                                     state = state,
                                     licenseSummary = licenseSummary,
                                     isWide = false,
+                                    t06State = if (state.isOwner) t06State else null,
                                     onSearchQueryChange = viewModel::updateSearchQuery,
                                     onResetTypeFilter = { viewModel.selectProductTypeFilter(null) },
                                     onOpenProductDetail = onSelectItem,
                                     onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
+                                    onOpenUnpricedCatalog = {
+                                        viewModel.resetAllCatalogFilters()
+                                        viewModel.toggleUnpricedFilter(true)
+                                        openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
+                                    },
                                     onOpenQuickCreateCatalog = {
                                         openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
                                         viewModel.openCreateCatalogForm()
+                                    },
+                                    onOpenRecipes = if (state.isOwner) {
+                                        { openLainnyaSubScreen(LainnyaSubScreen.RECIPES) }
+                                    } else {
+                                        null
+                                    },
+                                    onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
+                                        { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                    } else {
+                                        null
+                                    },
+                                    onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
+                                        { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                    } else {
+                                        null
                                     },
                                     onDismissBanner = viewModel::clearBanner
                                 )
@@ -656,8 +732,13 @@ fun T05RootScreen(
                                         Row(modifier = Modifier.fillMaxSize()) {
                                             CatalogScreen(
                                                 state = state,
+                                                t06State = if (state.isOwner) t06State else null,
                                                 onSearchQueryChange = viewModel::updateSearchQuery,
                                                 onSelectTypeFilter = viewModel::selectProductTypeFilter,
+                                                onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
+                                                onSelectGenderFilter = viewModel::selectGenderFilter,
+                                                onSelectFamilyFilter = viewModel::selectFamilyFilter,
+                                                onResetAllFilters = viewModel::resetAllCatalogFilters,
                                                 onToggleIncludeInactive = viewModel::toggleIncludeInactive,
                                                 onOpenCreateCatalog = viewModel::openCreateCatalogForm,
                                                 onOpenServicePricing = viewModel::openServicePricingEditor,
@@ -668,13 +749,30 @@ fun T05RootScreen(
                                             )
                                             VerticalDivider(color = MaterialTheme.colorScheme.outline)
                                             if (detail != null) {
+                                                val detailBalance = if (state.isOwner) {
+                                                    detail.linkedInventoryItem?.id?.let { itemId ->
+                                                        t06State?.balances?.firstOrNull { it.item.id == itemId }
+                                                    }
+                                                } else {
+                                                    null
+                                                }
                                                 CatalogDetailPane(
                                                     detail = detail,
                                                     state = state,
+                                                    inventoryBalance = detailBalance,
                                                     onBack = viewModel::closeProductDetail,
                                                     onOpenEdit = viewModel::openEditCatalogForm,
-                                                    onOpenAliasEditor = viewModel::openAliasEditor,
                                                     onOpenPriceEditor = viewModel::openPriceEditor,
+                                                    onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
+                                                        { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
+                                                        { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                                    } else {
+                                                        null
+                                                    },
                                                     onToggleActive = {
                                                         viewModel.toggleProductActive(it.product.id, !it.product.isActive)
                                                     },
@@ -695,20 +793,37 @@ fun T05RootScreen(
                                                 ) {
                                                     T05EmptyStateCard(
                                                         title = "Pilih Item Katalog",
-                                                        subtitle = "Ketuk salah satu item di sebelah kiri untuk melihat detail notes, alias, harga jual, dan simulasi takaran.",
+                                                        subtitle = "Ketuk salah satu item di sebelah kiri untuk melihat identitas parfum, notes, harga jual, dan simulasi takaran.",
                                                         testTag = "t05_detail_placeholder"
                                                     )
                                                 }
                                             }
                                         }
                                     } else if (detail != null) {
+                                        val detailBalance = if (state.isOwner) {
+                                            detail.linkedInventoryItem?.id?.let { itemId ->
+                                                t06State?.balances?.firstOrNull { it.item.id == itemId }
+                                            }
+                                        } else {
+                                            null
+                                        }
                                         CatalogDetailPane(
                                             detail = detail,
                                             state = state,
+                                            inventoryBalance = detailBalance,
                                             onBack = viewModel::closeProductDetail,
                                             onOpenEdit = viewModel::openEditCatalogForm,
-                                            onOpenAliasEditor = viewModel::openAliasEditor,
                                             onOpenPriceEditor = viewModel::openPriceEditor,
+                                            onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                            } else {
+                                                null
+                                            },
                                             onToggleActive = {
                                                 viewModel.toggleProductActive(it.product.id, !it.product.isActive)
                                             },
@@ -721,8 +836,13 @@ fun T05RootScreen(
                                     } else {
                                         CatalogScreen(
                                             state = state,
+                                            t06State = if (state.isOwner) t06State else null,
                                             onSearchQueryChange = viewModel::updateSearchQuery,
                                             onSelectTypeFilter = viewModel::selectProductTypeFilter,
+                                            onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
+                                            onSelectGenderFilter = viewModel::selectGenderFilter,
+                                            onSelectFamilyFilter = viewModel::selectFamilyFilter,
+                                            onResetAllFilters = viewModel::resetAllCatalogFilters,
                                             onToggleIncludeInactive = viewModel::toggleIncludeInactive,
                                             onOpenCreateCatalog = viewModel::openCreateCatalogForm,
                                             onOpenServicePricing = viewModel::openServicePricingEditor,
@@ -987,10 +1107,32 @@ fun T05RootScreen(
     }
 
     if (state.showCatalogForm && state.isOwner) {
+        val editingBalance = state.selectedDetail
+            ?.takeIf { it.product.id == state.catalogForm.editingProductId }
+            ?.linkedInventoryItem
+            ?.id
+            ?.let { itemId -> t06State?.balances?.firstOrNull { it.item.id == itemId } }
         CatalogItemFormDialog(
             form = state.catalogForm,
             isSubmitting = state.isSubmitting,
+            inventoryBalance = editingBalance,
             onUpdateForm = viewModel::updateCatalogForm,
+            onOpenPurchases = if (t06ViewModel != null) {
+                {
+                    viewModel.closeCatalogForm()
+                    openLainnyaSubScreen(LainnyaSubScreen.PURCHASES)
+                }
+            } else {
+                null
+            },
+            onOpenStockInventory = if (t06ViewModel != null) {
+                {
+                    viewModel.closeCatalogForm()
+                    openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY)
+                }
+            } else {
+                null
+            },
             onSubmit = viewModel::submitCatalogForm,
             onDismiss = viewModel::closeCatalogForm
         )

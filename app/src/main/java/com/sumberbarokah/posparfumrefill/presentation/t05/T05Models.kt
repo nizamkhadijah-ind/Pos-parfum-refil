@@ -3,8 +3,10 @@ package com.sumberbarokah.posparfumrefill.presentation.t05
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardSalesSummary
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.GetDashboardSalesSummaryUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
 import com.sumberbarokah.posparfumrefill.domain.catalog.ListInventoryItemsUseCase
@@ -56,7 +58,8 @@ data class T05Dependencies(
     val getRecipesUseCase: GetRecipesUseCase,
     val calculateRefillCompositionPreviewUseCase: CalculateRefillCompositionPreviewUseCase,
     val setCashierUsageLimitUseCase: SetCashierUsageLimitUseCase,
-    val getCashierUsageLimitsUseCase: GetCashierUsageLimitsUseCase
+    val getCashierUsageLimitsUseCase: GetCashierUsageLimitsUseCase,
+    val getDashboardSalesSummaryUseCase: GetDashboardSalesSummaryUseCase? = null
 )
 
 enum class T05Tab {
@@ -107,6 +110,8 @@ data class CatalogItemFormState(
     val brand: String = "",
     val localDisplayName: String = "",
     val localAlias: String = "",
+    val releaseYear: Int? = null,
+    val gender: String = "",
     val fragranceFamily: String = "",
     val topNotes: String = "",
     val middleNotes: String = "",
@@ -188,6 +193,15 @@ data class T05UiState(
     val banner: T05Banner? = null,
     val searchQuery: String = "",
     val selectedTypeFilter: ProductType? = null,
+    val unpricedOnly: Boolean = false,
+    val selectedGenderFilter: String? = null,
+    val selectedFamilyFilter: String? = null,
+    val availableGenders: List<String> = emptyList(),
+    val availableFragranceFamilies: List<String> = emptyList(),
+    val allActiveCatalogCount: Int = 0,
+    val unpricedActiveCatalogCount: Int = 0,
+    val dashboardSalesSummary: DashboardSalesSummary? = null,
+    val dashboardSalesError: String? = null,
     val includeInactive: Boolean = false,
     val catalogItems: List<CatalogSearchItem> = emptyList(),
     val catalogError: String? = null,

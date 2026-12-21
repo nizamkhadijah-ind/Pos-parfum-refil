@@ -1,0 +1,54 @@
+package com.sumberbarokah.posparfumrefill.data.repository
+
+import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
+import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardRawSaleLine
+import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardRawTransaction
+import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardSalesReadRepository
+import com.sumberbarokah.posparfumrefill.domain.model.TenantId
+
+/**
+ * Implementasi read-only ringkasan penjualan Beranda dari tabel `sale_transaction` & `sale_line`.
+ * Tidak mengubah skema database dan tidak mengembalikan data harga modal/HPP.
+ */
+class RoomDashboardSalesReadRepository(
+    private val database: PosParfumDatabase
+) : DashboardSalesReadRepository {
+
+    private val salesDao get() = database.salesCoreDao()
+
+    override suspend fun getSettledSalesSince(
+        tenantId: TenantId,
+        sinceEpochMillis: Long
+    ): Pair<List<DashboardRawTransaction>, List<DashboardRawSaleLine>> {
+        val transactions = salesDao.getSettledSaleTransactionsSince(
+            tenantId = tenantId.value,
+            sinceEpochMillis = sinceEpochMillis
+        ).map { entity ->
+            DashboardRawTransaction(
+                id = entity.id,
+                transactionNumber = entity.transactionNumber,
+                grandTotalIdr = entity.grandTotal,
+                settledAtEpochMillis = entity.settledAt,
+                status = entity.status
+            )
+        }
+
+        val lines = salesDao.getSettledSaleLinesSince(
+            tenantId = tenantId.value,
+            sinceEpochMillis = sinceEpochMillis
+        ).map { row ->
+            DashboardRawSaleLine(
+                transactionId = row.transactionId,
+                settledAtEpochMillis = row.settledAt,
+                productId = row.productId,
+                itemType = row.itemType,
+                itemNameSnapshot = row.itemNameSnapshot,
+                quantity = row.quantity,
+                unitType = row.unitType,
+                netTotalIdr = row.netTotal
+            )
+        }
+
+        return transactions to lines
+    }
+}

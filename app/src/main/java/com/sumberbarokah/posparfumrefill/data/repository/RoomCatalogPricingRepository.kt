@@ -100,7 +100,10 @@ class RoomCatalogPricingRepository(
                 linkedInventoryCategory = invCat,
                 unitType = unitType,
                 activeSellPrice = pricing?.let { Rupiah(it.sellPrice) },
-                activePriceType = pricing?.let { PriceType.fromRaw(it.priceType) }
+                activePriceType = pricing?.let { PriceType.fromRaw(it.priceType) },
+                gender = profile?.gender,
+                seasonRecommendation = profile?.seasonRecommendation,
+                timeOfDayRecommendation = profile?.timeOfDayRecommendation
             )
         }
     }

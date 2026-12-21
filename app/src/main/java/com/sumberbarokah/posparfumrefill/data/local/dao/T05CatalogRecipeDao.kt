@@ -34,14 +34,17 @@ interface T05CatalogRecipeDao {
             OR LOWER(COALESCE(p.brand, '')) LIKE :likePattern
             OR LOWER(COALESCE(lfp.local_display_name, '')) LIKE :likePattern
             OR LOWER(COALESCE(lfp.local_alias, '')) LIKE :likePattern
+            OR LOWER(COALESCE(lfp.gender, '')) LIKE :likePattern
             OR LOWER(COALESCE(lfp.fragrance_family, '')) LIKE :likePattern
             OR LOWER(COALESCE(lfp.top_notes, '')) LIKE :likePattern
             OR LOWER(COALESCE(lfp.middle_notes, '')) LIKE :likePattern
             OR LOWER(COALESCE(lfp.base_notes, '')) LIKE :likePattern
             OR LOWER(COALESCE(lfp.overall_notes, '')) LIKE :likePattern
+            OR LOWER(COALESCE(lfp.season_recommendation, '')) LIKE :likePattern
+            OR LOWER(COALESCE(lfp.time_of_day_recommendation, '')) LIKE :likePattern
             OR pa.normalized_alias LIKE :likePattern
           )
-        ORDER BY p.is_active DESC, COALESCE(lfp.local_display_name, p.product_name) ASC, p.id ASC
+        ORDER BY p.is_active DESC, p.product_name ASC, p.id ASC
         LIMIT :limit OFFSET :offset
         """
     )

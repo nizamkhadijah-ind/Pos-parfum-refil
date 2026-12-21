@@ -4,6 +4,7 @@ import android.content.Context
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomDashboardSalesReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInventoryReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
@@ -18,6 +19,7 @@ import com.sumberbarokah.posparfumrefill.domain.auth.SingleUseBootstrapAuthorize
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.GetDashboardSalesSummaryUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.ListInventoryItemsUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.ManageProductAliasesUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.SearchCatalogUseCase
@@ -209,6 +211,7 @@ class T04AppContainer(context: Context) {
 
         val catalogPricingRepo = RoomCatalogPricingRepository(db)
         val recipeUsageRepo = RoomRecipeUsageRepository(db)
+        val dashboardSalesRepo = RoomDashboardSalesReadRepository(db)
 
         return DomainResult.Success(
             T05Dependencies(
@@ -235,7 +238,8 @@ class T04AppContainer(context: Context) {
                     usageLimitRepository = recipeUsageRepo
                 ),
                 setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogPricingRepo, recipeUsageRepo, clock),
-                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeUsageRepo)
+                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeUsageRepo),
+                getDashboardSalesSummaryUseCase = GetDashboardSalesSummaryUseCase(dashboardSalesRepo, clock)
             )
         )
     }

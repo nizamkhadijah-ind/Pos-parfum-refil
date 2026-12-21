@@ -1,25 +1,41 @@
 package com.sumberbarokah.posparfumrefill.domain.inventory
 
+import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 
+/**
+ * Validasi otorisasi OWNER untuk pembacaan pembelian, batch, saldo stok, dan ledger bernilai modal.
+ */
 internal fun checkInventoryReadOwnerSession(
     session: SessionContext,
-    requireManagePurchases: Boolean = false
+    requireManagePurchases: Boolean
 ): DomainResult<Unit> {
     val authCheck = session.requireAuthenticated()
     if (authCheck is DomainResult.Failure) return authCheck
+
     val roleCheck = session.requireRole(UserRole.OWNER)
     if (roleCheck is DomainResult.Failure) return roleCheck
-    val costPerm = session.requirePermission(InventoryCostConstants.PERMISSION_VIEW_COST_PRICE)
-    if (costPerm is DomainResult.Failure) return costPerm
+
+    val viewCostCheck = session.requirePermission(InventoryCostConstants.PERMISSION_VIEW_COST_PRICE)
+    if (viewCostCheck is DomainResult.Failure) return viewCostCheck
+
     if (requireManagePurchases) {
-        val purchasePerm = session.requirePermission(InventoryCostConstants.PERMISSION_MANAGE_PURCHASES)
-        if (purchasePerm is DomainResult.Failure) return purchasePerm
+        val manageCheck = session.requirePermission(InventoryCostConstants.PERMISSION_MANAGE_PURCHASES)
+        if (manageCheck is DomainResult.Failure) return manageCheck
     }
+
+    if (session.licenseState.subscriptionStatus == SubscriptionStatus.RECOVERY_MODE) {
+        return DomainResult.Failure(
+            code = ErrorCode.LICENSE_EXPIRED,
+            safeMessage = "Pembacaan pembelian dan persediaan tidak tersedia saat Recovery Mode.",
+            retryable = false
+        )
+    }
+
     return DomainResult.Success(Unit)
 }
 
@@ -95,21 +111,13 @@ class GetInventoryLedgerUseCase(
             if (trimmed.isEmpty()) {
                 return DomainResult.Failure(
                     code = ErrorCode.VALIDATION_ERROR,
-                    safeMessage = "Filter item inventori tidak boleh kosong.",
+                    safeMessage = "ID item inventori filter tidak boleh kosong.",
                     fieldErrors = mapOf("inventory_item_id" to FieldValidationCode.REQUIRED),
                     retryable = false
                 )
             }
             trimmed
         }
-        if (limit <= 0 || limit > 1000) {
-            return DomainResult.Failure(
-                code = ErrorCode.VALIDATION_ERROR,
-                safeMessage = "Batas baris ledger tidak valid.",
-                fieldErrors = mapOf("limit" to FieldValidationCode.OUT_OF_RANGE),
-                retryable = false
-            )
-        }
-        return repository.getInventoryLedger(actorSession, cleanItemId, limit)
+        return repository.getInventoryLedger(actorSession, cleanItemId, limit.coerceIn(1, 500))
     }
 }

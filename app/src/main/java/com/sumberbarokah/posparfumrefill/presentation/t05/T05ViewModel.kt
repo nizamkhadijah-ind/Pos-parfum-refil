@@ -76,9 +76,26 @@ class T05ViewModel(
                     filter = CatalogSearchFilter(
                         query = state.searchQuery,
                         productTypes = state.selectedTypeFilter?.let { setOf(it) } ?: emptySet(),
-                        includeInactive = state.includeInactive
+                        includeInactive = state.includeInactive,
+                        limit = 100
                     )
                 )
+            }
+            val allActiveRes = withContext(ioDispatcher) {
+                deps.searchCatalogUseCase.execute(
+                    session = currentSession,
+                    filter = CatalogSearchFilter(
+                        query = "",
+                        productTypes = emptySet(),
+                        includeInactive = false,
+                        limit = 100
+                    )
+                )
+            }
+            val dashboardRes = deps.getDashboardSalesSummaryUseCase?.let { useCase ->
+                withContext(ioDispatcher) {
+                    useCase.execute(currentSession)
+                }
             }
             val recipesRes = withContext(ioDispatcher) {
                 deps.getRecipesUseCase.execute(
@@ -120,7 +137,23 @@ class T05ViewModel(
 
             _uiState.update { prev ->
                 val catalogError = (catalogRes as? DomainResult.Failure)?.safeMessage
-                val items = (catalogRes as? DomainResult.Success)?.data ?: prev.catalogItems
+                val rawItems = (catalogRes as? DomainResult.Success)?.data
+                val filteredItems = rawItems?.let { applyClientFilters(it, prev) } ?: prev.catalogItems
+                val allActiveItems = (allActiveRes as? DomainResult.Success)?.data
+                val availableGenders = allActiveItems
+                    ?.mapNotNull { it.gender?.trim()?.takeIf(String::isNotEmpty) }
+                    ?.distinctBy { it.lowercase() }
+                    ?.sorted()
+                    ?: prev.availableGenders
+                val availableFamilies = allActiveItems
+                    ?.mapNotNull { it.fragranceFamily?.trim()?.takeIf(String::isNotEmpty) }
+                    ?.distinctBy { it.lowercase() }
+                    ?.sorted()
+                    ?: prev.availableFragranceFamilies
+                val allActiveCount = allActiveItems?.size ?: prev.allActiveCatalogCount
+                val unpricedCount = allActiveItems?.count { it.activeSellPrice == null } ?: prev.unpricedActiveCatalogCount
+                val dashboardSummary = (dashboardRes as? DomainResult.Success)?.data ?: prev.dashboardSalesSummary
+                val dashboardError = (dashboardRes as? DomainResult.Failure)?.safeMessage
                 val recipes = (recipesRes as? DomainResult.Success)?.data ?: prev.recipes
                 val candidates = (recipeCandidatesRes as? DomainResult.Success)?.data ?: prev.recipeComponentCandidates
                 val mlItems = (mlItemsRes as? DomainResult.Success)?.data ?: prev.mlInventoryItems
@@ -133,8 +166,14 @@ class T05ViewModel(
 
                 prev.copy(
                     isLoading = false,
-                    catalogItems = items,
+                    catalogItems = filteredItems,
                     catalogError = catalogError,
+                    availableGenders = availableGenders,
+                    availableFragranceFamilies = availableFamilies,
+                    allActiveCatalogCount = allActiveCount,
+                    unpricedActiveCatalogCount = unpricedCount,
+                    dashboardSalesSummary = dashboardSummary,
+                    dashboardSalesError = dashboardError,
                     recipes = recipes,
                     recipeComponentCandidates = candidates,
                     mlInventoryItems = mlItems,
@@ -158,10 +197,51 @@ class T05ViewModel(
         refreshCatalogOnly()
     }
 
+    fun toggleUnpricedFilter(onlyUnpriced: Boolean) {
+        _uiState.update { it.copy(unpricedOnly = onlyUnpriced) }
+        refreshCatalogOnly()
+    }
+
+    fun selectGenderFilter(gender: String?) {
+        _uiState.update { it.copy(selectedGenderFilter = gender) }
+        refreshCatalogOnly()
+    }
+
+    fun selectFamilyFilter(family: String?) {
+        _uiState.update { it.copy(selectedFamilyFilter = family) }
+        refreshCatalogOnly()
+    }
+
+    fun resetAllCatalogFilters() {
+        _uiState.update {
+            it.copy(
+                selectedTypeFilter = null,
+                unpricedOnly = false,
+                selectedGenderFilter = null,
+                selectedFamilyFilter = null
+            )
+        }
+        refreshCatalogOnly()
+    }
+
     fun toggleIncludeInactive(include: Boolean) {
         if (!_uiState.value.isOwner) return
         _uiState.update { it.copy(includeInactive = include) }
         refreshCatalogOnly()
+    }
+
+    private fun applyClientFilters(
+        items: List<com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem>,
+        state: T05UiState
+    ): List<com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem> {
+        return items.filter { item ->
+            val matchUnpriced = !state.unpricedOnly || item.activeSellPrice == null
+            val matchGender = state.selectedGenderFilter == null ||
+                item.gender?.trim()?.equals(state.selectedGenderFilter, ignoreCase = true) == true
+            val matchFamily = state.selectedFamilyFilter == null ||
+                item.fragranceFamily?.trim()?.equals(state.selectedFamilyFilter, ignoreCase = true) == true
+            matchUnpriced && matchGender && matchFamily
+        }
     }
 
     private fun refreshCatalogOnly() {
@@ -173,14 +253,15 @@ class T05ViewModel(
                     filter = CatalogSearchFilter(
                         query = snapshot.searchQuery,
                         productTypes = snapshot.selectedTypeFilter?.let { setOf(it) } ?: emptySet(),
-                        includeInactive = snapshot.includeInactive
+                        includeInactive = snapshot.includeInactive,
+                        limit = 100
                     )
                 )
             }
             _uiState.update { prev ->
                 when (res) {
                     is DomainResult.Success -> prev.copy(
-                        catalogItems = res.data,
+                        catalogItems = applyClientFilters(res.data, prev),
                         catalogError = null
                     )
                     is DomainResult.Failure -> prev.copy(
@@ -393,6 +474,8 @@ class T05ViewModel(
                     brand = detail.product.brand.orEmpty(),
                     localDisplayName = detail.fragranceProfile?.localDisplayName.orEmpty(),
                     localAlias = detail.fragranceProfile?.localAlias.orEmpty(),
+                    releaseYear = detail.fragranceProfile?.releaseYear,
+                    gender = detail.fragranceProfile?.gender.orEmpty(),
                     fragranceFamily = detail.fragranceProfile?.fragranceFamily.orEmpty(),
                     topNotes = detail.fragranceProfile?.topNotes.orEmpty(),
                     middleNotes = detail.fragranceProfile?.middleNotes.orEmpty(),
@@ -421,21 +504,28 @@ class T05ViewModel(
         val form = state.catalogForm
 
         val editingId = form.editingProductId
+        val localValidationErrors = linkedMapOf<String, String>()
+        if (form.productName.trim().isEmpty()) {
+            localValidationErrors["product_name"] = "Nama parfum / produk wajib diisi."
+        }
         val initialPriceParsed = if (editingId == null && form.initialSellPriceRaw.isNotBlank()) {
             val rupiahRes = DomainValidators.validateRupiahInput(form.initialSellPriceRaw, "sell_price")
             if (rupiahRes is DomainResult.Failure) {
-                _uiState.update {
-                    it.copy(
-                        catalogForm = it.catalogForm.copy(
-                            fieldErrors = mapOf("sell_price" to rupiahRes.safeMessage)
-                        )
-                    )
-                }
-                return
+                localValidationErrors["sell_price"] = rupiahRes.safeMessage
+                null
+            } else {
+                (rupiahRes as DomainResult.Success).data.amount
             }
-            (rupiahRes as DomainResult.Success).data.amount
         } else {
             null
+        }
+        if (localValidationErrors.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    catalogForm = it.catalogForm.copy(fieldErrors = localValidationErrors)
+                )
+            }
+            return
         }
 
         _uiState.update { it.copy(isSubmitting = true, banner = null) }
@@ -444,6 +534,8 @@ class T05ViewModel(
                 LocalFragranceProfileInput(
                     localDisplayName = form.localDisplayName,
                     localAlias = form.localAlias,
+                    releaseYear = form.releaseYear,
+                    gender = form.gender,
                     fragranceFamily = form.fragranceFamily,
                     topNotes = form.topNotes,
                     middleNotes = form.middleNotes,

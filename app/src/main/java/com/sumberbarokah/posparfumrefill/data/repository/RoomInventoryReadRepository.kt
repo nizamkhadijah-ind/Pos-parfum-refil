@@ -258,6 +258,8 @@ class RoomInventoryReadRepository(
                 .filter { includeInactiveItems || it.isActive == 1 }
             val allBatches = stockDao.getAllInventoryBatchesByTenant(tenantId)
             val batchesByItemId = allBatches.groupBy { it.inventoryItemId }
+            val purchasesById = stockDao.getPurchasesByTenant(tenantId).associateBy { it.id }
+            val purchaseLineById = stockDao.getPurchaseLinesByTenant(tenantId).associateBy { it.id }
 
             val summaries = items.map { itemEntity ->
                 val itemRecord = itemEntity.toDomain()
@@ -291,6 +293,17 @@ class RoomInventoryReadRepository(
                     )
                 }
 
+                val latestSupplier = itemBatches
+                    .sortedByDescending { it.receivedAt }
+                    .mapNotNull { batch ->
+                        batch.purchaseLineId
+                            ?.let { lineId -> purchaseLineById[lineId]?.purchaseId }
+                            ?.let { purchaseId -> purchasesById[purchaseId]?.supplierNameSnapshot }
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                    }
+                    .firstOrNull()
+
                 InventoryBalanceSummary(
                     item = itemRecord,
                     totalRemainingQuantity = totalRemainingQty,
@@ -299,7 +312,8 @@ class RoomInventoryReadRepository(
                     totalInitialAcquisitionCost = totalInitialCost.longValueExact(),
                     totalRemainingAcquisitionCost = totalRemainingCost.longValueExact(),
                     totalConsumedQuantity = totalConsumedQty,
-                    batches = detailViews
+                    batches = detailViews,
+                    latestSupplierName = latestSupplier
                 )
             }
 

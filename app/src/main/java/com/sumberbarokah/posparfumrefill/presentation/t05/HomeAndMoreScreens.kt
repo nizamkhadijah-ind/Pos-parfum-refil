@@ -1,6 +1,8 @@
 package com.sumberbarokah.posparfumrefill.presentation.t05
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +19,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -35,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -43,14 +52,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sumberbarokah.posparfumrefill.domain.catalog.AromaSalesPerformance
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryUiState
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
@@ -58,6 +76,15 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextField
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val DASHBOARD_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern(
+    "dd MMM, HH:mm",
+    Locale.Builder().setLanguage("id").setRegion("ID").build()
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -65,18 +92,27 @@ internal fun WorkspaceBerandaScreen(
     state: T05UiState,
     licenseSummary: LicenseSummaryUi?,
     isWide: Boolean,
+    t06State: T06InventoryUiState? = null,
     onSearchQueryChange: (String) -> Unit,
     onResetTypeFilter: () -> Unit,
     onOpenProductDetail: (CatalogSearchItem) -> Unit,
     onOpenCatalogInLainnya: () -> Unit,
+    onOpenUnpricedCatalog: () -> Unit,
     onOpenQuickCreateCatalog: () -> Unit,
+    onOpenRecipes: (() -> Unit)? = null,
+    onOpenPurchases: (() -> Unit)? = null,
+    onOpenStockInventory: (() -> Unit)? = null,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeCatalogCount = state.catalogItems.count { it.isActive }
     val activeRecipesCount = state.recipes.count { it.isActive }
-    val activeLimitsCount = state.usageLimits.count { it.isActive }
-    val washPricing = state.servicePricing
+    val salesSummary = state.dashboardSalesSummary
+    val activeCatalogCount = if (state.allActiveCatalogCount > 0 || state.selectedTypeFilter != null || state.unpricedOnly || state.selectedGenderFilter != null || state.selectedFamilyFilter != null) {
+        state.allActiveCatalogCount
+    } else {
+        state.catalogItems.count { it.isActive }
+    }
+    val unpricedCount = state.unpricedActiveCatalogCount
 
     Column(
         modifier = modifier
@@ -90,21 +126,21 @@ internal fun WorkspaceBerandaScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = if (isWide) 880.dp else 600.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.banner != null) {
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
             }
 
-            // Prominent top search bar per docs/04-UI-UX-DESIGN.md Section 4.2 & TC-UI-05
+            // Prominent top search bar
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = { Text("Cari produk / aroma parfum...") },
+                placeholder = { Text("Cari parfum, brand, gender, atau notes…") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Cari produk atau aroma",
+                        contentDescription = "Cari parfum atau aroma",
                         tint = posBrandAccentColor()
                     )
                 },
@@ -201,7 +237,7 @@ internal fun WorkspaceBerandaScreen(
                     }
                     state.catalogItems.isEmpty() -> {
                         T05EmptyStateCard(
-                            title = "Produk Tidak Ditemukan",
+                            title = "Parfum Tidak Ditemukan",
                             subtitle = "Tidak ada item cocok dengan \"${state.searchQuery}\". Pencarian tidak membuat aroma baru secara otomatis.",
                             testTag = "t05_home_search_empty"
                         )
@@ -219,43 +255,154 @@ internal fun WorkspaceBerandaScreen(
                     }
                 }
             } else {
-                // Factual operational summary from loaded T05 local data only (no dummy numbers)
+                // 1. Ringkasan Penjualan (sama struktur untuk semua pengguna, data nyata dari DB)
                 T05SectionGroup(
-                    title = "Ringkasan Katalog & Kesiapan Toko",
-                    subtitle = "Data nyata dari penyimpanan lokal perangkat."
+                    title = "Ringkasan Penjualan",
+                    subtitle = "Data aktual transaksi selesai dari penyimpanan lokal toko.",
+                    modifier = Modifier.testTag("t05_home_sales_section")
                 ) {
-                    if (state.isLoading && state.catalogItems.isEmpty()) {
+                    when {
+                        state.dashboardSalesError != null -> {
+                            T05EmptyStateCard(
+                                title = "Ringkasan Penjualan Belum Dapat Dimuat",
+                                subtitle = state.dashboardSalesError,
+                                testTag = "t05_home_sales_error"
+                            )
+                        }
+                        state.isLoading && salesSummary == null -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                        else -> {
+                            val todayTotal = salesSummary?.todaySalesTotalIdr ?: 0L
+                            val monthTotal = salesSummary?.monthSalesTotalIdr ?: 0L
+                            val todayTx = salesSummary?.todayTransactionCount ?: 0
+                            val monthTx = salesSummary?.monthTransactionCount ?: 0
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                DashboardMetricCard(
+                                    label = "Hari Ini",
+                                    value = if (todayTx > 0) formatRupiahId(Rupiah(todayTotal)) else "Belum ada",
+                                    supporting = if (todayTx > 0) "$todayTx transaksi" else "0 transaksi",
+                                    highlightColor = if (todayTx > 0) posSuccessInkColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("t05_home_today_sales_card")
+                                )
+                                DashboardMetricCard(
+                                    label = "Bulan Ini",
+                                    value = if (monthTx > 0) formatRupiahId(Rupiah(monthTotal)) else "Belum ada",
+                                    supporting = if (monthTx > 0) "$monthTx transaksi" else "0 transaksi",
+                                    highlightColor = if (monthTx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("t05_home_month_sales_card")
+                                )
+                            }
+
+                            if (salesSummary == null || !salesSummary.hasSalesThisMonth) {
+                                T05EmptyStateCard(
+                                    title = "Belum Ada Transaksi Penjualan",
+                                    subtitle = "Ringkasan omzet, aroma paling laris, aroma paling sedikit terjual, dan transaksi terakhir akan muncul otomatis setelah transaksi selesai tercatat.",
+                                    testTag = "t05_home_sales_empty"
+                                )
+                            } else {
+                                // Performa aroma nyata dari transaksi bulan ini
+                                AromaHighlightsCard(
+                                    topAroma = salesSummary.topSellingAroma,
+                                    leastAroma = salesSummary.leastSellingAroma,
+                                    performanceList = salesSummary.aromaPerformanceList
+                                )
+
+                                if (salesSummary.recentTransactions.isNotEmpty()) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("t05_home_recent_transactions"),
+                                        shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "Transaksi Terakhir",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            salesSummary.recentTransactions.forEachIndexed { idx, tx ->
+                                                if (idx > 0) T05SubtleDivider()
+                                                val timeLabel = Instant.ofEpochMilli(tx.settledAtEpochMillis)
+                                                    .atZone(ZoneId.systemDefault())
+                                                    .format(DASHBOARD_TIME_FORMAT)
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = tx.transactionNumber,
+                                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = timeLabel,
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = formatRupiahId(Rupiah(tx.grandTotalIdr)),
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                        color = posSuccessInkColor()
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Kesiapan Katalog, Harga & Stok (data nyata yang memang sudah tersedia)
+                T05SectionGroup(
+                    title = "Operasional Katalog & Harga",
+                    subtitle = "Informasi nyata dari katalog lokal dan inventori perangkat."
+                ) {
+                    if (state.isLoading && activeCatalogCount == 0 && state.catalogItems.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 24.dp),
+                                .padding(vertical = 20.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator()
                         }
-                    } else if (state.selectedTypeFilter != null) {
-                        T05EmptyStateCard(
-                            title = "Filter Kategori Aktif",
-                            subtitle = "Daftar katalog sedang difilter ke kategori ${productTypeLabel(state.selectedTypeFilter)} (${activeCatalogCount} item aktif cocok). Reset filter untuk melihat ringkasan katalog lengkap.",
-                            testTag = "t05_home_filtered_summary",
-                            action = {
-                                TextButton(
-                                    onClick = onResetTypeFilter,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("t05_home_reset_type_filter")
-                                ) {
-                                    Text("Tampilkan Semua")
-                                }
-                            }
-                        )
-                    } else if (activeCatalogCount == 0) {
+                    } else if (activeCatalogCount == 0 && state.selectedTypeFilter == null) {
                         T05EmptyStateCard(
                             title = "Katalog Aktif Masih Kosong",
                             subtitle = if (state.isOwner) {
-                                "Tambahkan bibit parfum, botol, atau bahan racikan lokal terlebih dahulu melalui menu Lainnya → Katalog."
+                                "Tambahkan parfum, bibit, botol, atau bahan racikan lokal untuk mulai mengelola harga dan stok toko."
                             } else {
-                                "Belum ada item katalog aktif yang siap dicari. Hubungi Pemilik Toko untuk menambah katalog."
+                                "Belum ada item katalog aktif. Hubungi Pemilik Toko untuk menambahkan katalog."
                             },
                             testTag = "t05_home_empty_catalog",
                             action = if (state.isOwner) {
@@ -273,12 +420,10 @@ internal fun WorkspaceBerandaScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Tambah Item Pertama")
+                                        Text("Tambah Parfum / Item")
                                     }
                                 }
-                            } else {
-                                null
-                            }
+                            } else null
                         )
                     } else {
                         Surface(
@@ -295,95 +440,230 @@ internal fun WorkspaceBerandaScreen(
                             ) {
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     val successInk = posSuccessInkColor()
+                                    val warningInk = posWarningInkColor()
                                     HomeFactualMetric(
                                         label = "Katalog Aktif",
                                         value = "$activeCatalogCount item",
                                         highlightColor = MaterialTheme.colorScheme.onSurface
                                     )
                                     HomeFactualMetric(
+                                        label = "Harga Belum Diatur",
+                                        value = "$unpricedCount item",
+                                        highlightColor = if (unpricedCount > 0) warningInk else successInk
+                                    )
+                                    HomeFactualMetric(
                                         label = "Resep Aktif",
                                         value = "$activeRecipesCount resep",
                                         highlightColor = successInk
                                     )
-                                    if (state.isOwner) {
-                                        HomeFactualMetric(
-                                            label = "Batas Bahan",
-                                            value = "$activeLimitsCount aktif",
-                                            highlightColor = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    HomeFactualMetric(
-                                        label = "Cuci Metanol",
-                                        value = when {
-                                            washPricing == null -> "Belum diatur"
-                                            washPricing.isActive -> "Aktif (${washPricing.methanolMlPerBottle.value} ml)"
-                                            else -> "Nonaktif"
-                                        },
-                                        highlightColor = if (washPricing?.isActive == true) successInk else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                 }
 
-                                T05SubtleDivider()
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (state.isOwner) {
-                                            "Kelola katalog, resep, batas bahan, dan tema di menu Lainnya."
-                                        } else {
-                                            "Buka Katalog untuk melihat harga jual dan simulasi takaran refill."
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    TextButton(
-                                        onClick = onOpenCatalogInLainnya,
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("t05_home_shortcut_catalog")
+                                if (unpricedCount > 0) {
+                                    T05SubtleDivider()
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Buka Katalog")
+                                        Text(
+                                            text = if (state.isOwner) {
+                                                "$unpricedCount item belum memiliki harga jual per ml/pcs."
+                                            } else {
+                                                "$unpricedCount item belum memiliki harga jual dari Pemilik Toko."
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = posWarningInkColor(),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(
+                                            onClick = onOpenUnpricedCatalog,
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("t05_home_open_unpriced_button")
+                                        ) {
+                                            Text("Lihat Item")
+                                        }
                                     }
+                                }
+
+                                // Stok nyata hanya ditampilkan untuk OWNER ketika data modul T06 tersedia
+                                if (state.isOwner && t06State != null) {
+                                    val balances = t06State.balances.filter { it.item.isActive }
+                                    val outOfStockCount = balances.count { it.totalRemainingQuantity <= 0 }
+                                    val withStockCount = balances.count { it.totalRemainingQuantity > 0 }
+                                    T05SubtleDivider()
+                                    if (balances.isEmpty() || t06State.purchases.isEmpty() && balances.all { it.totalBatchCount == 0 }) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Stok fisik belum tercatat. Catat penerimaan melalui Pembelian & Stok.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (onOpenPurchases != null) {
+                                                TextButton(
+                                                    onClick = onOpenPurchases,
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("t05_home_open_purchase_empty")
+                                                ) {
+                                                    Text("Pembelian")
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            HomeFactualMetric(
+                                                label = "Item Berstok",
+                                                value = "$withStockCount item",
+                                                highlightColor = posSuccessInkColor()
+                                            )
+                                            HomeFactualMetric(
+                                                label = "Stok Kosong (0)",
+                                                value = "$outOfStockCount item",
+                                                highlightColor = if (outOfStockCount > 0) posWarningInkColor() else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (state.selectedTypeFilter != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Filter katalog aktif: ${productTypeLabel(state.selectedTypeFilter)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(
+                                    onClick = onResetTypeFilter,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t05_home_reset_type_filter")
+                                ) {
+                                    Text("Reset Filter")
                                 }
                             }
                         }
                     }
                 }
 
-                // Honest status note for upcoming modules disabled on bottom navigation
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                // 3. Akses Cepat Operasional (hanya modul yang benar-benar ada)
+                T05SectionGroup(
+                    title = "Akses Cepat",
+                    subtitle = "Modul aktif dapat langsung dibuka sesuai izin akun Anda."
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = "Informasi status modul",
-                            tint = posBrandAccentColor(),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Menu Transaksi, Riwayat, dan Pelanggan dinonaktifkan hingga modul terkait tersedia. Pencarian katalog, simulasi takaran, dan pengelolaan toko aktif sesuai izin role.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            QuickShortcutTile(
+                                title = "Katalog Parfum",
+                                subtitle = "Daftar & detail",
+                                icon = Icons.Rounded.ShoppingCart,
+                                enabled = true,
+                                onClick = onOpenCatalogInLainnya,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("t05_home_shortcut_catalog")
+                            )
+                            QuickShortcutTile(
+                                title = "Kelola Harga",
+                                subtitle = if (unpricedCount > 0) "$unpricedCount belum diatur" else "Semua harga siap",
+                                icon = Icons.Rounded.Edit,
+                                enabled = true,
+                                badgeWarning = unpricedCount > 0,
+                                onClick = onOpenUnpricedCatalog,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("t05_home_shortcut_pricing")
+                            )
+                        }
+
+                        if (state.isOwner && (onOpenPurchases != null || onOpenStockInventory != null || onOpenRecipes != null)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (onOpenPurchases != null) {
+                                    QuickShortcutTile(
+                                        title = "Pembelian",
+                                        subtitle = "Stok & pemasok",
+                                        icon = Icons.Rounded.Add,
+                                        enabled = true,
+                                        onClick = onOpenPurchases,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("t05_home_shortcut_purchases")
+                                    )
+                                }
+                                if (onOpenStockInventory != null) {
+                                    QuickShortcutTile(
+                                        title = "Stok & Batch",
+                                        subtitle = "Saldo & koreksi",
+                                        icon = Icons.Rounded.Settings,
+                                        enabled = true,
+                                        onClick = onOpenStockInventory,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("t05_home_shortcut_stock")
+                                    )
+                                }
+                            }
+                            if (onOpenRecipes != null) {
+                                QuickShortcutTile(
+                                    title = "Resep Racikan",
+                                    subtitle = "Atur persentase bibit & bahan (total 100%)",
+                                    icon = Icons.Rounded.Build,
+                                    enabled = true,
+                                    onClick = onOpenRecipes,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("t05_home_shortcut_recipes")
+                                )
+                            }
+                        }
+
+                        // Modul belum tersedia — jujur dinonaktifkan, bukan link palsu
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            QuickShortcutTile(
+                                title = "Transaksi",
+                                subtitle = "Belum tersedia",
+                                icon = Icons.Rounded.List,
+                                enabled = false,
+                                onClick = {},
+                                modifier = Modifier.weight(1f)
+                            )
+                            QuickShortcutTile(
+                                title = "Laporan",
+                                subtitle = "Belum tersedia",
+                                icon = Icons.Rounded.DateRange,
+                                enabled = false,
+                                onClick = {},
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -394,10 +674,279 @@ internal fun WorkspaceBerandaScreen(
 }
 
 @Composable
+private fun DashboardMetricCard(
+    label: String,
+    value: String,
+    supporting: String,
+    highlightColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = highlightColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun AromaHighlightsCard(
+    topAroma: AromaSalesPerformance?,
+    leastAroma: AromaSalesPerformance?,
+    performanceList: List<AromaSalesPerformance>
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("t05_home_aroma_performance_card"),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Performa Aroma Bulan Ini",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (topAroma != null) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowUp,
+                                contentDescription = "Aroma paling laris",
+                                tint = posSuccessInkColor(),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Paling Laris",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = posSuccessInkColor()
+                            )
+                        }
+                        Text(
+                            text = topAroma.aromaName,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${topAroma.totalQuantity} ${topAroma.unitType.lowercase()} • ${formatRupiahId(Rupiah(topAroma.totalNetSalesIdr))}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Aroma paling sedikit terjual",
+                            tint = posWarningInkColor(),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Paling Sedikit",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = posWarningInkColor()
+                        )
+                    }
+                    if (leastAroma != null) {
+                        Text(
+                            text = leastAroma.aromaName,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${leastAroma.totalQuantity} ${leastAroma.unitType.lowercase()} • ${formatRupiahId(Rupiah(leastAroma.totalNetSalesIdr))}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "Belum cukup pembanding",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (performanceList.isNotEmpty()) {
+                val maxQty = performanceList.maxOf { it.totalQuantity }.coerceAtLeast(1)
+                T05SubtleDivider()
+                performanceList.forEach { item ->
+                    val ratio = (item.totalQuantity.toFloat() / maxQty.toFloat()).coerceIn(0f, 1f)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = item.aromaName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${item.totalQuantity} ${item.unitType.lowercase()}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { ratio },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickShortcutTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badgeWarning: Boolean = false
+) {
+    val accent = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        badgeWarning -> posWarningInkColor()
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Surface(
+        modifier = modifier
+            .heightIn(min = 64.dp)
+            .semantics { if (!enabled) disabled() }
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = MaterialTheme.shapes.large,
+        color = if (enabled) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+        },
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (enabled) {
+                if (badgeWarning) posWarningInkColor().copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            }
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.65f)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (enabled) icon else Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (badgeWarning && enabled) posWarningInkColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun HomeFactualMetric(
     label: String,
     value: String,
-    highlightColor: androidx.compose.ui.graphics.Color
+    highlightColor: Color
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
@@ -438,7 +987,7 @@ internal fun WorkspaceLainnyaScreen(
     modifier: Modifier = Modifier
 ) {
     val isCatalogUnfiltered = state.searchQuery.isBlank() && state.selectedTypeFilter == null
-    val activeCatalogCount = state.catalogItems.count { it.isActive }
+    val activeCatalogCount = if (state.allActiveCatalogCount > 0) state.allActiveCatalogCount else state.catalogItems.count { it.isActive }
     val activeRecipesCount = state.recipes.count { it.isActive }
     val activeLimitsCount = state.usageLimits.count { it.isActive }
     val washPricing = state.servicePricing
@@ -467,8 +1016,6 @@ internal fun WorkspaceLainnyaScreen(
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
             }
 
-            // All operational & OWNER-only items remain visible to both OWNER and KASIR;
-            // OWNER-only items render disabled with "Khusus Pemilik" & lock icon on KASIR.
             T05SectionGroup(
                 title = "Pengelolaan Katalog & Racikan",
                 subtitle = if (state.isOwner) {
@@ -480,7 +1027,7 @@ internal fun WorkspaceLainnyaScreen(
             ) {
                 T05ActionListRow(
                     title = "Katalog & Harga Jual",
-                    subtitle = "Cari parfum, notes, alias, harga jual, dan simulasi takaran refill",
+                    subtitle = "Cari parfum, brand, gender, notes, harga jual, dan simulasi takaran refill",
                     icon = Icons.Rounded.ShoppingCart,
                     onClick = onOpenCatalog,
                     badgeText = if (!state.isLoading && isCatalogUnfiltered) "$activeCatalogCount aktif" else null,

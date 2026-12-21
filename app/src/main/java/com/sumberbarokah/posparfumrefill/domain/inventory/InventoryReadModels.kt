@@ -64,7 +64,8 @@ data class InventoryBalanceSummary(
     val totalInitialAcquisitionCost: Long,
     val totalRemainingAcquisitionCost: Long,
     val totalConsumedQuantity: Int,
-    val batches: List<InventoryBatchDetailView>
+    val batches: List<InventoryBatchDetailView>,
+    val latestSupplierName: String? = null
 )
 
 data class InventoryLedgerEntryView(

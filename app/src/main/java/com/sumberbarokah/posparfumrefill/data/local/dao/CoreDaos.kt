@@ -532,6 +532,44 @@ interface SalesCoreDao {
     @Query("SELECT * FROM sale_transaction WHERE tenant_id = :tenantId ORDER BY settled_at DESC")
     fun observeSaleTransactions(tenantId: String): Flow<List<SaleTransactionEntity>>
 
+    @Query(
+        """
+        SELECT * FROM sale_transaction
+        WHERE tenant_id = :tenantId
+          AND status = 'SETTLED'
+          AND settled_at >= :sinceEpochMillis
+        ORDER BY settled_at DESC
+        """
+    )
+    suspend fun getSettledSaleTransactionsSince(
+        tenantId: String,
+        sinceEpochMillis: Long
+    ): List<SaleTransactionEntity>
+
+    @Query(
+        """
+        SELECT
+            sl.transaction_id AS transactionId,
+            st.settled_at AS settledAt,
+            sl.product_id AS productId,
+            sl.item_type AS itemType,
+            sl.item_name_snapshot AS itemNameSnapshot,
+            sl.quantity AS quantity,
+            sl.unit_type AS unitType,
+            sl.net_total AS netTotal
+        FROM sale_line sl
+        INNER JOIN sale_transaction st
+            ON st.tenant_id = sl.tenant_id AND st.id = sl.transaction_id
+        WHERE sl.tenant_id = :tenantId
+          AND st.status = 'SETTLED'
+          AND st.settled_at >= :sinceEpochMillis
+        """
+    )
+    suspend fun getSettledSaleLinesSince(
+        tenantId: String,
+        sinceEpochMillis: Long
+    ): List<DashboardSaleLineRow>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSaleLine(line: SaleLineEntity)
 
@@ -550,3 +588,14 @@ interface SalesCoreDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertDiscountApplication(application: DiscountApplicationEntity)
 }
+
+data class DashboardSaleLineRow(
+    val transactionId: String,
+    val settledAt: Long,
+    val productId: String?,
+    val itemType: String,
+    val itemNameSnapshot: String,
+    val quantity: Int,
+    val unitType: String,
+    val netTotal: Long
+)
