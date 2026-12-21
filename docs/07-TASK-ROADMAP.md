@@ -38,7 +38,7 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 |---|---|
 | T02–T04 | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
 | T05-USER-01 | `app_user`, `user_credential`, `user_permission`, `audit_log` |
-| T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `service_pricing`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
+| T05 | `product_catalog`, `local_fragrance_profile`, `product_alias`, `inventory_item`, `item_pricing`, `methanol_wash_config`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
 | T06 | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
 | T07 | `cart`, `cart_line`, `stock_usage_approval`, `sale_line_service` |
 | T08 | `discount_policy`, `discount_application` |
@@ -62,7 +62,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 |---|---|
 | T04 | `tenant.tenant_code`, `tenant.store_name`, `tenant.owner_name`, `store_profile.store_address`, `app_user.role`, `user_credential.pin_hash`, `device_binding.device_fingerprint`, `license_state.subscription_status`, `used_license_challenge.challenge_id`, `app_metadata.key` |
 | T05-USER-01 | `app_user.display_name`, `app_user.role`, `app_user.is_active`, `user_credential.pin_hash`, `user_credential.salt`, `user_permission.permission_code`, `user_permission.is_allowed`, `audit_log.actor_user_id`, `audit_log.action` |
-| T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.local_display_name`, `product_alias.normalized_alias`, `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `service_pricing.methanol_ml_per_bottle`, `recipe_component.percentage`, `cashier_usage_limit.max_ml_per_sale_line` |
+| T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.local_display_name`, `product_alias.normalized_alias`, `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `methanol_wash_config.ml_per_bottle`, `methanol_wash_config.enabled`, `recipe_component.percentage`, `cashier_usage_limit.max_ml_per_sale_line` |
 | T06 | `supplier.supplier_name`, `purchase.purchase_number`, `purchase_line.purchase_price_total`, `inventory_batch.purchase_line_id`, `inventory_batch.source_stock_adjustment_id`, `inventory_batch.remaining_quantity`, `inventory_batch.unit_cost_scaled`, `inventory_ledger.movement_type`, `inventory_ledger.quantity_delta`, `stock_batch_allocation.allocated_cost_total`, `stock_adjustment.adjustment_direction`, `stock_adjustment.acquisition_cost_total`, `stock_adjustment.reason_category` |
 | T07 | `cart.status`, `cart_line.item_type`, `cart_line.quantity`, `cart_line.actual_fill_ml`, `cart_line.container_capacity_ml`, `cart_line.methanol_wash_enabled`, `sale_line_service.ml_per_bottle`, `sale_line_service.total_ml` |
 | T08 | `discount_policy.discount_type`, `discount_policy.value`, `discount_policy.conditions_json`, `discount_application.policy_name_snapshot`, `discount_application.value_snapshot`, `discount_application.actual_discount` |
