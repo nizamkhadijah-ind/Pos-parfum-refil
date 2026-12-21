@@ -204,7 +204,8 @@
 
 ### 8.1 discount_policy (MVP Utama — diskon dasar)
 - `id`, `tenant_id`; `name`; `discount_type` TEXT CHECK FIXED/PERCENTAGE; `value` INTEGER; `conditions_json` TEXT; `starts_at`; `ends_at`; `is_active`; `created_by`; `created_at`.
-- OWNER-only. Kasir tidak memilih/mengubah promosi secara manual. Diskon tidak boleh membuat total negatif. Nilai yang diterapkan disnapshot di transaksi.
+- OWNER-only untuk membuat/mengubah/menonaktifkan policy. `conditions_json` wajib menyimpan cakupan item sasaran (daftar UUID parfum/item atau penanda seluruh item yang didukung), beserta syarat policy lain yang memang ditetapkan OWNER; jangan menambahkan syarat bisnis yang belum disepakati.
+- KASIR boleh memilih tepat satu policy yang ditampilkan sistem sebagai eligible pada checkout. Domain wajib memvalidasi ulang status aktif, periode, syarat, dan kecocokan item sasaran sebelum menghitung diskon. Diskon hanya dihitung atas subtotal item yang memenuhi sasaran; tidak boleh membuat total negatif. Nilai dan cakupan yang diterapkan disnapshot.
 
 ### 8.2 discount_application (MVP Utama)
 - `id`, `tenant_id`; `transaction_id`; `discount_policy_id` NULL; `policy_name_snapshot` TEXT; `discount_type_snapshot` TEXT CHECK FIXED/PERCENTAGE; `value_snapshot` INTEGER; `conditions_snapshot` TEXT NULL; `actual_discount` INTEGER; `created_at`.
