@@ -509,3 +509,16 @@ Dokumen ini menetapkan standar pengalaman UI profesional modern dan wireframe te
 - Halaman Harga Belum Diatur menampilkan nama parfum dan harga/ml; OWNER dapat mengisi individual atau massal. KASIR tidak dapat mengubah harga.
 - Item tanpa harga valid tidak dapat dipilih pada transaksi.
 - Pengaturan cuci botol/metanol tetap di pengaturan operasional, bukan produk/item jual katalog.
+
+## Addendum — UI Katalog Pusat dan Operasional Toko
+
+Ketentuan ini menggantikan desain lama yang menampilkan 14 kolom, alias/nama tampilan, atau tahun rilis sebagai kebutuhan katalog.
+
+- Daftar/pencarian katalog pusat menggunakan informasi: PMTX (kode internal; tidak ditampilkan kepada pengguna), Brand, Nama Parfum, Gender, Karakter/Keluarga Aroma, Top/Middle/Base Notes, Keseluruhan Notes, Rekomendasi Musim, dan Waktu Pemakaian.
+- PMTX dan UUID tidak ditampilkan di UI kasir/pemilik. Tidak ada kolom alias atau nama tampilan lokal pada form standar MVP.
+- Katalog pusat bersifat read-only; alur pengguna adalah mencari, melihat detail, memilih, lalu mengunduh item.
+- Setelah download, item tanpa harga bibit/ml valid tampil pada halaman/daftar `Harga Belum Diatur`. Ini adalah filter, bukan entri duplikat.
+- OWNER dapat mengisi harga per ml untuk satu item atau beberapa item terpilih; setelah harga massal, setiap item tetap dapat diedit sendiri. KASIR tidak dapat mengubah harga.
+- Item dengan harga NULL/kosong tidak dapat dipilih untuk transaksi. UI harus memberi alasan yang jelas dan mengarahkan OWNER ke pengaturan harga.
+- Stok, supplier/pembelian, dan resep dikelola melalui modul operasional masing-masing, bukan kolom pada katalog pusat. Supplier ditampilkan dalam konteks riwayat pembelian/penerimaan.
+- Empty/loading/error state katalog dan harga harus menggunakan data lokal nyata; tidak ada data dummy.
