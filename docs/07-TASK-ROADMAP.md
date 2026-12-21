@@ -481,3 +481,14 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - T15 memakai UUID permanen sebagai primary key dan PMTX enam digit sebagai kode internal sekunder tersembunyi. Penomoran item lokal memakai sequence pusat, bukan jumlah item unduhan tenant.
 - T15 menguji update pusat yang menambah, mengubah, dan mengarsipkan item serta benturan PMTX. Benturan hanya mengubah kode sekunder lokal; UUID, harga, stok, transaksi, dan histori tetap.
 - Prasyarat T15 tetap mengikuti roadmap. Standar kolom katalog pusat tidak boleh dibekukan/diimplementasikan sebelum keputusan kolom selesai dan dokumen terkait diperbarui.
+
+## Addendum — Penyesuaian Tugas Katalog Pusat
+
+Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang menyebut 14 kolom atau alias/nama tampilan.
+
+- Tugas implementasi katalog (termasuk T15) wajib mengimpor tepat 11 kolom workbook sesuai PRD; `ID Parfum` berisi PMTX + enam digit.
+- Pemetaan database: PMTX → `central_catalog_code`; UUID → primary key; `source_identity`/`source_version` → metadata internal sinkronisasi. Tidak ada kolom PMTX tambahan.
+- Hapus dari scope implementasi katalog: alias, nama tampilan lokal, tahun rilis, potensi refill, tingkat keyakinan, sumber data, dan status verifikasi.
+- Tugas harga harus membangun `Harga Belum Diatur` sebagai filter, pengaturan harga individual/massal OWNER, dan larangan transaksi jika harga NULL/kosong/tidak valid.
+- Data harga, stok, supplier/pembelian, status aktif, dan resep harus tetap terpisah dari data sumber pusat. Supplier dikelola pada konteks pembelian/batch.
+- Acceptance criteria tugas katalog harus menguji UUID stabil, PMTX bukan PK/FK, impor idempotent, tidak ada overwrite data lokal, serta tidak ada duplikasi ketika item pusat diperbarui/diarsipkan.
