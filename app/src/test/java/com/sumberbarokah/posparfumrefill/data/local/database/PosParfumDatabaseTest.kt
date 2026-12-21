@@ -280,7 +280,7 @@ class PosParfumDatabaseTest {
 
         // inventory_batch remaining_quantity >= 0 CHECK trigger
         db.catalogStockCoreDao().insertPurchaseLine(PurchaseLineEntity("pl1", "tA", "pur1", "itemA", 100, "ML", 100000L, 0L, 100000L, 1L))
-        db.catalogStockCoreDao().insertInventoryBatch(InventoryBatchEntity("b1", "tA", "itemA", "pl1", 1L, null, 100, 100, "ML", 100000L, 1000L, 1L))
+        db.catalogStockCoreDao().insertInventoryBatch(InventoryBatchEntity("b1", "tA", "itemA", "pl1", 1L, null, 100, 100, "ML", 100000L, 1000L, 100000L, 1L))
         assertThrowsConstraint {
             db.openHelper.writableDatabase.execSQL("UPDATE inventory_batch SET remaining_quantity = -1 WHERE id = 'b1'")
         }
@@ -341,8 +341,8 @@ class PosParfumDatabaseTest {
             assertEquals(70000L, migratedDb.salesCoreDao().getSaleTransaction("t1", "tx1")?.grandTotal)
             assertEquals(-30, migratedDb.catalogStockCoreDao().getLedger("t1", "led1")?.quantityDelta)
             assertEquals("SALE_COMMITTED", migratedDb.catalogStockCoreDao().getAuditLogs("t1").single().action)
-            assertEquals("2", migratedDb.appMetadataDao().get(DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)?.value)
-            assertEquals("READY", migratedDb.appMetadataDao().get(DatabaseMigrations.METADATA_KEY_MIGRATION_STATE)?.value)
+            assertEquals(DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(), migratedDb.appMetadataDao().get(DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)?.value)
+            assertEquals(DatabaseMigrations.MIGRATION_STATE_READY, migratedDb.appMetadataDao().get(DatabaseMigrations.METADATA_KEY_MIGRATION_STATE)?.value)
 
             // Confirm newly added trigger blocks tampering on migrated ledger
             assertThrowsConstraint {
@@ -482,18 +482,31 @@ class PosParfumDatabaseTest {
             "index_cash_session_tenant_id_cashier_user_id_status",
             "index_audit_log_tenant_id_occurred_at"
         )
-        val source = db.openHelper.readableDatabase
-        source.query(
-            "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'room_%' AND name != 'android_metadata' AND type IN ('table', 'index')"
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                val type = cursor.getString(0)
-                val name = cursor.getString(1)
-                val sql = cursor.getString(2)
-                if (type == "index" && name in excludedIndices) continue
-                target.execSQL(sql)
+        val schemaFile = listOf(
+            File("schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/2.json"),
+            File("app/schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/2.json")
+        ).firstOrNull { it.exists() }
+            ?: error("Exported Room schema 2.json not found for v1 fixture.")
+
+        val root = org.json.JSONObject(schemaFile.readText())
+        val entities = root.getJSONObject("database").getJSONArray("entities")
+        for (i in 0 until entities.length()) {
+            val entity = entities.getJSONObject(i)
+            val tableName = entity.getString("tableName")
+            val createSql = entity.getString("createSql").replace("\${TABLE_NAME}", tableName)
+            target.execSQL(createSql)
+            val indices = entity.optJSONArray("indices") ?: continue
+            for (j in 0 until indices.length()) {
+                val index = indices.getJSONObject(j)
+                val indexName = index.getString("name")
+                if (indexName in excludedIndices) continue
+                val indexSql = index.getString("createSql").replace("\${TABLE_NAME}", tableName)
+                target.execSQL(indexSql)
             }
         }
+        val identityHash = root.getJSONObject("database").getString("identityHash")
+        target.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
+        target.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '$identityHash')")
     }
 
     private suspend fun seedTwoTenantsWithProductsAndUsers() {

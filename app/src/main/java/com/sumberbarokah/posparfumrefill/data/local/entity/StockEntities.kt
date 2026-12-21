@@ -120,6 +120,108 @@ data class PurchaseLineEntity(
 )
 
 /**
+ * docs/03-DATABASE-SCHEMA.md 6.3.1 — purchase_correction.
+ */
+@Entity(
+    tableName = "purchase_correction",
+    foreignKeys = [
+        ForeignKey(
+            entity = PurchaseEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "purchase_id"],
+            onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = AppUserEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "created_by"],
+            onDelete = ForeignKey.RESTRICT
+        )
+    ],
+    indices = [
+        Index(value = ["tenant_id", "id"], unique = true),
+        Index(value = ["tenant_id", "correction_number"], unique = true),
+        Index(value = ["tenant_id", "purchase_id"]),
+        Index(value = ["tenant_id", "created_by"])
+    ]
+)
+data class PurchaseCorrectionEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "tenant_id") val tenantId: String,
+    @ColumnInfo(name = "purchase_id") val purchaseId: String,
+    @ColumnInfo(name = "correction_number") val correctionNumber: String,
+    @ColumnInfo(name = "reason") val reason: String,
+    @ColumnInfo(name = "status") val status: String,
+    @ColumnInfo(name = "old_supplier_snapshot") val oldSupplierSnapshot: String?,
+    @ColumnInfo(name = "new_supplier_snapshot") val newSupplierSnapshot: String?,
+    @ColumnInfo(name = "old_notes") val oldNotes: String?,
+    @ColumnInfo(name = "new_notes") val newNotes: String?,
+    @ColumnInfo(name = "created_by") val createdBy: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "applied_at") val appliedAt: Long?
+)
+
+/**
+ * docs/03-DATABASE-SCHEMA.md 6.3.2 — purchase_correction_line.
+ */
+@Entity(
+    tableName = "purchase_correction_line",
+    foreignKeys = [
+        ForeignKey(
+            entity = PurchaseCorrectionEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "purchase_correction_id"],
+            onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = PurchaseLineEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "purchase_line_id"],
+            onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = InventoryBatchEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "inventory_batch_id"],
+            onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = InventoryLedgerEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "ledger_id"],
+            onDelete = ForeignKey.RESTRICT
+        )
+    ],
+    indices = [
+        Index(value = ["tenant_id", "id"], unique = true),
+        Index(value = ["tenant_id", "purchase_correction_id"]),
+        Index(value = ["tenant_id", "purchase_line_id"]),
+        Index(value = ["tenant_id", "inventory_batch_id"]),
+        Index(value = ["tenant_id", "ledger_id"])
+    ]
+)
+data class PurchaseCorrectionLineEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "tenant_id") val tenantId: String,
+    @ColumnInfo(name = "purchase_correction_id") val purchaseCorrectionId: String,
+    @ColumnInfo(name = "purchase_line_id") val purchaseLineId: String,
+    @ColumnInfo(name = "inventory_batch_id") val inventoryBatchId: String,
+    @ColumnInfo(name = "field_code") val fieldCode: String,
+    @ColumnInfo(name = "old_value") val oldValue: String,
+    @ColumnInfo(name = "new_value") val newValue: String,
+    @ColumnInfo(name = "quantity_delta", defaultValue = "0") val quantityDelta: Int,
+    @ColumnInfo(name = "consumed_quantity_snapshot") val consumedQuantitySnapshot: Int,
+    @ColumnInfo(name = "remaining_quantity_before") val remainingQuantityBefore: Int,
+    @ColumnInfo(name = "remaining_quantity_after") val remainingQuantityAfter: Int,
+    @ColumnInfo(name = "remaining_inventory_value_delta", defaultValue = "0") val remainingInventoryValueDelta: Long,
+    @ColumnInfo(name = "consumed_cogs_delta", defaultValue = "0") val consumedCogsDelta: Long,
+    @ColumnInfo(name = "ledger_id") val ledgerId: String?,
+    @ColumnInfo(name = "created_at") val createdAt: Long
+)
+
+/**
  * docs/03-DATABASE-SCHEMA.md 6.4 — inventory_batch.
  */
 @Entity(
@@ -157,6 +259,7 @@ data class InventoryBatchEntity(
     @ColumnInfo(name = "unit_type") val unitType: String,
     @ColumnInfo(name = "acquisition_cost_total") val acquisitionCostTotal: Long,
     @ColumnInfo(name = "unit_cost_scaled") val unitCostScaled: Long,
+    @ColumnInfo(name = "remaining_acquisition_cost_total", defaultValue = "0") val remainingAcquisitionCostTotal: Long,
     @ColumnInfo(name = "created_at") val createdAt: Long
 )
 
@@ -242,7 +345,7 @@ data class StockBatchAllocationEntity(
     @ColumnInfo(name = "inventory_ledger_id") val inventoryLedgerId: String,
     @ColumnInfo(name = "batch_id") val batchId: String,
     @ColumnInfo(name = "quantity") val quantity: Int,
-    @ColumnInfo(name = "allocated_cost_scaled") val allocatedCostScaled: Long,
+    @ColumnInfo(name = "allocated_cost_total") val allocatedCostTotal: Long,
     @ColumnInfo(name = "created_at") val createdAt: Long
 )
 

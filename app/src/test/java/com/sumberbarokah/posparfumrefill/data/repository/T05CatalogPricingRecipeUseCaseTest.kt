@@ -628,6 +628,7 @@ class T05CatalogPricingRecipeUseCaseTest {
                 unitType = UnitType.ML.name,
                 acquisitionCostTotal = 200_000L,
                 unitCostScaled = unitCostScaled,
+                remainingAcquisitionCostTotal = 200_000L,
                 createdAt = now
             )
         )

@@ -32,6 +32,8 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.LocalFragranceProfile
 import com.sumberbarokah.posparfumrefill.data.local.entity.PaymentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseCorrectionEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseCorrectionLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RecipeComponentEntity
@@ -57,7 +59,7 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseIntegrityS
 import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
 
 /**
- * Database Room operasional lokal POS-Parfum-Refill (42 tabel MVP Utama).
+ * Database Room operasional lokal POS-Parfum-Refill (44 tabel MVP Utama).
  * Tabel MVP Lanjutan sengaja tidak diaktifkan pada tahap ini sesuai docs/03-DATABASE-SCHEMA.md 14.
  */
 @Database(
@@ -83,10 +85,12 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         RecipeComponentEntity::class,
         CashierUsageLimitEntity::class,
         StockUsageApprovalEntity::class,
-        // Supplier, Purchase, Batch, Stock (7)
+        // Supplier, Purchase, Batch, Stock (9)
         SupplierEntity::class,
         PurchaseEntity::class,
         PurchaseLineEntity::class,
+        PurchaseCorrectionEntity::class,
+        PurchaseCorrectionLineEntity::class,
         InventoryBatchEntity::class,
         InventoryLedgerEntity::class,
         StockBatchAllocationEntity::class,

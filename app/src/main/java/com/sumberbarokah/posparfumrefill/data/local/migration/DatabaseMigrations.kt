@@ -5,10 +5,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Definisi trigger integritas dan constraint domain SQLite sesuai docs/03-DATABASE-SCHEMA.md.
- * Dipasang baik pada onCreate maupun pada migrasi eksplisit 1 -> 2 agar perilaku identik.
+ * Dipasang baik pada onCreate maupun pada migrasi eksplisit 1 -> 2 dan 2 -> 3 agar perilaku identik.
  */
 object DatabaseIntegritySql {
-    val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> = listOf(
+    private val COMMON_TRIGGERS: List<String> = listOf(
         // app_user role & is_active
         """
         CREATE TRIGGER IF NOT EXISTS trg_app_user_check_insert
@@ -66,29 +66,13 @@ object DatabaseIntegritySql {
             WHERE NEW.sell_price_per_unit < 0 OR NEW.methanol_ml_per_bottle < 0;
         END
         """.trimIndent(),
-        // purchase_line & inventory_batch quantities
+        // purchase_line
         """
         CREATE TRIGGER IF NOT EXISTS trg_purchase_line_check_insert
         BEFORE INSERT ON purchase_line
         BEGIN
             SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_line.quantity')
             WHERE NEW.quantity <= 0 OR NEW.purchase_price_total < 0 OR NEW.allocated_additional_cost < 0 OR NEW.acquisition_cost_total < 0;
-        END
-        """.trimIndent(),
-        """
-        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_insert
-        BEFORE INSERT ON inventory_batch
-        BEGIN
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.quantity')
-            WHERE NEW.initial_quantity <= 0 OR NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
-        END
-        """.trimIndent(),
-        """
-        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_update
-        BEFORE UPDATE ON inventory_batch
-        BEGIN
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_quantity')
-            WHERE NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
         END
         """.trimIndent(),
         // sale_transaction, sale_line, sale_line_component, sale_line_service, payment
@@ -202,6 +186,131 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    private val V2_INVENTORY_BATCH_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_insert
+        BEFORE INSERT ON inventory_batch
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.quantity')
+            WHERE NEW.initial_quantity <= 0 OR NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_update
+        BEFORE UPDATE ON inventory_batch
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_quantity')
+            WHERE NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
+        END
+        """.trimIndent()
+    )
+
+    private val V3_INVENTORY_BATCH_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_insert
+        BEFORE INSERT ON inventory_batch
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.quantity')
+            WHERE NEW.initial_quantity <= 0 OR NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.cost')
+            WHERE NEW.acquisition_cost_total < 0 OR NEW.unit_cost_scaled < 0 OR NEW.remaining_acquisition_cost_total < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_cost_exhausted')
+            WHERE NEW.remaining_quantity = 0 AND NEW.remaining_acquisition_cost_total != 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_update
+        BEFORE UPDATE ON inventory_batch
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_quantity')
+            WHERE NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.cost')
+            WHERE NEW.acquisition_cost_total < 0 OR NEW.unit_cost_scaled < 0 OR NEW.remaining_acquisition_cost_total < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_cost_exhausted')
+            WHERE NEW.remaining_quantity = 0 AND NEW.remaining_acquisition_cost_total != 0;
+        END
+        """.trimIndent()
+    )
+
+    private val V3_ADDITIONAL_TRIGGERS: List<String> = listOf(
+        // stock_batch_allocation Rupiah cost & quantity checks
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_batch_allocation_check_insert
+        BEFORE INSERT ON stock_batch_allocation
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_batch_allocation')
+            WHERE NEW.quantity <= 0 OR NEW.allocated_cost_total < 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_batch_allocation_check_update
+        BEFORE UPDATE ON stock_batch_allocation
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_batch_allocation')
+            WHERE NEW.quantity <= 0 OR NEW.allocated_cost_total < 0;
+        END
+        """.trimIndent(),
+        // purchase_correction checks
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_purchase_correction_check_insert
+        BEFORE INSERT ON purchase_correction
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction.status')
+            WHERE NEW.status NOT IN ('APPLIED', 'REJECTED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction.reason')
+            WHERE LENGTH(TRIM(NEW.reason)) = 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_purchase_correction_check_update
+        BEFORE UPDATE ON purchase_correction
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction.status')
+            WHERE NEW.status NOT IN ('APPLIED', 'REJECTED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction.reason')
+            WHERE LENGTH(TRIM(NEW.reason)) = 0;
+        END
+        """.trimIndent(),
+        // purchase_correction_line checks
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_purchase_correction_line_check_insert
+        BEFORE INSERT ON purchase_correction_line
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction_line.field_code')
+            WHERE NEW.field_code NOT IN ('QUANTITY', 'PURCHASE_PRICE_TOTAL');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction_line.quantity')
+            WHERE NEW.consumed_quantity_snapshot < 0 OR NEW.remaining_quantity_before < 0 OR NEW.remaining_quantity_after < 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_purchase_correction_line_check_update
+        BEFORE UPDATE ON purchase_correction_line
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction_line.field_code')
+            WHERE NEW.field_code NOT IN ('QUANTITY', 'PURCHASE_PRICE_TOTAL');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: purchase_correction_line.quantity')
+            WHERE NEW.consumed_quantity_snapshot < 0 OR NEW.remaining_quantity_before < 0 OR NEW.remaining_quantity_after < 0;
+        END
+        """.trimIndent()
+    )
+
+    val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
+        COMMON_TRIGGERS + V3_INVENTORY_BATCH_TRIGGERS + V3_ADDITIONAL_TRIGGERS
+
+    fun installV2Triggers(db: SupportSQLiteDatabase) {
+        (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
+    fun installV3Triggers(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS trg_inventory_batch_check_insert")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_inventory_batch_check_update")
+        (V3_INVENTORY_BATCH_TRIGGERS + V3_ADDITIONAL_TRIGGERS).forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
@@ -227,7 +336,8 @@ object DatabaseIntegritySql {
  */
 object DatabaseMigrations {
     const val INITIAL_SCHEMA_VERSION = 1
-    const val CURRENT_SCHEMA_VERSION = 2
+    const val SCHEMA_VERSION_2 = 2
+    const val CURRENT_SCHEMA_VERSION = 3
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -238,12 +348,12 @@ object DatabaseMigrations {
      * Migrasi eksplisit 1 -> 2:
      * - Menambahkan index query minimum sesuai docs/03-DATABASE-SCHEMA.md Bagian 12
      *   tanpa mengubah/menghapus data historis.
-     * - Memasang trigger CHECK dan append-only untuk inventory_ledger & audit_log.
+     * - Memasang trigger CHECK v2 dan append-only untuk inventory_ledger & audit_log.
      * - Memperbarui app_metadata.schema_version = '2' dan migration_state = 'READY'.
      */
-    val MIGRATION_1_2: Migration = object : Migration(INITIAL_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_1_2: Migration = object : Migration(INITIAL_SCHEMA_VERSION, SCHEMA_VERSION_2) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_2, MIGRATION_STATE_MIGRATING)
 
             val queryIndices = listOf(
                 "CREATE INDEX IF NOT EXISTS `index_product_alias_tenant_id_normalized_alias` ON `product_alias` (`tenant_id`, `normalized_alias`)",
@@ -260,10 +370,165 @@ object DatabaseMigrations {
             )
             queryIndices.forEach { sql -> db.execSQL(sql) }
 
-            DatabaseIntegritySql.installTriggers(db)
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
+            DatabaseIntegritySql.installV2Triggers(db)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_2, MIGRATION_STATE_READY)
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /**
+     * Migrasi eksplisit 2 -> 3 (T06-01):
+     * - Menambahkan inventory_batch.remaining_acquisition_cost_total (INTEGER Rupiah, DEFAULT 0).
+     * - Mengganti stock_batch_allocation.allocated_cost_scaled menjadi allocated_cost_total (INTEGER Rupiah).
+     * - Menambahkan tabel purchase_correction dan purchase_correction_line sesuai docs/03-DATABASE-SCHEMA.md 6.3.1 & 6.3.2.
+     * - Strategi fail-safe data legacy:
+     *   1. Semua validasi dijalankan READ-ONLY sebelum ada DDL/UPDATE agar DB v2 tetap utuh bila batal.
+     *   2. Bila terdapat baris stock_batch_allocation legacy (allocated_cost_scaled), migrasi dibatalkan
+     *      dengan error eksplisit karena nilai Rupiah historis tidak dapat dibuktikan tanpa menebak skala.
+     *   3. Bila terdapat inventory_batch dengan 0 < remaining_quantity < initial_quantity tanpa alokasi
+     *      historis Rupiah yang dapat diverifikasi, migrasi dibatalkan.
+     *   4. Bila terdapat kuantitas atau biaya negatif/tidak konsisten, migrasi dibatalkan.
+     *   5. Backfill tanpa alokasi historis: remaining_quantity = 0 -> 0; remaining_quantity = initial_quantity -> acquisition_cost_total.
+     */
+    val MIGRATION_2_3: Migration = object : Migration(SCHEMA_VERSION_2, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            validateLegacyInventoryStateReadOnly(db)
+
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            // 1. Add remaining_acquisition_cost_total to inventory_batch & backfill deterministically
+            db.execSQL(
+                "ALTER TABLE `inventory_batch` ADD COLUMN `remaining_acquisition_cost_total` INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL(
+                """
+                UPDATE `inventory_batch`
+                SET `remaining_acquisition_cost_total` = CASE
+                    WHEN `remaining_quantity` = 0 THEN 0
+                    ELSE `acquisition_cost_total`
+                END
+                """.trimIndent()
+            )
+
+            // 2. Replace verified-empty legacy stock_batch_allocation (allocated_cost_scaled -> allocated_cost_total)
+            db.execSQL("DROP TABLE `stock_batch_allocation`")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `stock_batch_allocation` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `inventory_ledger_id` TEXT NOT NULL, `batch_id` TEXT NOT NULL, `quantity` INTEGER NOT NULL, `allocated_cost_total` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `inventory_ledger_id`) REFERENCES `inventory_ledger`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `batch_id`) REFERENCES `inventory_batch`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_stock_batch_allocation_tenant_id_id` ON `stock_batch_allocation` (`tenant_id`, `id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_stock_batch_allocation_tenant_id_inventory_ledger_id` ON `stock_batch_allocation` (`tenant_id`, `inventory_ledger_id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_stock_batch_allocation_tenant_id_batch_id` ON `stock_batch_allocation` (`tenant_id`, `batch_id`)"
+            )
+
+            // 3. Create purchase_correction & purchase_correction_line
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `purchase_correction` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `purchase_id` TEXT NOT NULL, `correction_number` TEXT NOT NULL, `reason` TEXT NOT NULL, `status` TEXT NOT NULL, `old_supplier_snapshot` TEXT, `new_supplier_snapshot` TEXT, `old_notes` TEXT, `new_notes` TEXT, `created_by` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `applied_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `purchase_id`) REFERENCES `purchase`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_purchase_correction_tenant_id_id` ON `purchase_correction` (`tenant_id`, `id`)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_purchase_correction_tenant_id_correction_number` ON `purchase_correction` (`tenant_id`, `correction_number`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_purchase_correction_tenant_id_purchase_id` ON `purchase_correction` (`tenant_id`, `purchase_id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_purchase_correction_tenant_id_created_by` ON `purchase_correction` (`tenant_id`, `created_by`)"
+            )
+
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `purchase_correction_line` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `purchase_correction_id` TEXT NOT NULL, `purchase_line_id` TEXT NOT NULL, `inventory_batch_id` TEXT NOT NULL, `field_code` TEXT NOT NULL, `old_value` TEXT NOT NULL, `new_value` TEXT NOT NULL, `quantity_delta` INTEGER NOT NULL DEFAULT 0, `consumed_quantity_snapshot` INTEGER NOT NULL, `remaining_quantity_before` INTEGER NOT NULL, `remaining_quantity_after` INTEGER NOT NULL, `remaining_inventory_value_delta` INTEGER NOT NULL DEFAULT 0, `consumed_cogs_delta` INTEGER NOT NULL DEFAULT 0, `ledger_id` TEXT, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `purchase_correction_id`) REFERENCES `purchase_correction`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `purchase_line_id`) REFERENCES `purchase_line`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `inventory_batch_id`) REFERENCES `inventory_batch`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `ledger_id`) REFERENCES `inventory_ledger`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_purchase_correction_line_tenant_id_id` ON `purchase_correction_line` (`tenant_id`, `id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_purchase_correction_line_tenant_id_purchase_correction_id` ON `purchase_correction_line` (`tenant_id`, `purchase_correction_id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_purchase_correction_line_tenant_id_purchase_line_id` ON `purchase_correction_line` (`tenant_id`, `purchase_line_id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_purchase_correction_line_tenant_id_inventory_batch_id` ON `purchase_correction_line` (`tenant_id`, `inventory_batch_id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_purchase_correction_line_tenant_id_ledger_id` ON `purchase_correction_line` (`tenant_id`, `ledger_id`)"
+            )
+
+            // 4. Upgrade triggers to v3 rules & verify post-migration invariants
+            DatabaseIntegritySql.installV3Triggers(db)
+            verifyPostMigrationInvariants(db)
+
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
+        }
+
+        private fun validateLegacyInventoryStateReadOnly(db: SupportSQLiteDatabase) {
+            val legacyAllocationCount = db.query("SELECT COUNT(*) FROM `stock_batch_allocation`").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            if (legacyAllocationCount > 0L) {
+                throw IllegalStateException(
+                    "MIGRATION_2_3_ABORTED: Incompatible legacy stock_batch_allocation data ($legacyAllocationCount rows) " +
+                        "uses allocated_cost_scaled whose integer Rupiah value and scale cannot be proven. " +
+                        "Database v2 preserved intact without modification."
+                )
+            }
+
+            db.query(
+                "SELECT `id`, `initial_quantity`, `remaining_quantity`, `acquisition_cost_total`, `unit_cost_scaled` FROM `inventory_batch`"
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val batchId = cursor.getString(0)
+                    val initialQty = cursor.getInt(1)
+                    val remainingQty = cursor.getInt(2)
+                    val acquisitionCostTotal = cursor.getLong(3)
+                    val unitCostScaled = cursor.getLong(4)
+
+                    if (initialQty <= 0 || remainingQty < 0 || remainingQty > initialQty) {
+                        throw IllegalStateException(
+                            "MIGRATION_2_3_ABORTED: Invalid quantity on inventory_batch($batchId): " +
+                                "initial=$initialQty, remaining=$remainingQty."
+                        )
+                    }
+                    if (acquisitionCostTotal < 0L || unitCostScaled < 0L) {
+                        throw IllegalStateException(
+                            "MIGRATION_2_3_ABORTED: Negative cost on inventory_batch($batchId): " +
+                                "acquisition_cost_total=$acquisitionCostTotal, unit_cost_scaled=$unitCostScaled."
+                        )
+                    }
+                    if (remainingQty > 0 && remainingQty < initialQty) {
+                        throw IllegalStateException(
+                            "MIGRATION_2_3_ABORTED: Partially consumed inventory_batch($batchId) " +
+                                "(remaining=$remainingQty < initial=$initialQty) has no provable Rupiah " +
+                                "stock_batch_allocation history. Cannot safely backfill remaining_acquisition_cost_total."
+                        )
+                    }
+                }
+            }
+        }
+
+        private fun verifyPostMigrationInvariants(db: SupportSQLiteDatabase) {
+            val invalidCostCount = db.query(
+                """
+                SELECT COUNT(*) FROM `inventory_batch`
+                WHERE `remaining_acquisition_cost_total` < 0
+                   OR (`remaining_quantity` = 0 AND `remaining_acquisition_cost_total` != 0)
+                """.trimIndent()
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            if (invalidCostCount > 0L) {
+                throw IllegalStateException(
+                    "MIGRATION_2_3_ABORTED: Post-migration invariant failed for $invalidCostCount inventory_batch rows."
+                )
+            }
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }
