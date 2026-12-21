@@ -90,6 +90,9 @@ import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseReceiptsScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.StockAdjustmentFormDialog
 import com.sumberbarokah.posparfumrefill.presentation.t06.StockInventoryAndAdjustmentScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t07.MethanolWashConfigScreen
+import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartScreen
+import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartViewModel
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -121,11 +124,13 @@ fun T05RootScreen(
     onOpenStoreProfile: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null,
     userManagementViewModel: UserManagementViewModel? = null,
-    t06ViewModel: T06InventoryViewModel? = null
+    t06ViewModel: T06InventoryViewModel? = null,
+    t07ViewModel: T07CartViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
     val t06State = t06ViewModel?.uiState?.collectAsState()?.value
+    val t07State = t07ViewModel?.uiState?.collectAsState()?.value
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -150,6 +155,7 @@ fun T05RootScreen(
         if (!state.isOwner &&
             (lainnyaSubScreen == LainnyaSubScreen.RECIPES ||
                 lainnyaSubScreen == LainnyaSubScreen.USAGE_LIMITS ||
+                lainnyaSubScreen == LainnyaSubScreen.METHANOL_WASH_CONFIG ||
                 lainnyaSubScreen == LainnyaSubScreen.USERS ||
                 lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
                 lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY)
@@ -160,7 +166,9 @@ fun T05RootScreen(
     }
 
     fun isBottomDestinationEnabled(dest: MainWorkspaceDestination): Boolean =
-        dest == MainWorkspaceDestination.BERANDA || dest == MainWorkspaceDestination.LAINNYA
+        dest == MainWorkspaceDestination.BERANDA ||
+            dest == MainWorkspaceDestination.LAINNYA ||
+            (dest == MainWorkspaceDestination.TRANSAKSI && t07ViewModel != null)
 
     fun navigateBottom(target: MainWorkspaceDestination) {
         if (!isBottomDestinationEnabled(target)) return
@@ -180,6 +188,7 @@ fun T05RootScreen(
         if (!state.isOwner &&
             (target == LainnyaSubScreen.RECIPES ||
                 target == LainnyaSubScreen.USAGE_LIMITS ||
+                target == LainnyaSubScreen.METHANOL_WASH_CONFIG ||
                 target == LainnyaSubScreen.USERS ||
                 target == LainnyaSubScreen.PURCHASES ||
                 target == LainnyaSubScreen.STOCK_INVENTORY)
@@ -188,6 +197,7 @@ fun T05RootScreen(
                 when (target) {
                     LainnyaSubScreen.RECIPES -> "Resep Racikan"
                     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
+                    LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
                     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
                     LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
@@ -200,6 +210,7 @@ fun T05RootScreen(
         destination = MainWorkspaceDestination.LAINNYA
         lainnyaSubScreen = target
         when (target) {
+            LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.loadAll()
             LainnyaSubScreen.USERS -> userManagementViewModel?.loadCashiers()
             LainnyaSubScreen.PURCHASES -> {
                 t06ViewModel?.closePurchaseDetail()
@@ -221,6 +232,9 @@ fun T05RootScreen(
             }
             t06ViewModel != null && t06State?.hasOpenDialog == true -> {
                 t06ViewModel.closeTopDialog()
+            }
+            t07ViewModel != null && t07State?.showAddItemDialog == true -> {
+                t07ViewModel.closeAddItemDialog()
             }
             state.servicePricingEditor != null -> viewModel.closeServicePricingEditor()
             state.usageLimitEditor != null -> viewModel.closeUsageLimitEditor()
@@ -575,6 +589,11 @@ fun T05RootScreen(
                                         } else {
                                             null
                                         },
+                                        onOpenCart = if (t07ViewModel != null) {
+                                            { navigateBottom(MainWorkspaceDestination.TRANSAKSI) }
+                                        } else {
+                                            null
+                                        },
                                         onDismissBanner = viewModel::clearBanner,
                                         modifier = Modifier.weight(if (detail != null) 0.50f else 1f)
                                     )
@@ -684,6 +703,11 @@ fun T05RootScreen(
                                     } else {
                                         null
                                     },
+                                    onOpenCart = if (t07ViewModel != null) {
+                                        { navigateBottom(MainWorkspaceDestination.TRANSAKSI) }
+                                    } else {
+                                        null
+                                    },
                                     onDismissBanner = viewModel::clearBanner
                                 )
                             }
@@ -717,6 +741,22 @@ fun T05RootScreen(
                                             { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
                                         } else {
                                             null
+                                        },
+                                        onOpenMethanolWashConfig = if (t07ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.METHANOL_WASH_CONFIG) }
+                                        } else {
+                                            null
+                                        },
+                                        methanolWashConfigSubtitle = t07State?.takeIf { state.isOwner }?.ownerWashConfigForm?.let { form ->
+                                            if (form.hasLoadedConfig) {
+                                                if (form.enabled && form.mlPerBottleRaw.isNotBlank()) {
+                                                    "Aktif • ${form.mlPerBottleRaw} ml/botol (selalu gratis)"
+                                                } else {
+                                                    "Nonaktif • layanan selalu gratis"
+                                                }
+                                            } else {
+                                                null
+                                            }
                                         },
                                         onOpenQrActivation = onOpenQrActivation,
                                         onOpenStoreProfile = onOpenStoreProfile,
@@ -875,6 +915,18 @@ fun T05RootScreen(
                                     }
                                 }
 
+                                LainnyaSubScreen.METHANOL_WASH_CONFIG -> {
+                                    if (state.isOwner && t07ViewModel != null && t07State != null) {
+                                        MethanolWashConfigScreen(
+                                            state = t07State,
+                                            isWide = isWide,
+                                            onToggleEnabled = t07ViewModel::toggleOwnerWashEnabled,
+                                            onMlPerBottleChange = t07ViewModel::updateOwnerWashMlInput,
+                                            onSave = t07ViewModel::saveOwnerWashConfig
+                                        )
+                                    }
+                                }
+
                                 LainnyaSubScreen.USERS -> {
                                     if (state.isOwner && userManagementViewModel != null && userMgmtState != null) {
                                         UserManagementScreen(
@@ -935,8 +987,24 @@ fun T05RootScreen(
                             }
                         }
 
-                        // TRANSAKSI, RIWAYAT, PELANGGAN are disabled until their modules are built (TC-UI-03)
-                        MainWorkspaceDestination.TRANSAKSI,
+                        MainWorkspaceDestination.TRANSAKSI -> {
+                            if (t07ViewModel != null && t07State != null) {
+                                T07CartScreen(
+                                    state = t07State,
+                                    isWide = isWide,
+                                    onRefresh = t07ViewModel::loadAll,
+                                    onOpenAddItem = t07ViewModel::openAddItemDialog,
+                                    onCloseAddItem = t07ViewModel::closeAddItemDialog,
+                                    onAddCatalogItem = t07ViewModel::addCatalogItemToCart,
+                                    onUpdateQuantity = t07ViewModel::updateLineQuantity,
+                                    onToggleWash = t07ViewModel::setLineMethanolWash,
+                                    onRemoveLine = t07ViewModel::removeLine,
+                                    onDismissBanner = t07ViewModel::clearBanner
+                                )
+                            }
+                        }
+
+                        // RIWAYAT and PELANGGAN are disabled until their modules are built (TC-UI-03)
                         MainWorkspaceDestination.RIWAYAT,
                         MainWorkspaceDestination.PELANGGAN -> Unit
                     }
@@ -1285,6 +1353,7 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.CATALOG -> "Katalog & Harga Jual"
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
+    LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
     LainnyaSubScreen.STOCK_INVENTORY -> "Stok, Batch & Penyesuaian"

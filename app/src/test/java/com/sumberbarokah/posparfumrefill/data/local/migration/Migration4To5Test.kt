@@ -65,7 +65,10 @@ class Migration4To5Test {
             assertFalse(cols.contains("sell_price_per_unit"))
             assertFalse(cols.contains("price"))
 
-            assertEquals("5", metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
+            assertEquals(
+                DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(),
+                metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            )
             assertEquals("READY", metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE))
 
             // Existing v4 tenant preserved

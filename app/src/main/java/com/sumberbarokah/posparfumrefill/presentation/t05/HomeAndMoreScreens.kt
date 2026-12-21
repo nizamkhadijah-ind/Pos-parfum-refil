@@ -102,6 +102,7 @@ internal fun WorkspaceBerandaScreen(
     onOpenRecipes: (() -> Unit)? = null,
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
+    onOpenCart: (() -> Unit)? = null,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -649,11 +650,13 @@ internal fun WorkspaceBerandaScreen(
                         ) {
                             QuickShortcutTile(
                                 title = "Transaksi",
-                                subtitle = "Belum tersedia",
+                                subtitle = if (onOpenCart != null) "Keranjang & cuci gratis" else "Belum tersedia",
                                 icon = Icons.Rounded.List,
-                                enabled = false,
-                                onClick = {},
-                                modifier = Modifier.weight(1f)
+                                enabled = onOpenCart != null,
+                                onClick = { onOpenCart?.invoke() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("t05_home_shortcut_cart")
                             )
                             QuickShortcutTile(
                                 title = "Laporan",
@@ -979,6 +982,8 @@ internal fun WorkspaceLainnyaScreen(
     onOpenUsers: (() -> Unit)? = null,
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
+    onOpenMethanolWashConfig: (() -> Unit)? = null,
+    methanolWashConfigSubtitle: String? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onRequestLogout: () -> Unit,
@@ -1072,6 +1077,21 @@ internal fun WorkspaceLainnyaScreen(
                     onDisabledClick = { onOwnerOnlyLockedClick("Layanan Cuci Metanol") },
                     modifier = Modifier.testTag("t05_lainnya_service_pricing")
                 )
+
+                if (onOpenMethanolWashConfig != null) {
+                    T05ActionListRow(
+                        title = "Cuci Botol Gratis (T07)",
+                        subtitle = methanolWashConfigSubtitle
+                            ?: "Atur aktif/nonaktif & takaran ml metanol per botol (selalu gratis)",
+                        icon = Icons.Rounded.Settings,
+                        onClick = onOpenMethanolWashConfig,
+                        accentColor = posSuccessInkColor(),
+                        enabled = state.isOwner,
+                        lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                        onDisabledClick = { onOwnerOnlyLockedClick("Cuci Botol Gratis (T07)") },
+                        modifier = Modifier.testTag("t07_lainnya_methanol_wash_config")
+                    )
+                }
             }
 
             T05SectionGroup(

@@ -81,6 +81,7 @@ enum class LainnyaSubScreen {
     CATALOG,
     RECIPES,
     USAGE_LIMITS,
+    METHANOL_WASH_CONFIG,
     USERS,
     PURCHASES,
     STOCK_INVENTORY;
@@ -90,6 +91,7 @@ enum class LainnyaSubScreen {
         CATALOG -> T05Tab.CATALOG
         RECIPES -> T05Tab.RECIPES
         USAGE_LIMITS -> T05Tab.USAGE_LIMITS
+        METHANOL_WASH_CONFIG,
         USERS,
         PURCHASES,
         STOCK_INVENTORY -> null

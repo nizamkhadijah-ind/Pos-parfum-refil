@@ -399,12 +399,78 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    private val V6_CART_LINE_WASH_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_cart_line_wash_check_insert
+        BEFORE INSERT ON cart_line
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_enabled')
+            WHERE NEW.methanol_wash_enabled NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_snapshot_negative')
+            WHERE NEW.methanol_wash_ml_per_bottle_snapshot < 0
+               OR NEW.methanol_wash_bottle_count_snapshot < 0
+               OR NEW.methanol_wash_total_ml_snapshot < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_disabled_nonzero')
+            WHERE NEW.methanol_wash_enabled = 0
+              AND (NEW.methanol_wash_ml_per_bottle_snapshot != 0
+                   OR NEW.methanol_wash_bottle_count_snapshot != 0
+                   OR NEW.methanol_wash_total_ml_snapshot != 0);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_item_type')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND NEW.item_type NOT IN ('REFILL', 'BOTTLE');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_active_positive')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND (NEW.methanol_wash_ml_per_bottle_snapshot <= 0
+                   OR NEW.methanol_wash_bottle_count_snapshot <= 0);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_bottle_count')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND ((NEW.item_type = 'REFILL' AND NEW.methanol_wash_bottle_count_snapshot != 1)
+                   OR (NEW.item_type = 'BOTTLE' AND NEW.methanol_wash_bottle_count_snapshot != NEW.quantity));
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_total_ml')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND NEW.methanol_wash_total_ml_snapshot != NEW.methanol_wash_ml_per_bottle_snapshot * NEW.methanol_wash_bottle_count_snapshot;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_cart_line_wash_check_update
+        BEFORE UPDATE ON cart_line
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_enabled')
+            WHERE NEW.methanol_wash_enabled NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_snapshot_negative')
+            WHERE NEW.methanol_wash_ml_per_bottle_snapshot < 0
+               OR NEW.methanol_wash_bottle_count_snapshot < 0
+               OR NEW.methanol_wash_total_ml_snapshot < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_disabled_nonzero')
+            WHERE NEW.methanol_wash_enabled = 0
+              AND (NEW.methanol_wash_ml_per_bottle_snapshot != 0
+                   OR NEW.methanol_wash_bottle_count_snapshot != 0
+                   OR NEW.methanol_wash_total_ml_snapshot != 0);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_item_type')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND NEW.item_type NOT IN ('REFILL', 'BOTTLE');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_active_positive')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND (NEW.methanol_wash_ml_per_bottle_snapshot <= 0
+                   OR NEW.methanol_wash_bottle_count_snapshot <= 0);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_bottle_count')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND ((NEW.item_type = 'REFILL' AND NEW.methanol_wash_bottle_count_snapshot != 1)
+                   OR (NEW.item_type = 'BOTTLE' AND NEW.methanol_wash_bottle_count_snapshot != NEW.quantity));
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: cart_line.methanol_wash_total_ml')
+            WHERE NEW.methanol_wash_enabled = 1
+              AND NEW.methanol_wash_total_ml_snapshot != NEW.methanol_wash_ml_per_bottle_snapshot * NEW.methanol_wash_bottle_count_snapshot;
+        END
+        """.trimIndent()
+    )
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
             V3_ADDITIONAL_TRIGGERS +
             V4_STOCK_ADJUSTMENT_TRIGGERS +
-            V5_METHANOL_WASH_CONFIG_TRIGGERS
+            V5_METHANOL_WASH_CONFIG_TRIGGERS +
+            V6_CART_LINE_WASH_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -438,6 +504,14 @@ object DatabaseIntegritySql {
         }
     }
 
+    fun installV6Triggers(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS trg_cart_line_wash_check_insert")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_cart_line_wash_check_update")
+        V6_CART_LINE_WASH_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
@@ -466,7 +540,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_2 = 2
     const val SCHEMA_VERSION_3 = 3
     const val SCHEMA_VERSION_4 = 4
-    const val CURRENT_SCHEMA_VERSION = 5
+    const val SCHEMA_VERSION_5 = 5
+    const val CURRENT_SCHEMA_VERSION = 6
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -869,9 +944,9 @@ object DatabaseMigrations {
      * - Memasang trigger CHECK untuk enabled (0/1), ml_per_bottle (>= 0), dan active_ml (enabled=1 -> ml_per_bottle > 0).
      * - Tidak mengubah tabel service_pricing, T06, ataupun data transaksi historis.
      */
-    val MIGRATION_4_5: Migration = object : Migration(SCHEMA_VERSION_4, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_4_5: Migration = object : Migration(SCHEMA_VERSION_4, SCHEMA_VERSION_5) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_5, MIGRATION_STATE_MIGRATING)
 
             db.execSQL(
                 """
@@ -905,9 +980,74 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_5, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 5 -> 6 (T07 Persistensi Snapshot Cuci Botol Metanol pada cart_line):
+     * - Menambahkan 5 kolom snapshot cuci botol metanol secara non-destruktif pada tabel cart_line:
+     *   methanol_wash_service_code, methanol_wash_service_name_snapshot,
+     *   methanol_wash_ml_per_bottle_snapshot, methanol_wash_bottle_count_snapshot,
+     *   methanol_wash_total_ml_snapshot.
+     * - Memasang trigger CHECK v6 untuk memastikan konsistensi snapshot, tipe item, dan anti-nilai negatif.
+     * - Tidak mengubah atau menghapus data keranjang, transaksi, katalog, ataupun stok historis.
+     */
+    val MIGRATION_5_6: Migration = object : Migration(SCHEMA_VERSION_5, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            val cartLineCountBefore = db.query("SELECT COUNT(*) FROM `cart_line`").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+
+            db.execSQL(
+                "ALTER TABLE `cart_line` ADD COLUMN `methanol_wash_service_code` TEXT"
+            )
+            db.execSQL(
+                "ALTER TABLE `cart_line` ADD COLUMN `methanol_wash_service_name_snapshot` TEXT"
+            )
+            db.execSQL(
+                "ALTER TABLE `cart_line` ADD COLUMN `methanol_wash_ml_per_bottle_snapshot` INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL(
+                "ALTER TABLE `cart_line` ADD COLUMN `methanol_wash_bottle_count_snapshot` INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL(
+                "ALTER TABLE `cart_line` ADD COLUMN `methanol_wash_total_ml_snapshot` INTEGER NOT NULL DEFAULT 0"
+            )
+
+            DatabaseIntegritySql.installV6Triggers(db)
+
+            val cartLineCountAfter = db.query("SELECT COUNT(*) FROM `cart_line`").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            if (cartLineCountAfter != cartLineCountBefore) {
+                throw IllegalStateException(
+                    "MIGRATION_5_6_ABORTED: cart_line row count changed ($cartLineCountBefore -> $cartLineCountAfter)."
+                )
+            }
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_5_6_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6
+    )
 }

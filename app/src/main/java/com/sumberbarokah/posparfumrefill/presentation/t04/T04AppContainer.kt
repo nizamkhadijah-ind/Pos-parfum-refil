@@ -3,11 +3,13 @@ package com.sumberbarokah.posparfumrefill.presentation.t04
 import android.content.Context
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCartRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDashboardSalesReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInventoryReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomMethanolWashConfigRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomPurchaseCorrectionRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomPurchaseReceivingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
@@ -16,6 +18,15 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomTenantRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomUserManagementRepository
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.SingleUseBootstrapAuthorizer
+import com.sumberbarokah.posparfumrefill.domain.cart.AddCartLineUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.GetMethanolWashConfigUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.GetOrCreateActiveCartUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.ListCartCatalogOptionsUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.RemoveCartLineUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.SetCartLineMethanolWashUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.SetMethanolWashConfigUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.UpdateCartLineQuantityUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t07.T07Dependencies
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -347,6 +358,29 @@ class T04AppContainer(context: Context) {
                 getInventoryLedgerUseCase = GetInventoryLedgerUseCase(inventoryReadRepo),
                 createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(stockAdjustmentRepo),
                 getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(stockAdjustmentRepo)
+            )
+        )
+    }
+
+    fun openT07Dependencies(): DomainResult<T07Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val washConfigRepo = RoomMethanolWashConfigRepository(database = db)
+        val cartRepo = RoomCartRepository(database = db)
+
+        return DomainResult.Success(
+            T07Dependencies(
+                getMethanolWashConfigUseCase = GetMethanolWashConfigUseCase(washConfigRepo),
+                setMethanolWashConfigUseCase = SetMethanolWashConfigUseCase(washConfigRepo, clock),
+                getOrCreateActiveCartUseCase = GetOrCreateActiveCartUseCase(cartRepo, clock),
+                listCartCatalogOptionsUseCase = ListCartCatalogOptionsUseCase(cartRepo),
+                addCartLineUseCase = AddCartLineUseCase(cartRepo, clock),
+                updateCartLineQuantityUseCase = UpdateCartLineQuantityUseCase(cartRepo, clock),
+                setCartLineMethanolWashUseCase = SetCartLineMethanolWashUseCase(cartRepo, clock),
+                removeCartLineUseCase = RemoveCartLineUseCase(cartRepo, clock)
             )
         )
     }

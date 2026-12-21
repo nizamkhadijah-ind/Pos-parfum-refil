@@ -1,0 +1,724 @@
+package com.sumberbarokah.posparfumrefill.presentation.t07
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
+import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
+import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
+import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
+import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.t05.T05EmptyStateCard
+import com.sumberbarokah.posparfumrefill.presentation.t05.formatRupiahId
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
+
+/**
+ * Layar keranjang/transaksi T07.
+ *
+ * Keamanan tampilan:
+ * - Tidak pernah menampilkan volume metanol (ml), harga modal, ataupun HPP kepada kasir/pelanggan.
+ * - Layanan cuci botol hanya tampil sebagai "Cuci botol gratis" tanpa menambah grand total.
+ * - Checkout/FIFO T09 tidak dijalankan dari layar ini.
+ */
+@Composable
+fun T07CartScreen(
+    state: T07UiState,
+    isWide: Boolean,
+    onRefresh: () -> Unit,
+    onOpenAddItem: () -> Unit,
+    onCloseAddItem: () -> Unit,
+    onAddCatalogItem: (CartCatalogOption, SaleItemType, Int, Int?, Boolean) -> Unit,
+    onUpdateQuantity: (String, Int) -> Unit,
+    onToggleWash: (String, Boolean) -> Unit,
+    onRemoveLine: (String) -> Unit,
+    onDismissBanner: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("t07_cart_screen"),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = if (isWide) 820.dp else 600.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (state.banner != null) {
+                T07BannerCard(banner = state.banner, onDismiss = onDismissBanner)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Keranjang Transaksi",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = if (state.isMethanolWashAvailable) {
+                            "Layanan cuci botol gratis tersedia untuk item REFILL dan BOTOL."
+                        } else {
+                            "Layanan cuci botol gratis saat ini sedang dinonaktifkan."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.testTag("t07_cart_refresh_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Muat ulang keranjang"
+                    )
+                }
+            }
+
+            Button(
+                onClick = onOpenAddItem,
+                enabled = !state.isLoading && !state.isMutatingCart,
+                colors = posPrimaryButtonColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("t07_cart_add_item_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Tambah Item ke Keranjang")
+            }
+
+            when {
+                state.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+                state.cartLines.isEmpty() -> {
+                    T05EmptyStateCard(
+                        title = "Keranjang Masih Kosong",
+                        subtitle = "Tambahkan item parfum refill, bibit murni, botol, tas parfum, atau aksesori dari katalog aktif.",
+                        testTag = "t07_cart_empty_state"
+                    )
+                }
+                else -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.cartLines.forEach { line ->
+                            CartLineCard(
+                                line = line,
+                                isWashConfigActive = state.isMethanolWashAvailable,
+                                isMutating = state.isMutatingCart,
+                                onUpdateQuantity = onUpdateQuantity,
+                                onToggleWash = onToggleWash,
+                                onRemoveLine = onRemoveLine
+                            )
+                        }
+                    }
+
+                    // Ringkasan pembayaran pelanggan (tanpa volume metanol/HPP/biaya cuci)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t07_cart_summary_card"),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Ringkasan Pelanggan",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Subtotal (${state.cartLines.size} baris)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = formatRupiahId(state.subtotal),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            if (state.hasAnyWashSelected) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("t07_cart_summary_wash_row"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = CUSTOMER_LABEL_FREE_METHANOL_WASH,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = posSuccessInkColor()
+                                    )
+                                    Text(
+                                        text = "Gratis",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = posSuccessInkColor()
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Total Bayar",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = formatRupiahId(state.grandTotal),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.testTag("t07_cart_grand_total")
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(4.dp))
+                            OutlinedButton(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t07_cart_checkout_disabled_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ShoppingCart,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Checkout Atomik (Segera di T09)")
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+
+    if (state.showAddItemDialog) {
+        AddCartItemDialog(
+            options = state.catalogOptions,
+            isWashAvailable = state.isMethanolWashAvailable,
+            isSubmitting = state.isMutatingCart,
+            onDismiss = onCloseAddItem,
+            onConfirm = onAddCatalogItem
+        )
+    }
+}
+
+@Composable
+private fun CartLineCard(
+    line: CartLineDisplayUi,
+    isWashConfigActive: Boolean,
+    isMutating: Boolean,
+    onUpdateQuantity: (String, Int) -> Unit,
+    onToggleWash: (String, Boolean) -> Unit,
+    onRemoveLine: (String) -> Unit
+) {
+    val canEnableWash = line.supportsMethanolWash && (isWashConfigActive || line.isWashSelected)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("t07_cart_line_${line.id}"),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = line.productName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val metaLabel = buildString {
+                        append(saleItemTypeLabel(line.itemType))
+                        if (line.itemType == SaleItemType.REFILL) {
+                            append(" • 1 botol")
+                            if (line.actualFillMl != null && line.actualFillMl > 0) {
+                                append(" (${line.actualFillMl} ml)")
+                            }
+                        } else {
+                            append(" • ${formatRupiahId(line.unitPrice)}/${line.unitType.name.lowercase()}")
+                        }
+                    }
+                    Text(
+                        text = metaLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = { onRemoveLine(line.id) },
+                    enabled = !isMutating,
+                    modifier = Modifier.testTag("t07_cart_remove_${line.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = "Hapus item dari keranjang",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (line.itemType == SaleItemType.REFILL) {
+                    Text(
+                        text = "Qty: 1 botol (tetap)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { if (line.quantity > 1) onUpdateQuantity(line.id, line.quantity - 1) },
+                            enabled = !isMutating && line.quantity > 1,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("t07_cart_qty_minus_${line.id}")
+                        ) {
+                            Text("−")
+                        }
+                        Text(
+                            text = "${line.quantity}",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp)
+                                .testTag("t07_cart_qty_value_${line.id}")
+                        )
+                        OutlinedButton(
+                            onClick = { onUpdateQuantity(line.id, line.quantity + 1) },
+                            enabled = !isMutating,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("t07_cart_qty_plus_${line.id}")
+                        ) {
+                            Text("+")
+                        }
+                    }
+                }
+
+                Text(
+                    text = formatRupiahId(line.subtotal),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (line.supportsMethanolWash) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (line.isWashSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = CUSTOMER_LABEL_FREE_METHANOL_WASH,
+                                    tint = posSuccessInkColor(),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = CUSTOMER_LABEL_FREE_METHANOL_WASH,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = if (line.isWashSelected) posSuccessInkColor() else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        val hintText = when {
+                            line.isWashSelected && line.itemType == SaleItemType.BOTTLE ->
+                                "Berlaku untuk ${line.quantity} botol pada baris ini."
+                            line.isWashSelected ->
+                                "Dipilih untuk 1 botol refill pada baris ini."
+                            !isWashConfigActive ->
+                                "Layanan sedang nonaktif."
+                            else ->
+                                "Opsional • tanpa tambahan biaya."
+                        }
+                        Text(
+                            text = hintText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = line.isWashSelected,
+                        onCheckedChange = { checked -> onToggleWash(line.id, checked) },
+                        enabled = !isMutating && canEnableWash,
+                        modifier = Modifier.testTag("t07_cart_wash_toggle_${line.id}")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddCartItemDialog(
+    options: List<CartCatalogOption>,
+    isWashAvailable: Boolean,
+    isSubmitting: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (CartCatalogOption, SaleItemType, Int, Int?, Boolean) -> Unit
+) {
+    var selectedOption by remember(options) { mutableStateOf(options.firstOrNull()) }
+    var selectedType by remember(selectedOption) {
+        mutableStateOf(selectedOption?.allowedSaleItemTypes?.firstOrNull())
+    }
+    var qtyRaw by remember { mutableStateOf("1") }
+    var fillMlRaw by remember { mutableStateOf("30") }
+    var washSelected by remember { mutableStateOf(false) }
+
+    val supportsWash = selectedType == SaleItemType.REFILL || selectedType == SaleItemType.BOTTLE
+    if (!supportsWash && washSelected) {
+        washSelected = false
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = posElevatedSurfaceColor(),
+        title = { Text("Tambah Item ke Keranjang") },
+        text = {
+            if (options.isEmpty()) {
+                Text(
+                    text = "Belum ada produk katalog aktif yang memiliki harga jual. Atur harga jual terlebih dahulu di menu Katalog.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Pilih Item Katalog",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    options.take(12).forEach { opt ->
+                        val isSelected = selectedOption?.productId == opt.productId
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            onClick = {
+                                selectedOption = opt
+                                selectedType = opt.allowedSaleItemTypes.firstOrNull()
+                                washSelected = false
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = opt.productName,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = opt.productType.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = formatRupiahId(opt.sellPrice),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+
+                    val allowedTypes = selectedOption?.allowedSaleItemTypes.orEmpty()
+                    if (allowedTypes.size > 1) {
+                        Text(
+                            text = "Jenis Penjualan",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            allowedTypes.forEach { type ->
+                                FilterChip(
+                                    selected = selectedType == type,
+                                    onClick = {
+                                        selectedType = type
+                                        washSelected = false
+                                    },
+                                    label = { Text(saleItemTypeLabel(type)) }
+                                )
+                            }
+                        }
+                    }
+
+                    if (selectedType == SaleItemType.REFILL) {
+                        OutlinedTextField(
+                            value = fillMlRaw,
+                            onValueChange = { fillMlRaw = it.filter(Char::isDigit).take(4) },
+                            label = { Text("Isi refill (ml)") },
+                            supportingText = { Text("1 baris REFILL selalu mewakili 1 botol.") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else if (selectedType != null) {
+                        OutlinedTextField(
+                            value = qtyRaw,
+                            onValueChange = { qtyRaw = it.filter(Char::isDigit).take(4) },
+                            label = { Text("Jumlah (${selectedType?.name?.lowercase()})") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = posOutlinedTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    if (supportsWash) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = CUSTOMER_LABEL_FREE_METHANOL_WASH,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                )
+                                Text(
+                                    text = if (isWashAvailable) "Default nonaktif • gratis" else "Sedang dinonaktifkan pemilik toko",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Checkbox(
+                                checked = washSelected,
+                                onCheckedChange = { washSelected = it },
+                                enabled = isWashAvailable,
+                                modifier = Modifier.testTag("t07_add_dialog_wash_checkbox")
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val opt = selectedOption
+            val type = selectedType
+            val qty = qtyRaw.toIntOrNull() ?: 0
+            val fillMl = fillMlRaw.toIntOrNull() ?: 0
+            val valid = opt != null && type != null && if (type == SaleItemType.REFILL) fillMl > 0 else qty > 0
+            Button(
+                onClick = {
+                    if (opt != null && type != null) {
+                        onConfirm(
+                            opt,
+                            type,
+                            if (type == SaleItemType.REFILL) 1 else qty,
+                            if (type == SaleItemType.REFILL) fillMl else null,
+                            supportsWash && isWashAvailable && washSelected
+                        )
+                    }
+                },
+                enabled = valid && !isSubmitting,
+                colors = posPrimaryButtonColors(),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("t07_add_dialog_confirm")
+            ) {
+                Text("Tambah")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Batal")
+            }
+        }
+    )
+}
+
+@Composable
+internal fun T07BannerCard(
+    banner: T07Banner,
+    onDismiss: () -> Unit
+) {
+    val accent = when (banner.severity) {
+        MessageSeverity.SUCCESS -> PosSuccess
+        MessageSeverity.ERROR -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("t07_banner"),
+        shape = MaterialTheme.shapes.medium,
+        color = accent.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = banner.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Tutup pesan"
+                )
+            }
+        }
+    }
+}
+
+private fun saleItemTypeLabel(type: SaleItemType): String = when (type) {
+    SaleItemType.REFILL -> "Refill"
+    SaleItemType.PURE_SEED -> "Bibit Murni"
+    SaleItemType.BOTTLE -> "Botol"
+    SaleItemType.PERFUME_BAG -> "Tas Parfum"
+    SaleItemType.ACCESSORY -> "Aksesori"
+}

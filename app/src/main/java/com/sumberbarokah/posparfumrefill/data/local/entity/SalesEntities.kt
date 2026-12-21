@@ -91,7 +91,12 @@ data class CartLineEntity(
     @ColumnInfo(name = "actual_fill_ml") val actualFillMl: Int?,
     @ColumnInfo(name = "methanol_wash_enabled", defaultValue = "0") val methanolWashEnabled: Int,
     @ColumnInfo(name = "customer_label") val customerLabel: String?,
-    @ColumnInfo(name = "created_at") val createdAt: Long
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "methanol_wash_service_code") val methanolWashServiceCode: String? = null,
+    @ColumnInfo(name = "methanol_wash_service_name_snapshot") val methanolWashServiceNameSnapshot: String? = null,
+    @ColumnInfo(name = "methanol_wash_ml_per_bottle_snapshot", defaultValue = "0") val methanolWashMlPerBottleSnapshot: Int = 0,
+    @ColumnInfo(name = "methanol_wash_bottle_count_snapshot", defaultValue = "0") val methanolWashBottleCountSnapshot: Int = 0,
+    @ColumnInfo(name = "methanol_wash_total_ml_snapshot", defaultValue = "0") val methanolWashTotalMlSnapshot: Int = 0
 )
 
 /**
