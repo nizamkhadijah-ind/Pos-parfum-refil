@@ -75,7 +75,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ## 4. Katalog, Harga, Resep, dan Kalkulasi
 
-### 4.0 T05 — Katalog Lokal, Alias, Harga, dan Resep
+### 4.0 T05 — Katalog Lokal, Pencarian, Harga, dan Resep
 
 - [ ] **TC-139 / T05** — OWNER dapat membuat, mengubah, dan menonaktifkan katalog lokal; entri nonaktif tidak muncul pada pilihan transaksi.
 - [ ] **TC-140 / T05** — KASIR hanya dapat mencari/memilih item aktif dan membaca harga jual; akses mutasi katalog dan harga modal ditolak pada domain/use case.
