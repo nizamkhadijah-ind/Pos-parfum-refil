@@ -324,13 +324,13 @@
 
 ## 14. Tahap Implementasi Database
 
-**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, service_pricing, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, `purchase_correction`, `purchase_correction_line`, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
+**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, methanol_wash_config, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, `purchase_correction`, `purchase_correction_line`, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
 
 **Batas inventori MVP Utama:** pembelian, batch, ledger, FIFO/HPP, koreksi nota, dan penyesuaian stok OWNER adalah fondasi transaksi sesuai PRD 5.1.F. `stock_opname`, `stock_opname_line`, dan `non_sale_stock_out` tetap MVP Lanjutan.
 
 **MVP Lanjutan:** central_catalog_item dan alur unduh selektif; customer_profile, customer_fragrance_preference, customer_segment, customer_segment_member; promotion_rule/application; loyalty_point_ledger, loyalty_visit; stock_opname, stock_opname_line, non_sale_stock_out; laporan lanjutan; Perfume Blend Assistant dan Essential Oil Assistant memakai tabel domain khusus setelah aturan modul ditetapkan.
 
-**Layanan cuci botol metanol (MVP Utama):** service_pricing menyimpan harga layanan per botol; konfigurasi OWNER menyimpan takaran tetap ml/botol. sale_line_service menyimpan pilihan per botol/refill, snapshot takaran/harga, dan item inventori METANOL. Konsumsi metanol diposting melalui inventory_ledger dan stock_batch_allocation FIFO dalam checkout atomik.
+**Cuci botol metanol gratis (MVP Utama):** `methanol_wash_config` menyimpan status aktif dan takaran tetap ml/botol tanpa harga layanan. `sale_line_service` menyimpan pilihan per botol/refill dan snapshot takaran. Tidak ada biaya pelanggan. Konsumsi stok dan HPP diposting T09 melalui `inventory_ledger` dan `stock_batch_allocation` FIFO dalam checkout atomik.
 
 **Di luar MVP:** database server, HTTP API remote, payment gateway, piutang/cicilan, multi-device sync, cabang antar-tenant, parfum jadi/produksi BOM, supplier debt.
 
