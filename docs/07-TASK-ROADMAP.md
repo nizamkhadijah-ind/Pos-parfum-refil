@@ -285,16 +285,18 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 ### T08 — Diskon Dasar OWNER
 **Prasyarat:** T05 dan T07 LULUS.  
 **Target file:** `domain/discount/**`, `data/local/entity/DiscountPolicy*`, `DiscountApplication*`, DAO/repository, screen Diskon OWNER, unit test.  
-**Target:** Diskon nominal/persentase otomatis sesuai policy OWNER.  
+**Target:** OWNER mengelola policy diskon nominal/persentase dan item sasaran; KASIR memilih maksimal satu policy eligible pada checkout.
 **Acceptance Criteria:**
-- Hanya OWNER membuat/mengubah/menonaktifkan policy diskon.
-- KASIR tidak dapat memilih, membuat, mengubah, atau mengetik nominal diskon.
-- Sistem otomatis menerapkan policy aktif sesuai syarat.
-- Diskon mengurangi total dan tidak membuat grand total negatif.
-- Snapshot diskon tersimpan pada `discount_application` dan perubahan policy tidak mengubah transaksi lama.
+- Hanya OWNER membuat/mengubah/menonaktifkan policy dan menentukan parfum/item sasaran serta ketentuan policy.
+- Sistem hanya menampilkan policy aktif yang periode, syarat, dan item sasarannya terpenuhi.
+- KASIR boleh memilih tepat satu policy eligible atau tidak memilih diskon; KASIR tidak dapat membuat/mengubah policy atau mengetik nominal/persentase diskon.
+- Domain memvalidasi ulang pilihan policy saat checkout; pilihan tidak eligible ditolak.
+- Diskon hanya dihitung pada subtotal item sasaran, mengurangi total, dan tidak membuat grand total negatif.
+- Maksimal satu policy diskon dasar diterapkan per transaksi; tidak ada stacking.
+- Snapshot diskon, policy, syarat, dan cakupan item tersimpan pada `discount_application`/alokasi baris; perubahan policy tidak mengubah transaksi lama.
 
 ### T09 — Checkout Atomik, Pembayaran, dan Idempotensi
-**Prasyarat:** T03, T05–T08 LULUS.  
+**Prasyarat:** T03, T05, T07 LULUS.  
 **Target file:** `domain/checkout/**`, `domain/payment/**`, `data/local/entity/CheckoutAttempt*`, `SaleTransaction*`, `SaleLine*`, `SaleLineComponent*`, `SaleLineService*`, `DiscountApplication*`, `Payment*`, `InventoryLedger*`, `StockBatchAllocation*`, `AuditLog*`, DAO/repository, checkout UI, integration tests.  
 **Target:** Checkout final lunas, pembayaran cash/transfer/QRIS/campuran, FIFO, metanol wash, audit, idempotensi.  
 **Acceptance Criteria:**
