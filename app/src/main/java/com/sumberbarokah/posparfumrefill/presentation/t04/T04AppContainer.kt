@@ -6,6 +6,7 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCartRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDashboardSalesReadRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomDiscountRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInventoryReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
@@ -27,6 +28,12 @@ import com.sumberbarokah.posparfumrefill.domain.cart.SetCartLineMethanolWashUseC
 import com.sumberbarokah.posparfumrefill.domain.cart.SetMethanolWashConfigUseCase
 import com.sumberbarokah.posparfumrefill.domain.cart.UpdateCartLineQuantityUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t07.T07Dependencies
+import com.sumberbarokah.posparfumrefill.domain.discount.CalculateApplicableDiscountUseCase
+import com.sumberbarokah.posparfumrefill.domain.discount.CreateDiscountPolicyUseCase
+import com.sumberbarokah.posparfumrefill.domain.discount.DeactivateDiscountPolicyUseCase
+import com.sumberbarokah.posparfumrefill.domain.discount.ListDiscountPoliciesUseCase
+import com.sumberbarokah.posparfumrefill.domain.discount.UpdateDiscountPolicyUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t08.T08Dependencies
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -381,6 +388,28 @@ class T04AppContainer(context: Context) {
                 updateCartLineQuantityUseCase = UpdateCartLineQuantityUseCase(cartRepo, clock),
                 setCartLineMethanolWashUseCase = SetCartLineMethanolWashUseCase(cartRepo, clock),
                 removeCartLineUseCase = RemoveCartLineUseCase(cartRepo, clock)
+            )
+        )
+    }
+
+    fun openT08Dependencies(): DomainResult<T08Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val discountRepo = RoomDiscountRepository(database = db)
+        val catalogPricingRepo = RoomCatalogPricingRepository(db)
+
+        return DomainResult.Success(
+            T08Dependencies(
+                clockProvider = clock,
+                listDiscountPoliciesUseCase = ListDiscountPoliciesUseCase(discountRepo),
+                createDiscountPolicyUseCase = CreateDiscountPolicyUseCase(discountRepo, clock),
+                updateDiscountPolicyUseCase = UpdateDiscountPolicyUseCase(discountRepo, clock),
+                deactivateDiscountPolicyUseCase = DeactivateDiscountPolicyUseCase(discountRepo, clock),
+                calculateApplicableDiscountUseCase = CalculateApplicableDiscountUseCase(discountRepo, clock),
+                searchCatalogUseCase = SearchCatalogUseCase(catalogPricingRepo)
             )
         )
     }

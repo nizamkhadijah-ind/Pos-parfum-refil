@@ -35,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
+import com.sumberbarokah.posparfumrefill.domain.discount.DiscountType
+import com.sumberbarokah.posparfumrefill.domain.discount.EligibleDiscountOptionUi
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
@@ -85,7 +88,13 @@ fun T07CartScreen(
     onToggleWash: (String, Boolean) -> Unit,
     onRemoveLine: (String) -> Unit,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    eligibleDiscounts: List<EligibleDiscountOptionUi> = emptyList(),
+    selectedDiscountPolicyId: String? = null,
+    appliedDiscountAmount: Rupiah = Rupiah.ZERO,
+    appliedDiscountName: String? = null,
+    discountErrorMessage: String? = null,
+    onSelectDiscountPolicy: ((String?) -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -187,7 +196,22 @@ fun T07CartScreen(
                         }
                     }
 
+                    if (onSelectDiscountPolicy != null) {
+                        CartDiscountSelectionCard(
+                            eligibleDiscounts = eligibleDiscounts,
+                            selectedPolicyId = selectedDiscountPolicyId,
+                            errorMessage = discountErrorMessage,
+                            isMutating = state.isMutatingCart,
+                            onSelectPolicy = onSelectDiscountPolicy
+                        )
+                    }
+
                     // Ringkasan pembayaran pelanggan (tanpa volume metanol/HPP/biaya cuci)
+                    val safeAppliedDiscount = appliedDiscountAmount.amount
+                        .coerceAtLeast(0L)
+                        .coerceAtMost(state.grandTotal.amount)
+                    val finalPayable = Rupiah((state.grandTotal.amount - safeAppliedDiscount).coerceAtLeast(0L))
+
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -221,6 +245,31 @@ fun T07CartScreen(
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                            }
+
+                            if (safeAppliedDiscount > 0L && !appliedDiscountName.isNullOrBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("t08_cart_summary_discount_row"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Diskon ($appliedDiscountName)",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = posSuccessInkColor(),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "-${formatRupiahId(Rupiah(safeAppliedDiscount))}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = posSuccessInkColor()
+                                    )
+                                }
                             }
 
                             if (state.hasAnyWashSelected) {
@@ -257,7 +306,7 @@ fun T07CartScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = formatRupiahId(state.grandTotal),
+                                    text = formatRupiahId(finalPayable),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.testTag("t07_cart_grand_total")
@@ -722,3 +771,162 @@ private fun saleItemTypeLabel(type: SaleItemType): String = when (type) {
     SaleItemType.PERFUME_BAG -> "Tas Parfum"
     SaleItemType.ACCESSORY -> "Aksesori"
 }
+
+@Composable
+private fun CartDiscountSelectionCard(
+    eligibleDiscounts: List<EligibleDiscountOptionUi>,
+    selectedPolicyId: String?,
+    errorMessage: String?,
+    isMutating: Boolean,
+    onSelectPolicy: (String?) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("t08_cart_discount_card"),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Diskon Dasar (Maks. 1 Policy)",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Pilih maksimal satu policy diskon yang memenuhi syarat keranjang saat ini.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("t08_cart_discount_error")
+                )
+            }
+
+            if (eligibleDiscounts.isEmpty()) {
+                Text(
+                    text = "Belum ada policy diskon aktif yang memenuhi syarat keranjang ini.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("t08_cart_discount_empty")
+                )
+            } else {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = if (selectedPolicyId == null) 1.5.dp else 1.dp,
+                        color = if (selectedPolicyId == null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    ),
+                    onClick = { if (!isMutating) onSelectPolicy(null) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("t08_cart_discount_none")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedPolicyId == null,
+                            onClick = { if (!isMutating) onSelectPolicy(null) },
+                            enabled = !isMutating
+                        )
+                        Text(
+                            text = "Tanpa diskon",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                eligibleDiscounts.forEach { option ->
+                    val isSelected = selectedPolicyId == option.policyId
+                    val rateLabel = when (option.discountType) {
+                        DiscountType.FIXED -> formatRupiahId(Rupiah(option.value))
+                        DiscountType.PERCENTAGE -> "${option.value}%"
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        ),
+                        onClick = { if (!isMutating) onSelectPolicy(option.policyId) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("t08_cart_discount_option_${option.policyId}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = { if (!isMutating) onSelectPolicy(option.policyId) },
+                                    enabled = !isMutating
+                                )
+                                Column {
+                                    Text(
+                                        text = option.policyName,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Potongan $rateLabel pada item sasaran",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "-${formatRupiahId(option.calculatedDiscount)}",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = posSuccessInkColor()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

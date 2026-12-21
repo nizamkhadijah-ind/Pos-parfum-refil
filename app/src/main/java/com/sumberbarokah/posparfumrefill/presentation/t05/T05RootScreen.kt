@@ -90,9 +90,12 @@ import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseReceiptsScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.StockAdjustmentFormDialog
 import com.sumberbarokah.posparfumrefill.presentation.t06.StockInventoryAndAdjustmentScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
+import com.sumberbarokah.posparfumrefill.domain.discount.DiscountCartLineInput
 import com.sumberbarokah.posparfumrefill.presentation.t07.MethanolWashConfigScreen
 import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartScreen
 import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t08.DiscountPolicyOwnerScreen
+import com.sumberbarokah.posparfumrefill.presentation.t08.T08DiscountViewModel
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -125,12 +128,14 @@ fun T05RootScreen(
     onLogout: (() -> Unit)? = null,
     userManagementViewModel: UserManagementViewModel? = null,
     t06ViewModel: T06InventoryViewModel? = null,
-    t07ViewModel: T07CartViewModel? = null
+    t07ViewModel: T07CartViewModel? = null,
+    t08ViewModel: T08DiscountViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
     val t06State = t06ViewModel?.uiState?.collectAsState()?.value
     val t07State = t07ViewModel?.uiState?.collectAsState()?.value
+    val t08State = t08ViewModel?.uiState?.collectAsState()?.value
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -156,12 +161,27 @@ fun T05RootScreen(
             (lainnyaSubScreen == LainnyaSubScreen.RECIPES ||
                 lainnyaSubScreen == LainnyaSubScreen.USAGE_LIMITS ||
                 lainnyaSubScreen == LainnyaSubScreen.METHANOL_WASH_CONFIG ||
+                lainnyaSubScreen == LainnyaSubScreen.DISCOUNTS ||
                 lainnyaSubScreen == LainnyaSubScreen.USERS ||
                 lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
                 lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
             viewModel.selectTab(T05Tab.CATALOG)
+        }
+    }
+
+    LaunchedEffect(t07State?.cartLines, t08ViewModel) {
+        if (t08ViewModel != null) {
+            val mappedLines = t07State?.cartLines.orEmpty().mapIndexed { index, line ->
+                DiscountCartLineInput(
+                    cartLineId = line.id,
+                    productId = line.productId,
+                    lineOrder = index,
+                    lineSubtotal = line.subtotal
+                )
+            }
+            t08ViewModel.evaluateForCart(mappedLines)
         }
     }
 
@@ -189,6 +209,7 @@ fun T05RootScreen(
             (target == LainnyaSubScreen.RECIPES ||
                 target == LainnyaSubScreen.USAGE_LIMITS ||
                 target == LainnyaSubScreen.METHANOL_WASH_CONFIG ||
+                target == LainnyaSubScreen.DISCOUNTS ||
                 target == LainnyaSubScreen.USERS ||
                 target == LainnyaSubScreen.PURCHASES ||
                 target == LainnyaSubScreen.STOCK_INVENTORY)
@@ -198,6 +219,7 @@ fun T05RootScreen(
                     LainnyaSubScreen.RECIPES -> "Resep Racikan"
                     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
                     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
+                    LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
                     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
                     LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
@@ -211,6 +233,7 @@ fun T05RootScreen(
         lainnyaSubScreen = target
         when (target) {
             LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.loadAll()
+            LainnyaSubScreen.DISCOUNTS -> t08ViewModel?.loadOwnerData()
             LainnyaSubScreen.USERS -> userManagementViewModel?.loadCashiers()
             LainnyaSubScreen.PURCHASES -> {
                 t06ViewModel?.closePurchaseDetail()
@@ -235,6 +258,9 @@ fun T05RootScreen(
             }
             t07ViewModel != null && t07State?.showAddItemDialog == true -> {
                 t07ViewModel.closeAddItemDialog()
+            }
+            t08ViewModel != null && t08State?.showForm == true -> {
+                t08ViewModel.closeForm()
             }
             state.servicePricingEditor != null -> viewModel.closeServicePricingEditor()
             state.usageLimitEditor != null -> viewModel.closeUsageLimitEditor()
@@ -758,6 +784,15 @@ fun T05RootScreen(
                                                 null
                                             }
                                         },
+                                        onOpenDiscounts = if (t08ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.DISCOUNTS) }
+                                        } else {
+                                            null
+                                        },
+                                        discountsSubtitle = t08State?.takeIf { state.isOwner }?.let { ds ->
+                                            val activeCount = ds.policies.count { it.isActive }
+                                            "$activeCount policy aktif • tanpa stacking"
+                                        },
                                         onOpenQrActivation = onOpenQrActivation,
                                         onOpenStoreProfile = onOpenStoreProfile,
                                         onRequestLogout = { showLogoutConfirm = true },
@@ -927,6 +962,25 @@ fun T05RootScreen(
                                     }
                                 }
 
+                                LainnyaSubScreen.DISCOUNTS -> {
+                                    if (state.isOwner && t08ViewModel != null && t08State != null) {
+                                        DiscountPolicyOwnerScreen(
+                                            state = t08State,
+                                            isWide = isWide,
+                                            onRefresh = t08ViewModel::loadOwnerData,
+                                            onOpenCreate = t08ViewModel::openCreateForm,
+                                            onOpenEdit = t08ViewModel::openEditForm,
+                                            onDeactivate = t08ViewModel::deactivatePolicy,
+                                            onDismissBanner = t08ViewModel::clearBanner,
+                                            onUpdateForm = t08ViewModel::updateForm,
+                                            onToggleTargetProduct = t08ViewModel::toggleTargetProduct,
+                                            onApplyEndDatePresetDays = t08ViewModel::applyEndDatePresetDays,
+                                            onSubmitForm = t08ViewModel::submitForm,
+                                            onCloseForm = t08ViewModel::closeForm
+                                        )
+                                    }
+                                }
+
                                 LainnyaSubScreen.USERS -> {
                                     if (state.isOwner && userManagementViewModel != null && userMgmtState != null) {
                                         UserManagementScreen(
@@ -999,7 +1053,16 @@ fun T05RootScreen(
                                     onUpdateQuantity = t07ViewModel::updateLineQuantity,
                                     onToggleWash = t07ViewModel::setLineMethanolWash,
                                     onRemoveLine = t07ViewModel::removeLine,
-                                    onDismissBanner = t07ViewModel::clearBanner
+                                    onDismissBanner = t07ViewModel::clearBanner,
+                                    eligibleDiscounts = t08State?.eligibleOptions.orEmpty(),
+                                    selectedDiscountPolicyId = t08State?.selectedPolicyId,
+                                    appliedDiscountAmount = t08State?.appliedDiscountAmount
+                                        ?: com.sumberbarokah.posparfumrefill.domain.model.Rupiah.ZERO,
+                                    appliedDiscountName = t08State?.appliedDiscountName,
+                                    discountErrorMessage = t08State?.cartValidationError,
+                                    onSelectDiscountPolicy = t08ViewModel?.let { vm ->
+                                        { selectedId -> vm.selectPolicyForCart(selectedId) }
+                                    }
                                 )
                             }
                         }
@@ -1354,6 +1417,7 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
+    LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
     LainnyaSubScreen.STOCK_INVENTORY -> "Stok, Batch & Penyesuaian"

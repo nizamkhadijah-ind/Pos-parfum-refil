@@ -984,6 +984,8 @@ internal fun WorkspaceLainnyaScreen(
     onOpenStockInventory: (() -> Unit)? = null,
     onOpenMethanolWashConfig: (() -> Unit)? = null,
     methanolWashConfigSubtitle: String? = null,
+    onOpenDiscounts: (() -> Unit)? = null,
+    discountsSubtitle: String? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onRequestLogout: () -> Unit,
@@ -1090,6 +1092,21 @@ internal fun WorkspaceLainnyaScreen(
                         lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                         onDisabledClick = { onOwnerOnlyLockedClick("Cuci Botol Gratis (T07)") },
                         modifier = Modifier.testTag("t07_lainnya_methanol_wash_config")
+                    )
+                }
+
+                if (onOpenDiscounts != null) {
+                    T05ActionListRow(
+                        title = "Diskon Dasar (OWNER)",
+                        subtitle = discountsSubtitle
+                            ?: "Atur policy diskon FIXED/PERCENTAGE, periode, dan item sasaran",
+                        icon = Icons.Rounded.Settings,
+                        onClick = onOpenDiscounts,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        enabled = state.isOwner,
+                        lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                        onDisabledClick = { onOwnerOnlyLockedClick("Diskon Dasar (OWNER)") },
+                        modifier = Modifier.testTag("t08_lainnya_discounts")
                     )
                 }
             }
