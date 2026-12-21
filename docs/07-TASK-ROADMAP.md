@@ -276,11 +276,11 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Volume input integer ml, >0, dan tidak melebihi kapasitas.
 - Komposisi dihitung dari resep dan Largest Remainder; jumlah ml tepat sama dengan volume aktual.
 - Harga refill menjumlahkan bibit dan bahan alkohol/DPG/fixative yang ditagihkan; bahan gratis tetap HPP/stok.
-- KASIR dapat memilih Cuci Botol dengan Metanol per baris; default nonaktif.
-- OWNER menetapkan batas pemakaian ml per bahan per sale line; permintaan di atas batas masuk approval OWNER dan pending tidak mengurangi stok.
-- Takaran metanol tetap ml/botol dan harga layanan/botol berasal dari konfigurasi OWNER; tidak tergantung kapasitas botol.
-- Metanol dicatat terpisah dari komposisi resep; harga/takaran snapshot tidak berubah saat konfigurasi diperbarui.
-- Stok metanol tidak cukup membuat checkout tidak valid.
+- OWNER dapat mengaktifkan/menonaktifkan cuci botol dan mengatur takaran tetap integer ml/botol melalui `methanol_wash_config`; tidak ada harga layanan.
+- Jika fitur aktif, KASIR dapat memilih cuci botol secara terpisah pada setiap cart line refill/botol; default nonaktif. Takaran tidak mengikuti kapasitas botol.
+- Ringkasan pembayaran menampilkan keterangan **Cuci botol gratis** untuk item terpilih; tidak menampilkan volume metanol/HPP dan tidak menambah grand total.
+- Kebutuhan metanol dihitung dan disnapshot secara internal terpisah dari resep; perubahan konfigurasi tidak mengubah cart/snapshot yang sudah terbentuk.
+- T07 tidak mengurangi atau mereservasi stok. T09 memvalidasi stok dan memposting konsumsi metanol melalui ledger/FIFO/HPP secara atomik; stok kurang menolak seluruh checkout.
 
 ### T08 — Diskon Dasar OWNER
 **Prasyarat:** T05 dan T07 LULUS.  
