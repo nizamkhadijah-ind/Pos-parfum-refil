@@ -480,7 +480,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - T15 mencakup Harga Belum Diatur setelah download selektif, pengaturan harga per ml individual/massal oleh OWNER, validasi larangan transaksi tanpa harga, serta pemisahan data sumber pusat dan operasional toko.
 - T15 memakai UUID permanen sebagai primary key dan PMTX enam digit sebagai kode internal sekunder tersembunyi. Penomoran item lokal memakai sequence pusat, bukan jumlah item unduhan tenant.
 - T15 menguji update pusat yang menambah, mengubah, dan mengarsipkan item serta benturan PMTX. Benturan hanya mengubah kode sekunder lokal; UUID, harga, stok, transaksi, dan histori tetap.
-- Prasyarat T15 tetap mengikuti roadmap. Standar kolom katalog pusat tidak boleh dibekukan/diimplementasikan sebelum keputusan kolom selesai dan dokumen terkait diperbarui.
+- Prasyarat T15 tetap mengikuti roadmap. Standar workbook katalog pusat telah final: tepat 11 kolom sesuai PRD, Schema, UI/UX, dan API Contract; implementasi T15 wajib mengikuti pemetaan final tersebut.
 
 ## Addendum — Penyesuaian Tugas Katalog Pusat
 
