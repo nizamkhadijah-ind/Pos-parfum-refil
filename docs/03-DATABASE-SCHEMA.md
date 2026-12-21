@@ -311,14 +311,14 @@
 4. Setiap perubahan schema menaikkan schema_version di app_metadata. Jangan menambahkan schema version pada tenant.
 5. Penambahan `inventory_batch.remaining_acquisition_cost_total` wajib melalui Room Migration eksplisit. Backfill biaya tersisa dihitung dalam Rupiah integer: `acquisition_cost_total + SUM(remaining_inventory_value_delta) - SUM(allocated_cost_total)` sesuai urutan historis yang dapat diverifikasi; untuk batch tanpa koreksi, gunakan `acquisition_cost_total - SUM(allocated_cost_total)`. Jangan mencampur `unit_cost_scaled` (mikro-Rupiah per unit) dengan total biaya Rupiah. Jika database lama hanya memiliki `allocated_cost_scaled` dan skala/semantiknya tidak dapat dibuktikan dari versi schema serta implementasi yang terpasang, migrasi wajib gagal aman dan melaporkan incompatibility; dilarang menebak skala, mengisi nilai perkiraan, atau menjalankan destructive migration. Validasi nilai tidak negatif dan konsisten dengan `remaining_quantity`; database aktif harus tetap utuh bila migrasi gagal.
 6. Migrasi mempertahankan transaksi, pembayaran, batch, ledger, refund, dan audit; jangan menghitung ulang snapshot historis.
-7. 12. Migrasi cart T07 dari schema v5 ke v6 menambahkan lima kolom snapshot layanan cuci metanol pada `cart_line` tanpa destructive migration. Nilai default `0` menjaga cart lama tetap valid dan tidak mengaktifkan layanan; migrasi tidak membuat konsumsi stok/ledger serta tidak mengubah transaksi historis.
-7. Uji migrasi memakai fixture DB versi lama. Kegagalan migrasi tidak boleh mengganti database aktif dengan database kosong.
-6. Backup otomatis lokal maksimal sekali sehari bila ada perubahan sejak backup terakhir; OWNER dapat backup manual. Maksimal tiga generasi.
-7. Backup terenkripsi dan integrity-verified, memuat tenant, versi aplikasi/skema, waktu dan metadata.
-8. Restore memvalidasi integritas, versi skema, tenant/device/license binding, FK, dan konsistensi ledger pada staging DB sebelum swap atomik.
-9. Restore ke perangkat baru hanya memulihkan data; perangkat baru tetap membutuhkan QR otorisasi Platform Administrator.
-10. Kegagalan tulis/penyimpanan penuh menggagalkan checkout seluruhnya tanpa transaksi/payment/ledger parsial.
-11. Printer gagal tidak membatalkan transaksi yang sudah berhasil.
+7. Migrasi cart T07 dari schema v5 ke v6 menambahkan lima kolom snapshot layanan cuci metanol pada `cart_line` tanpa destructive migration. Nilai default `0` menjaga cart lama tetap valid dan tidak mengaktifkan layanan; migrasi tidak membuat konsumsi stok/ledger serta tidak mengubah transaksi historis.
+8. Uji migrasi memakai fixture DB versi lama. Kegagalan migrasi tidak boleh mengganti database aktif dengan database kosong.
+9. Backup otomatis lokal maksimal sekali sehari bila ada perubahan sejak backup terakhir; OWNER dapat backup manual. Maksimal tiga generasi.
+10. Backup terenkripsi dan integrity-verified, memuat tenant, versi aplikasi/skema, waktu dan metadata.
+11. Restore memvalidasi integritas, versi skema, tenant/device/license binding, FK, dan konsistensi ledger pada staging DB sebelum swap atomik.
+12. Restore ke perangkat baru hanya memulihkan data; perangkat baru tetap membutuhkan QR otorisasi Platform Administrator.
+13. Kegagalan tulis/penyimpanan penuh menggagalkan checkout seluruhnya tanpa transaksi/payment/ledger parsial.
+14. Printer gagal tidak membatalkan transaksi yang sudah berhasil.
 
 ## 14. Tahap Implementasi Database
 
