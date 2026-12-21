@@ -272,9 +272,9 @@ Semua item pengaturan tetap terlihat pada OWNER dan KASIR. Item OWNER-only pada 
 
 1. Header transaksi dan indikator pelanggan umum/pelanggan terpilih.
 2. Search field besar dan mudah ditemukan.
-3. Filter/hasil pencarian berdasarkan nama, brand, alias, deskripsi, family, Top/Middle/Base/Overall Notes sesuai data katalog.
+3. Filter/hasil pencarian berdasarkan Brand, Nama Parfum, Gender, deskripsi, family, Top/Middle/Base/Overall Notes sesuai data katalog.
 4. Setiap hasil menampilkan nama aroma, brand bila tersedia, informasi pembeda yang relevan, dan status aktif.
-5. Alias hanya mengarahkan ke identitas aroma yang sama; jangan menampilkan alias sebagai produk duplikat.
+5. Hasil pencarian selalu mengarah ke satu identitas parfum katalog; jangan membuat produk duplikat dari variasi kata kunci.
 6. Hasil kosong menjelaskan kata kunci tidak ditemukan dan menyediakan cara memperbaiki pencarian. Tidak boleh otomatis membuat aroma baru.
 7. Saat offline, pencarian memakai data lokal yang tersedia; jangan menampilkan hasil yang belum diunduh seolah tersedia.
 
@@ -382,7 +382,7 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Status pending tidak mengurangi stok. Jika stok tidak cukup, checkout tetap ditolak meskipun batas pemakaian disetujui.
 
 ### 4.14 Katalog Pusat Premium (MVP Lanjutan)
-- Search/filter nama, brand, alias, notes, keluarga aroma, dan keyword.
+- Search/filter Brand, Nama Parfum, Gender, notes, keluarga aroma, dan keyword.
 - Hasil sumber pusat selalu read-only; OWNER memilih entri untuk download selektif ke katalog aktif toko.
 - Tampilkan status entitlement Premium dan progres download; jangan mengunduh seluruh katalog tanpa pilihan.
 - Empty/error state membedakan tidak ditemukan, entitlement tidak aktif, dan data belum diunduh.
