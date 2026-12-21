@@ -93,9 +93,9 @@
 - Tepat satu target product/inventory item sesuai price_type. Harga bibit per ml, harga jual per ml bahan (termasuk alkohol/DPG/fixative jika ditagihkan), dan harga jual per unit barang pendukung disimpan sebagai harga toko. Nilai 0 berarti gratis untuk bahan yang dapat ditagihkan. Harga modal pembelian tidak disimpan di sini. Riwayat efektif mencegah perubahan harga mengubah transaksi lama.
 - Harga refill dihitung dari volume bibit × harga jual bibit/ml ditambah bahan yang memang ditagihkan sesuai konfigurasi toko. Tidak ada harga parfum berbasis ukuran botol.
 
-### 4.7 service_pricing
-- `id`, `tenant_id`; `service_code` TEXT; `service_name` TEXT; `sell_price_per_unit` INTEGER; `methanol_ml_per_bottle` INTEGER DEFAULT 0; `effective_from` INTEGER; `effective_until` INTEGER NULL; `is_active` INTEGER.
-- Untuk layanan tambahan yang disetujui dalam PRD. Jika opsi cuci botol metanol telah ditetapkan pada PRD, simpan harga layanan terpisah dari harga bahan. Jangan mencampur biaya layanan dengan harga jual metanol/ml.
+### 4.7 methanol_wash_config (MVP Utama)
+- `id`, `tenant_id` UNIQUE NOT NULL; `enabled` INTEGER CHECK 0/1; `ml_per_bottle` INTEGER NOT NULL CHECK >= 0; `updated_by` TEXT; `created_at`; `updated_at`.
+- Satu konfigurasi per tenant, dikelola OWNER. `enabled=0` menonaktifkan pilihan cuci botol untuk KASIR. Jika aktif, `ml_per_bottle` wajib > 0. Tidak ada kolom harga jual/biaya layanan karena cuci botol selalu gratis bagi pelanggan.
 
 ## 5. Resep dan Batas Pemakaian
 
@@ -196,8 +196,8 @@
 - Menyimpan snapshot resep, bahan, persentase, volume bulat aktual, harga jual/ml yang berlaku, jumlah ditagihkan (0 bila gratis), dan HPP Rupiah yang berasal dari alokasi FIFO; snapshot rate scaled tidak dijumlahkan sebagai total biaya. Total volume komponen tepat sama dengan volume aktual refill. Komponen gratis tetap mengurangi stok dan masuk HPP.
 
 ### 7.7 sale_line_service (MVP Utama)
-- `id`, `tenant_id`; `sale_line_id`; `service_code`; `service_name_snapshot`; `inventory_item_id` (METANOL); `bottle_count` INTEGER; `ml_per_bottle` INTEGER; `total_ml` INTEGER; `service_price_per_bottle` INTEGER Rupiah; `total_charge` INTEGER Rupiah; `unit_cost_scaled_snapshot` INTEGER mikro-Rupiah/ml (`COST_SCALE=1_000_000`); `cost_amount` INTEGER Rupiah.
-- Opsi per sale line botol/refill; KASIR dapat memilih botol tertentu. Takaran tetap ml per botol dan harga layanan per botol dikonfigurasi OWNER; takaran tidak mengikuti kapasitas botol. Harga 0 berarti gratis. Total metanol = ml/botol × jumlah botol terpilih. Pemakaian metanol dicatat sebagai konsumsi stok terpisah dari resep, memakai FIFO, ledger, dan validasi stok atomik saat checkout.
+- `id`, `tenant_id`; `sale_line_id`; `service_code` TEXT; `service_name_snapshot` TEXT; `inventory_item_id` (METANOL); `bottle_count` INTEGER; `ml_per_bottle` INTEGER; `total_ml` INTEGER; `unit_cost_scaled_snapshot` INTEGER mikro-Rupiah/ml (`COST_SCALE=1_000_000`); `cost_amount` INTEGER Rupiah.
+- Mencatat pilihan cuci botol per sale line yang dipilih KASIR. Takaran tetap ml/botol disnapshot dari `methanol_wash_config`; total metanol = ml/botol × jumlah botol terpilih. Tidak ada `service_price_per_bottle` atau `total_charge`: cuci botol selalu gratis dan tidak menambah grand total. Volume metanol dan HPP hanya data internal, bukan informasi yang ditampilkan pada halaman pembayaran pelanggan. T09 memposting konsumsi metanol terpisah dari resep melalui inventory_ledger dan stock_batch_allocation FIFO secara atomik; T07 tidak mengurangi atau mereservasi stok.
 
 ### 7.8 payment
 - `id`, `tenant_id`; `transaction_id`; `method` TEXT CHECK CASH/TRANSFER/QRIS; `amount` INTEGER; `reference_note` TEXT NULL; `status` TEXT CHECK RECORDED/CONFIRMED/REFUNDED/PARTIALLY_REFUNDED; `recorded_by`; `recorded_at`.
