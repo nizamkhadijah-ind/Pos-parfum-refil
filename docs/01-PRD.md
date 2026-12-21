@@ -569,7 +569,7 @@ Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah de
 - Item pusat dikenali menggunakan identitas sumber yang stabil dan versi sumber; pembaruan harus idempoten dan tidak membuat duplikasi.
 - Item pusat yang tidak lagi tersedia pada sumber terbaru tidak otomatis dihapus dari toko, terutama jika pernah digunakan dalam transaksi. Histori tetap dapat dibaca.
 
-**Catatan ruang lingkup:** standar/daftar kolom katalog pusat dan pemetaan finalnya ke database/form belum diputuskan. Jangan menganggap jumlah atau nama kolom katalog yang ada saat ini sebagai final sampai pembahasan standar kolom selesai.
+**Status keputusan katalog:** standar workbook katalog pusat telah ditetapkan secara final pada Addendum — Standar Final Katalog Pusat dan Identitas Parfum di bawah ini: tepat 11 kolom dengan urutan yang ditentukan. Pemetaan database, UUID/PMTX, pemisahan data operasional toko, dan aturan pembaruan pusat mengikuti addendum tersebut. Catatan atau uraian terdahulu yang bertentangan harus dianggap digantikan oleh addendum ini.
 
 ## Addendum — Standar Final Katalog Pusat dan Identitas Parfum
 
