@@ -238,11 +238,19 @@ data class PurchaseCorrectionLineEntity(
             parentColumns = ["tenant_id", "id"],
             childColumns = ["tenant_id", "purchase_line_id"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = StockAdjustmentEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "source_stock_adjustment_id"],
+            onDelete = ForeignKey.RESTRICT,
+            deferred = true
         )
     ],
     indices = [
         Index(value = ["tenant_id", "id"], unique = true),
         Index(value = ["tenant_id", "purchase_line_id"], unique = true),
+        Index(value = ["tenant_id", "source_stock_adjustment_id"], unique = true),
         Index(value = ["tenant_id", "inventory_item_id", "received_at"])
     ]
 )
@@ -251,7 +259,7 @@ data class InventoryBatchEntity(
     @ColumnInfo(name = "id") val id: String,
     @ColumnInfo(name = "tenant_id") val tenantId: String,
     @ColumnInfo(name = "inventory_item_id") val inventoryItemId: String,
-    @ColumnInfo(name = "purchase_line_id") val purchaseLineId: String,
+    @ColumnInfo(name = "purchase_line_id") val purchaseLineId: String?,
     @ColumnInfo(name = "received_at") val receivedAt: Long,
     @ColumnInfo(name = "expiry_date") val expiryDate: Long?,
     @ColumnInfo(name = "initial_quantity") val initialQuantity: Int,
@@ -260,7 +268,8 @@ data class InventoryBatchEntity(
     @ColumnInfo(name = "acquisition_cost_total") val acquisitionCostTotal: Long,
     @ColumnInfo(name = "unit_cost_scaled") val unitCostScaled: Long,
     @ColumnInfo(name = "remaining_acquisition_cost_total", defaultValue = "0") val remainingAcquisitionCostTotal: Long,
-    @ColumnInfo(name = "created_at") val createdAt: Long
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "source_stock_adjustment_id") val sourceStockAdjustmentId: String? = null
 )
 
 /**
@@ -408,5 +417,6 @@ data class StockAdjustmentEntity(
     @ColumnInfo(name = "approved_by") val approvedBy: String,
     @ColumnInfo(name = "created_by") val createdBy: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
-    @ColumnInfo(name = "ledger_id") val ledgerId: String
+    @ColumnInfo(name = "ledger_id") val ledgerId: String,
+    @ColumnInfo(name = "acquisition_cost_total", defaultValue = "0") val acquisitionCostTotal: Long = 0L
 )

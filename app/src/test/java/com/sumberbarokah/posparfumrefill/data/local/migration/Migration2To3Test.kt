@@ -110,8 +110,11 @@ class Migration2To3Test {
             val correctionLineCols = tableColumns(readable, "purchase_correction_line")
             assertTrue(correctionLineCols.containsAll(listOf("id", "tenant_id", "purchase_correction_id", "purchase_line_id", "inventory_batch_id", "field_code", "old_value", "new_value", "quantity_delta", "consumed_quantity_snapshot", "remaining_quantity_before", "remaining_quantity_after", "remaining_inventory_value_delta", "consumed_cogs_delta", "ledger_id", "created_at")))
 
-            // Verify metadata updated to v3 READY
-            assertEquals("3", metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
+            // Verify metadata updated through migration chain to current READY
+            assertEquals(
+                DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(),
+                metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            )
             assertEquals("READY", metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE))
 
             // Verify v3 triggers enforce non-negative cost & zero when exhausted
@@ -153,7 +156,10 @@ class Migration2To3Test {
             .build()
         try {
             val readable = migratedDb.openHelper.readableDatabase
-            assertEquals("3", metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
+            assertEquals(
+                DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(),
+                metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            )
             assertEquals("READY", metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE))
             readable.query("SELECT remaining_acquisition_cost_total FROM inventory_batch WHERE id = 'b-full'").use { cursor ->
                 assertTrue(cursor.moveToFirst())
@@ -303,7 +309,7 @@ class Migration2To3Test {
             w.execSQL("INSERT INTO inventory_item VALUES ('i1', 't1', 'p1', 'Bibit Oud', 'SEED', 'ML', 1, 1, 1, 1)")
             w.execSQL("INSERT INTO purchase VALUES ('pur1', 't1', 'PO-1', NULL, NULL, 1, 0, NULL, 'u1', 1, 'POSTED')")
             w.execSQL("INSERT INTO purchase_line VALUES ('pl1', 't1', 'pur1', 'i1', 100, 'ML', 100000, 0, 100000, 1)")
-            w.execSQL("INSERT INTO inventory_batch VALUES ('b1', 't1', 'i1', 'pl1', 1, NULL, 100, 100, 'ML', 100000, 1000000000, 100000, 1)")
+            w.execSQL("INSERT INTO inventory_batch VALUES ('b1', 't1', 'i1', 'pl1', 1, NULL, 100, 100, 'ML', 100000, 1000000000, 100000, 1, NULL)")
             w.execSQL("INSERT INTO inventory_ledger VALUES ('led1', 't1', 'i1', 'b1', 'PURCHASE_IN', 100, 'PURCHASE', 'pur1', NULL, NULL, 'u1', 1, 'idem-1')")
 
             // Valid purchase_correction + line with signed deltas
@@ -331,7 +337,7 @@ class Migration2To3Test {
             // Exhausted batch with non-zero remaining cost rejected on INSERT
             w.execSQL("INSERT INTO purchase_line VALUES ('pl2', 't1', 'pur1', 'i1', 50, 'ML', 50000, 0, 50000, 1)")
             assertThrowsConstraint {
-                w.execSQL("INSERT INTO inventory_batch VALUES ('b-bad-zero', 't1', 'i1', 'pl2', 1, NULL, 50, 0, 'ML', 50000, 1000000000, 5000, 1)")
+                w.execSQL("INSERT INTO inventory_batch VALUES ('b-bad-zero', 't1', 'i1', 'pl2', 1, NULL, 50, 0, 'ML', 50000, 1000000000, 5000, 1, NULL)")
             }
             // Negative allocation cost & zero quantity rejected
             assertThrowsConstraint {

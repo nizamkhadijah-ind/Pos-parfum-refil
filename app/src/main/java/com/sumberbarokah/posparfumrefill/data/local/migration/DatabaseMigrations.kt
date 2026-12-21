@@ -294,8 +294,86 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    private val V4_INVENTORY_BATCH_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_insert
+        BEFORE INSERT ON inventory_batch
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.quantity')
+            WHERE NEW.initial_quantity <= 0 OR NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.cost')
+            WHERE NEW.acquisition_cost_total < 0 OR NEW.unit_cost_scaled < 0 OR NEW.remaining_acquisition_cost_total < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_cost_exhausted')
+            WHERE NEW.remaining_quantity = 0 AND NEW.remaining_acquisition_cost_total != 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.source')
+            WHERE NOT (
+                (NEW.purchase_line_id IS NOT NULL AND NEW.source_stock_adjustment_id IS NULL)
+                OR (NEW.purchase_line_id IS NULL AND NEW.source_stock_adjustment_id IS NOT NULL)
+            );
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_inventory_batch_check_update
+        BEFORE UPDATE ON inventory_batch
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_quantity')
+            WHERE NEW.remaining_quantity < 0 OR NEW.remaining_quantity > NEW.initial_quantity;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.cost')
+            WHERE NEW.acquisition_cost_total < 0 OR NEW.unit_cost_scaled < 0 OR NEW.remaining_acquisition_cost_total < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.remaining_cost_exhausted')
+            WHERE NEW.remaining_quantity = 0 AND NEW.remaining_acquisition_cost_total != 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: inventory_batch.source')
+            WHERE NOT (
+                (NEW.purchase_line_id IS NOT NULL AND NEW.source_stock_adjustment_id IS NULL)
+                OR (NEW.purchase_line_id IS NULL AND NEW.source_stock_adjustment_id IS NOT NULL)
+            );
+        END
+        """.trimIndent()
+    )
+
+    private val V4_STOCK_ADJUSTMENT_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_adjustment_check_insert
+        BEFORE INSERT ON stock_adjustment
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.direction')
+            WHERE NEW.adjustment_direction NOT IN ('IN', 'OUT');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.quantity')
+            WHERE NEW.quantity <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.reason_category')
+            WHERE NEW.reason_category NOT IN ('DAMAGED', 'LOST', 'EXPIRED', 'RECORDING_ERROR', 'OTHER');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.reason_detail')
+            WHERE LENGTH(TRIM(NEW.reason_detail)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.direction_category')
+            WHERE NEW.reason_category IN ('DAMAGED', 'LOST', 'EXPIRED') AND NEW.adjustment_direction = 'IN';
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.acquisition_cost_total')
+            WHERE (NEW.adjustment_direction = 'OUT' AND NEW.acquisition_cost_total != 0)
+               OR (NEW.adjustment_direction = 'IN' AND NEW.acquisition_cost_total <= 0);
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_adjustment_check_update
+        BEFORE UPDATE ON stock_adjustment
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.direction')
+            WHERE NEW.adjustment_direction NOT IN ('IN', 'OUT');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.quantity')
+            WHERE NEW.quantity <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.reason_category')
+            WHERE NEW.reason_category NOT IN ('DAMAGED', 'LOST', 'EXPIRED', 'RECORDING_ERROR', 'OTHER');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.reason_detail')
+            WHERE LENGTH(TRIM(NEW.reason_detail)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.direction_category')
+            WHERE NEW.reason_category IN ('DAMAGED', 'LOST', 'EXPIRED') AND NEW.adjustment_direction = 'IN';
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_adjustment.acquisition_cost_total')
+            WHERE (NEW.adjustment_direction = 'OUT' AND NEW.acquisition_cost_total != 0)
+               OR (NEW.adjustment_direction = 'IN' AND NEW.acquisition_cost_total <= 0);
+        END
+        """.trimIndent()
+    )
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
-        COMMON_TRIGGERS + V3_INVENTORY_BATCH_TRIGGERS + V3_ADDITIONAL_TRIGGERS
+        COMMON_TRIGGERS + V4_INVENTORY_BATCH_TRIGGERS + V3_ADDITIONAL_TRIGGERS + V4_STOCK_ADJUSTMENT_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -307,6 +385,16 @@ object DatabaseIntegritySql {
         db.execSQL("DROP TRIGGER IF EXISTS trg_inventory_batch_check_insert")
         db.execSQL("DROP TRIGGER IF EXISTS trg_inventory_batch_check_update")
         (V3_INVENTORY_BATCH_TRIGGERS + V3_ADDITIONAL_TRIGGERS).forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
+    fun installV4Triggers(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS trg_inventory_batch_check_insert")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_inventory_batch_check_update")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_stock_adjustment_check_insert")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_stock_adjustment_check_update")
+        (V4_INVENTORY_BATCH_TRIGGERS + V4_STOCK_ADJUSTMENT_TRIGGERS).forEach { sql ->
             db.execSQL(sql)
         }
     }
@@ -337,7 +425,8 @@ object DatabaseIntegritySql {
 object DatabaseMigrations {
     const val INITIAL_SCHEMA_VERSION = 1
     const val SCHEMA_VERSION_2 = 2
-    const val CURRENT_SCHEMA_VERSION = 3
+    const val SCHEMA_VERSION_3 = 3
+    const val CURRENT_SCHEMA_VERSION = 4
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -389,11 +478,11 @@ object DatabaseMigrations {
      *   4. Bila terdapat kuantitas atau biaya negatif/tidak konsisten, migrasi dibatalkan.
      *   5. Backfill tanpa alokasi historis: remaining_quantity = 0 -> 0; remaining_quantity = initial_quantity -> acquisition_cost_total.
      */
-    val MIGRATION_2_3: Migration = object : Migration(SCHEMA_VERSION_2, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_2_3: Migration = object : Migration(SCHEMA_VERSION_2, SCHEMA_VERSION_3) {
         override fun migrate(db: SupportSQLiteDatabase) {
             validateLegacyInventoryStateReadOnly(db)
 
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_3, MIGRATION_STATE_MIGRATING)
 
             // 1. Add remaining_acquisition_cost_total to inventory_batch & backfill deterministically
             db.execSQL(
@@ -464,7 +553,7 @@ object DatabaseMigrations {
             DatabaseIntegritySql.installV3Triggers(db)
             verifyPostMigrationInvariants(db)
 
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_3, MIGRATION_STATE_READY)
         }
 
         private fun validateLegacyInventoryStateReadOnly(db: SupportSQLiteDatabase) {
@@ -530,5 +619,208 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * Migrasi eksplisit 3 -> 4 (T06 Stock Adjustment Core):
+     * - Menambahkan `stock_adjustment.acquisition_cost_total` (INTEGER Rupiah, DEFAULT 0).
+     * - Mengubah `inventory_batch` secara non-destruktif agar `purchase_line_id` nullable,
+     *   menambahkan `source_stock_adjustment_id` (TEXT NULL) dengan FK `DEFERRABLE INITIALLY DEFERRED`
+     *   ke `stock_adjustment(tenant_id, id)` serta unique index `(tenant_id, source_stock_adjustment_id)`.
+     * - Memasang trigger v4 untuk penegakan XOR sumber batch (`purchase_line_id` XOR `source_stock_adjustment_id`)
+     *   dan aturan kategori/arah/biaya `stock_adjustment`.
+     * - Fail-safe: validasi read-only dijalankan sebelum DDL; bila ditemukan data v3 yang tidak valid
+     *   (mis. `stock_adjustment` IN tanpa dasar biaya atau `inventory_batch` korup), migrasi dibatalkan utuh.
+     */
+    val MIGRATION_3_4: Migration = object : Migration(SCHEMA_VERSION_3, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            val batchCountBefore = validateV3StateReadOnly(db)
+
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            // 1. Add acquisition_cost_total to stock_adjustment
+            db.execSQL(
+                "ALTER TABLE `stock_adjustment` ADD COLUMN `acquisition_cost_total` INTEGER NOT NULL DEFAULT 0"
+            )
+
+            // 2. Non-destructively rebuild inventory_batch (purchase_line_id NULL + source_stock_adjustment_id FK DEFERRED)
+            db.execSQL("PRAGMA defer_foreign_keys = ON")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `inventory_batch_new` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `inventory_item_id` TEXT NOT NULL, `purchase_line_id` TEXT, `received_at` INTEGER NOT NULL, `expiry_date` INTEGER, `initial_quantity` INTEGER NOT NULL, `remaining_quantity` INTEGER NOT NULL, `unit_type` TEXT NOT NULL, `acquisition_cost_total` INTEGER NOT NULL, `unit_cost_scaled` INTEGER NOT NULL, `remaining_acquisition_cost_total` INTEGER NOT NULL DEFAULT 0, `created_at` INTEGER NOT NULL, `source_stock_adjustment_id` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `inventory_item_id`) REFERENCES `inventory_item`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `purchase_line_id`) REFERENCES `purchase_line`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `source_stock_adjustment_id`) REFERENCES `stock_adjustment`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED)"
+            )
+            db.execSQL(
+                """
+                INSERT INTO `inventory_batch_new` (
+                    `id`, `tenant_id`, `inventory_item_id`, `purchase_line_id`,
+                    `received_at`, `expiry_date`, `initial_quantity`, `remaining_quantity`,
+                    `unit_type`, `acquisition_cost_total`, `unit_cost_scaled`,
+                    `remaining_acquisition_cost_total`, `created_at`, `source_stock_adjustment_id`
+                )
+                SELECT
+                    `id`, `tenant_id`, `inventory_item_id`, `purchase_line_id`,
+                    `received_at`, `expiry_date`, `initial_quantity`, `remaining_quantity`,
+                    `unit_type`, `acquisition_cost_total`, `unit_cost_scaled`,
+                    `remaining_acquisition_cost_total`, `created_at`, NULL
+                FROM `inventory_batch`
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE `inventory_batch`")
+            db.execSQL("ALTER TABLE `inventory_batch_new` RENAME TO `inventory_batch`")
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_batch_tenant_id_id` ON `inventory_batch` (`tenant_id`, `id`)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_batch_tenant_id_purchase_line_id` ON `inventory_batch` (`tenant_id`, `purchase_line_id`)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_batch_tenant_id_source_stock_adjustment_id` ON `inventory_batch` (`tenant_id`, `source_stock_adjustment_id`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_inventory_batch_tenant_id_inventory_item_id_received_at` ON `inventory_batch` (`tenant_id`, `inventory_item_id`, `received_at`)"
+            )
+
+            // 3. Install v4 triggers & verify invariants + foreign keys
+            DatabaseIntegritySql.installV4Triggers(db)
+            verifyPostMigrationInvariants(db, batchCountBefore)
+
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
+        }
+
+        private fun validateV3StateReadOnly(db: SupportSQLiteDatabase): Long {
+            var batchCount = 0L
+            db.query(
+                """
+                SELECT `id`, `purchase_line_id`, `initial_quantity`, `remaining_quantity`,
+                       `acquisition_cost_total`, `unit_cost_scaled`, `remaining_acquisition_cost_total`
+                FROM `inventory_batch`
+                """.trimIndent()
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    batchCount++
+                    val batchId = cursor.getString(0)
+                    val purchaseLineId = cursor.getString(1)
+                    val initialQty = cursor.getInt(2)
+                    val remainingQty = cursor.getInt(3)
+                    val acquisitionCost = cursor.getLong(4)
+                    val unitCostScaled = cursor.getLong(5)
+                    val remainingCost = cursor.getLong(6)
+
+                    if (purchaseLineId.isNullOrBlank()) {
+                        throw IllegalStateException(
+                            "MIGRATION_3_4_ABORTED: v3 inventory_batch($batchId) missing purchase_line_id."
+                        )
+                    }
+                    if (initialQty <= 0 || remainingQty < 0 || remainingQty > initialQty) {
+                        throw IllegalStateException(
+                            "MIGRATION_3_4_ABORTED: Invalid quantity on inventory_batch($batchId): " +
+                                "initial=$initialQty, remaining=$remainingQty."
+                        )
+                    }
+                    if (acquisitionCost < 0L || unitCostScaled < 0L || remainingCost < 0L ||
+                        (remainingQty == 0 && remainingCost != 0L)
+                    ) {
+                        throw IllegalStateException(
+                            "MIGRATION_3_4_ABORTED: Invalid cost on inventory_batch($batchId)."
+                        )
+                    }
+                }
+            }
+
+            db.query(
+                """
+                SELECT `id`, `adjustment_direction`, `quantity`, `reason_category`, `reason_detail`
+                FROM `stock_adjustment`
+                """.trimIndent()
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val adjId = cursor.getString(0)
+                    val direction = cursor.getString(1)
+                    val quantity = cursor.getInt(2)
+                    val category = cursor.getString(3)
+                    val reasonDetail = cursor.getString(4)
+
+                    if (direction == "IN") {
+                        throw IllegalStateException(
+                            "MIGRATION_3_4_ABORTED: Existing v3 IN stock_adjustment($adjId) lacks provable acquisition cost."
+                        )
+                    }
+                    if (direction != "OUT" || quantity <= 0 ||
+                        category !in setOf("DAMAGED", "LOST", "EXPIRED", "RECORDING_ERROR", "OTHER") ||
+                        reasonDetail.isNullOrBlank()
+                    ) {
+                        throw IllegalStateException(
+                            "MIGRATION_3_4_ABORTED: Invalid existing v3 stock_adjustment($adjId)."
+                        )
+                    }
+                }
+            }
+            return batchCount
+        }
+
+        private fun verifyPostMigrationInvariants(db: SupportSQLiteDatabase, expectedBatchCount: Long) {
+            val batchCountAfter = db.query("SELECT COUNT(*) FROM `inventory_batch`").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            if (batchCountAfter != expectedBatchCount) {
+                throw IllegalStateException(
+                    "MIGRATION_3_4_ABORTED: inventory_batch row count changed ($expectedBatchCount -> $batchCountAfter)."
+                )
+            }
+
+            val invalidBatchCount = db.query(
+                """
+                SELECT COUNT(*) FROM `inventory_batch`
+                WHERE NOT (
+                    (`purchase_line_id` IS NOT NULL AND `source_stock_adjustment_id` IS NULL)
+                    OR (`purchase_line_id` IS NULL AND `source_stock_adjustment_id` IS NOT NULL)
+                )
+                   OR `initial_quantity` <= 0
+                   OR `remaining_quantity` < 0
+                   OR `remaining_quantity` > `initial_quantity`
+                   OR `acquisition_cost_total` < 0
+                   OR `unit_cost_scaled` < 0
+                   OR `remaining_acquisition_cost_total` < 0
+                   OR (`remaining_quantity` = 0 AND `remaining_acquisition_cost_total` != 0)
+                """.trimIndent()
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            if (invalidBatchCount > 0L) {
+                throw IllegalStateException(
+                    "MIGRATION_3_4_ABORTED: Post-migration batch invariant failed for $invalidBatchCount rows."
+                )
+            }
+
+            val invalidAdjustmentCount = db.query(
+                """
+                SELECT COUNT(*) FROM `stock_adjustment`
+                WHERE `adjustment_direction` NOT IN ('IN', 'OUT')
+                   OR `quantity` <= 0
+                   OR `reason_category` NOT IN ('DAMAGED', 'LOST', 'EXPIRED', 'RECORDING_ERROR', 'OTHER')
+                   OR LENGTH(TRIM(`reason_detail`)) = 0
+                   OR (`reason_category` IN ('DAMAGED', 'LOST', 'EXPIRED') AND `adjustment_direction` = 'IN')
+                   OR (`adjustment_direction` = 'OUT' AND `acquisition_cost_total` != 0)
+                   OR (`adjustment_direction` = 'IN' AND `acquisition_cost_total` <= 0)
+                """.trimIndent()
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            if (invalidAdjustmentCount > 0L) {
+                throw IllegalStateException(
+                    "MIGRATION_3_4_ABORTED: Post-migration stock_adjustment invariant failed for $invalidAdjustmentCount rows."
+                )
+            }
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_3_4_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

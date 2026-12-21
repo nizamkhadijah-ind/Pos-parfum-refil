@@ -34,6 +34,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineServiceEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleTransactionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ServicePricingEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.StockAdjustmentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.StockBatchAllocationEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.StoreProfileEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SupplierEntity
@@ -268,6 +269,9 @@ interface CatalogStockCoreDao {
     @Query("SELECT * FROM inventory_batch WHERE tenant_id = :tenantId AND purchase_line_id = :purchaseLineId LIMIT 1")
     suspend fun getInventoryBatchByPurchaseLine(tenantId: String, purchaseLineId: String): InventoryBatchEntity?
 
+    @Query("SELECT * FROM inventory_batch WHERE tenant_id = :tenantId AND source_stock_adjustment_id = :adjustmentId LIMIT 1")
+    suspend fun getInventoryBatchByStockAdjustment(tenantId: String, adjustmentId: String): InventoryBatchEntity?
+
     @Query(
         """
         SELECT * FROM inventory_batch
@@ -374,6 +378,33 @@ interface CatalogStockCoreDao {
         tenantId: String,
         batchId: String
     ): List<StockBatchAllocationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertStockAdjustment(adjustment: StockAdjustmentEntity)
+
+    @Query("SELECT * FROM stock_adjustment WHERE tenant_id = :tenantId AND id = :adjustmentId LIMIT 1")
+    suspend fun getStockAdjustment(tenantId: String, adjustmentId: String): StockAdjustmentEntity?
+
+    @Query("SELECT * FROM stock_adjustment WHERE tenant_id = :tenantId AND ledger_id = :ledgerId LIMIT 1")
+    suspend fun getStockAdjustmentByLedger(tenantId: String, ledgerId: String): StockAdjustmentEntity?
+
+    @Query(
+        """
+        SELECT * FROM stock_adjustment
+        WHERE tenant_id = :tenantId
+        ORDER BY created_at DESC, rowid DESC
+        """
+    )
+    suspend fun getStockAdjustmentsByTenant(tenantId: String): List<StockAdjustmentEntity>
+
+    @Query(
+        """
+        SELECT * FROM stock_adjustment
+        WHERE tenant_id = :tenantId AND inventory_item_id = :inventoryItemId
+        ORDER BY created_at DESC, rowid DESC
+        """
+    )
+    suspend fun getStockAdjustmentsByItem(tenantId: String, inventoryItemId: String): List<StockAdjustmentEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAuditLog(audit: AuditLogEntity)

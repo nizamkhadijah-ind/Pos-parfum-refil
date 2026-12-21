@@ -17,13 +17,18 @@ object InventoryCostConstants {
     const val PURCHASE_STATUS_POSTED = "POSTED"
     const val MOVEMENT_TYPE_PURCHASE_IN = "PURCHASE_IN"
     const val MOVEMENT_TYPE_PURCHASE_CORRECTION = "PURCHASE_CORRECTION"
+    const val MOVEMENT_TYPE_ADJUSTMENT_IN = "ADJUSTMENT_IN"
+    const val MOVEMENT_TYPE_ADJUSTMENT_OUT = "ADJUSTMENT_OUT"
     const val REFERENCE_TYPE_PURCHASE = "PURCHASE"
     const val REFERENCE_TYPE_PURCHASE_CORRECTION = "PURCHASE_CORRECTION"
+    const val REFERENCE_TYPE_STOCK_ADJUSTMENT = "STOCK_ADJUSTMENT"
     const val AUDIT_OBJECT_TYPE_PURCHASE = "purchase"
     const val AUDIT_OBJECT_TYPE_PURCHASE_CORRECTION = "purchase_correction"
+    const val AUDIT_OBJECT_TYPE_STOCK_ADJUSTMENT = "stock_adjustment"
     const val AUDIT_ACTION_PURCHASE_RECORDED = "PURCHASE_RECORDED"
     const val AUDIT_ACTION_PURCHASE_CORRECTION_APPLIED = "PURCHASE_CORRECTION_APPLIED"
     const val AUDIT_ACTION_PURCHASE_CORRECTION_REJECTED = "PURCHASE_CORRECTION_REJECTED"
+    const val AUDIT_ACTION_STOCK_ADJUSTMENT_RECORDED = "STOCK_ADJUSTMENT_RECORDED"
     const val AUDIT_OBJECT_TYPE_INVENTORY_LEDGER = "inventory_ledger"
     const val AUDIT_ACTION_STOCK_CONSUMED = "STOCK_CONSUMED_FIFO"
     const val PERMISSION_MANAGE_PURCHASES = "MANAGE_PURCHASES"
@@ -91,7 +96,7 @@ data class InventoryBatchRecord(
     val id: String,
     val tenantId: TenantId,
     val inventoryItemId: InventoryItemId,
-    val purchaseLineId: String,
+    val purchaseLineId: String?,
     val receivedAtEpochMillis: Long,
     val expiryDateEpochMillis: Long?,
     val initialQuantity: Int,
@@ -100,7 +105,8 @@ data class InventoryBatchRecord(
     val acquisitionCostTotal: Long,
     val unitCostScaled: Long,
     val remainingAcquisitionCostTotal: Long,
-    val createdAtEpochMillis: Long
+    val createdAtEpochMillis: Long,
+    val sourceStockAdjustmentId: String? = null
 )
 
 data class InventoryLedgerRecord(

@@ -980,7 +980,8 @@ class RoomPurchaseCorrectionRepository(
         acquisitionCostTotal = acquisitionCostTotal,
         unitCostScaled = unitCostScaled,
         remainingAcquisitionCostTotal = remainingAcquisitionCostTotal,
-        createdAtEpochMillis = createdAt
+        createdAtEpochMillis = createdAt,
+        sourceStockAdjustmentId = sourceStockAdjustmentId
     )
 
     private fun InventoryLedgerEntity.toDomain(): InventoryLedgerRecord = InventoryLedgerRecord(

@@ -8,6 +8,7 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
 import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomPurchaseCorrectionRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomStockAdjustmentRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomTenantRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomUserManagementRepository
 import com.sumberbarokah.posparfumrefill.domain.auth.SingleUseBootstrapAuthorizer
@@ -20,7 +21,9 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.SearchCatalogUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.SetCatalogItemActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.UpdateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.CreateStockAdjustmentUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.GetPurchaseCorrectionHistoryUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.GetStockAdjustmentHistoryUseCase
 import com.sumberbarokah.posparfumrefill.domain.license.CreateQrLicenseRequestUseCase
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseRepository
 import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry
@@ -83,6 +86,11 @@ data class T04Dependencies(
 data class PurchaseCorrectionDependencies(
     val correctPurchaseUseCase: CorrectPurchaseUseCase,
     val getPurchaseCorrectionHistoryUseCase: GetPurchaseCorrectionHistoryUseCase
+)
+
+data class StockAdjustmentDependencies(
+    val createStockAdjustmentUseCase: CreateStockAdjustmentUseCase,
+    val getStockAdjustmentHistoryUseCase: GetStockAdjustmentHistoryUseCase
 )
 
 /**
@@ -249,6 +257,26 @@ class T04AppContainer(context: Context) {
             PurchaseCorrectionDependencies(
                 correctPurchaseUseCase = CorrectPurchaseUseCase(repo),
                 getPurchaseCorrectionHistoryUseCase = GetPurchaseCorrectionHistoryUseCase(repo)
+            )
+        )
+    }
+
+    fun openStockAdjustmentDependencies(): DomainResult<StockAdjustmentDependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val repo = RoomStockAdjustmentRepository(
+            database = db,
+            pinHasher = pinHasher,
+            clockProvider = clock
+        )
+
+        return DomainResult.Success(
+            StockAdjustmentDependencies(
+                createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(repo),
+                getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(repo)
             )
         )
     }

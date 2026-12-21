@@ -408,7 +408,8 @@ private fun InventoryBatchEntity.toRecord(): InventoryBatchRecord = InventoryBat
     acquisitionCostTotal = acquisitionCostTotal,
     unitCostScaled = unitCostScaled,
     remainingAcquisitionCostTotal = remainingAcquisitionCostTotal,
-    createdAtEpochMillis = createdAt
+    createdAtEpochMillis = createdAt,
+    sourceStockAdjustmentId = sourceStockAdjustmentId
 )
 
 private fun InventoryLedgerEntity.toLedgerRecord(): InventoryLedgerRecord = InventoryLedgerRecord(
