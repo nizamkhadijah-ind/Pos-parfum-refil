@@ -6,6 +6,7 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
 import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomPurchaseCorrectionRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomTenantRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomUserManagementRepository
@@ -18,6 +19,8 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.ManageProductAliasesUseC
 import com.sumberbarokah.posparfumrefill.domain.catalog.SearchCatalogUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.SetCatalogItemActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.UpdateLocalCatalogItemUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.GetPurchaseCorrectionHistoryUseCase
 import com.sumberbarokah.posparfumrefill.domain.license.CreateQrLicenseRequestUseCase
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseRepository
 import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry
@@ -75,6 +78,11 @@ data class T04Dependencies(
     val createQrLicenseRequestUseCase: CreateQrLicenseRequestUseCase,
     val verifyAndApplyQrResponseUseCase: VerifyAndApplyQrResponseUseCase,
     val qrDebugBridge: QrLicenseDebugBridge? = null
+)
+
+data class PurchaseCorrectionDependencies(
+    val correctPurchaseUseCase: CorrectPurchaseUseCase,
+    val getPurchaseCorrectionHistoryUseCase: GetPurchaseCorrectionHistoryUseCase
 )
 
 /**
@@ -221,6 +229,26 @@ class T04AppContainer(context: Context) {
                 setCashierActiveStatusUseCase = SetCashierActiveStatusUseCase(repo),
                 resetCashierPinUseCase = ResetCashierPinUseCase(repo),
                 updateCashierPermissionsUseCase = UpdateCashierPermissionsUseCase(repo)
+            )
+        )
+    }
+
+    fun openPurchaseCorrectionDependencies(): DomainResult<PurchaseCorrectionDependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val repo = RoomPurchaseCorrectionRepository(
+            database = db,
+            pinHasher = pinHasher,
+            clockProvider = clock
+        )
+
+        return DomainResult.Success(
+            PurchaseCorrectionDependencies(
+                correctPurchaseUseCase = CorrectPurchaseUseCase(repo),
+                getPurchaseCorrectionHistoryUseCase = GetPurchaseCorrectionHistoryUseCase(repo)
             )
         )
     }

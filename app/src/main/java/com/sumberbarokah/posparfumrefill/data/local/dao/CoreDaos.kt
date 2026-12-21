@@ -23,6 +23,8 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.LocalFragranceProfile
 import com.sumberbarokah.posparfumrefill.data.local.entity.PaymentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseCorrectionEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseCorrectionLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RecipeComponentEntity
@@ -186,6 +188,9 @@ interface CatalogStockCoreDao {
     @Query("SELECT * FROM purchase WHERE tenant_id = :tenantId AND id = :purchaseId LIMIT 1")
     suspend fun getPurchase(tenantId: String, purchaseId: String): PurchaseEntity?
 
+    @Query("SELECT * FROM purchase WHERE id = :purchaseId LIMIT 1")
+    suspend fun getPurchaseByIdAnyTenant(purchaseId: String): PurchaseEntity?
+
     @Query("SELECT * FROM purchase WHERE tenant_id = :tenantId AND purchase_number = :purchaseNumber LIMIT 1")
     suspend fun getPurchaseByNumber(tenantId: String, purchaseNumber: String): PurchaseEntity?
 
@@ -194,6 +199,55 @@ interface CatalogStockCoreDao {
 
     @Query("SELECT * FROM purchase_line WHERE tenant_id = :tenantId AND purchase_id = :purchaseId ORDER BY rowid ASC")
     suspend fun getPurchaseLines(tenantId: String, purchaseId: String): List<PurchaseLineEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPurchaseCorrection(correction: PurchaseCorrectionEntity)
+
+    @Query("SELECT * FROM purchase_correction WHERE tenant_id = :tenantId AND id = :correctionId LIMIT 1")
+    suspend fun getPurchaseCorrection(tenantId: String, correctionId: String): PurchaseCorrectionEntity?
+
+    @Query("SELECT * FROM purchase_correction WHERE tenant_id = :tenantId AND correction_number = :correctionNumber LIMIT 1")
+    suspend fun getPurchaseCorrectionByNumber(tenantId: String, correctionNumber: String): PurchaseCorrectionEntity?
+
+    @Query(
+        """
+        SELECT * FROM purchase_correction
+        WHERE tenant_id = :tenantId AND purchase_id = :purchaseId
+        ORDER BY created_at ASC, rowid ASC
+        """
+    )
+    suspend fun getPurchaseCorrectionsForPurchase(tenantId: String, purchaseId: String): List<PurchaseCorrectionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPurchaseCorrectionLine(line: PurchaseCorrectionLineEntity)
+
+    @Query(
+        """
+        SELECT * FROM purchase_correction_line
+        WHERE tenant_id = :tenantId AND purchase_correction_id = :correctionId
+        ORDER BY rowid ASC
+        """
+    )
+    suspend fun getPurchaseCorrectionLinesByCorrection(
+        tenantId: String,
+        correctionId: String
+    ): List<PurchaseCorrectionLineEntity>
+
+    @Query(
+        """
+        SELECT pcl.* FROM purchase_correction_line pcl
+        INNER JOIN purchase_correction pc
+            ON pc.tenant_id = pcl.tenant_id AND pc.id = pcl.purchase_correction_id
+        WHERE pcl.tenant_id = :tenantId
+          AND pcl.purchase_line_id = :purchaseLineId
+          AND pc.status = 'APPLIED'
+        ORDER BY pc.applied_at ASC, pcl.rowid ASC
+        """
+    )
+    suspend fun getAppliedPurchaseCorrectionLinesForPurchaseLine(
+        tenantId: String,
+        purchaseLineId: String
+    ): List<PurchaseCorrectionLineEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertInventoryBatch(batch: InventoryBatchEntity)
@@ -210,6 +264,9 @@ interface CatalogStockCoreDao {
 
     @Query("SELECT * FROM inventory_batch WHERE tenant_id = :tenantId AND id = :batchId LIMIT 1")
     suspend fun getInventoryBatch(tenantId: String, batchId: String): InventoryBatchEntity?
+
+    @Query("SELECT * FROM inventory_batch WHERE tenant_id = :tenantId AND purchase_line_id = :purchaseLineId LIMIT 1")
+    suspend fun getInventoryBatchByPurchaseLine(tenantId: String, purchaseLineId: String): InventoryBatchEntity?
 
     @Query(
         """
@@ -241,6 +298,26 @@ interface CatalogStockCoreDao {
         """
     )
     suspend fun consumeInventoryBatchOptimistic(
+        tenantId: String,
+        batchId: String,
+        expectedRemainingQuantity: Int,
+        expectedRemainingAcquisitionCostTotal: Long,
+        newRemainingQuantity: Int,
+        newRemainingAcquisitionCostTotal: Long
+    ): Int
+
+    @Query(
+        """
+        UPDATE inventory_batch
+        SET remaining_quantity = :newRemainingQuantity,
+            remaining_acquisition_cost_total = :newRemainingAcquisitionCostTotal
+        WHERE tenant_id = :tenantId
+          AND id = :batchId
+          AND remaining_quantity = :expectedRemainingQuantity
+          AND remaining_acquisition_cost_total = :expectedRemainingAcquisitionCostTotal
+        """
+    )
+    suspend fun updateInventoryBatchCorrectionOptimistic(
         tenantId: String,
         batchId: String,
         expectedRemainingQuantity: Int,
@@ -286,6 +363,18 @@ interface CatalogStockCoreDao {
         ledgerId: String
     ): List<StockBatchAllocationEntity>
 
+    @Query(
+        """
+        SELECT * FROM stock_batch_allocation
+        WHERE tenant_id = :tenantId AND batch_id = :batchId
+        ORDER BY rowid ASC
+        """
+    )
+    suspend fun getStockBatchAllocationsByBatch(
+        tenantId: String,
+        batchId: String
+    ): List<StockBatchAllocationEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAuditLog(audit: AuditLogEntity)
 
@@ -305,6 +394,22 @@ interface CatalogStockCoreDao {
         objectId: String,
         action: String
     ): List<AuditLogEntity>
+
+    @Query(
+        """
+        SELECT * FROM audit_log
+        WHERE tenant_id = :tenantId
+          AND object_type = :objectType
+          AND change_summary LIKE :summaryPrefix ESCAPE '\'
+        ORDER BY occurred_at DESC, rowid DESC
+        LIMIT 1
+        """
+    )
+    suspend fun getLatestAuditLogBySummaryPrefix(
+        tenantId: String,
+        objectType: String,
+        summaryPrefix: String
+    ): AuditLogEntity?
 }
 
 /**
