@@ -169,10 +169,12 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-169 / T07** — Constraint/trigger menolak snapshot tidak konsisten (total_ml berbeda dari takaran × jumlah botol, nilai negatif, atau field wajib snapshot hilang saat layanan dipilih); transaksi gagal tanpa data parsial.
 - [ ] **TC-048 / T09** — Stok metanol tidak cukup menolak seluruh checkout tanpa pengurangan parsial.
 - [ ] **TC-049 / T09** — Konsumsi metanol terpisah dari resep, masuk ledger/FIFO/HPP, dan tersimpan di sale_line_service; tidak pernah ditampilkan sebagai biaya pelanggan.
-- [ ] **TC-050 / T08** — Hanya OWNER dapat membuat/mengubah policy diskon.
-- [ ] **TC-051 / T08** — CASHIER tidak dapat memilih atau mengubah diskon secara manual.
-- [ ] **TC-052 / T08** — Diskon nominal/persen diterapkan otomatis; grand total tidak pernah negatif.
-- [ ] **TC-109 / T08** — Snapshot policy diskon menyimpan nama, tipe, nilai, kondisi, dan manfaat aktual pada transaksi; perubahan policy tidak mengubah histori.
+- [ ] **TC-050 / T08** — Hanya OWNER dapat membuat/mengubah/menonaktifkan policy diskon dan menentukan item/parfum sasaran.
+- [ ] **TC-051 / T08** — KASIR hanya dapat memilih satu policy eligible yang disediakan sistem; tidak dapat membuat/mengubah policy atau mengetik nominal/persentase diskon.
+- [ ] **TC-052 / T08** — Hanya policy aktif yang memenuhi periode, syarat, dan sasaran item ditampilkan; diskon hanya mengenai item sasaran dan grand total tidak pernah negatif.
+- [ ] **TC-109 / T08** — Snapshot policy, cakupan item, tipe, nilai, kondisi, dan manfaat aktual tersimpan; perubahan policy tidak mengubah histori.
+- [ ] **TC-111 / T08** — Dua policy sama-sama eligible tidak dapat ditumpuk; KASIR hanya dapat memilih satu, atau melanjutkan tanpa diskon.
+- [ ] **TC-112 / T08** — Policy yang tidak eligible atau diubah/nonaktif setelah ditampilkan ditolak saat validasi checkout; tidak ada diskon diterapkan.
 - [ ] **TC-110 / T09** — Pemakaian bahan di atas batas membuat approval PENDING; pending tidak mengurangi stok, keputusan OWNER tercatat, dan stok kurang tetap menolak checkout.
 - [ ] **TC-053 / T09** — Pembayaran CASH, TRANSFER, QRIS, dan campuran; total tepat sama dengan grand total.
 - [ ] **TC-054 / T09** — Transfer/QRIS hanya dicatat manual; tidak ada klaim verifikasi bank otomatis.
