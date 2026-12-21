@@ -284,7 +284,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T08 — Diskon Dasar OWNER
 **Prasyarat:** T05 dan T07 LULUS.  
-**Target file:** `domain/discount/**`, `data/local/entity/DiscountPolicy*`, `DiscountApplication*`, DAO/repository, screen Diskon OWNER, unit test.  
+**Target file:** `domain/discount/**`, `data/local/entity/DiscountPolicy*`, `DiscountApplication*`, DAO/repository, screen Diskon OWNER, UI pemilihan policy pada cart/checkout, unit test.  
 **Target:** OWNER mengelola policy diskon nominal/persentase dan item sasaran; KASIR memilih maksimal satu policy eligible pada checkout.
 **Acceptance Criteria:**
 - Hanya OWNER membuat/mengubah/menonaktifkan policy dan menentukan parfum/item sasaran serta ketentuan policy.
