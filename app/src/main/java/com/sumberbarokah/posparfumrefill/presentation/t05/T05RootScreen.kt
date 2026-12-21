@@ -83,6 +83,13 @@ import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
+import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseCorrectionDialog
+import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseDetailAndCorrectionScreen
+import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseFormDialog
+import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseReceiptsScreen
+import com.sumberbarokah.posparfumrefill.presentation.t06.StockAdjustmentFormDialog
+import com.sumberbarokah.posparfumrefill.presentation.t06.StockInventoryAndAdjustmentScreen
+import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -113,10 +120,12 @@ fun T05RootScreen(
     onOpenQrActivation: (() -> Unit)? = null,
     onOpenStoreProfile: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null,
-    userManagementViewModel: UserManagementViewModel? = null
+    userManagementViewModel: UserManagementViewModel? = null,
+    t06ViewModel: T06InventoryViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
+    val t06State = t06ViewModel?.uiState?.collectAsState()?.value
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -141,7 +150,9 @@ fun T05RootScreen(
         if (!state.isOwner &&
             (lainnyaSubScreen == LainnyaSubScreen.RECIPES ||
                 lainnyaSubScreen == LainnyaSubScreen.USAGE_LIMITS ||
-                lainnyaSubScreen == LainnyaSubScreen.USERS)
+                lainnyaSubScreen == LainnyaSubScreen.USERS ||
+                lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
+                lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
             viewModel.selectTab(T05Tab.CATALOG)
@@ -156,6 +167,7 @@ fun T05RootScreen(
         if (target == MainWorkspaceDestination.LAINNYA && destination == MainWorkspaceDestination.LAINNYA) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
             viewModel.closeProductDetail()
+            t06ViewModel?.closePurchaseDetail()
         } else {
             destination = target
             if (target == MainWorkspaceDestination.BERANDA && state.selectedDetail != null) {
@@ -168,24 +180,33 @@ fun T05RootScreen(
         if (!state.isOwner &&
             (target == LainnyaSubScreen.RECIPES ||
                 target == LainnyaSubScreen.USAGE_LIMITS ||
-                target == LainnyaSubScreen.USERS)
+                target == LainnyaSubScreen.USERS ||
+                target == LainnyaSubScreen.PURCHASES ||
+                target == LainnyaSubScreen.STOCK_INVENTORY)
         ) {
             showOwnerOnlyNotice(
                 when (target) {
                     LainnyaSubScreen.RECIPES -> "Resep Racikan"
                     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
-                    else -> "Pengaturan Pemilik"
+                    LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
+                    LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
+                    LainnyaSubScreen.MENU,
+                    LainnyaSubScreen.CATALOG -> "Pengaturan Pemilik"
                 }
             )
             return
         }
         destination = MainWorkspaceDestination.LAINNYA
         lainnyaSubScreen = target
-        if (target == LainnyaSubScreen.USERS) {
-            userManagementViewModel?.loadCashiers()
-        } else {
-            target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
+        when (target) {
+            LainnyaSubScreen.USERS -> userManagementViewModel?.loadCashiers()
+            LainnyaSubScreen.PURCHASES -> {
+                t06ViewModel?.closePurchaseDetail()
+                t06ViewModel?.loadAll()
+            }
+            LainnyaSubScreen.STOCK_INVENTORY -> t06ViewModel?.loadAll()
+            else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
         }
     }
 
@@ -198,6 +219,9 @@ fun T05RootScreen(
             userManagementViewModel != null && userMgmtState?.hasOpenDialog == true -> {
                 userManagementViewModel.closeTopDialog()
             }
+            t06ViewModel != null && t06State?.hasOpenDialog == true -> {
+                t06ViewModel.closeTopDialog()
+            }
             state.servicePricingEditor != null -> viewModel.closeServicePricingEditor()
             state.usageLimitEditor != null -> viewModel.closeUsageLimitEditor()
             state.priceEditor != null -> viewModel.closePriceEditor()
@@ -205,6 +229,9 @@ fun T05RootScreen(
             state.showRecipeForm -> viewModel.closeRecipeForm()
             state.showCatalogForm -> viewModel.closeCatalogForm()
             state.selectedDetail != null -> viewModel.closeProductDetail()
+            lainnyaSubScreen == LainnyaSubScreen.PURCHASES && t06State?.selectedPurchaseDetail != null -> {
+                t06ViewModel.closePurchaseDetail()
+            }
             destination == MainWorkspaceDestination.LAINNYA && lainnyaSubScreen != LainnyaSubScreen.MENU -> {
                 lainnyaSubScreen = LainnyaSubScreen.MENU
             }
@@ -289,14 +316,20 @@ fun T05RootScreen(
                                     if (isInLainnyaSubPage) {
                                         IconButton(
                                             onClick = {
-                                                viewModel.closeProductDetail()
-                                                lainnyaSubScreen = LainnyaSubScreen.MENU
+                                                if (lainnyaSubScreen == LainnyaSubScreen.PURCHASES &&
+                                                    t06State?.selectedPurchaseDetail != null
+                                                ) {
+                                                    t06ViewModel.closePurchaseDetail()
+                                                } else {
+                                                    viewModel.closeProductDetail()
+                                                    lainnyaSubScreen = LainnyaSubScreen.MENU
+                                                }
                                             },
                                             modifier = Modifier.testTag("t05_lainnya_sub_back")
                                         ) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                                contentDescription = "Kembali ke menu Lainnya"
+                                                contentDescription = "Kembali ke menu sebelumnya"
                                             )
                                         }
                                     }
@@ -599,6 +632,16 @@ fun T05RootScreen(
                                         } else {
                                             null
                                         },
+                                        onOpenPurchases = if (t06ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                        } else {
+                                            null
+                                        },
+                                        onOpenStockInventory = if (t06ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                        } else {
+                                            null
+                                        },
                                         onOpenQrActivation = onOpenQrActivation,
                                         onOpenStoreProfile = onOpenStoreProfile,
                                         onRequestLogout = { showLogoutConfirm = true },
@@ -724,6 +767,48 @@ fun T05RootScreen(
                                             onOpenToggleActive = userManagementViewModel::openToggleActiveDialog,
                                             onRefresh = userManagementViewModel::loadCashiers,
                                             onDismissBanner = userManagementViewModel::clearBanner
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.PURCHASES -> {
+                                    if (state.isOwner && t06ViewModel != null && t06State != null) {
+                                        val detail = t06State.selectedPurchaseDetail
+                                        if (detail != null) {
+                                            PurchaseDetailAndCorrectionScreen(
+                                                detail = detail,
+                                                isLoadingDetail = t06State.isLoadingDetail,
+                                                banner = t06State.banner,
+                                                isWide = isWide,
+                                                onBack = t06ViewModel::closePurchaseDetail,
+                                                onOpenCorrection = t06ViewModel::openCorrectionDialog,
+                                                onDismissBanner = t06ViewModel::clearBanner
+                                            )
+                                        } else {
+                                            PurchaseReceiptsScreen(
+                                                state = t06State,
+                                                isWide = isWide,
+                                                onOpenPurchaseForm = t06ViewModel::openPurchaseForm,
+                                                onOpenPurchaseDetail = t06ViewModel::openPurchaseDetail,
+                                                onRefresh = t06ViewModel::loadAll,
+                                                onDismissBanner = t06ViewModel::clearBanner,
+                                                onDismissSuccess = t06ViewModel::dismissLastPurchaseSuccess
+                                            )
+                                        }
+                                    }
+                                }
+
+                                LainnyaSubScreen.STOCK_INVENTORY -> {
+                                    if (state.isOwner && t06ViewModel != null && t06State != null) {
+                                        StockInventoryAndAdjustmentScreen(
+                                            state = t06State,
+                                            isWide = isWide,
+                                            onSelectTab = t06ViewModel::selectStockTab,
+                                            onSelectItemFilter = t06ViewModel::selectItemFilter,
+                                            onOpenAdjustmentForm = t06ViewModel::openStockAdjustmentForm,
+                                            onRefresh = t06ViewModel::loadAll,
+                                            onDismissBanner = t06ViewModel::clearBanner,
+                                            onDismissSuccess = t06ViewModel::dismissLastAdjustmentSuccess
                                         )
                                     }
                                 }
@@ -972,6 +1057,58 @@ fun T05RootScreen(
             state = userMgmtState
         )
     }
+
+    if (state.isOwner && t06ViewModel != null && t06State != null) {
+        t06State.purchaseForm?.let { form ->
+            PurchaseFormDialog(
+                form = form,
+                activeItems = t06State.activeItems,
+                suppliers = t06State.suppliers,
+                isSubmitting = t06State.isSubmitting,
+                onUpdateHeader = t06ViewModel::updatePurchaseHeader,
+                onSelectSupplier = t06ViewModel::selectPurchaseSupplier,
+                onAddLine = t06ViewModel::addPurchaseLine,
+                onRemoveLine = t06ViewModel::removePurchaseLine,
+                onSelectLineItem = t06ViewModel::selectPurchaseLineItem,
+                onUpdateLineFields = t06ViewModel::updatePurchaseLineFields,
+                onReview = t06ViewModel::reviewPurchaseForm,
+                onBackToEdit = t06ViewModel::backFromPurchaseConfirmation,
+                onSubmitConfirm = t06ViewModel::submitPurchase,
+                onDismiss = t06ViewModel::closePurchaseForm
+            )
+        }
+
+        t06State.correctionDialog?.let { dialog ->
+            PurchaseCorrectionDialog(
+                dialog = dialog,
+                isSubmitting = t06State.isSubmitting,
+                onUpdateHeader = t06ViewModel::updateCorrectionHeader,
+                onUpdateLine = t06ViewModel::updateCorrectionLine,
+                onGoToStockAdjustment = {
+                    t06ViewModel.closeCorrectionDialog()
+                    t06ViewModel.closePurchaseDetail()
+                    openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY)
+                    t06ViewModel.openStockAdjustmentForm()
+                },
+                onSubmit = t06ViewModel::submitCorrection,
+                onDismiss = t06ViewModel::closeCorrectionDialog
+            )
+        }
+
+        t06State.adjustmentForm?.let { form ->
+            StockAdjustmentFormDialog(
+                form = form,
+                activeItems = t06State.activeItems,
+                isSubmitting = t06State.isSubmitting,
+                onSelectItem = t06ViewModel::selectAdjustmentItem,
+                onSelectDirection = t06ViewModel::selectAdjustmentDirection,
+                onSelectCategory = t06ViewModel::selectAdjustmentCategory,
+                onUpdateFields = t06ViewModel::updateAdjustmentFields,
+                onSubmit = t06ViewModel::submitStockAdjustment,
+                onDismiss = t06ViewModel::closeStockAdjustmentForm
+            )
+        }
+    }
 }
 
 private fun mainDestinationLabel(destination: MainWorkspaceDestination): String = when (destination) {
@@ -1007,6 +1144,8 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
+    LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
+    LainnyaSubScreen.STOCK_INVENTORY -> "Stok, Batch & Penyesuaian"
 }
 
 private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {

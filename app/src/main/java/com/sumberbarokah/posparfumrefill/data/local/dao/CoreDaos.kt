@@ -90,6 +90,9 @@ interface TenantCoreDao {
     @Query("SELECT * FROM app_user WHERE tenant_id = :tenantId ORDER BY display_name ASC")
     fun observeUsersByTenant(tenantId: String): Flow<List<AppUserEntity>>
 
+    @Query("SELECT * FROM app_user WHERE tenant_id = :tenantId ORDER BY display_name ASC")
+    suspend fun getAllUsersByTenant(tenantId: String): List<AppUserEntity>
+
     @Query("SELECT * FROM app_user WHERE tenant_id = :tenantId AND role = :role ORDER BY display_name ASC, created_at ASC")
     suspend fun getUsersByTenantAndRole(tenantId: String, role: UserRole): List<AppUserEntity>
 
@@ -162,6 +165,9 @@ interface CatalogStockCoreDao {
     @Query("SELECT * FROM inventory_item WHERE id = :itemId LIMIT 1")
     suspend fun getInventoryItemByIdAnyTenant(itemId: String): InventoryItemEntity?
 
+    @Query("SELECT * FROM inventory_item WHERE tenant_id = :tenantId ORDER BY is_active DESC, item_name ASC, id ASC")
+    suspend fun getAllInventoryItemsByTenant(tenantId: String): List<InventoryItemEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSupplier(supplier: SupplierEntity)
 
@@ -170,6 +176,9 @@ interface CatalogStockCoreDao {
 
     @Query("SELECT * FROM supplier WHERE id = :supplierId LIMIT 1")
     suspend fun getSupplierByIdAnyTenant(supplierId: String): SupplierEntity?
+
+    @Query("SELECT * FROM supplier WHERE tenant_id = :tenantId AND is_active = 1 ORDER BY supplier_name ASC, id ASC")
+    suspend fun getActiveSuppliers(tenantId: String): List<SupplierEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertItemPricing(pricing: ItemPricingEntity)
@@ -195,11 +204,23 @@ interface CatalogStockCoreDao {
     @Query("SELECT * FROM purchase WHERE tenant_id = :tenantId AND purchase_number = :purchaseNumber LIMIT 1")
     suspend fun getPurchaseByNumber(tenantId: String, purchaseNumber: String): PurchaseEntity?
 
+    @Query(
+        """
+        SELECT * FROM purchase
+        WHERE tenant_id = :tenantId
+        ORDER BY purchase_at DESC, created_at DESC, rowid DESC
+        """
+    )
+    suspend fun getPurchasesByTenant(tenantId: String): List<PurchaseEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPurchaseLine(line: PurchaseLineEntity)
 
     @Query("SELECT * FROM purchase_line WHERE tenant_id = :tenantId AND purchase_id = :purchaseId ORDER BY rowid ASC")
     suspend fun getPurchaseLines(tenantId: String, purchaseId: String): List<PurchaseLineEntity>
+
+    @Query("SELECT * FROM purchase_line WHERE tenant_id = :tenantId ORDER BY created_at DESC, rowid ASC")
+    suspend fun getPurchaseLinesByTenant(tenantId: String): List<PurchaseLineEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPurchaseCorrection(correction: PurchaseCorrectionEntity)
@@ -218,6 +239,15 @@ interface CatalogStockCoreDao {
         """
     )
     suspend fun getPurchaseCorrectionsForPurchase(tenantId: String, purchaseId: String): List<PurchaseCorrectionEntity>
+
+    @Query(
+        """
+        SELECT * FROM purchase_correction
+        WHERE tenant_id = :tenantId
+        ORDER BY created_at ASC, rowid ASC
+        """
+    )
+    suspend fun getPurchaseCorrectionsByTenant(tenantId: String): List<PurchaseCorrectionEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPurchaseCorrectionLine(line: PurchaseCorrectionLineEntity)
@@ -292,6 +322,15 @@ interface CatalogStockCoreDao {
 
     @Query(
         """
+        SELECT * FROM inventory_batch
+        WHERE tenant_id = :tenantId
+        ORDER BY received_at ASC, created_at ASC, id ASC
+        """
+    )
+    suspend fun getAllInventoryBatchesByTenant(tenantId: String): List<InventoryBatchEntity>
+
+    @Query(
+        """
         UPDATE inventory_batch
         SET remaining_quantity = :newRemainingQuantity,
             remaining_acquisition_cost_total = :newRemainingAcquisitionCostTotal
@@ -352,6 +391,21 @@ interface CatalogStockCoreDao {
         referenceId: String
     ): List<InventoryLedgerEntity>
 
+    @Query(
+        """
+        SELECT * FROM inventory_ledger
+        WHERE tenant_id = :tenantId
+          AND (:inventoryItemId IS NULL OR inventory_item_id = :inventoryItemId)
+        ORDER BY occurred_at DESC, rowid DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getRecentLedgersByTenant(
+        tenantId: String,
+        inventoryItemId: String? = null,
+        limit: Int = 200
+    ): List<InventoryLedgerEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertStockBatchAllocation(allocation: StockBatchAllocationEntity)
 
@@ -365,6 +419,18 @@ interface CatalogStockCoreDao {
     suspend fun getStockBatchAllocationsByLedger(
         tenantId: String,
         ledgerId: String
+    ): List<StockBatchAllocationEntity>
+
+    @Query(
+        """
+        SELECT * FROM stock_batch_allocation
+        WHERE tenant_id = :tenantId AND inventory_ledger_id IN (:ledgerIds)
+        ORDER BY rowid ASC
+        """
+    )
+    suspend fun getStockBatchAllocationsByLedgers(
+        tenantId: String,
+        ledgerIds: List<String>
     ): List<StockBatchAllocationEntity>
 
     @Query(

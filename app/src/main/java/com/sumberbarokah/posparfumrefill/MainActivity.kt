@@ -24,9 +24,11 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.T04AppContainer
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04Screen
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04ViewModel
+import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t05.UserManagementViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -126,6 +128,23 @@ class MainActivity : ComponentActivity() {
                             )["user_mgmt_$sessionKey", UserManagementViewModel::class.java]
                         }
 
+                        val t06Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                            if (authenticatedSession.role == UserRole.OWNER) {
+                                (container.openT06InventoryDependencies() as? DomainResult.Success)?.data
+                            } else {
+                                null
+                            }
+                        }
+                        val t06ViewModel = t06Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T06InventoryViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t06_inv_$sessionKey", T06InventoryViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -143,7 +162,8 @@ class MainActivity : ComponentActivity() {
                                 stayInLicenseStatus = false
                                 viewModel.logout()
                             },
-                            userManagementViewModel = userMgmtViewModel
+                            userManagementViewModel = userMgmtViewModel,
+                            t06ViewModel = t06ViewModel
                         )
                     } else {
                         T04RootScreen(

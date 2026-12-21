@@ -428,6 +428,8 @@ internal fun WorkspaceLainnyaScreen(
     onOpenServicePricing: () -> Unit,
     onOpenLicenseStatus: () -> Unit,
     onOpenUsers: (() -> Unit)? = null,
+    onOpenPurchases: (() -> Unit)? = null,
+    onOpenStockInventory: (() -> Unit)? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onRequestLogout: () -> Unit,
@@ -522,6 +524,40 @@ internal fun WorkspaceLainnyaScreen(
                     lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                     onDisabledClick = { onOwnerOnlyLockedClick("Layanan Cuci Metanol") },
                     modifier = Modifier.testTag("t05_lainnya_service_pricing")
+                )
+            }
+
+            T05SectionGroup(
+                title = "Pembelian & Persediaan",
+                subtitle = if (state.isOwner) {
+                    "Catat nota pembelian multi-item, koreksi append-only, pantau batch FIFO, dan penyesuaian stok."
+                } else {
+                    "Akses pembelian, nilai modal, dan penyesuaian stok hanya tersedia untuk Pemilik Toko (OWNER)."
+                },
+                modifier = Modifier.testTag("t05_lainnya_inventory_group")
+            ) {
+                T05ActionListRow(
+                    title = "Pembelian & Penerimaan Stok",
+                    subtitle = "Catat nota masuk multi-item, alokasi biaya tambahan, dan koreksi append-only",
+                    icon = Icons.Rounded.ShoppingCart,
+                    onClick = { onOpenPurchases?.invoke() },
+                    accentColor = posSuccessInkColor(),
+                    enabled = state.isOwner && onOpenPurchases != null,
+                    lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                    onDisabledClick = { onOwnerOnlyLockedClick("Pembelian & Penerimaan Stok") },
+                    modifier = Modifier.testTag("t05_lainnya_purchases")
+                )
+
+                T05ActionListRow(
+                    title = "Stok, Batch & Penyesuaian",
+                    subtitle = "Saldo batch FIFO, riwayat ledger, penyesuaian masuk bermodal & keluar FIFO",
+                    icon = Icons.Rounded.Settings,
+                    onClick = { onOpenStockInventory?.invoke() },
+                    accentColor = posWarningInkColor(),
+                    enabled = state.isOwner && onOpenStockInventory != null,
+                    lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                    onDisabledClick = { onOwnerOnlyLockedClick("Stok & Penyesuaian") },
+                    modifier = Modifier.testTag("t05_lainnya_stock_inventory")
                 )
             }
 

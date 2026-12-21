@@ -5,12 +5,15 @@ import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
+import com.sumberbarokah.posparfumrefill.data.repository.RoomInventoryReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomPurchaseCorrectionRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomPurchaseReceivingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomStockAdjustmentRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomTenantRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomUserManagementRepository
+import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.SingleUseBootstrapAuthorizer
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
@@ -22,8 +25,14 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.SetCatalogItemActiveUseC
 import com.sumberbarokah.posparfumrefill.domain.catalog.UpdateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.CreateStockAdjustmentUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.GetInventoryBalancesUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.GetInventoryLedgerUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.GetPurchaseCorrectionHistoryUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.GetPurchaseDetailUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.GetStockAdjustmentHistoryUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.ListPurchasesUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.ListSuppliersUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.RecordPurchaseUseCase
 import com.sumberbarokah.posparfumrefill.domain.license.CreateQrLicenseRequestUseCase
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseRepository
 import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry
@@ -89,6 +98,20 @@ data class PurchaseCorrectionDependencies(
 )
 
 data class StockAdjustmentDependencies(
+    val createStockAdjustmentUseCase: CreateStockAdjustmentUseCase,
+    val getStockAdjustmentHistoryUseCase: GetStockAdjustmentHistoryUseCase
+)
+
+data class T06InventoryDependencies(
+    val clockProvider: ClockProvider,
+    val listInventoryItemsUseCase: ListInventoryItemsUseCase,
+    val listSuppliersUseCase: ListSuppliersUseCase,
+    val listPurchasesUseCase: ListPurchasesUseCase,
+    val getPurchaseDetailUseCase: GetPurchaseDetailUseCase,
+    val recordPurchaseUseCase: RecordPurchaseUseCase,
+    val correctPurchaseUseCase: CorrectPurchaseUseCase,
+    val getInventoryBalancesUseCase: GetInventoryBalancesUseCase,
+    val getInventoryLedgerUseCase: GetInventoryLedgerUseCase,
     val createStockAdjustmentUseCase: CreateStockAdjustmentUseCase,
     val getStockAdjustmentHistoryUseCase: GetStockAdjustmentHistoryUseCase
 )
@@ -277,6 +300,49 @@ class T04AppContainer(context: Context) {
             StockAdjustmentDependencies(
                 createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(repo),
                 getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(repo)
+            )
+        )
+    }
+
+    fun openT06InventoryDependencies(): DomainResult<T06InventoryDependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val catalogPricingRepo = RoomCatalogPricingRepository(db)
+        val purchaseReceivingRepo = RoomPurchaseReceivingRepository(
+            database = db,
+            clockProvider = clock
+        )
+        val purchaseCorrectionRepo = RoomPurchaseCorrectionRepository(
+            database = db,
+            pinHasher = pinHasher,
+            clockProvider = clock
+        )
+        val stockAdjustmentRepo = RoomStockAdjustmentRepository(
+            database = db,
+            pinHasher = pinHasher,
+            clockProvider = clock
+        )
+        val inventoryReadRepo = RoomInventoryReadRepository(
+            database = db,
+            correctionRepository = purchaseCorrectionRepo
+        )
+
+        return DomainResult.Success(
+            T06InventoryDependencies(
+                clockProvider = clock,
+                listInventoryItemsUseCase = ListInventoryItemsUseCase(catalogPricingRepo),
+                listSuppliersUseCase = ListSuppliersUseCase(inventoryReadRepo),
+                listPurchasesUseCase = ListPurchasesUseCase(inventoryReadRepo),
+                getPurchaseDetailUseCase = GetPurchaseDetailUseCase(inventoryReadRepo),
+                recordPurchaseUseCase = RecordPurchaseUseCase(purchaseReceivingRepo),
+                correctPurchaseUseCase = CorrectPurchaseUseCase(purchaseCorrectionRepo),
+                getInventoryBalancesUseCase = GetInventoryBalancesUseCase(inventoryReadRepo),
+                getInventoryLedgerUseCase = GetInventoryLedgerUseCase(inventoryReadRepo),
+                createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(stockAdjustmentRepo),
+                getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(stockAdjustmentRepo)
             )
         )
     }
