@@ -2,8 +2,6 @@ package com.sumberbarokah.posparfumrefill.domain.cart
 
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.catalog.T05AccessPolicy
-import com.sumberbarokah.posparfumrefill.domain.pricing.PricingRepository
-import com.sumberbarokah.posparfumrefill.domain.pricing.ServicePricingRecord
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
@@ -11,18 +9,21 @@ import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 /**
  * Use case T07 baca-saja untuk menghitung dan membekukan snapshot kebutuhan metanol per cart.
  *
+ * Sumber konfigurasi resmi:
+ * - Tabel `methanol_wash_config` melalui [MethanolWashConfigRepository].
+ * - Tidak menggunakan `PricingRepository` atau `ServicePricingRecord`.
+ *
  * Batasan T07:
  * - Tidak mengurangi stok.
  * - Tidak membuat reservasi stok.
  * - Tidak menulis inventory_ledger atau stock_batch_allocation.
- * - Membaca takaran resmi langsung dari repositori service_pricing, bukan dari input UI.
  */
 class CalculateCartMethanolWashSnapshotUseCase(
-    private val pricingRepository: PricingRepository,
+    private val methanolWashConfigRepository: MethanolWashConfigRepository,
     private val clockProvider: ClockProvider
 ) {
     /**
-     * Menghitung snapshot baru berdasarkan konfigurasi layanan aktif saat ini.
+     * Menghitung snapshot baru berdasarkan konfigurasi `methanol_wash_config` tenant aktif saat ini.
      */
     suspend fun execute(
         session: SessionContext,
@@ -32,11 +33,8 @@ class CalculateCartMethanolWashSnapshotUseCase(
         val access = T05AccessPolicy.requireCatalogReadAccess(session)
         if (access is DomainResult.Failure) return access
 
-        val activeConfig = MethanolWashConfigSnapshot.fromServicePricing(
-            pricingRepository.getActiveServicePricing(
-                tenantId = session.tenantId,
-                serviceCode = ServicePricingRecord.CODE_METHANOL_WASH
-            )
+        val activeConfig = MethanolWashConfigSnapshot.fromConfigRecord(
+            methanolWashConfigRepository.getConfig(session.tenantId)
         )
 
         return MethanolWashCalculator.calculateCartSnapshot(
@@ -76,11 +74,8 @@ class CalculateCartMethanolWashSnapshotUseCase(
                 isActive = true
             )
         } else {
-            MethanolWashConfigSnapshot.fromServicePricing(
-                pricingRepository.getActiveServicePricing(
-                    tenantId = session.tenantId,
-                    serviceCode = ServicePricingRecord.CODE_METHANOL_WASH
-                )
+            MethanolWashConfigSnapshot.fromConfigRecord(
+                methanolWashConfigRepository.getConfig(session.tenantId)
             )
         }
 

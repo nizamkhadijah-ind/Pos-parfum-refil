@@ -11,7 +11,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryItemEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryLedgerEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.StockAdjustmentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
-import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomMethanolWashConfigRepository
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
 import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
@@ -23,8 +23,6 @@ import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingInput
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
@@ -55,6 +53,9 @@ class MethanolWashCalculatorTest {
     private val ownerId = UserId("owner-wash")
     private val cashierId = UserId("cashier-wash")
 
+    private val otherOwnerId = UserId("owner-wash-other")
+    private val otherCashierId = UserId("cashier-wash-other")
+
     @Before
     fun setUp() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -69,6 +70,12 @@ class MethanolWashCalculatorTest {
         )
         coreDao.insertUser(AppUserEntity(ownerId.value, tenantId.value, "Owner", UserRole.OWNER, 1, now, now))
         coreDao.insertUser(AppUserEntity(cashierId.value, tenantId.value, "Cashier", UserRole.CASHIER, 1, now, now))
+
+        coreDao.insertTenant(
+            TenantEntity(otherTenantId.value, "TK-W2", "Toko Cuci 2", "Pemilik 2", "08456", TenantStatus.ACTIVE, now, now, now)
+        )
+        coreDao.insertUser(AppUserEntity(otherOwnerId.value, otherTenantId.value, "Owner 2", UserRole.OWNER, 1, now, now))
+        coreDao.insertUser(AppUserEntity(otherCashierId.value, otherTenantId.value, "Cashier 2", UserRole.CASHIER, 1, now, now))
     }
 
     @After
@@ -78,7 +85,12 @@ class MethanolWashCalculatorTest {
 
     private fun session(role: UserRole, tenant: TenantId = tenantId): SessionContext = SessionContext(
         tenantId = tenant,
-        userId = if (role == UserRole.OWNER) ownerId else cashierId,
+        userId = when {
+            tenant == tenantId && role == UserRole.OWNER -> ownerId
+            tenant == tenantId -> cashierId
+            role == UserRole.OWNER -> otherOwnerId
+            else -> otherCashierId
+        },
         role = role,
         deviceId = DeviceId("dev-wash"),
         licenseState = LicenseEntitlementSnapshot(
@@ -234,10 +246,11 @@ class MethanolWashCalculatorTest {
     // 7. Perubahan quantity setelah pilihan cuci.
     @Test
     fun test07_quantityChangedAfterWashSelected_recalculatesCleanlyAndInvalidatesOldSnapshot() = runBlocking {
-        val pricingRepo = RoomCatalogPricingRepository(database)
-        val setWash = SetMethanolWashServicePricingUseCase(pricingRepo, clock)
-        val calcUseCase = CalculateCartMethanolWashSnapshotUseCase(pricingRepo, clock)
-        setWash.execute(session(UserRole.OWNER), SetMethanolWashServicePricingInput(sellPricePerBottleIdr = 0L, methanolMlPerBottle = 5, isActive = true))
+        val configRepo = RoomMethanolWashConfigRepository(database)
+        val setWash = SetMethanolWashConfigUseCase(configRepo, clock)
+        val calcUseCase = CalculateCartMethanolWashSnapshotUseCase(configRepo, clock)
+        val save1 = setWash.execute(session(UserRole.OWNER), SetMethanolWashConfigInput(enabled = true, mlPerBottle = 5))
+        assertTrue(save1 is DomainResult.Success)
 
         val initialLines = listOf(
             MethanolWashCartLineInput("bottle-1", SaleItemType.BOTTLE, quantity = 2, methanolWashEnabled = true)
@@ -246,7 +259,8 @@ class MethanolWashCalculatorTest {
         assertEquals(10, initialSnap.totalRequiredMethanolMl.value)
 
         // OWNER ubah konfigurasi menjadi 9 ml/botol sebelum checkout
-        setWash.execute(session(UserRole.OWNER), SetMethanolWashServicePricingInput(sellPricePerBottleIdr = 0L, methanolMlPerBottle = 9, isActive = true))
+        val save2 = setWash.execute(session(UserRole.OWNER), SetMethanolWashConfigInput(enabled = true, mlPerBottle = 9))
+        assertTrue(save2 is DomainResult.Success)
 
         val updatedLines = listOf(
             MethanolWashCartLineInput("bottle-1", SaleItemType.BOTTLE, quantity = 5, methanolWashEnabled = true)
@@ -281,10 +295,13 @@ class MethanolWashCalculatorTest {
     // 8. Perubahan pilihan cuci sebelum checkout.
     @Test
     fun test08_washChoiceToggledBeforeCheckout() = runBlocking {
-        val pricingRepo = RoomCatalogPricingRepository(database)
-        val setWash = SetMethanolWashServicePricingUseCase(pricingRepo, clock)
-        val calcUseCase = CalculateCartMethanolWashSnapshotUseCase(pricingRepo, clock)
-        setWash.execute(session(UserRole.OWNER), SetMethanolWashServicePricingInput(sellPricePerBottleIdr = 0L, methanolMlPerBottle = 4, isActive = true))
+        val configRepo = RoomMethanolWashConfigRepository(database)
+        val setWash = SetMethanolWashConfigUseCase(configRepo, clock)
+        val calcUseCase = CalculateCartMethanolWashSnapshotUseCase(configRepo, clock)
+        assertTrue(
+            setWash.execute(session(UserRole.OWNER), SetMethanolWashConfigInput(enabled = true, mlPerBottle = 4))
+                is DomainResult.Success
+        )
 
         val linesBefore = listOf(
             MethanolWashCartLineInput("r-1", SaleItemType.REFILL, 1, methanolWashEnabled = true),
@@ -422,9 +439,9 @@ class MethanolWashCalculatorTest {
     @Test
     fun test10_stockBatchesLedgerAndAllocationsRemainUnchangedDuringT07() = runBlocking {
         val stockDao = database.catalogStockCoreDao()
-        val pricingRepo = RoomCatalogPricingRepository(database)
-        val setWash = SetMethanolWashServicePricingUseCase(pricingRepo, clock)
-        val calcUseCase = CalculateCartMethanolWashSnapshotUseCase(pricingRepo, clock)
+        val configRepo = RoomMethanolWashConfigRepository(database)
+        val setWash = SetMethanolWashConfigUseCase(configRepo, clock)
+        val calcUseCase = CalculateCartMethanolWashSnapshotUseCase(configRepo, clock)
 
         stockDao.insertInventoryItem(
             InventoryItemEntity(
@@ -495,9 +512,11 @@ class MethanolWashCalculatorTest {
             )
         }
 
-        setWash.execute(
-            session(UserRole.OWNER),
-            SetMethanolWashServicePricingInput(sellPricePerBottleIdr = 0L, methanolMlPerBottle = 10, isActive = true)
+        assertTrue(
+            setWash.execute(
+                session(UserRole.OWNER),
+                SetMethanolWashConfigInput(enabled = true, mlPerBottle = 10)
+            ) is DomainResult.Success
         )
 
         val beforeBatches = stockDao.getAllInventoryBatchesByTenant(tenantId.value)
@@ -526,5 +545,105 @@ class MethanolWashCalculatorTest {
         assertEquals(beforeAllocations, afterAllocations)
         assertTrue(afterAllocations.isEmpty())
         assertNotNull(snapResult.data.toT09CheckoutRequirements())
+    }
+
+    // 11. Isolasi tenant, izin OWNER, dan constraint DB tabel methanol_wash_config.
+    @Test
+    fun test11_tenantIsolation_ownerOnly_andDbCheckTriggers() = runBlocking {
+        val configRepo = RoomMethanolWashConfigRepository(database)
+        val getWash = GetMethanolWashConfigUseCase(configRepo)
+        val setWash = SetMethanolWashConfigUseCase(configRepo, clock)
+        val calcUseCase = CalculateCartMethanolWashSnapshotUseCase(configRepo, clock)
+
+        // CASHIER tidak boleh mengubah konfigurasi methanol_wash_config
+        val cashierSet = setWash.execute(
+            session(UserRole.CASHIER, tenantId),
+            SetMethanolWashConfigInput(enabled = true, mlPerBottle = 5)
+        )
+        assertTrue(cashierSet is DomainResult.Failure)
+        assertEquals(ErrorCode.PERMISSION_DENIED, (cashierSet as DomainResult.Failure).code)
+
+        // OWNER tidak boleh mengaktifkan layanan dengan ml_per_bottle = 0
+        val invalidActive = setWash.execute(
+            session(UserRole.OWNER, tenantId),
+            SetMethanolWashConfigInput(enabled = true, mlPerBottle = 0)
+        )
+        assertTrue(invalidActive is DomainResult.Failure)
+        assertEquals(ErrorCode.INVALID_VOLUME, (invalidActive as DomainResult.Failure).code)
+
+        // Tenant A aktif 6 ml/botol; Tenant B nonaktif (0 ml)
+        assertTrue(
+            setWash.execute(
+                session(UserRole.OWNER, tenantId),
+                SetMethanolWashConfigInput(enabled = true, mlPerBottle = 6)
+            ) is DomainResult.Success
+        )
+        assertTrue(
+            setWash.execute(
+                session(UserRole.OWNER, otherTenantId),
+                SetMethanolWashConfigInput(enabled = false, mlPerBottle = 0)
+            ) is DomainResult.Success
+        )
+
+        val cfgA = (getWash.execute(session(UserRole.CASHIER, tenantId)) as DomainResult.Success).data
+        val cfgB = (getWash.execute(session(UserRole.CASHIER, otherTenantId)) as DomainResult.Success).data
+        assertEquals(true, cfgA?.enabled)
+        assertEquals(6, cfgA?.mlPerBottle?.value)
+        assertEquals(false, cfgB?.enabled)
+        assertEquals(0, cfgB?.mlPerBottle?.value)
+
+        // KASIR Tenant A bisa memilih cuci -> 6 ml
+        val snapA = calcUseCase.execute(
+            session(UserRole.CASHIER, tenantId),
+            "cart-a",
+            listOf(MethanolWashCartLineInput("r-a", SaleItemType.REFILL, 1, methanolWashEnabled = true))
+        )
+        assertTrue(snapA is DomainResult.Success)
+        assertEquals(6, (snapA as DomainResult.Success).data.totalRequiredMethanolMl.value)
+
+        // KASIR Tenant B tidak boleh memilih cuci (tidak bocor dari konfigurasi Tenant A)
+        val snapB = calcUseCase.execute(
+            session(UserRole.CASHIER, otherTenantId),
+            "cart-b",
+            listOf(MethanolWashCartLineInput("r-b", SaleItemType.REFILL, 1, methanolWashEnabled = true))
+        )
+        assertTrue(snapB is DomainResult.Failure)
+
+        // Tenant B diaktifkan dengan takaran berbeda (12 ml/botol) -> tidak memengaruhi Tenant A
+        assertTrue(
+            setWash.execute(
+                session(UserRole.OWNER, otherTenantId),
+                SetMethanolWashConfigInput(enabled = true, mlPerBottle = 12)
+            ) is DomainResult.Success
+        )
+        val snapBActive = (calcUseCase.execute(
+            session(UserRole.CASHIER, otherTenantId),
+            "cart-b2",
+            listOf(MethanolWashCartLineInput("r-b2", SaleItemType.REFILL, 1, methanolWashEnabled = true))
+        ) as DomainResult.Success).data
+        assertEquals(12, snapBActive.totalRequiredMethanolMl.value)
+
+        val snapAAfter = (calcUseCase.execute(
+            session(UserRole.CASHIER, tenantId),
+            "cart-a2",
+            listOf(MethanolWashCartLineInput("r-a2", SaleItemType.REFILL, 1, methanolWashEnabled = true))
+        ) as DomainResult.Success).data
+        assertEquals(6, snapAAfter.totalRequiredMethanolMl.value)
+
+        // Trigger CHECK DB menolak enabled di luar 0/1, ml negatif, enabled=1 dengan ml=0, dan duplikasi tenant_id
+        val writable = database.openHelper.writableDatabase
+        fun assertSqlFail(sql: String) {
+            var failed = false
+            try {
+                writable.execSQL(sql)
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                failed = true
+            }
+            assertTrue("Expected SQLiteConstraintException for: $sql", failed)
+        }
+        assertSqlFail("INSERT INTO methanol_wash_config VALUES ('bad-1', '${tenantId.value}', 1, 5, NULL, $now, $now)")
+        assertSqlFail("UPDATE methanol_wash_config SET enabled = 2 WHERE tenant_id = '${tenantId.value}'")
+        assertSqlFail("UPDATE methanol_wash_config SET ml_per_bottle = -1 WHERE tenant_id = '${tenantId.value}'")
+        assertSqlFail("UPDATE methanol_wash_config SET enabled = 1, ml_per_bottle = 0 WHERE tenant_id = '${otherTenantId.value}'")
     }
 }

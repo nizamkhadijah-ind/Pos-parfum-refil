@@ -66,8 +66,8 @@ class Migration3To4Test {
         try {
             val readable = migratedDb.openHelper.readableDatabase
 
-            // Metadata upgraded to v4 READY
-            assertEquals("4", metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
+            // Metadata upgraded through migration chain to current READY
+            assertEquals(DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(), metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
             assertEquals("READY", metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE))
 
             // Purchase-backed batches preserved non-destructively with source_stock_adjustment_id = NULL

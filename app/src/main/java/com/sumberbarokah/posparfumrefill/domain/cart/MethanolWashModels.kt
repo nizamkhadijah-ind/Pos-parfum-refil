@@ -4,9 +4,28 @@ import com.sumberbarokah.posparfumrefill.domain.model.Milliliter
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
-import com.sumberbarokah.posparfumrefill.domain.pricing.ServicePricingRecord
+import com.sumberbarokah.posparfumrefill.domain.model.UserId
 
 const val CUSTOMER_LABEL_FREE_METHANOL_WASH = "Cuci botol gratis"
+
+/**
+ * Representasi domain tabel methanol_wash_config (docs/03-DATABASE-SCHEMA.md 4.6).
+ * Tidak pernah memuat harga jual/biaya layanan karena cuci botol selalu gratis.
+ */
+data class MethanolWashConfigRecord(
+    val id: String,
+    val tenantId: TenantId,
+    val enabled: Boolean,
+    val mlPerBottle: Milliliter,
+    val updatedBy: UserId?,
+    val createdAtEpochMillis: Long,
+    val updatedAtEpochMillis: Long
+)
+
+data class SetMethanolWashConfigInput(
+    val enabled: Boolean,
+    val mlPerBottle: Int
+)
 
 /**
  * Input kalkulasi kebutuhan metanol per cart line.
@@ -21,22 +40,25 @@ data class MethanolWashCartLineInput(
 )
 
 /**
- * Snapshot konfigurasi layanan cuci botol metanol yang dibaca dari repositori.
+ * Snapshot konfigurasi layanan cuci botol metanol yang dibaca dari tabel methanol_wash_config.
  */
 data class MethanolWashConfigSnapshot(
-    val serviceCode: String = ServicePricingRecord.CODE_METHANOL_WASH,
-    val serviceName: String = ServicePricingRecord.DEFAULT_METHANOL_WASH_NAME,
+    val serviceCode: String = CODE_METHANOL_WASH,
+    val serviceName: String = DEFAULT_SERVICE_NAME,
     val mlPerBottle: Int,
     val isActive: Boolean
 ) {
     companion object {
-        fun fromServicePricing(record: ServicePricingRecord?): MethanolWashConfigSnapshot? {
+        const val CODE_METHANOL_WASH = "METHANOL_WASH"
+        const val DEFAULT_SERVICE_NAME = "Cuci Botol dengan Metanol"
+
+        fun fromConfigRecord(record: MethanolWashConfigRecord?): MethanolWashConfigSnapshot? {
             record ?: return null
             return MethanolWashConfigSnapshot(
-                serviceCode = record.serviceCode,
-                serviceName = record.serviceName,
-                mlPerBottle = record.methanolMlPerBottle.value,
-                isActive = record.isActive
+                serviceCode = CODE_METHANOL_WASH,
+                serviceName = DEFAULT_SERVICE_NAME,
+                mlPerBottle = record.mlPerBottle.value,
+                isActive = record.enabled
             )
         }
     }

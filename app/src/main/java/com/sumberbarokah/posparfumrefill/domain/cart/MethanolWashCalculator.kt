@@ -4,7 +4,6 @@ import com.sumberbarokah.posparfumrefill.domain.model.Milliliter
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
-import com.sumberbarokah.posparfumrefill.domain.pricing.ServicePricingRecord
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
@@ -66,10 +65,10 @@ object MethanolWashCalculator {
             )
         }
 
-        val serviceCode = config?.serviceCode ?: ServicePricingRecord.CODE_METHANOL_WASH
+        val serviceCode = config?.serviceCode ?: MethanolWashConfigSnapshot.CODE_METHANOL_WASH
         val serviceName = config?.serviceName?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: ServicePricingRecord.DEFAULT_METHANOL_WASH_NAME
+            ?: MethanolWashConfigSnapshot.DEFAULT_SERVICE_NAME
 
         val supportsWash = line.itemType == SaleItemType.REFILL || line.itemType == SaleItemType.BOTTLE
         if (!supportsWash && line.methanolWashEnabled) {
@@ -205,10 +204,10 @@ object MethanolWashCalculator {
             }
         }
 
-        val serviceCode = config?.serviceCode ?: ServicePricingRecord.CODE_METHANOL_WASH
+        val serviceCode = config?.serviceCode ?: MethanolWashConfigSnapshot.CODE_METHANOL_WASH
         val serviceName = config?.serviceName?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: ServicePricingRecord.DEFAULT_METHANOL_WASH_NAME
+            ?: MethanolWashConfigSnapshot.DEFAULT_SERVICE_NAME
         val snapshotMlPerBottle = if (totalBottles > 0) (config?.mlPerBottle ?: 0) else 0
 
         return DomainResult.Success(

@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sumberbarokah.posparfumrefill.data.local.converter.RoomConverters
 import com.sumberbarokah.posparfumrefill.data.local.dao.AppMetadataDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CatalogStockCoreDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.MethanolWashConfigDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.OnboardingLicenseDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.SalesCoreDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.T05CatalogRecipeDao
@@ -29,6 +30,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryLedgerEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ItemPricingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LicenseStateEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LocalFragranceProfileEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.MethanolWashConfigEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PaymentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
@@ -80,6 +82,7 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         InventoryItemEntity::class,
         ItemPricingEntity::class,
         ServicePricingEntity::class,
+        MethanolWashConfigEntity::class,
         // Recipe & Usage Limits (4)
         RefillRecipeEntity::class,
         RecipeComponentEntity::class,
@@ -127,6 +130,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun salesCoreDao(): SalesCoreDao
     abstract fun onboardingLicenseDao(): OnboardingLicenseDao
     abstract fun t05CatalogRecipeDao(): T05CatalogRecipeDao
+    abstract fun methanolWashConfigDao(): MethanolWashConfigDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"
