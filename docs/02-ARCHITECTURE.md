@@ -1353,7 +1353,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 
 ### 28.1 Prinsip harga
 - Harga refill/racikan menghitung volume bibit × harga jual bibit/ml, ditambah komponen alkohol, DPG, dan/atau fixative yang OWNER tetapkan untuk ditagihkan berdasarkan harga jual/ml bahan tersebut. Nilai 0 berarti gratis; bahan gratis tetap dicatat sebagai konsumsi stok dan HPP.
-- Layanan cuci botol metanol merupakan layanan terpisah: OWNER menetapkan takaran tetap ml per botol dan harga layanan per botol. KASIR dapat memilih layanan untuk masing-masing baris botol/refill; pemakaian metanol dihitung dari takaran × jumlah botol yang dipilih, divalidasi stoknya, dicatat terpisah dari resep, dan dialokasikan FIFO.
+- Layanan cuci botol metanol merupakan layanan terpisah dan selalu gratis bagi pelanggan: OWNER hanya mengaktifkan/menonaktifkan fitur serta menetapkan takaran tetap integer ml per botol; tidak ada harga layanan. KASIR dapat memilih layanan untuk masing-masing baris botol/refill; pemakaian metanol dihitung dari takaran × jumlah botol yang dipilih, divalidasi stoknya saat checkout, dicatat terpisah dari resep, dan dialokasikan FIFO sebagai HPP.
 - Bibit murni tidak menggunakan kalkulator campuran.
 - Botol, tas parfum, dan aksesori memakai harga per PCS. Tidak ada SKU parfum jadi atau menu harga refill berdasarkan ukuran botol.
 - Harga uang menggunakan integer Rupiah; volume tersimpan menggunakan integer ml bulat. Hindari floating-point untuk nilai yang dipersistenkan.
