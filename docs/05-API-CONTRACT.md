@@ -445,3 +445,21 @@ Kontrak ini menjadi acuan internal antar-layer dan QR untuk implementasi POS off
 - API internal memakai UUID; PMTX hanya kode sekunder dan tidak dikembalikan ke UI publik.
 - Benturan PMTX akibat update pusat hanya mengubah kode sekunder item lokal; UUID dan data operasional/histori tidak berubah.
 - Standar kolom katalog pusat belum final; payload katalog belum boleh dianggap final sampai keputusan kolom disahkan.
+
+## Addendum — Kontrak Impor dan Sinkronisasi Katalog
+
+Ketentuan ini menggantikan kontrak lama yang mengasumsikan 14 kolom atau menggunakan alias/nama tampilan/tahun rilis.
+
+### Bentuk record workbook pusat (tepat 11 kolom)
+`ID Parfum` (nilai PMTX + enam digit), `Brand`, `Nama Parfum`, `Gender`, `Karakter / Keluarga Aroma`, `Top Notes`, `Middle Notes`, `Base Notes`, `Keseluruhan Notes`, `Rekomendasi Musim`, `Waktu Pemakaian`.
+
+### Pemetaan dan aturan
+- `ID Parfum` dipetakan ke `central_catalog_code`; nilainya PMTX, bukan nomor urut lama. Tidak ada kolom PMTX kedua.
+- Saat impor ke database, buat/pertahankan UUID sebagai PK lokal dan simpan `source_identity` serta `source_version` sebagai metadata internal. UUID/metadata tersebut tidak perlu ada di workbook.
+- Unique match memakai source identity; PMTX dipakai sebagai kode sekunder dan pemeriksaan keunikan. Semua relasi operasional memakai UUID.
+- Impor/update harus idempotent. Record sumber yang sama tidak membuat duplikasi.
+- Kolom yang dihapus: `Nama Alternatif / Alias`, `Nama Tampilan`, `Tahun Rilis`, `Potensi Refill`, `Tingkat Keyakinan`, `Sumber Data`, `Status Verifikasi Data`. Jangan membuat alias otomatis.
+- Data harga jual/ml, stok, supplier, status aktif lokal, resep, dan pembelian tidak termasuk payload katalog pusat.
+- Supplier dicatat dalam kontrak pembelian/penerimaan stok, bukan sebagai properti katalog pusat.
+- Update pusat hanya memperbarui data sumber yang diizinkan; tidak mengubah data lokal atau snapshot historis. Item pusat yang tidak lagi dipublikasikan tidak dihapus otomatis dari tenant yang telah mengunduh/menggunakannya.
+- Item yang belum memiliki harga/ml valid dikembalikan sebagai status operasional `PRICE_NOT_CONFIGURED`/daftar `Harga Belum Diatur`; status tersebut berasal dari data harga lokal, bukan dari katalog pusat.
