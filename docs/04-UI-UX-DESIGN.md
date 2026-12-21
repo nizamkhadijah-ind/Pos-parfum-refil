@@ -488,3 +488,24 @@ Komponen tidak boleh memuat aturan bisnis penting yang hanya berjalan di UI.
 ## 9. Status
 
 Dokumen ini menetapkan standar pengalaman UI profesional modern dan wireframe tekstual untuk modul POS sesuai PRD. Detail implementasi Compose, komponen, dan navigasi akan dikerjakan bertahap mengikuti Roadmap. Dokumen belum menjadi izin mulai coding.
+
+## Keputusan UI Tambahan — Dashboard dan Pengelolaan Harga
+
+### Beranda bersama OWNER/KASIR
+- Satu layout dashboard untuk kedua role; isi kartu, data sensitif, dan shortcut mengikuti permission.
+- Ringkasan menampilkan penjualan hari ini, penjualan bulan ini, dan jumlah transaksi dari data aktual.
+- Performa aroma menampilkan aroma terlaris dan paling sedikit terjual pada periode terpilih, beserta volume bibit terjual.
+- Area operasional menampilkan transaksi terakhir dan peringatan stok/bahan.
+- Shortcut: Transaksi Baru, Laporan, Riwayat, Katalog, Pelanggan, dan Inventori. Hanya modul tersedia/terotorisasi yang aktif.
+- Kartu HPP, laba, pengeluaran, nilai persediaan, dan laporan keuangan hanya tampil untuk OWNER.
+- Tanpa transaksi/data, tampilkan empty state; jangan tampilkan angka contoh/grafik palsu atau katalog kosong sebagai satu-satunya isi Beranda.
+- Prioritaskan ringkasan dan shortcut di bagian atas; konten lain dapat digulir.
+
+### Katalog dan form
+- Daftar katalog mempertahankan seluruh data standar yang akhirnya disepakati; di HP boleh memakai list/card dengan detail yang dapat dibuka.
+- Form tambah parfum lokal mengikuti standar katalog setelah pembahasan kolom selesai, ditambah field operasional lokal yang relevan. Jangan mengarang atau mengunci daftar kolom sebelum keputusan final.
+- ID PMTX dan UUID tidak ditampilkan pada daftar, detail, atau form.
+- Setelah download, tampilkan shortcut/status Harga Belum Diatur beserta jumlah item.
+- Halaman Harga Belum Diatur menampilkan nama parfum dan harga/ml; OWNER dapat mengisi individual atau massal. KASIR tidak dapat mengubah harga.
+- Item tanpa harga valid tidak dapat dipilih pada transaksi.
+- Pengaturan cuci botol/metanol tetap di pengaturan operasional, bukan produk/item jual katalog.
