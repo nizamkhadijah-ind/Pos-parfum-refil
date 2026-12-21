@@ -346,3 +346,16 @@
 ## 16. Status
 
 Dokumen ini adalah rancangan skema database POS yang diturunkan dari PRD dan keputusan teknis Fase 2. Setiap konflik dengan PRD wajib diselesaikan dengan mengubah dokumen teknis agar kembali selaras; perubahan aturan bisnis harus terlebih dahulu disetujui dan dicatat di PRD. **Consistency Gate Fase 4.5: GATE PASSED.** Implementasi boleh dimulai bertahap mengikuti Task T00 pada Roadmap.
+
+## Keputusan Skema Tambahan — Identitas, Harga, dan Dashboard
+Ketentuan berikut wajib dipenuhi saat pemetaan final ke tabel/kolom dilakukan. Bagian ini tidak mengesahkan daftar kolom katalog pusat; pembahasan standar kolom masih terbuka.
+- UUID item parfum merupakan primary key permanen. Foreign key harga, profil lokal, stok, resep, transaksi, dan histori mengacu ke UUID.
+- PMTX + enam digit adalah kode internal sekunder yang unik pada ruang lingkup tenant/katalog yang ditentukan arsitektur. Bukan primary key/foreign key dan tidak ditampilkan kepada pengguna.
+- Nomor PMTX lokal dialokasikan dari sequence global katalog pusat yang dipublikasikan, bukan COUNT item yang diunduh tenant. Sequence dan alokasi harus aman terhadap konkurensi.
+- Jika sequence pusat terbaru bertabrakan dengan kode item lokal, kode lokal boleh berubah; UUID, relasi, harga, stok, transaksi, snapshot, dan histori tidak berubah.
+- Item pusat menyimpan stable source identity dan versi sumber untuk upsert idempoten.
+- Data sumber pusat dan data operasional toko terpisah. Pembaruan sumber tidak menulis harga jual, harga modal, stok, pemasok, status aktif, atau alias/nama tampilan lokal.
+- Parfum tanpa harga jual per ml dikenali melalui query/status Harga Belum Diatur. NULL/kosong berbeda dari nol; checkout menolak harga yang belum valid.
+- Pengaturan harga individual/massal hanya memperbarui data harga operasional tenant.
+- Dashboard tidak memerlukan tabel agregat terpisah pada MVP bila query terindeks atas transaksi/ledger memadai. Agregasi mengikuti batas role dan tidak menyimpan angka dashboard stale.
+- Jangan mengubah daftar kolom standar katalog pusat pada bagian 4.1 sebelum standar kolom disepakati. Catatan 14 kolom di bagian lain belum final.
