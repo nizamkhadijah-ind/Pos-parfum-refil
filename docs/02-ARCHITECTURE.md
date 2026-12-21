@@ -1749,7 +1749,7 @@ Arsitektur POS untuk Fase 2 menjadi baseline teknis untuk Database Schema. Keten
 - Jika kode PMTX lokal bertabrakan dengan alokasi pusat terbaru, hanya kode sekunder item lokal dialokasikan ulang. UUID dan foreign key tidak berubah.
 - Item yang diarsipkan dari pusat tidak otomatis menghapus salinan lokal maupun histori transaksi.
 - Harga Belum Diatur adalah query/filter parfum aktif tanpa harga jual per ml valid. Checkout memvalidasi harga di domain, bukan hanya UI.
-- Detail standar kolom katalog pusat masih menunggu keputusan terpisah. Jangan melakukan migrasi final atau mengubah daftar kolom pusat berdasarkan asumsi 14/18 kolom.
+- Standar workbook katalog pusat sudah diputuskan: tepat 11 kolom dengan urutan dan pemetaan pada Addendum — Arsitektur Katalog Pusat, Identitas, dan Data Lokal. Implementasi impor, cache lokal, dan migrasi wajib mengikuti keputusan tersebut; referensi lama 14/18 kolom atau keputusan yang menyatakan kolom belum final telah digantikan.
 
 ## Addendum — Arsitektur Katalog Pusat, Identitas, dan Data Lokal
 
