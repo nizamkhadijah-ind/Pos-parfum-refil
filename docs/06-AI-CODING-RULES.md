@@ -270,3 +270,17 @@ AI Studio harus mengakhiri pekerjaan dengan:
 - [ ] Tidak ada permintaan task tambahan atau scope creep.
 - [ ] Instruksi laporan hasil dan laporan estafet disertakan.
 - [ ] Prompt dapat digunakan pada akun AI Studio lain tanpa mengandalkan memory akun sebelumnya.
+
+## Addendum — Aturan Koding Katalog dan Identitas Parfum
+
+Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi lama yang bertentangan.
+
+1. Workbook katalog pusat wajib tepat 11 kolom sesuai `docs/01-PRD.md`; jangan menambah kolom PMTX kedua.
+2. Nilai kolom `ID Parfum` harus berupa `PMTX` + enam digit. Nomor urut file sumber lama tidak digunakan sebagai ID final.
+3. UUID database adalah PK permanen; PMTX hanya kode sekunder; jangan gunakan PMTX sebagai PK/FK.
+4. Simpan source identity/source version sebagai metadata internal sinkronisasi, bukan kolom workbook atau UI.
+5. Jangan implementasikan alias, nama tampilan lokal, atau tahun rilis untuk standar katalog MVP; jangan membuat alias otomatis.
+6. Harga, stok, status aktif, resep, pembelian, batch, dan supplier merupakan data operasional toko yang terpisah dari katalog pusat.
+7. Jangan pernah menimpa data operasional/histori ketika mengimpor pembaruan pusat. Sinkronisasi wajib idempotent.
+8. `Harga Belum Diatur` adalah filter item lokal aktif yang harga/ml validnya belum tersedia; NULL bukan nol dan transaksi harus ditolak.
+9. Semua relasi database menggunakan UUID. Perubahan/re-alokasi kode PMTX lokal tidak boleh mengubah relasi atau histori.
