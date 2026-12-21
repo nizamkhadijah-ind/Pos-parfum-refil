@@ -444,7 +444,7 @@ Kontrak ini menjadi acuan internal antar-layer dan QR untuk implementasi POS off
 - Sinkronisasi memakai stable source identity dan source version, idempoten, mempertahankan item yang pernah dipakai, dan tidak menimpa data operasional lokal.
 - API internal memakai UUID; PMTX hanya kode sekunder dan tidak dikembalikan ke UI publik.
 - Benturan PMTX akibat update pusat hanya mengubah kode sekunder item lokal; UUID dan data operasional/histori tidak berubah.
-- Standar kolom katalog pusat belum final; payload katalog belum boleh dianggap final sampai keputusan kolom disahkan.
+- Standar payload workbook katalog pusat telah final: tepat 11 kolom dengan urutan pada Addendum — Kontrak Impor dan Sinkronisasi Katalog. Implementasi parser/import wajib mengikuti urutan dan pemetaan tersebut; pernyataan terdahulu bahwa kolom atau payload katalog belum final telah digantikan.
 
 ## Addendum — Kontrak Impor dan Sinkronisasi Katalog
 
