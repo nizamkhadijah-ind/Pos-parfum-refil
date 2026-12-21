@@ -307,7 +307,7 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 ### 4.7 Checkout dan pembayaran
 
 1. Ringkasan item dan total.
-2. Diskon aktif diterapkan otomatis dari policy OWNER; kasir tidak memasukkan/memilih diskon manual.
+2. Sistem menampilkan policy OWNER yang eligible berdasarkan item keranjang dan ketentuannya; KASIR boleh memilih satu policy atau melanjutkan tanpa diskon. Nilai diskon dihitung sistem, bukan diketik KASIR.
 3. Pilihan CASH, TRANSFER, QRIS; dukung kombinasi beberapa metode.
 4. Input nominal setiap metode dan referensi/keterangan opsional sesuai PRD.
 5. Validasi total pembayaran sama persis dengan grand total.
@@ -375,8 +375,8 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - KASIR tidak dapat membuka layar atau menjalankan mutasi, termasuk melalui deep link/callback langsung.
 
 ### 4.13 Diskon OWNER dan batas pemakaian bahan
-- Layar Diskon OWNER: daftar policy, status aktif/periode, tipe nominal/persentase, nilai, syarat, dan form tambah/edit/nonaktif.
-- KASIR tidak melihat menu pengaturan diskon dan tidak dapat memasukkan/memilih diskon manual; hasil diskon otomatis terlihat di keranjang/checkout.
+- Layar Diskon OWNER: daftar policy, status aktif/periode, tipe nominal/persentase, nilai, item/parfum sasaran, syarat, dan form tambah/edit/nonaktif.
+- Pada keranjang/checkout, KASIR melihat daftar policy yang sedang eligible dan boleh memilih maksimal satu. Tampilkan nilai/manfaat hasil perhitungan sebelum transaksi diselesaikan. KASIR tidak dapat membuat/mengubah policy atau mengetik nominal/persentase diskon sendiri; pilihan policy divalidasi ulang oleh domain.
 - Pengaturan batas pemakaian: OWNER menetapkan batas integer ml per bahan untuk setiap sale line refill.
 - Antrian persetujuan pemakaian: tampilkan bahan, volume yang diminta, batas, kasir, transaksi/cart terkait, dan aksi setujui/tolak dengan autentikasi OWNER.
 - Status pending tidak mengurangi stok. Jika stok tidak cukup, checkout tetap ditolak meskipun batas pemakaian disetujui.
