@@ -80,16 +80,16 @@
 - `id`, `tenant_id`; `product_id` TEXT NOT NULL; `central_catalog_item_id` TEXT NULL; `is_active` INTEGER. Profile hanya untuk status/atribut operasional lokal yang benar-benar diperlukan; informasi fragrance pusat dibaca dari `central_catalog_item`.
 - Data operasional/kustomisasi toko terpisah dari sumber pusat. Pembaruan katalog pusat tidak boleh menimpa data lokal. Satu profile terkait satu product operasional.
 
-### 4.5 inventory_item
+### 4.4 inventory_item
 - `id`, `tenant_id`; `product_id` TEXT NULL; `item_name` TEXT NOT NULL; `inventory_category` TEXT CHECK SEED/ALCOHOL/DPG/FIXATIVE/METANOL/BOTTLE/PERFUME_BAG/ACCESSORY/OTHER; `unit_type` TEXT CHECK ML/UNIT; `is_recipe_component` INTEGER; `is_active` INTEGER; `created_at`, `updated_at`.
 - Setiap aroma bibit dan setiap bahan inventori memiliki saldo terpisah. Metanol dan fixative dapat menjadi bahan inventori. Supplier bukan atribut tetap item.
 
-### 4.6 item_pricing
+### 4.5 item_pricing
 - `id`, `tenant_id`; `product_id` TEXT NULL; `inventory_item_id` TEXT NULL; `price_type` TEXT CHECK SEED_SELL_PER_ML/MATERIAL_SELL_PER_ML/UNIT_SELL; `sell_price` INTEGER NOT NULL; `effective_from` INTEGER; `effective_until` INTEGER NULL; `is_active` INTEGER; `created_at`.
 - Tepat satu target product/inventory item sesuai price_type. Harga bibit per ml, harga jual per ml bahan (termasuk alkohol/DPG/fixative jika ditagihkan), dan harga jual per unit barang pendukung disimpan sebagai harga toko. Nilai 0 berarti gratis untuk bahan yang dapat ditagihkan. Harga modal pembelian tidak disimpan di sini. Riwayat efektif mencegah perubahan harga mengubah transaksi lama.
 - Harga refill dihitung dari volume bibit × harga jual bibit/ml ditambah bahan yang memang ditagihkan sesuai konfigurasi toko. Tidak ada harga parfum berbasis ukuran botol.
 
-### 4.7 methanol_wash_config (MVP Utama)
+### 4.6 methanol_wash_config (MVP Utama)
 - `id`, `tenant_id` UNIQUE NOT NULL; `enabled` INTEGER CHECK 0/1; `ml_per_bottle` INTEGER NOT NULL CHECK >= 0; `updated_by` TEXT; `created_at`; `updated_at`.
 - Satu konfigurasi per tenant, dikelola OWNER. `enabled=0` menonaktifkan pilihan cuci botol untuk KASIR. Jika aktif, `ml_per_bottle` wajib > 0. Tidak ada kolom harga jual/biaya layanan karena cuci botol selalu gratis bagi pelanggan.
 
@@ -354,7 +354,7 @@ Ketentuan berikut wajib dipenuhi saat pemetaan final ke tabel/kolom dilakukan. B
 - Parfum tanpa harga jual per ml dikenali melalui query/status Harga Belum Diatur. NULL/kosong berbeda dari nol; checkout menolak harga yang belum valid.
 - Pengaturan harga individual/massal hanya memperbarui data harga operasional tenant.
 - Dashboard tidak memerlukan tabel agregat terpisah pada MVP bila query terindeks atas transaksi/ledger memadai. Agregasi mengikuti batas role dan tidak menyimpan angka dashboard stale.
-- Jangan mengubah daftar kolom standar katalog pusat pada bagian 4.1 sebelum standar kolom disepakati. Catatan 14 kolom di bagian lain belum final.
+- Standar kolom katalog pusat telah ditetapkan pada addendum final di bawah: tepat 11 kolom dengan PMTX pada kolom `ID Parfum`.
 
 ## Addendum — Skema Final Katalog Pusat dan Identitas Parfum
 
