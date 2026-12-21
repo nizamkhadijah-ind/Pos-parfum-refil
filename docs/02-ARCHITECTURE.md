@@ -1745,7 +1745,7 @@ Arsitektur POS untuk Fase 2 menjadi baseline teknis untuk Database Schema. Keten
 - HPP, margin/laba, biaya, dan nilai stok hanya diproyeksikan untuk OWNER. KASIR menerima DTO ringkasan terbatas.
 - UUID adalah primary key permanen item parfum. PMTX + enam digit merupakan kode internal sekunder, bukan relasi database.
 - Generator PMTX aman terhadap konkurensi dan dijalankan dalam transaksi. Nomor urut tidak ditentukan dari jumlah baris yang diunduh tenant.
-- Update katalog pusat menggunakan stable source identity + source version dan upsert idempoten. Update tidak boleh menimpa harga jual, harga modal, stok, pemasok, alias lokal, atau status aktif.
+- Update katalog pusat menggunakan stable source identity + source version dan upsert idempoten. Update tidak boleh menimpa harga jual, harga modal, stok, pemasok/pembelian, atau status aktif.
 - Jika kode PMTX lokal bertabrakan dengan alokasi pusat terbaru, hanya kode sekunder item lokal dialokasikan ulang. UUID dan foreign key tidak berubah.
 - Item yang diarsipkan dari pusat tidak otomatis menghapus salinan lokal maupun histori transaksi.
 - Harga Belum Diatur adalah query/filter parfum aktif tanpa harga jual per ml valid. Checkout memvalidasi harga di domain, bukan hanya UI.
