@@ -253,3 +253,23 @@ Dilakukan pada perangkat Android nyata, bukan emulator saja:
 ## 11. Kriteria Rilis
 
 Rilis internal MVP Utama hanya setelah seluruh checklist T00–T14 yang berlaku lulus dan hasilnya terdokumentasi. MVP Lanjutan diuji setelah modulnya selesai. Komersialisasi hanya boleh dilakukan setelah seluruh fitur MVP Lanjutan yang disepakati, checklist produksi, keamanan, integritas data, offline, dan uji perangkat fisik lulus serta persetujuan rilis diberikan.
+
+## Skenario Tambahan — Dashboard dan Katalog
+- [ ] OWNER dan KASIR melihat struktur dashboard sama; data/shortcut berbeda hanya sesuai permission.
+- [ ] Ringkasan penjualan hari ini/bulan ini dan jumlah transaksi cocok dengan data lokal aktual.
+- [ ] Peringkat aroma memakai periode yang ditampilkan dan volume ml bibit; refund/pembatalan mengikuti aturan laporan.
+- [ ] OWNER melihat metrik keuangan sensitif; KASIR tidak menerima atau melihat HPP, laba, pengeluaran, maupun nilai persediaan melalui UI/kontrak data.
+- [ ] Dashboard tanpa transaksi menampilkan empty state tanpa angka/grafik dummy.
+- [ ] Shortcut hanya membuka modul tersedia dan terotorisasi.
+- [ ] Download katalog pusat tidak membuat atau mengisi harga jual toko.
+- [ ] Semua item hasil download tanpa harga/ml valid masuk Harga Belum Diatur; NULL/kosong tidak dianggap nol.
+- [ ] OWNER menetapkan harga individual dan massal; harga massal hanya memengaruhi item terpilih dan tetap konsisten setelah restart.
+- [ ] Item tanpa harga valid ditolak saat masuk cart dan checkout; manipulasi UI tidak melewati validasi domain.
+- [ ] Harga jual, harga modal, stok, pemasok, status aktif, dan alias lokal tidak berubah setelah update pusat.
+- [ ] Sinkronisasi ulang sumber yang sama idempoten dan tidak menggandakan item.
+- [ ] Item pusat yang diarsipkan tidak menghapus item lokal yang telah digunakan atau histori transaksi.
+- [ ] UUID tetap sama sepanjang update; PMTX tidak tampil di UI.
+- [ ] PMTX mengikuti format PMTX + enam digit; generator aman terhadap dua penambahan bersamaan.
+- [ ] Benturan PMTX hanya mengubah kode sekunder item lokal; UUID, relasi harga/stok, transaksi, snapshot, dan histori tetap utuh.
+- [ ] Sequence lokal tidak ditentukan dari jumlah item pusat yang diunduh; uji toko yang hanya mengunduh subset katalog.
+- [ ] Standar kolom katalog pusat belum dianggap final sebelum keputusan kolom disahkan.
