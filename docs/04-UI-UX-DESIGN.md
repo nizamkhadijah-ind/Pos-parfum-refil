@@ -361,7 +361,7 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Backup: status backup terakhir, backup manual OWNER, ekspor, dan hasil verifikasi restore.
 - Lisensi: paket, masa berlaku, status validasi, dan instruksi QR sesuai status.
 - Pengaturan: profil toko, pengguna/hak akses, tema, dan preferensi yang benar-benar termasuk PRD.
-- Konfigurasi OWNER untuk layanan Cuci Botol dengan Metanol: takaran tetap ml per botol dan harga layanan per botol. Nilai harga 0 berarti gratis. Takaran tidak mengikuti kapasitas botol.
+- Konfigurasi OWNER untuk layanan Cuci Botol dengan Metanol: aktif/nonaktif dan takaran tetap integer ml per botol. Layanan selalu gratis; tidak ada field harga layanan. Takaran tidak mengikuti kapasitas botol.
 
 ### 4.12.1 Pengguna & Hak Akses (OWNER-only)
 - Lokasi: Lainnya → Pengguna & Hak Akses. Menu tetap terlihat untuk OWNER dan KASIR; pada KASIR tampil nonaktif dengan label Khusus Pemilik.
