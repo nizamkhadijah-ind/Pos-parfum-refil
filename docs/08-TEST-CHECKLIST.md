@@ -273,3 +273,20 @@ Rilis internal MVP Utama hanya setelah seluruh checklist T00–T14 yang berlaku 
 - [ ] Benturan PMTX hanya mengubah kode sekunder item lokal; UUID, relasi harga/stok, transaksi, snapshot, dan histori tetap utuh.
 - [ ] Sequence lokal tidak ditentukan dari jumlah item pusat yang diunduh; uji toko yang hanya mengunduh subset katalog.
 - [ ] Standar kolom katalog pusat belum dianggap final sebelum keputusan kolom disahkan.
+
+## Addendum — Skenario Uji Standar Katalog Final
+
+Skenario ini menggantikan pengujian lama yang mengharuskan 14 kolom katalog atau alias/nama tampilan.
+
+- [ ] Workbook impor berisi tepat 11 kolom dan urutannya sesuai PRD.
+- [ ] Kolom `ID Parfum` berisi PMTX + enam digit; tidak ada kolom PMTX tambahan dan nomor urut file lama tidak dipakai sebagai ID final.
+- [ ] Import membuat/menjaga UUID sebagai PK permanen; seluruh relasi harga, stok, resep, transaksi, dan histori memakai UUID, bukan PMTX.
+- [ ] `source_identity` dan `source_version` disimpan sebagai metadata internal dan tidak muncul di workbook/UI.
+- [ ] Kolom alias, nama tampilan, tahun rilis, potensi refill, tingkat keyakinan, sumber data, dan status verifikasi tidak ada dalam workbook final maupun alur impor.
+- [ ] Pencarian bekerja menggunakan Brand, Nama Parfum, Gender, keluarga/karakter aroma, dan notes; tidak mengandalkan alias.
+- [ ] Impor ulang sumber sama idempotent; tidak membuat item duplikat.
+- [ ] Update katalog pusat tidak mengubah harga, stok, supplier/pembelian, status aktif, resep, atau histori lokal.
+- [ ] Supplier dari pembelian berbeda dapat ditelusuri pada penerimaan/batch tanpa mengubah identitas parfum.
+- [ ] Item yang belum memiliki harga bibit/ml valid muncul pada `Harga Belum Diatur`; NULL tidak dianggap Rp0 dan checkout menolak item tersebut.
+- [ ] Item pusat yang diarsipkan tidak menghapus item lokal yang memiliki relasi atau histori transaksi.
+- [ ] Jika kode PMTX lokal direalokasi karena benturan, UUID, relasi, transaksi, snapshot, dan histori tetap identik.
