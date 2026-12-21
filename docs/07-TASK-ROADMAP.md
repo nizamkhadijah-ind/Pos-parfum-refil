@@ -258,7 +258,12 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Riwayat koreksi dapat dilihat dan ditelusuri; koreksi ditolak tetap tercatat dengan alasan tanpa mengubah stok/biaya.
 - UI membedakan biaya awal batch dan nilai modal efektif tersisa; konfirmasi menampilkan nilai sebelum/sesudah, kuantitas terpakai/tersisa, delta persediaan, delta HPP, dan dampak ledger.
 - Test membuktikan koreksi harga batch yang sudah terpakai sebagian memengaruhi HPP konsumsi berikutnya tanpa mengubah alokasi historis.
-- Penyesuaian stok OWNER memerlukan kategori, alasan, aktor, waktu, dan audit; ledger append-only.
+- Penyesuaian stok OWNER memerlukan kategori, alasan, aktor, waktu, PIN, before/after balance, dan audit; ledger append-only.
+- Penyesuaian IN wajib meminta `acquisition_cost_total` Rupiah integer (>0), membuat batch terpisah yang terhubung melalui `source_stock_adjustment_id`, dan masuk FIFO tanpa membuat purchase/purchase_line palsu.
+- Penyesuaian OUT wajib memakai `acquisition_cost_total=0`, mengambil batch FIFO, dan mencatat alokasi HPP/biaya persediaan secara atomik.
+- `inventory_batch` harus memiliki tepat satu sumber: `purchase_line_id` atau `source_stock_adjustment_id`; constraint dan foreign key tenant-scoped wajib ditegakkan.
+- Migrasi Room mempertahankan seluruh batch/purchase lama, menambahkan relasi sumber adjustment tanpa destructive migration, dan gagal aman bila integritas sumber batch tidak dapat dipastikan.
+- Test mencakup IN costed batch, FIFO lintas batch pembelian/penyesuaian, OUT FIFO, kategori/arah tidak valid, biaya nol/negatif, stok tidak cukup, idempotensi, rollback, tenant isolation, serta rekonsiliasi HPP sampai batch habis.
 - Metanol dan fixative dapat disimpan sebagai item inventori tersendiri.
 
 ### T07 — Cart, Kalkulasi Refill, dan Layanan Cuci Botol Metanol
