@@ -137,6 +137,14 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-039 / T06** — Penyesuaian stok tanpa alasan/otorisasi OWNER ditolak.
 - [ ] **TC-040 / T06** — Koreksi stok membuat ledger baru; ledger asal tidak berubah.
 - [ ] **TC-041 / T06** — Metanol dan fixative dapat menjadi item inventori terpisah dengan satuan ml.
+- [ ] **TC-156 / T06** — Penyesuaian IN hanya OWNER dengan PIN; kategori/arah tervalidasi, alasan wajib, kuantitas integer positif, dan `acquisition_cost_total` Rupiah integer wajib >0.
+- [ ] **TC-157 / T06** — Penyesuaian IN membuat adjustment, batch sumber `source_stock_adjustment_id`, dan ledger ADJUSTMENT_IN atomik; tidak membuat purchase/purchase_line palsu dan histori lama tidak berubah.
+- [ ] **TC-158 / T06** — Batch penyesuaian IN masuk FIFO bersama batch pembelian; konsumsi parsial dan terakhir merekonsiliasi seluruh biaya batch tepat ke Rupiah terakhir.
+- [ ] **TC-159 / T06** — Penyesuaian OUT memakai FIFO dan membuat alokasi biaya/ledger ADJUSTMENT_OUT atomik; `acquisition_cost_total=0`, stok tidak negatif, dan biaya yang keluar dapat direkonsiliasi.
+- [ ] **TC-160 / T06** — Kategori DAMAGED/LOST/EXPIRED menolak IN; RECORDING_ERROR/OTHER menerima IN/OUT sesuai aturan dan validasi alasan/approval.
+- [ ] **TC-161 / T06** — IN dengan biaya nol/negatif, OUT dengan biaya bukan nol, kuantitas invalid, PIN/role salah, tenant asing, dan idempotency replay ditolak tanpa mutasi.
+- [ ] **TC-162 / T06** — Kegagalan batch, ledger, allocation, atau audit me-rollback seluruh adjustment; database tetap konsisten setelah force close/restart.
+- [ ] **TC-163 / T06** — Migrasi mempertahankan purchase batch lama dan sumber batch; constraint memastikan tepat satu dari `purchase_line_id` atau `source_stock_adjustment_id` terisi.
 - [ ] **TC-132 / T06** — Koreksi nota tersimpan sebagai histori terpisah dengan referensi nota/baris/batch, alasan, OWNER, waktu, dan nilai sebelum/sesudah; nota/baris asal tidak berubah.
 - [ ] **TC-133 / T06** — Koreksi kuantitas stok yang belum terpakai mem-posting ledger append-only dan memperbarui saldo secara atomik; stok tidak negatif.
 - [ ] **TC-134 / T06** — Koreksi pada batch yang sebagian terpakai memisahkan dampak nilai stok tersisa dan HPP terpakai; histori transaksi, alokasi FIFO, dan batch cost asli tidak ditulis ulang serta rekonsiliasi tetap seimbang.
