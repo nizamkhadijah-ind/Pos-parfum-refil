@@ -25,7 +25,7 @@ Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO bol
 | Domain/operasi | Tabel |
 |---|---|
 | Tenant, toko, pengguna, perangkat, lisensi | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
-| Katalog dan harga | `product_catalog`, `local_fragrance_profile`, `product_alias`, `central_catalog_item`, `inventory_item`, `item_pricing`, `service_pricing` |
+| Katalog dan harga | `product_catalog`, `local_fragrance_profile`, `product_alias`, `central_catalog_item`, `inventory_item`, `item_pricing`, `methanol_wash_config` |
 | Resep dan batas kasir | `refill_recipe`, `recipe_component`, `cashier_usage_limit`, `stock_usage_approval` |
 | Pembelian dan inventori | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment`, `stock_opname`, `stock_opname_line`, `non_sale_stock_out` |
 | Keranjang dan transaksi | `cart`, `cart_line`, `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
@@ -114,7 +114,7 @@ Kontrak harga:
 - Komponen alkohol, DPG, dan fixative masing-masing mengikuti harga jual per ml OWNER; nilai 0 berarti gratis dan nilai di atas 0 ditagihkan berdasarkan volume aktual. Harga modal tetap terpisah dan seluruh pemakaian mengurangi stok serta masuk HPP.
 - Harga modal tidak pernah dipakai sebagai harga jual otomatis.
 - BOTTLE, PERFUME_BAG, dan ACCESSORY menggunakan harga per unit PCS.
-- Layanan Cuci Botol dengan Metanol menggunakan harga layanan per botol terpisah dari harga jual bahan metanol/ml.
+- Cuci botol metanol selalu gratis bagi pelanggan; tidak ada harga layanan atau komponen tagihan. OWNER mengatur status aktif dan takaran tetap ml/botol melalui `methanol_wash_config`.
 - Uang integer Rupiah; nilai negatif ditolak.
 
 ### 4.3 Diskon dasar dan snapshot
