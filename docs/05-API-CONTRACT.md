@@ -434,3 +434,14 @@ Ketika integrasi tersebut disetujui, tambahkan adapter remote/outbox dengan kont
 ## 13. Status
 
 Kontrak ini menjadi acuan internal antar-layer dan QR untuk implementasi POS offline-first. Nama tabel/status/error harus diselaraskan dengan schema dan roadmap pada satu Consistency Gate setelah seluruh delapan dokumen tersedia. Dokumen ini belum menjadi izin mulai coding.
+
+## Kontrak Tambahan — Dashboard dan Katalog
+- Dashboard memakai satu kontrak baca untuk OWNER/KASIR dengan hasil dibatasi role. Respons KASIR tidak boleh memuat HPP, laba, biaya, atau nilai persediaan.
+- Ringkasan menyediakan agregasi penjualan hari ini/bulan ini, jumlah transaksi, performa aroma berdasarkan ml bibit, transaksi terakhir, dan peringatan stok. Data kosong dikembalikan sebagai null/daftar kosong, bukan angka dummy.
+- Download katalog pusat hanya menambahkan item pilihan dan metadata sumber; tidak menerima atau mengubah harga jual toko.
+- Parfum tanpa harga jual per ml valid masuk query/hasil Harga Belum Diatur. Pengaturan harga individual/massal hanya OWNER.
+- Validasi harga dilakukan saat item masuk cart dan checkout. NULL/kosong bukan nol; item tanpa harga valid ditolak dengan error domain stabil.
+- Sinkronisasi memakai stable source identity dan source version, idempoten, mempertahankan item yang pernah dipakai, dan tidak menimpa data operasional lokal.
+- API internal memakai UUID; PMTX hanya kode sekunder dan tidak dikembalikan ke UI publik.
+- Benturan PMTX akibat update pusat hanya mengubah kode sekunder item lokal; UUID dan data operasional/histori tidak berubah.
+- Standar kolom katalog pusat belum final; payload katalog belum boleh dianggap final sampai keputusan kolom disahkan.
