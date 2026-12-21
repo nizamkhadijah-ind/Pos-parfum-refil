@@ -286,8 +286,9 @@ Semua item pengaturan tetap terlihat pada OWNER dan KASIR. Item OWNER-only pada 
 - Input kapasitas wadah dan volume aktual campuran dalam integer ml.
 - Rincian hasil komposisi bahan dalam integer ml setelah largest remainder.
 - Rincian harga komponen yang ditagihkan (bibit serta alkohol/DPG/fixative jika ditagihkan) dan total item.
-- Opsi **Cuci Botol dengan Metanol** untuk setiap baris botol/refill, terpisah antarbotol; satu transaksi dapat memilih sebagian botol saja. Tampilkan takaran metanol tetap ml/botol dan harga layanan/botol sebagai informasi hanya-baca bagi KASIR, serta biaya layanan yang ditambahkan jika harga di atas 0.
-- Pemakaian metanol dan ketersediaan stok harus divalidasi sebelum checkout; jika stok kurang, tampilkan jumlah kekurangan dan blokir seluruh checkout.
+- Jika OWNER mengaktifkan fitur cuci botol dan mengatur takaran tetap ml/botol, tampilkan opsi **Cuci Botol** pada setiap baris botol/refill. KASIR memilihnya secara terpisah per botol; default nonaktif. Tidak ada harga atau biaya layanan.
+- Halaman pembayaran menampilkan keterangan **Cuci botol gratis** pada setiap item yang dipilih. Jangan tampilkan takaran ml, total metanol, biaya modal, atau HPP kepada pelanggan; keterangan ini tidak menambah subtotal maupun grand total.
+- T07 hanya menghitung snapshot kebutuhan metanol internal dan tidak mengurangi/mereservasi stok. T09 memvalidasi stok aktual secara atomik saat checkout; jika stok kurang, seluruh checkout ditolak tanpa pengurangan parsial.
 - Validasi volume > 0 dan tidak melebihi kapasitas.
 - Aksi menambahkan item ke keranjang.
 - KASIR tidak dapat mengubah persentase resep, harga jual, harga modal, atau aturan bahan ditagihkan/gratis.
