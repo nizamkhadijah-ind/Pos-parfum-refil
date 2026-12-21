@@ -120,10 +120,11 @@ Kontrak harga:
 ### 4.3 Diskon dasar dan snapshot
 **Use cases:** `CreateDiscountPolicy`, `UpdateDiscountPolicy`, `DeactivateDiscountPolicy`, `CalculateApplicableDiscount`.
 
-- OWNER-only untuk membuat/mengubah/menonaktifkan `discount_policy`.
-- CASHIER tidak mengirim pilihan atau nominal diskon; domain menghitung policy aktif otomatis berdasarkan kondisi.
-- Saat checkout berhasil, simpan `discount_application` dengan `policy_name_snapshot`, `discount_type_snapshot`, `value_snapshot`, `conditions_snapshot`, dan `actual_discount`.
-- Diskon tingkat transaksi dialokasikan ke `sale_line.discount_allocated` memakai Largest Remainder; jumlah alokasi harus sama dengan diskon transaksi.
+- OWNER-only untuk membuat/mengubah/menonaktifkan `discount_policy`; OWNER menentukan item/parfum sasaran pada `conditions_json`.
+- Sediakan operasi untuk mengambil policy eligible pada keranjang. KASIR boleh mengirim `discount_policy_id` pilihan, tetapi tidak boleh mengirim nominal/persentase potongan. Domain wajib memvalidasi ulang policy aktif, periode, syarat, dan kecocokan item sasaran saat checkout.
+- Maksimal satu policy diskon dasar per transaksi. Diskon hanya dihitung atas subtotal item yang termasuk sasaran policy terpilih; transaksi boleh dilanjutkan tanpa diskon.
+- Saat checkout berhasil, simpan `discount_application` dengan `policy_name_snapshot`, `discount_type_snapshot`, `value_snapshot`, `conditions_snapshot`, dan `actual_discount`; snapshot juga harus cukup untuk mempertahankan cakupan item yang dikenai diskon.
+- Alokasikan diskon ke `sale_line.discount_allocated` hanya pada baris yang memenuhi sasaran, memakai Largest Remainder; jumlah alokasi harus sama dengan diskon aktual.
 
 ### 4.4 Batas pemakaian KASIR
 **Use cases:** `SetCashierUsageLimit`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
@@ -225,7 +226,7 @@ Precondition:
 - Volume dan komposisi valid.
 - Stok mencukupi untuk seluruh item/bahan, termasuk metanol jika layanan cuci botol dipilih.
 - Jika pemakaian satu bahan melampaui batas kasir per sale line, persetujuan OWNER harus sudah tercatat sebelum checkout; kekurangan stok selalu menolak checkout.
-- Diskon policy aktif dihitung oleh domain, bukan dipilih atau dimasukkan kasir.
+- Domain menentukan policy eligible dan menghitung nominal diskon. KASIR hanya boleh mengirim ID satu policy eligible yang dipilih; nominal diskon tidak pernah dipercaya dari input KASIR.
 - Jumlah semua metode pembayaran tepat sama dengan grand total dan seluruh tagihan lunas.
 
 Atomic transaction:
