@@ -69,20 +69,16 @@
 ## 4. Katalog, Produk, Inventori, dan Harga
 
 ### 4.1 central_catalog_item (MVP Lanjutan — Premium)
-- `id`, `tenant_id`; `central_catalog_id` TEXT NOT NULL; `brand`; `perfume_name` TEXT NOT NULL; `aliases` TEXT NULL; `display_name` TEXT NULL; `release_year` INTEGER NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `source_version` TEXT; `downloaded_at` INTEGER.
-- UNIQUE(tenant_id, central_catalog_id). Read-only cache lokal dari katalog pusat. Tepat 14 field identitas/informasi parfum sesuai PRD; tanpa refill_potential, confidence_level, data_source, verification_status. Overall notes dapat dibentuk dari top/middle/base saat impor; field kosong diperbolehkan.
+- `id`, `tenant_id`; `central_catalog_code` TEXT NOT NULL; `source_identity` TEXT NOT NULL; `brand`; `perfume_name` TEXT NOT NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `source_version` TEXT; `downloaded_at` INTEGER.
+- UNIQUE(tenant_id, central_catalog_code) dan UNIQUE(tenant_id, source_identity). Read-only cache lokal dari tepat 11 kolom katalog pusat. `central_catalog_code` memetakan kolom `ID Parfum` berformat PMTX; UUID `id` tetap primary key. `source_identity` adalah metadata internal sinkronisasi. Overall notes dapat dibentuk dari top/middle/base saat impor; field kosong diperbolehkan.
 
 ### 4.2 product_catalog
 - `id`, `tenant_id`; `product_type` TEXT CHECK FRAGRANCE/SEED/BOTTLE/PERFUME_BAG/ACCESSORY/MATERIAL; `product_name` TEXT NOT NULL; `brand` TEXT NULL; `is_active` INTEGER; `created_at`, `updated_at`.
 - Identitas produk operasional toko. Master yang pernah dipakai transaksi hanya dapat dinonaktifkan, bukan dihapus.
 
 ### 4.3 local_fragrance_profile
-- `id`, `tenant_id`; `product_id` TEXT NOT NULL; `central_catalog_item_id` TEXT NULL; `local_display_name` TEXT; `local_alias` TEXT; `release_year` INTEGER NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `is_active` INTEGER.
+- `id`, `tenant_id`; `product_id` TEXT NOT NULL; `central_catalog_item_id` TEXT NULL; `is_active` INTEGER. Profile hanya untuk status/atribut operasional lokal yang benar-benar diperlukan; informasi fragrance pusat dibaca dari `central_catalog_item`.
 - Data operasional/kustomisasi toko terpisah dari sumber pusat. Pembaruan katalog pusat tidak boleh menimpa data lokal. Satu profile terkait satu product operasional.
-
-### 4.4 product_alias
-- `id`, `tenant_id`; `product_id`; `alias_text` TEXT NOT NULL; `normalized_alias` TEXT NOT NULL; `created_at`.
-- UNIQUE(tenant_id, normalized_alias, product_id). Alias hanya mengarahkan pencarian ke identitas produk yang sama.
 
 ### 4.5 inventory_item
 - `id`, `tenant_id`; `product_id` TEXT NULL; `item_name` TEXT NOT NULL; `inventory_category` TEXT CHECK SEED/ALCOHOL/DPG/FIXATIVE/METANOL/BOTTLE/PERFUME_BAG/ACCESSORY/OTHER; `unit_type` TEXT CHECK ML/UNIT; `is_recipe_component` INTEGER; `is_active` INTEGER; `created_at`, `updated_at`.
@@ -269,7 +265,7 @@
 - tenant 1:N app_user, device_binding, license_state, product_catalog, inventory_item, purchase, cart, sale_transaction, customer_profile, audit_log.
 - tenant 1:1 store_profile.
 - app_user 1:1 user_credential; app_user 1:N user_permission, cash_session, audit_log.
-- product_catalog 1:N product_alias; product_catalog 0..1:1 local_fragrance_profile sesuai aturan identitas; product_catalog/inventory_item 1:N item_pricing.
+- product_catalog 0..1:1 local_fragrance_profile sesuai aturan identitas; product_catalog/inventory_item 1:N item_pricing.
 - refill_recipe 1:N recipe_component; inventory_item 1:N recipe_component/cashier_usage_limit/inventory_batch/inventory_ledger.
 - purchase 1:N purchase_line; purchase_line 1:1 inventory_batch.
 - inventory_batch 1:N stock_batch_allocation; inventory_ledger 1:N stock_batch_allocation.
@@ -301,7 +297,7 @@
 ## 12. Index Minimum
 
 - UNIQUE tenant + transaction_number; tenant + checkout idempotency key; tenant + purchase_number; tenant + member_number.
-- product_alias(tenant_id, normalized_alias); local_fragrance_profile(tenant_id, product_id); central_catalog_item(tenant_id, central_catalog_id).
+- local_fragrance_profile(tenant_id, product_id); central_catalog_item(tenant_id, central_catalog_code); central_catalog_item(tenant_id, source_identity).
 - inventory_item(tenant_id, inventory_category); inventory_batch(tenant_id, inventory_item_id, received_at); inventory_ledger(tenant_id, inventory_item_id, occurred_at).
 - sale_transaction(tenant_id, settled_at); discount_application(tenant_id, transaction_id); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
 - cash_session(tenant_id, cashier_user_id, status); audit_log(tenant_id, occurred_at); customer_profile(tenant_id, phone).
@@ -324,7 +320,7 @@
 
 ## 14. Tahap Implementasi Database
 
-**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, product_alias, local_fragrance_profile, inventory_item, item_pricing, methanol_wash_config, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, `purchase_correction`, `purchase_correction_line`, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
+**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, local_fragrance_profile, inventory_item, item_pricing, methanol_wash_config, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, `purchase_correction`, `purchase_correction_line`, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
 
 **Batas inventori MVP Utama:** pembelian, batch, ledger, FIFO/HPP, koreksi nota, dan penyesuaian stok OWNER adalah fondasi transaksi sesuai PRD 5.1.F. `stock_opname`, `stock_opname_line`, dan `non_sale_stock_out` tetap MVP Lanjutan.
 
@@ -354,7 +350,7 @@ Ketentuan berikut wajib dipenuhi saat pemetaan final ke tabel/kolom dilakukan. B
 - Nomor PMTX lokal dialokasikan dari sequence global katalog pusat yang dipublikasikan, bukan COUNT item yang diunduh tenant. Sequence dan alokasi harus aman terhadap konkurensi.
 - Jika sequence pusat terbaru bertabrakan dengan kode item lokal, kode lokal boleh berubah; UUID, relasi, harga, stok, transaksi, snapshot, dan histori tidak berubah.
 - Item pusat menyimpan stable source identity dan versi sumber untuk upsert idempoten.
-- Data sumber pusat dan data operasional toko terpisah. Pembaruan sumber tidak menulis harga jual, harga modal, stok, pemasok, status aktif, atau alias/nama tampilan lokal.
+- Data sumber pusat dan data operasional toko terpisah. Pembaruan sumber tidak menulis harga jual, harga modal, stok, pemasok/pembelian, status aktif, atau data operasional lokal.
 - Parfum tanpa harga jual per ml dikenali melalui query/status Harga Belum Diatur. NULL/kosong berbeda dari nol; checkout menolak harga yang belum valid.
 - Pengaturan harga individual/massal hanya memperbarui data harga operasional tenant.
 - Dashboard tidak memerlukan tabel agregat terpisah pada MVP bila query terindeks atas transaksi/ledger memadai. Agregasi mengikuti batas role dan tidak menyimpan angka dashboard stale.
