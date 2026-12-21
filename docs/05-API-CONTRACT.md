@@ -314,7 +314,11 @@ Aturan:
 - Stok dihitung dari ledger, bukan kolom saldo yang diedit manual.
 - Semua `stock_batch_allocation.allocated_cost_total` adalah Rupiah integer. Total alokasi per batch harus merekonsiliasi biaya awal + delta nilai stok tersisa; `consumed_cogs_delta` dicatat terpisah dan tidak boleh dihitung dua kali.
 - FIFO memakai batch tertua, lalu batch id sebagai tie-break deterministik.
-- Penyesuaian stok memerlukan tipe, jumlah integer, alasan, dan otorisasi OWNER.
+- `CreateStockAdjustment` hanya OWNER dan memerlukan PIN, item, arah IN/OUT, kuantitas integer positif, kategori, serta alasan rinci. Kategori DAMAGED/LOST/EXPIRED hanya OUT; RECORDING_ERROR/OTHER dapat IN/OUT sesuai PRD.
+- Request IN wajib membawa `acquisition_cost_total` sebagai total nilai modal Rupiah integer (>0) untuk kuantitas yang ditambahkan. Request OUT wajib memakai `acquisition_cost_total=0`; nilai biaya tidak boleh dimasukkan bebas oleh pengguna.
+- IN membuat satu `stock_adjustment`, satu `inventory_batch` baru dengan `source_stock_adjustment_id`, dan satu ledger ADJUSTMENT_IN secara atomik. Batch baru masuk FIFO dan memakai nilai modal total yang diberikan OWNER; `unit_cost_scaled` dihitung dengan integer arithmetic memakai `COST_SCALE=1_000_000`.
+- OUT mengambil kuantitas dari batch FIFO tertua yang tersedia, membuat alokasi biaya Rupiah integer dan ledger ADJUSTMENT_OUT secara atomik. Jika stok tidak cukup, seluruh operasi ditolak tanpa mutasi parsial.
+- Kedua arah wajib menyimpan actor, waktu, kategori, alasan, autentikasi OWNER, before/after balance, referensi ledger/batch, dan audit. Idempotency key mencegah adjustment ganda; kegagalan pada satu bagian me-rollback seluruh perubahan.
 - Stock opname menyimpan snapshot sistem dan jumlah fisik; selisih baru diposting setelah OWNER menyetujui, dengan rekonsiliasi ledger setelah snapshot.
 - Pengeluaran non-sale memerlukan kategori/alasan dan persetujuan OWNER sebelum membuat ledger OUT.
 - Pemakaian di atas `cashier_usage_limit.max_ml_per_sale_line` per bahan membuat `stock_usage_approval` PENDING; OWNER dapat menyetujui/menolak. Pending tidak mengurangi stok. Persetujuan hanya mengatasi batas kasir, bukan kekurangan stok.
