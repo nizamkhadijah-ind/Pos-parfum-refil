@@ -1737,3 +1737,16 @@ Ketentuan berikut tidak termasuk MVP Utama dan tidak boleh diaktifkan hanya kare
 
 ### 33.11 Status penyelesaian arsitektur POS
 Arsitektur POS untuk Fase 2 menjadi baseline teknis untuk Database Schema. Ketentuan normatif terbaru pada Bagian 24 dan 33 mengatur enkripsi database POS, backup/restore, pemulihan OWNER/perangkat, ketahanan offline, kegagalan penyimpanan, pembaruan aplikasi, printer, dan penyimpanan volume integer ml. Jika bagian lama 1–32 bertentangan dengan keputusan normatif terbaru ini atau PRD, bagian lama harus dibaca ulang dan diselaraskan; jangan meneruskan aturan yang telah digantikan ke implementasi. Detail endpoint diselesaikan di 05-API-CONTRACT.md; layout layar di 04-UI-UX-DESIGN.md; seluruh delapan dokumen tetap diperiksa satu kali pada Consistency Gate setelah lengkap.
+
+## Keputusan Arsitektur Tambahan — Dashboard dan Katalog
+- OWNER dan KASIR memakai satu dashboard dengan satu struktur navigasi. ViewModel/use case menerapkan role-based projection; data sensitif OWNER dibatasi juga di lapisan domain/data.
+- Dashboard membaca agregasi dari transaksi, refund, dan inventory ledger lokal. Periode default hari ini dan bulan kalender berjalan. Query agregasi harus efisien dan tidak memuat seluruh transaksi ke memori.
+- Peringkat aroma menghitung volume ml bibit terjual; transaksi batal/refund mengikuti aturan laporan dan tidak dihitung sebagai penjualan positif tanpa koreksi.
+- HPP, margin/laba, biaya, dan nilai stok hanya diproyeksikan untuk OWNER. KASIR menerima DTO ringkasan terbatas.
+- UUID adalah primary key permanen item parfum. PMTX + enam digit merupakan kode internal sekunder, bukan relasi database.
+- Generator PMTX aman terhadap konkurensi dan dijalankan dalam transaksi. Nomor urut tidak ditentukan dari jumlah baris yang diunduh tenant.
+- Update katalog pusat menggunakan stable source identity + source version dan upsert idempoten. Update tidak boleh menimpa harga jual, harga modal, stok, pemasok, alias lokal, atau status aktif.
+- Jika kode PMTX lokal bertabrakan dengan alokasi pusat terbaru, hanya kode sekunder item lokal dialokasikan ulang. UUID dan foreign key tidak berubah.
+- Item yang diarsipkan dari pusat tidak otomatis menghapus salinan lokal maupun histori transaksi.
+- Harga Belum Diatur adalah query/filter parfum aktif tanpa harga jual per ml valid. Checkout memvalidasi harga di domain, bukan hanya UI.
+- Detail standar kolom katalog pusat masih menunggu keputusan terpisah. Jangan melakukan migrasi final atau mengubah daftar kolom pusat berdasarkan asumsi 14/18 kolom.
