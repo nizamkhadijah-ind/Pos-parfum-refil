@@ -158,11 +158,11 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-042 / T07** — Satu botol refill menghasilkan satu cart line/sale line terpisah.
 - [ ] **TC-043 / T07** — PURE_SEED tidak meminta resep; BOTTLE/PERFUME_BAG/ACCESSORY memakai harga/unit.
 - [ ] **TC-044 / T07** — Komponen resep yang gratis tetap mengurangi stok dan masuk HPP, tetapi tidak ditagihkan.
-- [ ] **TC-045 / T07** — Opsi Cuci Botol dengan Metanol dapat dipilih pada botol tertentu dan tidak otomatis aktif pada botol lain.
-- [ ] **TC-046 / T07** — Takaran metanol tetap ml/botol dan tidak berubah karena kapasitas botol berbeda.
-- [ ] **TC-047 / T07** — Harga layanan cuci 0 berarti gratis; harga di atas 0 menambah biaya layanan per botol.
-- [ ] **TC-048 / T07** — Stok metanol tidak cukup menolak seluruh checkout tanpa pengurangan parsial.
-- [ ] **TC-049 / T07** — Konsumsi metanol terpisah dari resep, masuk ledger/FIFO/HPP, dan tersimpan di sale_line_service.
+- [ ] **TC-045 / T07** — Jika konfigurasi OWNER aktif, KASIR dapat memilih Cuci Botol per cart line; default nonaktif dan pilihan satu botol tidak mengaktifkan botol lain.
+- [ ] **TC-046 / T07** — OWNER dapat mengaktifkan/menonaktifkan fitur dan mengatur takaran integer ml/botol; takaran tidak berubah karena kapasitas botol.
+- [ ] **TC-047 / T07** — Cuci botol selalu gratis; halaman pembayaran menampilkan keterangan “Cuci botol gratis” tanpa menambah subtotal/grand total dan tanpa menampilkan ml metanol atau HPP.
+- [ ] **TC-048 / T09** — Stok metanol tidak cukup menolak seluruh checkout tanpa pengurangan parsial.
+- [ ] **TC-049 / T09** — Konsumsi metanol terpisah dari resep, masuk ledger/FIFO/HPP, dan tersimpan di sale_line_service; tidak pernah ditampilkan sebagai biaya pelanggan.
 - [ ] **TC-050 / T08** — Hanya OWNER dapat membuat/mengubah policy diskon.
 - [ ] **TC-051 / T08** — CASHIER tidak dapat memilih atau mengubah diskon secara manual.
 - [ ] **TC-052 / T08** — Diskon nominal/persen diterapkan otomatis; grand total tidak pernah negatif.
@@ -241,7 +241,7 @@ Dilakukan pada perangkat Android nyata, bukan emulator saja:
 - [ ] Login OWNER/CASHIER, lockout PIN, pengelolaan akun kasir (buat/edit/nonaktif/aktif/reset PIN/hak akses), dan pergantian kasir.
 - [ ] Transaksi refill dengan berbagai persentase resep, termasuk hasil pembulatan Largest Remainder.
 - [ ] Transaksi dengan bahan yang ditagihkan dan gratis.
-- [ ] Pilih cuci botol metanol untuk sebagian botol; pastikan stok metanol dan tagihan benar.
+- [ ] Pilih cuci botol metanol untuk sebagian botol; pastikan hanya ada keterangan gratis pada pembayaran, tidak ada biaya tambahan, dan stok/HPP dikurangi saat checkout.
 - [ ] Pembayaran tunai, transfer, QRIS, dan campuran.
 - [ ] Tutup paksa aplikasi/reboot ketika checkout berjalan; periksa rekonsiliasi.
 - [ ] Stok tidak cukup dan dua transaksi berbarengan pada stok yang sama.
