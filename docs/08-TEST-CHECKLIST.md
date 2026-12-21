@@ -77,14 +77,14 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ### 4.0 T05 — Katalog Lokal, Alias, Harga, dan Resep
 
-- [ ] **TC-139 / T05** — OWNER dapat membuat, mengubah, dan menonaktifkan katalog lokal serta alias; entri nonaktif tidak muncul pada pilihan transaksi.
+- [ ] **TC-139 / T05** — OWNER dapat membuat, mengubah, dan menonaktifkan katalog lokal; entri nonaktif tidak muncul pada pilihan transaksi.
 - [ ] **TC-140 / T05** — KASIR hanya dapat mencari/memilih item aktif dan membaca harga jual; akses mutasi katalog dan harga modal ditolak pada domain/use case.
 - [ ] **TC-141 / T05** — Harga bibit/refill dihitung per ml dan terpisah dari harga modal batch; harga bahan alkohol/DPG/fixative 0 berarti gratis tetapi pemakaian stok/HPP tetap tercatat.
 - [ ] **TC-142 / T05** — Resep hanya menerima persentase integer 0–100 dengan total tepat 100; nilai negatif, pecahan, di atas 100, dan total tidak 100 ditolak.
 - [ ] **TC-143 / T05** — PURE_SEED tidak meminta/menggunakan resep; kalkulasi refill memakai volume aktual, bukan kapasitas wadah.
 - [ ] **TC-144 / T05** — Largest Remainder menghasilkan komponen ml integer dengan jumlah tepat sama dengan volume aktual pada kombinasi persentase dan volume uji.
-- [ ] **TC-145 / T05** — Perubahan harga, alias, atau resep tidak mengubah snapshot transaksi historis.
-- [ ] **TC-146 / T05** — Alias ternormalisasi tidak membuat identitas produk duplikat; pencarian nama/alias/notes mengembalikan entri yang benar.
+- [ ] **TC-145 / T05** — Perubahan harga atau resep tidak mengubah snapshot transaksi historis.
+- [ ] **TC-146 / T05** — Pencarian Brand/Nama Parfum/metadata aroma mengembalikan UUID parfum yang benar tanpa membuat identitas duplikat.
 - [ ] **TC-147 / T06** — Koreksi harga batch yang telah terpakai sebagian memperbarui `remaining_acquisition_cost_total` sesuai delta stok tersisa; biaya awal dan alokasi historis immutable.
 - [ ] **TC-148 / T06** — Konsumsi FIFO berikutnya memakai nilai modal efektif tersisa, bukan `unit_cost_scaled` awal; alokasi, kuantitas, dan nilai sisa tepat hingga batch habis.
 - [ ] **TC-149 / T06** — Koreksi harga batch belum terpakai mengubah seluruh nilai modal efektif; konsumsi pertama/terakhir merekonsiliasi biaya batch terkoreksi.
@@ -211,7 +211,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ## 9. MVP Lanjutan
 
-- [ ] **TC-087 / T15** — Katalog pusat memuat 14 kolom PRD; field opsional kosong tidak menggagalkan impor.
+- [ ] **TC-087 / T15** — Katalog pusat memuat tepat 11 kolom PRD dengan `ID Parfum` berformat PMTX + enam digit; field opsional kosong tidak menggagalkan impor.
 - [ ] **TC-088 / T15** — Download selektif Premium menyimpan hanya pilihan; sumber pusat read-only.
 - [ ] **TC-089 / T15** — Update katalog pusat tidak menimpa kustomisasi lokal toko.
 - [ ] **TC-090 / T16** — Nomor member otomatis mengikuti prefix/start/digit dan tidak pernah digunakan ulang.
@@ -265,7 +265,7 @@ Rilis internal MVP Utama hanya setelah seluruh checklist T00–T14 yang berlaku 
 - [ ] Semua item hasil download tanpa harga/ml valid masuk Harga Belum Diatur; NULL/kosong tidak dianggap nol.
 - [ ] OWNER menetapkan harga individual dan massal; harga massal hanya memengaruhi item terpilih dan tetap konsisten setelah restart.
 - [ ] Item tanpa harga valid ditolak saat masuk cart dan checkout; manipulasi UI tidak melewati validasi domain.
-- [ ] Harga jual, harga modal, stok, pemasok, status aktif, dan alias lokal tidak berubah setelah update pusat.
+- [ ] Harga jual, harga modal, stok, pemasok, status aktif, dan data operasional lokal tidak berubah setelah update pusat.
 - [ ] Sinkronisasi ulang sumber yang sama idempoten dan tidak menggandakan item.
 - [ ] Item pusat yang diarsipkan tidak menghapus item lokal yang telah digunakan atau histori transaksi.
 - [ ] UUID tetap sama sepanjang update; PMTX tidak tampil di UI.
