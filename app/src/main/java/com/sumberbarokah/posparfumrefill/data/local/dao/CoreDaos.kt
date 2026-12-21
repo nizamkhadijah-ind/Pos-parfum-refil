@@ -211,6 +211,44 @@ interface CatalogStockCoreDao {
     @Query("SELECT * FROM inventory_batch WHERE tenant_id = :tenantId AND id = :batchId LIMIT 1")
     suspend fun getInventoryBatch(tenantId: String, batchId: String): InventoryBatchEntity?
 
+    @Query(
+        """
+        SELECT * FROM inventory_batch
+        WHERE tenant_id = :tenantId AND inventory_item_id = :inventoryItemId
+        ORDER BY received_at ASC, created_at ASC, id ASC
+        """
+    )
+    suspend fun getBatchesForItemFifo(tenantId: String, inventoryItemId: String): List<InventoryBatchEntity>
+
+    @Query(
+        """
+        SELECT * FROM inventory_batch
+        WHERE tenant_id = :tenantId AND inventory_item_id = :inventoryItemId AND remaining_quantity > 0
+        ORDER BY received_at ASC, created_at ASC, id ASC
+        """
+    )
+    suspend fun getActiveBatchesForItemFifo(tenantId: String, inventoryItemId: String): List<InventoryBatchEntity>
+
+    @Query(
+        """
+        UPDATE inventory_batch
+        SET remaining_quantity = :newRemainingQuantity,
+            remaining_acquisition_cost_total = :newRemainingAcquisitionCostTotal
+        WHERE tenant_id = :tenantId
+          AND id = :batchId
+          AND remaining_quantity = :expectedRemainingQuantity
+          AND remaining_acquisition_cost_total = :expectedRemainingAcquisitionCostTotal
+        """
+    )
+    suspend fun consumeInventoryBatchOptimistic(
+        tenantId: String,
+        batchId: String,
+        expectedRemainingQuantity: Int,
+        expectedRemainingAcquisitionCostTotal: Long,
+        newRemainingQuantity: Int,
+        newRemainingAcquisitionCostTotal: Long
+    ): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertInventoryLedger(ledger: InventoryLedgerEntity)
 
@@ -235,6 +273,18 @@ interface CatalogStockCoreDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertStockBatchAllocation(allocation: StockBatchAllocationEntity)
+
+    @Query(
+        """
+        SELECT * FROM stock_batch_allocation
+        WHERE tenant_id = :tenantId AND inventory_ledger_id = :ledgerId
+        ORDER BY rowid ASC
+        """
+    )
+    suspend fun getStockBatchAllocationsByLedger(
+        tenantId: String,
+        ledgerId: String
+    ): List<StockBatchAllocationEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAuditLog(audit: AuditLogEntity)
