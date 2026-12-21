@@ -195,8 +195,9 @@ Input cart line minimal:
 - `quantity` integer → `cart_line.quantity`; `unitType` → `cart_line.unit_type`
 - `actualFillMl` dan `containerCapacityMl` untuk REFILL → `cart_line.actual_fill_ml` dan `cart_line.container_capacity_ml`
 - `recipeId` untuk REFILL → `cart_line.recipe_id`
-- `methanolWashEnabled` per baris botol/refill (opsional; default false) → `cart_line.methanol_wash_enabled`; dipindahkan ke `sale_line_service` saat checkout
-- harga snapshot dihitung dari `item_pricing`/`service_pricing`, bukan dipercaya dari nilai UI.
+- `methanolWashEnabled` per baris botol/refill (opsional; default false) → `cart_line.methanol_wash_enabled`; hanya dapat true jika `methanol_wash_config.enabled=1`; dipindahkan ke `sale_line_service` saat checkout.
+- Takaran metanol diambil dari `methanol_wash_config.ml_per_bottle`, bukan dipercaya dari nilai UI. Tidak ada harga layanan cuci botol.
+- Harga jual item dihitung dari `item_pricing`, bukan dipercaya dari nilai UI.
 
 Aturan:
 - Cart hanya berisi item yang valid dan aktif.
@@ -234,7 +235,7 @@ Atomic transaction:
 4. Validasi stok terbaru dan alokasi batch FIFO.
 5. Hitung ulang subtotal, diskon, grand total, dan biaya dari sumber domain yang sah.
 6. Simpan `sale_transaction`, `sale_line`, dan `sale_line_component` sebagai snapshot.
-7. Jika layanan cuci botol dipilih, simpan `sale_line_service` dengan snapshot takaran ml/botol, jumlah botol, harga layanan/botol, total tagihan, dan HPP metanol.
+7. Jika cuci botol dipilih, simpan `sale_line_service` dengan snapshot takaran ml/botol, jumlah botol, total metanol, dan HPP metanol; tidak ada harga layanan atau tagihan tambahan.
 8. Simpan seluruh `payment`.
 9. Simpan `inventory_ledger` dan `stock_batch_allocation` FIFO untuk seluruh bahan resep, bahan jual, barang, dan metanol layanan cuci botol.
 10. Simpan `audit_log` yang diwajibkan dan tandai attempt SUCCEEDED.
@@ -275,7 +276,7 @@ Retry:
 
 - Struk dibangun dari snapshot `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, dan `payment`; jangan membaca ulang nama/harga terbaru dari master untuk mengubah struk historis.
 - Identitas toko memakai `store_name_snapshot`, `store_address_snapshot`, `store_phone_snapshot`; identitas kasir memakai `cashier_name_snapshot`. Jika pelanggan terdaftar, tampilkan `customer_member_number_snapshot` dan `customer_name_snapshot`. Nomor kontak transaksi opsional memakai `customer_contact_snapshot` untuk tujuan berbagi struk; nomor ini tidak otomatis berarti consent pemasaran.
-- Detail refill menampilkan aroma, resep, volume campuran, komposisi ml aktual, komponen yang ditagihkan, dan layanan cuci botol metanol bila dipilih.
+- Detail refill menampilkan aroma, resep, volume campuran, komposisi ml aktual, komponen yang ditagihkan, dan keterangan “Cuci botol gratis” bila dipilih. Volume metanol dan HPP tidak ditampilkan kepada pelanggan.
 - Struk dapat dibagikan melalui WhatsApp/share sheet, dicetak via Bluetooth, dan diekspor sebagai PDF sesuai kemampuan perangkat.
 - Cetak/ekspor ulang memakai transaksi yang sama dan diberi penanda SALINAN. Kegagalan printer tidak membatalkan transaksi settled.
 
