@@ -359,3 +359,29 @@ Ketentuan berikut wajib dipenuhi saat pemetaan final ke tabel/kolom dilakukan. B
 - Pengaturan harga individual/massal hanya memperbarui data harga operasional tenant.
 - Dashboard tidak memerlukan tabel agregat terpisah pada MVP bila query terindeks atas transaksi/ledger memadai. Agregasi mengikuti batas role dan tidak menyimpan angka dashboard stale.
 - Jangan mengubah daftar kolom standar katalog pusat pada bagian 4.1 sebelum standar kolom disepakati. Catatan 14 kolom di bagian lain belum final.
+
+## Addendum — Skema Final Katalog Pusat dan Identitas Parfum
+
+Ketentuan ini menggantikan definisi lama `central_catalog_item` yang memuat 14 field, `aliases`, `display_name`, `release_year`, serta kebutuhan alias/nama tampilan lokal.
+
+### central_catalog_item (MVP Lanjutan — Premium)
+- `id` TEXT PRIMARY KEY: UUID permanen lokal.
+- `tenant_id` TEXT NOT NULL.
+- `central_catalog_code` TEXT NOT NULL: nilai kolom workbook `ID Parfum`, format `PMTX` + enam digit. Bukan PK/FK.
+- `source_identity` TEXT NOT NULL: metadata internal stabil untuk pencocokan sumber saat sinkronisasi; bukan kolom workbook/UI.
+- `brand` TEXT NULL; `perfume_name` TEXT NOT NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `source_version` TEXT; `downloaded_at` INTEGER.
+- UNIQUE(tenant_id, central_catalog_code) dan UNIQUE(tenant_id, source_identity). Impor ulang sumber yang sama harus idempotent.
+- Cache lokal read-only dari 11 kolom katalog pusat; kolom `ID Parfum` dipetakan ke `central_catalog_code`. UUID dibuat/ditetapkan di database. Jangan menyimpan aliases, display_name, atau release_year pada tabel ini.
+
+### Relasi katalog ke produk operasional
+- Produk operasional toko tetap memiliki UUID sendiri pada `product_catalog.id`; relasi ke cache pusat memakai FK UUID, bukan PMTX.
+- `local_fragrance_profile` hanya menyimpan atribut lokal yang benar-benar diperlukan dan tidak menduplikasi kolom identitas pusat tanpa alasan. Untuk MVP, jangan menyediakan `local_display_name` atau `local_alias`; data fragrance profile pusat dibaca dari `central_catalog_item`.
+- Hapus penggunaan `product_alias` untuk alias katalog pusat pada MVP. Jangan membuat alias otomatis.
+- Harga jual bibit/ml tetap berada pada `item_pricing` dan harus dapat tidak tersedia/NULL untuk item yang belum diatur. Validasi domain menolak item tanpa harga valid saat masuk cart dan checkout. Jangan menyimpan NULL sebagai nol.
+- Stok disimpan melalui inventory/batch/ledger. Supplier dihubungkan ke purchase/batch penerimaan; jangan menetapkan satu supplier permanen pada identitas parfum karena pembelian dapat berasal dari pemasok berbeda.
+
+### Identitas dan alokasi kode
+- UUID adalah satu-satunya primary key dan target foreign key relasi parfum.
+- PMTX adalah kode sekunder dari kolom `ID Parfum`; tidak boleh menjadi FK.
+- Kode PMTX pusat dikelola sumber pusat. Untuk item lokal, alokasi harus aman terhadap benturan. Re-alokasi kode lokal tidak boleh mengubah UUID, relasi, harga, stok, resep, transaksi, snapshot, atau histori.
+- Metadata `source_identity` tetap stabil meskipun data deskriptif berubah; `source_version` mengatur pembaruan. Penghapusan/arsip sumber tidak boleh menghapus histori atau item lokal yang telah digunakan.
