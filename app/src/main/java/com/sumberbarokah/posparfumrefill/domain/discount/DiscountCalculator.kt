@@ -9,8 +9,7 @@ import java.math.BigInteger
 
 /**
  * Kalkulator murni diskon dasar T08 tanpa Float/Double:
- * - Memvalidasi status aktif, isolasi tenant, periode berlaku, syarat minimal subtotal sasaran,
- *   dan kecocokan item sasaran.
+ * - Memvalidasi status aktif, isolasi tenant, periode berlaku, dan kecocokan item sasaran.
  * - Menolak stacking (> 1 policy).
  * - Menghitung diskon hanya atas subtotal item yang memenuhi sasaran.
  * - Diskon persentase dibulatkan half-up ke Rupiah bulat (0,5 ke atas).
@@ -28,7 +27,6 @@ object DiscountCalculator {
         value: Long,
         scope: DiscountTargetScope,
         targetProductIds: Set<*>,
-        minEligibleSubtotal: Long?,
         startsAtEpochMillis: Long,
         endsAtEpochMillis: Long?
     ): DomainResult<Unit> {
@@ -59,13 +57,6 @@ object DiscountCalculator {
                 code = ErrorCode.FIELD_REQUIRED,
                 safeMessage = "Pilih minimal satu parfum/item sasaran untuk policy diskon ini.",
                 fieldErrors = mapOf("target_product_ids" to FieldValidationCode.REQUIRED)
-            )
-        }
-        if (minEligibleSubtotal != null && minEligibleSubtotal < 0L) {
-            return DomainResult.Failure(
-                code = ErrorCode.VALIDATION_ERROR,
-                safeMessage = "Minimal subtotal syarat diskon tidak boleh negatif.",
-                fieldErrors = mapOf("min_eligible_subtotal" to FieldValidationCode.NEGATIVE_NOT_ALLOWED)
             )
         }
         if (endsAtEpochMillis != null && endsAtEpochMillis < startsAtEpochMillis) {
@@ -162,14 +153,6 @@ object DiscountCalculator {
             return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Subtotal item sasaran harus lebih besar dari Rp 0."
-            )
-        }
-
-        val minRequired = policy.conditions.minEligibleSubtotal?.amount
-        if (minRequired != null && eligibleSubtotalAmount < minRequired) {
-            return DomainResult.Failure(
-                code = ErrorCode.VALIDATION_ERROR,
-                safeMessage = "Subtotal item sasaran belum memenuhi syarat minimum policy diskon."
             )
         }
 

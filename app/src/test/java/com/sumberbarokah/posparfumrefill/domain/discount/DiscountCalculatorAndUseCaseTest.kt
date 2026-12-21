@@ -42,15 +42,13 @@ class DiscountCalculatorAndUseCaseTest {
         value: Long = 10_000L,
         scope: DiscountTargetScope = DiscountTargetScope.ALL_SUPPORTED_ITEMS,
         targets: Set<ProductId> = emptySet(),
-        minSubtotal: Long? = null,
         startsAt: Long = now - 60_000L,
         endsAt: Long? = now + 60_000L,
         isActive: Boolean = true
     ): DiscountPolicyRecord {
         val conditions = DiscountConditions(
             scope = scope,
-            targetProductIds = targets,
-            minEligibleSubtotal = minSubtotal?.let { Rupiah(it) }
+            targetProductIds = targets
         )
         return DiscountPolicyRecord(
             id = id,
@@ -178,7 +176,7 @@ class DiscountCalculatorAndUseCaseTest {
     }
 
     @Test
-    fun policyOutsidePeriodOrInactiveOrBelowMinSubtotalIsRejected() {
+    fun policyOutsidePeriodOrInactiveOrNonTargetItemIsRejected() {
         val inactive = samplePolicy(isActive = false)
         assertEquals(
             ErrorCode.ITEM_INACTIVE,
@@ -195,9 +193,12 @@ class DiscountCalculatorAndUseCaseTest {
             DiscountCalculator.evaluatePolicy(expired, tenantA, listOf(DiscountCartLineInput("l1", prodOud, 0, Rupiah(10_000L))), now) is DomainResult.Failure
         )
 
-        val minUnmet = samplePolicy(minSubtotal = 50_000L)
+        val targetMismatch = samplePolicy(
+            scope = DiscountTargetScope.SELECTED_PRODUCTS,
+            targets = setOf(prodRose)
+        )
         assertTrue(
-            DiscountCalculator.evaluatePolicy(minUnmet, tenantA, listOf(DiscountCartLineInput("l1", prodOud, 0, Rupiah(30_000L))), now) is DomainResult.Failure
+            DiscountCalculator.evaluatePolicy(targetMismatch, tenantA, listOf(DiscountCartLineInput("l1", prodOud, 0, Rupiah(30_000L))), now) is DomainResult.Failure
         )
 
         val wrongTenant = samplePolicy(tenantId = tenantB)

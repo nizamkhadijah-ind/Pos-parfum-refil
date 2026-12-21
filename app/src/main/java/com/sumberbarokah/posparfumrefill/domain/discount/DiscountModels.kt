@@ -37,8 +37,7 @@ enum class DiscountTargetScope {
  */
 data class DiscountConditions(
     val scope: DiscountTargetScope,
-    val targetProductIds: Set<ProductId> = emptySet(),
-    val minEligibleSubtotal: Rupiah? = null
+    val targetProductIds: Set<ProductId> = emptySet()
 ) {
     fun matchesProduct(productId: ProductId): Boolean = when (scope) {
         DiscountTargetScope.ALL_SUPPORTED_ITEMS -> true
@@ -70,7 +69,6 @@ data class CreateDiscountPolicyInput(
     val value: Long,
     val scope: DiscountTargetScope,
     val targetProductIds: Set<ProductId>,
-    val minEligibleSubtotal: Long? = null,
     val startsAtEpochMillis: Long,
     val endsAtEpochMillis: Long? = null
 )
@@ -82,7 +80,6 @@ data class UpdateDiscountPolicyInput(
     val value: Long,
     val scope: DiscountTargetScope,
     val targetProductIds: Set<ProductId>,
-    val minEligibleSubtotal: Long? = null,
     val startsAtEpochMillis: Long,
     val endsAtEpochMillis: Long? = null,
     val isActive: Boolean
@@ -162,7 +159,6 @@ data class EligibleDiscountOptionUi(
     val value: Long,
     val scope: DiscountTargetScope,
     val targetProductCount: Int,
-    val minEligibleSubtotal: Rupiah?,
     val eligibleSubtotal: Rupiah,
     val calculatedDiscount: Rupiah,
     val grandTotalAfterDiscount: Rupiah
@@ -176,7 +172,6 @@ data class EligibleDiscountOptionUi(
                 value = eval.policy.value,
                 scope = eval.policy.conditions.scope,
                 targetProductCount = eval.policy.conditions.targetProductIds.size,
-                minEligibleSubtotal = eval.policy.conditions.minEligibleSubtotal,
                 eligibleSubtotal = eval.eligibleSubtotal,
                 calculatedDiscount = eval.actualDiscount,
                 grandTotalAfterDiscount = eval.grandTotalAfterDiscount

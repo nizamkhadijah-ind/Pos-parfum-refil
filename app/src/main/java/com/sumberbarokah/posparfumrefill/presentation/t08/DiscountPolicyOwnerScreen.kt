@@ -309,13 +309,6 @@ private fun DiscountPolicyCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                policy.conditions.minEligibleSubtotal?.let { min ->
-                    Text(
-                        text = "Syarat minimal subtotal sasaran: ${formatRupiahId(min)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
 
             Row(

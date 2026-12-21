@@ -2,7 +2,6 @@ package com.sumberbarokah.posparfumrefill.domain.discount
 
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.catalog.T05AccessPolicy
-import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
@@ -57,7 +56,6 @@ class CreateDiscountPolicyUseCase(
             value = input.value,
             scope = input.scope,
             targetProductIds = input.targetProductIds,
-            minEligibleSubtotal = input.minEligibleSubtotal,
             startsAtEpochMillis = input.startsAtEpochMillis,
             endsAtEpochMillis = input.endsAtEpochMillis
         )
@@ -69,8 +67,7 @@ class CreateDiscountPolicyUseCase(
                 emptySet()
             } else {
                 input.targetProductIds
-            },
-            minEligibleSubtotal = input.minEligibleSubtotal?.takeIf { it > 0L }?.let { Rupiah(it) }
+            }
         )
         val conditionsJson = DiscountConditionsCodec.encodeConditions(conditions)
         return repository.createPolicyAtomic(
@@ -105,7 +102,6 @@ class UpdateDiscountPolicyUseCase(
             value = input.value,
             scope = input.scope,
             targetProductIds = input.targetProductIds,
-            minEligibleSubtotal = input.minEligibleSubtotal,
             startsAtEpochMillis = input.startsAtEpochMillis,
             endsAtEpochMillis = input.endsAtEpochMillis
         )
@@ -117,8 +113,7 @@ class UpdateDiscountPolicyUseCase(
                 emptySet()
             } else {
                 input.targetProductIds
-            },
-            minEligibleSubtotal = input.minEligibleSubtotal?.takeIf { it > 0L }?.let { Rupiah(it) }
+            }
         )
         val conditionsJson = DiscountConditionsCodec.encodeConditions(conditions)
         return repository.updatePolicyAtomic(
@@ -170,7 +165,7 @@ class CalculateApplicableDiscountUseCase(
     private val idGenerator: () -> String = { UUID.randomUUID().toString() }
 ) {
     /**
-     * Mengembalikan HANYA policy aktif yang memenuhi tenant, periode, syarat minimum,
+     * Mengembalikan HANYA policy aktif yang memenuhi tenant, periode,
      * dan kecocokan item sasaran pada keranjang saat ini.
      */
     suspend fun listEligiblePolicies(
@@ -215,7 +210,7 @@ class CalculateApplicableDiscountUseCase(
      * Validasi ulang pilihan KASIR tepat sebelum checkout:
      * - Menolak stacking (> 1 policy).
      * - Membaca ulang policy terbaru dari database (bukan mengandalkan cache UI).
-     * - Mengevaluasi ulang status aktif, tenant, periode, minimum subtotal, dan sasaran item.
+     * - Mengevaluasi ulang status aktif, tenant, periode, dan sasaran item.
      */
     suspend fun validateAndCalculateSelectedDiscount(
         session: SessionContext,

@@ -16,7 +16,6 @@ object DiscountConditionsCodec {
 
     private const val KEY_SCOPE = "scope"
     private const val KEY_TARGET_PRODUCT_IDS = "target_product_ids"
-    private const val KEY_MIN_ELIGIBLE_SUBTOTAL = "min_eligible_subtotal"
     private const val KEY_APPLIED_CART_LINE_IDS = "applied_cart_line_ids"
     private const val KEY_ELIGIBLE_SUBTOTAL = "eligible_subtotal"
     private const val KEY_LINE_ALLOCATIONS = "line_allocations"
@@ -31,11 +30,6 @@ object DiscountConditionsCodec {
         val targets = JSONArray()
         conditions.targetProductIds.map { it.value }.sorted().forEach { targets.put(it) }
         json.put(KEY_TARGET_PRODUCT_IDS, targets)
-        conditions.minEligibleSubtotal?.let { min ->
-            if (min.amount > 0L) {
-                json.put(KEY_MIN_ELIGIBLE_SUBTOTAL, min.amount)
-            }
-        }
         return json.toString()
     }
 
@@ -64,25 +58,10 @@ object DiscountConditionsCodec {
                 safeMessage = "Policy dengan sasaran terpilih wajib memiliki minimal satu item sasaran."
             )
         }
-
-        val minSubtotal = if (json.has(KEY_MIN_ELIGIBLE_SUBTOTAL) && !json.isNull(KEY_MIN_ELIGIBLE_SUBTOTAL)) {
-            val value = json.getLong(KEY_MIN_ELIGIBLE_SUBTOTAL)
-            if (value < 0L) {
-                return DomainResult.Failure(
-                    code = ErrorCode.VALIDATION_ERROR,
-                    safeMessage = "Minimal subtotal syarat diskon tidak boleh negatif."
-                )
-            }
-            if (value > 0L) Rupiah(value) else null
-        } else {
-            null
-        }
-
         DomainResult.Success(
             DiscountConditions(
                 scope = scope,
-                targetProductIds = targetIds,
-                minEligibleSubtotal = minSubtotal
+                targetProductIds = targetIds
             )
         )
     } catch (_: Exception) {

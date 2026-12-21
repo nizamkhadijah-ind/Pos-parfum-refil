@@ -138,7 +138,6 @@ class RoomDiscountRepositoryTest {
                 value = 10L,
                 scope = DiscountTargetScope.SELECTED_PRODUCTS,
                 targetProductIds = setOf(prodOud),
-                minEligibleSubtotal = 20_000L,
                 startsAtEpochMillis = now - 1_000L,
                 endsAtEpochMillis = now + 86_400_000L
             )
@@ -146,7 +145,6 @@ class RoomDiscountRepositoryTest {
         assertTrue(createdRes is DomainResult.Success)
         val created = (createdRes as DomainResult.Success).data
         assertEquals(setOf(prodOud), created.conditions.targetProductIds)
-        assertEquals(Rupiah(20_000L), created.conditions.minEligibleSubtotal)
 
         val updatedRes = updateUc.execute(
             owner,
@@ -157,7 +155,6 @@ class RoomDiscountRepositoryTest {
                 value = 5_000L,
                 scope = DiscountTargetScope.SELECTED_PRODUCTS,
                 targetProductIds = setOf(prodOud),
-                minEligibleSubtotal = 15_000L,
                 startsAtEpochMillis = now - 1_000L,
                 endsAtEpochMillis = now + 172_800_000L,
                 isActive = true
@@ -182,7 +179,7 @@ class RoomDiscountRepositoryTest {
         val createUc = CreateDiscountPolicyUseCase(repository, clock)
         val calcUc = CalculateApplicableDiscountUseCase(repository, clock)
 
-        // Eligible #1: khusus prodOud, min 20k
+        // Eligible #1: khusus prodOud
         val p1 = (createUc.execute(
             owner,
             CreateDiscountPolicyInput(
@@ -191,7 +188,6 @@ class RoomDiscountRepositoryTest {
                 value = 10L,
                 scope = DiscountTargetScope.SELECTED_PRODUCTS,
                 targetProductIds = setOf(prodOud),
-                minEligibleSubtotal = 20_000L,
                 startsAtEpochMillis = now - 10_000L,
                 endsAtEpochMillis = now + 86_400_000L
             )
@@ -225,16 +221,15 @@ class RoomDiscountRepositoryTest {
             )
         )
 
-        // Ineligible: min subtotal belum tercapai
+        // Ineligible: item sasaran tidak ada di keranjang
         createUc.execute(
             owner,
             CreateDiscountPolicyInput(
-                name = "Belanja Besar",
+                name = "Khusus Rose",
                 discountType = DiscountType.FIXED,
                 value = 20_000L,
-                scope = DiscountTargetScope.ALL_SUPPORTED_ITEMS,
-                targetProductIds = emptySet(),
-                minEligibleSubtotal = 200_000L,
+                scope = DiscountTargetScope.SELECTED_PRODUCTS,
+                targetProductIds = setOf(ProductId("prod-rose")),
                 startsAtEpochMillis = now - 10_000L,
                 endsAtEpochMillis = now + 86_400_000L
             )

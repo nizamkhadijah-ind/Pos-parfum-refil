@@ -46,7 +46,6 @@ data class DiscountPolicyFormState(
     val valueRaw: String = "",
     val scope: DiscountTargetScope = DiscountTargetScope.ALL_SUPPORTED_ITEMS,
     val selectedProductIds: Set<ProductId> = emptySet(),
-    val minEligibleSubtotalRaw: String = "",
     val startDateRaw: String = "",
     val endDateRaw: String = "",
     val isActive: Boolean = true,

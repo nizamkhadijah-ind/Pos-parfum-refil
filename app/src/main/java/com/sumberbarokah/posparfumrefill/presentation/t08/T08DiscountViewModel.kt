@@ -242,7 +242,6 @@ class T08DiscountViewModel(
                     valueRaw = policy.value.toString(),
                     scope = policy.conditions.scope,
                     selectedProductIds = policy.conditions.targetProductIds,
-                    minEligibleSubtotalRaw = policy.conditions.minEligibleSubtotal?.amount?.toString().orEmpty(),
                     startDateRaw = startDate.format(DATE_FORMATTER),
                     endDateRaw = endDate?.format(DATE_FORMATTER).orEmpty(),
                     isActive = policy.isActive
@@ -309,19 +308,6 @@ class T08DiscountViewModel(
             form.discountType == DiscountType.PERCENTAGE && value > 100L ->
                 errors["value"] = "Persentase diskon harus 1 sampai 100."
         }
-
-        val minSubtotal: Long? = if (form.minEligibleSubtotalRaw.isBlank()) {
-            null
-        } else {
-            val parsed = form.minEligibleSubtotalRaw.trim().toLongOrNull()
-            if (parsed == null || parsed < 0L) {
-                errors["min_eligible_subtotal"] = "Minimal subtotal harus angka bulat ≥ 0."
-                null
-            } else {
-                parsed.takeIf { it > 0L }
-            }
-        }
-
         if (form.scope == DiscountTargetScope.SELECTED_PRODUCTS && form.selectedProductIds.isEmpty()) {
             errors["target_product_ids"] = "Pilih minimal satu parfum/item sasaran."
         }
@@ -361,7 +347,6 @@ class T08DiscountViewModel(
                         value = value!!,
                         scope = form.scope,
                         targetProductIds = form.selectedProductIds,
-                        minEligibleSubtotal = minSubtotal,
                         startsAtEpochMillis = startsAtMillis,
                         endsAtEpochMillis = endsAtMillis
                     )
@@ -376,7 +361,6 @@ class T08DiscountViewModel(
                         value = value!!,
                         scope = form.scope,
                         targetProductIds = form.selectedProductIds,
-                        minEligibleSubtotal = minSubtotal,
                         startsAtEpochMillis = startsAtMillis,
                         endsAtEpochMillis = endsAtMillis,
                         isActive = form.isActive

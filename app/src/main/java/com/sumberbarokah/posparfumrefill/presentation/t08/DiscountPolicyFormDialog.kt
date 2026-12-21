@@ -140,29 +140,6 @@ internal fun DiscountPolicyFormDialog(
                         .testTag("t08_form_value_input")
                 )
 
-                OutlinedTextField(
-                    value = form.minEligibleSubtotalRaw,
-                    onValueChange = { raw ->
-                        val digits = raw.filter(Char::isDigit).take(10)
-                        onUpdateForm {
-                            it.copy(
-                                minEligibleSubtotalRaw = digits,
-                                fieldErrors = it.fieldErrors - "min_eligible_subtotal"
-                            )
-                        }
-                    },
-                    label = { Text("Min. subtotal item sasaran (opsional)") },
-                    placeholder = { Text("Kosongkan jika tanpa minimum") },
-                    isError = form.fieldErrors.containsKey("min_eligible_subtotal"),
-                    supportingText = form.fieldErrors["min_eligible_subtotal"]?.let { err -> { Text(err) } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = posOutlinedTextFieldColors(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t08_form_min_subtotal_input")
-                )
-
                 Text("Periode Berlaku", style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(
                     value = form.startDateRaw,
