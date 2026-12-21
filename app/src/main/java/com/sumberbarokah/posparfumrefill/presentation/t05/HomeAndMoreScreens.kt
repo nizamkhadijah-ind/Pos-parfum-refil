@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -426,6 +427,7 @@ internal fun WorkspaceLainnyaScreen(
     onOpenUsageLimits: () -> Unit,
     onOpenServicePricing: () -> Unit,
     onOpenLicenseStatus: () -> Unit,
+    onOpenUsers: (() -> Unit)? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onRequestLogout: () -> Unit,
@@ -582,6 +584,18 @@ internal fun WorkspaceLainnyaScreen(
                                 )
                             },
                             modifier = Modifier.testTag("t05_exit_workspace_button")
+                        )
+
+                        T05SubtleDivider()
+                        T05AccountMenuRow(
+                            title = "Pengguna & Hak Akses",
+                            subtitle = "Kelola akun kasir, status aktif, reset PIN, dan izin individual",
+                            icon = Icons.Rounded.Person,
+                            onClick = { onOpenUsers?.invoke() },
+                            enabled = state.isOwner && onOpenUsers != null,
+                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Pengguna & Hak Akses") },
+                            modifier = Modifier.testTag("t05_lainnya_users")
                         )
 
                         T05SubtleDivider()

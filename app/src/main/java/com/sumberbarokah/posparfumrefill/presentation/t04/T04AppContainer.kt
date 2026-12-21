@@ -8,6 +8,7 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
 import com.sumberbarokah.posparfumrefill.data.repository.RoomLicenseRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomTenantRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomUserManagementRepository
 import com.sumberbarokah.posparfumrefill.domain.auth.SingleUseBootstrapAuthorizer
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
@@ -38,6 +39,12 @@ import com.sumberbarokah.posparfumrefill.domain.tenant.UpdateStoreProfileUseCase
 import com.sumberbarokah.posparfumrefill.domain.tenant.ValidateDeviceBindingUseCase
 import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
 import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
+import com.sumberbarokah.posparfumrefill.domain.user.CreateCashierAccountUseCase
+import com.sumberbarokah.posparfumrefill.domain.user.ListCashierAccountsUseCase
+import com.sumberbarokah.posparfumrefill.domain.user.ResetCashierPinUseCase
+import com.sumberbarokah.posparfumrefill.domain.user.SetCashierActiveStatusUseCase
+import com.sumberbarokah.posparfumrefill.domain.user.UpdateCashierDisplayNameUseCase
+import com.sumberbarokah.posparfumrefill.domain.user.UpdateCashierPermissionsUseCase
 import com.sumberbarokah.posparfumrefill.platform.device.LocalInstallationFingerprintProvider
 import com.sumberbarokah.posparfumrefill.platform.qr.EcdsaQrSignatureVerifier
 import com.sumberbarokah.posparfumrefill.platform.qr.PlatformQrLicenseEnvironment
@@ -46,6 +53,7 @@ import com.sumberbarokah.posparfumrefill.platform.security.Pbkdf2PinHasher
 import com.sumberbarokah.posparfumrefill.platform.security.database.EncryptedDatabaseOpener
 import com.sumberbarokah.posparfumrefill.platform.time.SystemMonotonicClockProvider
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05Dependencies
+import com.sumberbarokah.posparfumrefill.presentation.t05.UserManagementDependencies
 
 /**
  * Kontrak dependensi T04 yang disuntikkan ke T04ViewModel (memudahkan pengujian Robolectric).
@@ -189,6 +197,30 @@ class T04AppContainer(context: Context) {
                 ),
                 setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogPricingRepo, recipeUsageRepo, clock),
                 getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeUsageRepo)
+            )
+        )
+    }
+
+    fun openUserManagementDependencies(): DomainResult<UserManagementDependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val repo = RoomUserManagementRepository(
+            database = db,
+            pinHasher = pinHasher,
+            clockProvider = clock
+        )
+
+        return DomainResult.Success(
+            UserManagementDependencies(
+                listCashierAccountsUseCase = ListCashierAccountsUseCase(repo),
+                createCashierAccountUseCase = CreateCashierAccountUseCase(repo),
+                updateCashierDisplayNameUseCase = UpdateCashierDisplayNameUseCase(repo),
+                setCashierActiveStatusUseCase = SetCashierActiveStatusUseCase(repo),
+                resetCashierPinUseCase = ResetCashierPinUseCase(repo),
+                updateCashierPermissionsUseCase = UpdateCashierPermissionsUseCase(repo)
             )
         )
     }

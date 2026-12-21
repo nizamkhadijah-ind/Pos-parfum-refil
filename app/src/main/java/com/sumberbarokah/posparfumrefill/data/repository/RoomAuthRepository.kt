@@ -306,9 +306,19 @@ class RoomAuthRepository(
                     idGenerator = idGenerator
                 )
 
+                val storedOverrides = tenantDao.getPermissionsForUser(tenantId.value, userId.value)
+                    .map { entity ->
+                        UserPermissionOverride(
+                            tenantId = TenantId(entity.tenantId),
+                            userId = UserId(entity.userId),
+                            permissionCode = entity.permissionCode,
+                            isAllowed = entity.isAllowed == 1
+                        )
+                    }
+
                 val effectivePermissions = resolveEffectivePermissions(
                     role = currentUser.role,
-                    overrides = emptyList(),
+                    overrides = storedOverrides,
                     tenantId = tenantId,
                     userId = userId
                 )

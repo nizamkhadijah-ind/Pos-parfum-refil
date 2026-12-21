@@ -112,9 +112,11 @@ fun T05RootScreen(
     onOpenLicenseStatus: (() -> Unit)? = null,
     onOpenQrActivation: (() -> Unit)? = null,
     onOpenStoreProfile: (() -> Unit)? = null,
-    onLogout: (() -> Unit)? = null
+    onLogout: (() -> Unit)? = null,
+    userManagementViewModel: UserManagementViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
+    val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -137,7 +139,9 @@ fun T05RootScreen(
 
     LaunchedEffect(state.isOwner) {
         if (!state.isOwner &&
-            (lainnyaSubScreen == LainnyaSubScreen.RECIPES || lainnyaSubScreen == LainnyaSubScreen.USAGE_LIMITS)
+            (lainnyaSubScreen == LainnyaSubScreen.RECIPES ||
+                lainnyaSubScreen == LainnyaSubScreen.USAGE_LIMITS ||
+                lainnyaSubScreen == LainnyaSubScreen.USERS)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
             viewModel.selectTab(T05Tab.CATALOG)
@@ -161,15 +165,28 @@ fun T05RootScreen(
     }
 
     fun openLainnyaSubScreen(target: LainnyaSubScreen) {
-        if (!state.isOwner && (target == LainnyaSubScreen.RECIPES || target == LainnyaSubScreen.USAGE_LIMITS)) {
+        if (!state.isOwner &&
+            (target == LainnyaSubScreen.RECIPES ||
+                target == LainnyaSubScreen.USAGE_LIMITS ||
+                target == LainnyaSubScreen.USERS)
+        ) {
             showOwnerOnlyNotice(
-                if (target == LainnyaSubScreen.RECIPES) "Resep Racikan" else "Batas Pemakaian Bahan"
+                when (target) {
+                    LainnyaSubScreen.RECIPES -> "Resep Racikan"
+                    LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
+                    LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
+                    else -> "Pengaturan Pemilik"
+                }
             )
             return
         }
         destination = MainWorkspaceDestination.LAINNYA
         lainnyaSubScreen = target
-        target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
+        if (target == LainnyaSubScreen.USERS) {
+            userManagementViewModel?.loadCashiers()
+        } else {
+            target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
+        }
     }
 
     val openLicenseAction = onOpenLicenseStatus ?: onExitWorkspace
@@ -178,6 +195,9 @@ fun T05RootScreen(
         when {
             showLogoutConfirm -> showLogoutConfirm = false
             showAccountSheet -> showAccountSheet = false
+            userManagementViewModel != null && userMgmtState?.hasOpenDialog == true -> {
+                userManagementViewModel.closeTopDialog()
+            }
             state.servicePricingEditor != null -> viewModel.closeServicePricingEditor()
             state.usageLimitEditor != null -> viewModel.closeUsageLimitEditor()
             state.priceEditor != null -> viewModel.closePriceEditor()
@@ -574,6 +594,11 @@ fun T05RootScreen(
                                         onOpenUsageLimits = { openLainnyaSubScreen(LainnyaSubScreen.USAGE_LIMITS) },
                                         onOpenServicePricing = viewModel::openServicePricingEditor,
                                         onOpenLicenseStatus = openLicenseAction,
+                                        onOpenUsers = if (userManagementViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.USERS) }
+                                        } else {
+                                            null
+                                        },
                                         onOpenQrActivation = onOpenQrActivation,
                                         onOpenStoreProfile = onOpenStoreProfile,
                                         onRequestLogout = { showLogoutConfirm = true },
@@ -683,6 +708,22 @@ fun T05RootScreen(
                                             state = state,
                                             onOpenEditor = viewModel::openUsageLimitEditor,
                                             onDismissBanner = viewModel::clearBanner
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.USERS -> {
+                                    if (state.isOwner && userManagementViewModel != null && userMgmtState != null) {
+                                        UserManagementScreen(
+                                            state = userMgmtState,
+                                            isWide = isWide,
+                                            onOpenCreate = userManagementViewModel::openCreateDialog,
+                                            onOpenRename = userManagementViewModel::openRenameDialog,
+                                            onOpenPermissions = userManagementViewModel::openPermissionsDialog,
+                                            onOpenResetPin = userManagementViewModel::openResetPinDialog,
+                                            onOpenToggleActive = userManagementViewModel::openToggleActiveDialog,
+                                            onRefresh = userManagementViewModel::loadCashiers,
+                                            onDismissBanner = userManagementViewModel::clearBanner
                                         )
                                     }
                                 }
@@ -924,6 +965,13 @@ fun T05RootScreen(
             onDismiss = viewModel::closeUsageLimitEditor
         )
     }
+
+    if (state.isOwner && userManagementViewModel != null && userMgmtState != null) {
+        UserManagementDialogsHost(
+            viewModel = userManagementViewModel,
+            state = userMgmtState
+        )
+    }
 }
 
 private fun mainDestinationLabel(destination: MainWorkspaceDestination): String = when (destination) {
@@ -958,6 +1006,7 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.CATALOG -> "Katalog & Harga Jual"
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
+    LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
 }
 
 private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {

@@ -26,6 +26,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.T04Screen
 import com.sumberbarokah.posparfumrefill.presentation.t04.T04ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05RootScreen
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05ViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t05.UserManagementViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -112,6 +113,19 @@ class MainActivity : ComponentActivity() {
                             )
                         )[sessionKey, T05ViewModel::class.java]
 
+                        val userMgmtDeps = remember(authenticatedSession.tenantId, authenticatedSession.userId) {
+                            (container.openUserManagementDependencies() as? DomainResult.Success)?.data
+                        }
+                        val userMgmtViewModel = userMgmtDeps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                UserManagementViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["user_mgmt_$sessionKey", UserManagementViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -128,7 +142,8 @@ class MainActivity : ComponentActivity() {
                             onLogout = {
                                 stayInLicenseStatus = false
                                 viewModel.logout()
-                            }
+                            },
+                            userManagementViewModel = userMgmtViewModel
                         )
                     } else {
                         T04RootScreen(

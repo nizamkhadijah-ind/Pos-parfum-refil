@@ -38,6 +38,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.UsedLicenseChallengeEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.UserCredentialEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.UserPermissionEntity
+import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -85,6 +86,12 @@ interface TenantCoreDao {
     @Query("SELECT * FROM app_user WHERE tenant_id = :tenantId ORDER BY display_name ASC")
     fun observeUsersByTenant(tenantId: String): Flow<List<AppUserEntity>>
 
+    @Query("SELECT * FROM app_user WHERE tenant_id = :tenantId AND role = :role ORDER BY display_name ASC, created_at ASC")
+    suspend fun getUsersByTenantAndRole(tenantId: String, role: UserRole): List<AppUserEntity>
+
+    @Query("SELECT COUNT(*) FROM app_user WHERE tenant_id = :tenantId AND role = 'OWNER' AND is_active = 1")
+    suspend fun countActiveOwners(tenantId: String): Int
+
     @Update
     suspend fun updateUser(user: AppUserEntity): Int
 
@@ -99,6 +106,18 @@ interface TenantCoreDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPermission(permission: UserPermissionEntity)
+
+    @Query("SELECT * FROM user_permission WHERE tenant_id = :tenantId AND user_id = :userId ORDER BY permission_code ASC")
+    suspend fun getPermissionsForUser(tenantId: String, userId: String): List<UserPermissionEntity>
+
+    @Query("SELECT * FROM user_permission WHERE tenant_id = :tenantId ORDER BY user_id ASC, permission_code ASC")
+    suspend fun getPermissionsByTenant(tenantId: String): List<UserPermissionEntity>
+
+    @Query("SELECT * FROM user_permission WHERE tenant_id = :tenantId AND user_id = :userId AND permission_code = :permissionCode LIMIT 1")
+    suspend fun getPermission(tenantId: String, userId: String, permissionCode: String): UserPermissionEntity?
+
+    @Update
+    suspend fun updatePermission(permission: UserPermissionEntity): Int
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertDeviceBinding(binding: DeviceBindingEntity)

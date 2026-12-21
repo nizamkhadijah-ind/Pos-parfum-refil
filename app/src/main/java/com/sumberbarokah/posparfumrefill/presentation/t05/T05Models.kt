@@ -77,13 +77,15 @@ enum class LainnyaSubScreen {
     MENU,
     CATALOG,
     RECIPES,
-    USAGE_LIMITS;
+    USAGE_LIMITS,
+    USERS;
 
     fun toT05TabOrNull(): T05Tab? = when (this) {
         MENU -> null
         CATALOG -> T05Tab.CATALOG
         RECIPES -> T05Tab.RECIPES
         USAGE_LIMITS -> T05Tab.USAGE_LIMITS
+        USERS -> null
     }
 }
 
