@@ -161,6 +161,12 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-045 / T07** — Jika konfigurasi OWNER aktif, KASIR dapat memilih Cuci Botol per cart line; default nonaktif dan pilihan satu botol tidak mengaktifkan botol lain.
 - [ ] **TC-046 / T07** — OWNER dapat mengaktifkan/menonaktifkan fitur dan mengatur takaran integer ml/botol; takaran tidak berubah karena kapasitas botol.
 - [ ] **TC-047 / T07** — Cuci botol selalu gratis; halaman pembayaran menampilkan keterangan “Cuci botol gratis” tanpa menambah subtotal/grand total dan tanpa menampilkan ml metanol atau HPP.
+- [ ] **TC-164 / T07** — Cart line yang memilih cuci botol menyimpan service code/nama, takaran ml per botol, jumlah botol, dan total ml sebagai snapshot; relasi tenant tetap terisolasi.
+- [ ] **TC-165 / T07** — Force close/restart lalu buka cart kembali mempertahankan pilihan cuci botol dan seluruh nilai snapshot secara identik; cart tanpa pilihan tetap default off dan snapshot nol/kosong.
+- [ ] **TC-166 / T07** — OWNER mengubah atau menonaktifkan konfigurasi setelah cart line dibuat; cart lama tetap memakai nama/takaran snapshot lama, sedangkan cart line baru mengikuti konfigurasi terbaru.
+- [ ] **TC-167 / T07** — Perubahan quantity pada cart line menghitung ulang bottle_count dan total_ml memakai ml_per_bottle_snapshot lama, bukan konfigurasi terbaru; total_ml selalu sama dengan hasil perkalian.
+- [ ] **TC-168 / T07** — Migrasi schema v5→v6 mempertahankan cart lama, memberi default aman (layanan tidak terpilih, snapshot nol), tidak membuat ledger/pengurangan stok, dan tidak mengubah transaksi historis.
+- [ ] **TC-169 / T07** — Constraint/trigger menolak snapshot tidak konsisten (total_ml berbeda dari takaran × jumlah botol, nilai negatif, atau field wajib snapshot hilang saat layanan dipilih); transaksi gagal tanpa data parsial.
 - [ ] **TC-048 / T09** — Stok metanol tidak cukup menolak seluruh checkout tanpa pengurangan parsial.
 - [ ] **TC-049 / T09** — Konsumsi metanol terpisah dari resep, masuk ledger/FIFO/HPP, dan tersimpan di sale_line_service; tidak pernah ditampilkan sebagai biaya pelanggan.
 - [ ] **TC-050 / T08** — Hanya OWNER dapat membuat/mengubah policy diskon.
@@ -242,6 +248,7 @@ Dilakukan pada perangkat Android nyata, bukan emulator saja:
 - [ ] Transaksi refill dengan berbagai persentase resep, termasuk hasil pembulatan Largest Remainder.
 - [ ] Transaksi dengan bahan yang ditagihkan dan gratis.
 - [ ] Pilih cuci botol metanol untuk sebagian botol; pastikan hanya ada keterangan gratis pada pembayaran, tidak ada biaya tambahan, dan stok/HPP dikurangi saat checkout.
+- [ ] Uji fisik T07: OWNER mengaktifkan dan mengatur takaran; KASIR tidak dapat mengakses/mengubah pengaturan OWNER; pilihan cuci botol per baris default off dan tidak memengaruhi botol lain; label pembayaran hanya “Cuci botol gratis”.
 - [ ] Pembayaran tunai, transfer, QRIS, dan campuran.
 - [ ] Tutup paksa aplikasi/reboot ketika checkout berjalan; periksa rekonsiliasi.
 - [ ] Stok tidak cukup dan dua transaksi berbarengan pada stok yang sama.
