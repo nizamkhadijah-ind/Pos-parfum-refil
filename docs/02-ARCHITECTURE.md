@@ -1750,3 +1750,17 @@ Arsitektur POS untuk Fase 2 menjadi baseline teknis untuk Database Schema. Keten
 - Item yang diarsipkan dari pusat tidak otomatis menghapus salinan lokal maupun histori transaksi.
 - Harga Belum Diatur adalah query/filter parfum aktif tanpa harga jual per ml valid. Checkout memvalidasi harga di domain, bukan hanya UI.
 - Detail standar kolom katalog pusat masih menunggu keputusan terpisah. Jangan melakukan migrasi final atau mengubah daftar kolom pusat berdasarkan asumsi 14/18 kolom.
+
+## Addendum — Arsitektur Katalog Pusat, Identitas, dan Data Lokal
+
+Ketentuan ini menggantikan keputusan lama yang menyebut 14 kolom katalog, aliases/display name sebagai data lokal wajib, atau PMTX sebagai kolom identitas tambahan.
+
+- Workbook pusat memiliki tepat 11 kolom dan urutan: `ID Parfum` (nilai PMTX + 6 digit), `Brand`, `Nama Parfum`, `Gender`, `Karakter / Keluarga Aroma`, `Top Notes`, `Middle Notes`, `Base Notes`, `Keseluruhan Notes`, `Rekomendasi Musim`, `Waktu Pemakaian`.
+- Kolom `ID Parfum` lama yang berisi nomor urut sumber diganti nilainya menjadi PMTX. Jangan menambahkan kolom PMTX kedua.
+- UUID dibuat/ditetapkan pada database sebagai primary key permanen. PMTX hanya kode sekunder; jangan gunakan PMTX sebagai PK/FK.
+- Simpan source identity/source key dan source version sebagai metadata internal sinkronisasi, bukan sebagai kolom workbook atau UI. Pencocokan update harus stabil dan idempotent.
+- Hapus kebutuhan alias, nama tampilan lokal, dan tahun rilis dari standar MVP. Jangan membuat alias otomatis. Pencarian katalog memakai Brand, Nama Parfum, Gender, karakter/keluarga aroma, dan notes.
+- Pisahkan cache identitas pusat dari data operasional tenant. Harga per ml, status aktif, stok, resep, pembelian, batch, dan supplier tidak boleh berada di workbook pusat.
+- Supplier terkait penerimaan/pembelian/batch, bukan atribut tunggal permanen pada identitas parfum; hal ini mendukung pembelian dari pemasok berbeda.
+- `Harga Belum Diatur` adalah query/filter item aktif yang telah diunduh dan belum memiliki harga jual bibit/ml valid, bukan salinan data atau tabel parfum kedua.
+- Pembaruan sumber pusat tidak boleh menimpa data operasional lokal maupun histori. Item pusat yang diarsipkan tidak otomatis menghapus cache/relasi yang telah digunakan.
