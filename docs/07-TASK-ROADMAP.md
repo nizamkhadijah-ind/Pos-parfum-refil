@@ -520,3 +520,11 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Selama entitlement Premium DEBUG masih valid, tutup-buka aplikasi dan restart perangkat secara offline tidak meminta QR berulang.
 - QR resmi tetap hanya dibutuhkan untuk aktivasi awal atau pembaruan otorisasi; bukan setiap app launch.
 - Integrasi Platform Administrator App tetap dependency produksi terpisah dan tidak boleh dinyatakan selesai hanya karena simulator DEBUG lulus.
+
+#### Klarifikasi T15 — Demo Mendapat Akses Katalog Premium
+
+- Entitlement Demo gratis 14 hari memberikan capability Premium penuh, termasuk katalog pusat tertanam, selama Demo aktif.
+- T15 wajib menggunakan capability Premium dari entitlement evaluator; jangan mensyaratkan subscription berbayar secara langsung.
+- Akses offline tanpa QR berulang berlaku untuk Demo maupun Premium berbayar selama entitlement lokal masing-masing masih valid.
+- Setelah Demo berakhir, ikuti kebijakan expiry/grace/recovery yang sudah ditetapkan. Tidak ada jalur enkripsi atau simulator khusus Demo.
+- Acceptance tambahan: uji Demo aktif dapat membuka/mencari katalog offline; Demo expired tidak memperoleh capability Premium baru; data pilihan dan operasional tetap dipertahankan.
