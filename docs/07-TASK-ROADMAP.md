@@ -508,3 +508,15 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Premium tidak aktif/kedaluwarsa mengunci akses katalog pusat, tetapi tidak menghapus pilihan tenant maupun data operasional.
 - Tidak ada file plaintext katalog permanen atau sistem lisensi katalog terpisah.
 - Jika Platform Administrator App/public key belum tersedia, implementasi harus memakai seam/test fixture khusus pengujian yang tidak dapat aktif pada build produksi; jangan memasukkan debug key sebagai trust anchor produksi.
+
+
+#### Addendum T15 — Simulasi Langganan dan Enkripsi selama Pengembangan
+
+- Gunakan simulator T04-D yang sudah ada untuk menguji entitlement Premium dan pembukaan asset katalog terenkripsi pada build DEBUG.
+- DEBUG memakai keypair penandatanganan dan content key uji yang terpisah dari produksi; debug asset juga terpisah dari production asset.
+- Simulator menampilkan label SIMULASI DEBUG — BUKAN LISENSI PRODUKSI.
+- Pengujian DEBUG tetap melewati signature verification, challenge, expiry, anti-replay, binding product/tenant/device, entitlement Premium, dan AES-256-GCM authentication; tidak ada bypass aturan.
+- Build RELEASE tidak memuat simulator/private key/content key DEBUG dan tidak menerima payload DEBUG. Tanpa trust anchor dan material produksi resmi, katalog RELEASE harus tetap terkunci (fail-closed).
+- Selama entitlement Premium DEBUG masih valid, tutup-buka aplikasi dan restart perangkat secara offline tidak meminta QR berulang.
+- QR resmi tetap hanya dibutuhkan untuk aktivasi awal atau pembaruan otorisasi; bukan setiap app launch.
+- Integrasi Platform Administrator App tetap dependency produksi terpisah dan tidak boleh dinyatakan selesai hanya karena simulator DEBUG lulus.
