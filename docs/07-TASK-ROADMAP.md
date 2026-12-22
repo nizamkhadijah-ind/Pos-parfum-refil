@@ -382,7 +382,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Acceptance Criteria:**
 - Aplikasi membawa tepat 3.000 record katalog pusat offline dalam format runtime efisien; tidak parsing XLSX dan tidak melakukan download jaringan.
 - Dataset 11 kolom read-only; UUID permanen berasal dari manifest stabil dan PMTX hanya kode sekunder.
-- Tidak ada salinan 3.000 record per tenant. Hanya pilihan UUID disimpan pada tenant_central_catalog_selection dengan PK gabungan tenant + UUID.
+- Tidak ada salinan 3.000 record per tenant. Hanya pilihan UUID disimpan pada tenant_central_catalog_selection dengan PK gabungan tenant + UUID; aktivasi membuat/reuse product_catalog + local_fragrance_profile minimum per item terpilih tanpa menyalin 11 field.
 - OWNER dengan Premium aktif dapat mencari seluruh asset dan mengaktifkan/nonaktifkan pilihan tenant; tenant lain tidak terpengaruh.
 - POS hanya menampilkan item terpilih saat Premium aktif, status operasional aktif, dan harga/ml valid.
 - Item terpilih tanpa harga valid muncul pada Harga Belum Diatur; OWNER dapat mengatur individual/massal; checkout menolak harga NULL/kosong/tidak valid.
