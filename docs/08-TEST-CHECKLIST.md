@@ -316,5 +316,5 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Upgrade versi asset mempertahankan UUID untuk seluruh record yang sama dan mempertahankan selection, harga, stok, resep, transaksi, dan histori.
 - [ ] Record yang dihapus/retired dari versi baru tidak menghapus histori atau data operasional yang sudah terhubung.
 - [ ] Tidak ada tabel Room yang menggandakan seluruh 3.000 row per tenant; hanya relasi selection per tenant.
-- [ ] Manifest UUID tidak menggunakan fuzzy matching atau nama/brand/gender sebagai identitas; PMTX tidak menjadi PK/FK.
+- [ ] Manifest mapping PMTX → UUID dibuat satu kali, dipertahankan antarversi, dan perubahan PMTX memerlukan mapping migrasi eksplisit; tidak memakai fuzzy matching/nama/brand/gender; PMTX bukan PK/FK.
 - [ ] Ukuran asset, waktu cold-start, pencarian, dan penggunaan memori diuji pada HP target RAM 4 GB.
