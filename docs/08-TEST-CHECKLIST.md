@@ -315,6 +315,8 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Kasir tidak dapat mengakses use case OWNER untuk mengubah selection/harga; validasi domain tetap menolak pemanggilan langsung.
 - [ ] Upgrade versi asset mempertahankan UUID untuk seluruh record yang sama dan mempertahankan selection, harga, stok, resep, transaksi, dan histori.
 - [ ] Record yang dihapus/retired dari versi baru tidak menghapus histori atau data operasional yang sudah terhubung.
-- [ ] Tidak ada tabel Room yang menggandakan seluruh 3.000 row per tenant; hanya relasi selection per tenant.
+- [ ] Tidak ada tabel Room yang menggandakan seluruh 3.000 row per tenant; hanya relasi selection per tenant dan mapping operasional minimum per item yang diaktifkan.
+- [ ] Aktivasi item membuat/reuse satu product_catalog + local_fragrance_profile; reaktivasi tidak menggandakan row.
+- [ ] Deselect/Premium expired tidak menghapus product, harga, stok, batch, resep, atau histori; reselect memakai UUID dan relasi operasional yang sama.
 - [ ] Manifest mapping PMTX → UUID dibuat satu kali, dipertahankan antarversi, dan perubahan PMTX memerlukan mapping migrasi eksplisit; tidak memakai fuzzy matching/nama/brand/gender; PMTX bukan PK/FK.
 - [ ] Ukuran asset, waktu cold-start, pencarian, dan penggunaan memori diuji pada HP target RAM 4 GB.
