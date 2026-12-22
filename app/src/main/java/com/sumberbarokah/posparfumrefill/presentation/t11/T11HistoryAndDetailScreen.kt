@@ -31,6 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -67,7 +68,8 @@ fun T11HistoryAndDetailScreen(
     onCloseDetail: () -> Unit,
     onOpenRefundDialog: () -> Unit,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenReceipt: ((String) -> Unit)? = null
 ) {
     val detail = state.selectedDetail
     if (isWide) {
@@ -87,6 +89,7 @@ fun T11HistoryAndDetailScreen(
                     isLoading = state.isLoadingDetail,
                     onBack = null,
                     onOpenRefund = onOpenRefundDialog,
+                    onOpenReceipt = onOpenReceipt?.let { cb -> { cb(detail.transactionId) } },
                     modifier = Modifier.weight(0.55f).fillMaxHeight()
                 )
             } else {
@@ -112,6 +115,7 @@ fun T11HistoryAndDetailScreen(
             isLoading = state.isLoadingDetail,
             onBack = onCloseDetail,
             onOpenRefund = onOpenRefundDialog,
+            onOpenReceipt = onOpenReceipt?.let { cb -> { cb(detail.transactionId) } },
             modifier = modifier.fillMaxSize().testTag("t11_detail_screen")
         )
     } else {
@@ -298,6 +302,7 @@ private fun TransactionDetailPane(
     isLoading: Boolean,
     onBack: (() -> Unit)?,
     onOpenRefund: () -> Unit,
+    onOpenReceipt: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -384,7 +389,18 @@ private fun TransactionDetailPane(
             }
         }
 
-        // Action button: strictly OWNER + settled/partially refunded
+        // Action buttons: Lihat Struk (SALINAN) for OWNER & CASHIER, Refund strictly for OWNER
+        if (onOpenReceipt != null) {
+            OutlinedButton(
+                onClick = onOpenReceipt,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("t11_open_receipt_button")
+            ) {
+                Text("Lihat Struk (SALINAN)")
+            }
+        }
         if (canCreateRefund && detail.canCreateRefund) {
             Button(
                 onClick = onOpenRefund,

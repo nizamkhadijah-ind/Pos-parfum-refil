@@ -106,9 +106,18 @@ import com.sumberbarokah.posparfumrefill.presentation.t10.T10CashViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t11.T11HistoryAndDetailScreen
 import com.sumberbarokah.posparfumrefill.presentation.t11.T11RefundDialog
 import com.sumberbarokah.posparfumrefill.presentation.t11.T11RefundViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t12.T12ReceiptDialog
+import com.sumberbarokah.posparfumrefill.presentation.t12.T12ReceiptViewModel
+import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
@@ -142,7 +151,8 @@ fun T05RootScreen(
     t08ViewModel: T08DiscountViewModel? = null,
     t09ViewModel: T09CheckoutViewModel? = null,
     t10ViewModel: T10CashViewModel? = null,
-    t11ViewModel: T11RefundViewModel? = null
+    t11ViewModel: T11RefundViewModel? = null,
+    t12ViewModel: T12ReceiptViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -152,6 +162,50 @@ fun T05RootScreen(
     val t09State = t09ViewModel?.uiState?.collectAsState()?.value
     val t10State = t10ViewModel?.uiState?.collectAsState()?.value
     val t11State = t11ViewModel?.uiState?.collectAsState()?.value
+    val t12State = t12ViewModel?.uiState?.collectAsState()?.value
+
+    val localContext = LocalContext.current
+    val pdfCreateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        t12ViewModel?.exportPdfToUri(uri?.toString())
+    }
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        t12ViewModel?.onBluetoothPermissionResult(granted)
+    }
+
+    LaunchedEffect(t12State?.pendingPdfFileName) {
+        val suggestedName = t12State?.pendingPdfFileName ?: return@LaunchedEffect
+        t12ViewModel?.onPdfLauncherConsumed()
+        try {
+            pdfCreateLauncher.launch(suggestedName)
+        } catch (_: ActivityNotFoundException) {
+            t12ViewModel?.exportPdfToUri(null)
+        }
+    }
+
+    LaunchedEffect(t12State?.pendingShareText) {
+        val shareText = t12State?.pendingShareText ?: return@LaunchedEffect
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+            t12State?.snapshot?.transactionNumber?.let { trxNo ->
+                putExtra(Intent.EXTRA_SUBJECT, "Struk $trxNo")
+            }
+        }
+        val chooser = Intent.createChooser(sendIntent, "Bagikan Struk")
+        val launched = try {
+            localContext.startActivity(chooser)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
+        t12ViewModel?.onShareIntentConsumed(launched)
+    }
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -290,6 +344,9 @@ fun T05RootScreen(
             }
             t10ViewModel != null && t10State?.hasOpenDialog == true -> {
                 t10ViewModel.closeTopDialog()
+            }
+            t12ViewModel != null && t12State?.isDialogOpen == true -> {
+                t12ViewModel.dismissDialog()
             }
             t11ViewModel != null && t11State?.hasOpenDialog == true -> {
                 t11ViewModel.dismissRefundDialog()
@@ -1214,7 +1271,10 @@ fun T05RootScreen(
                                     onSelectTransaction = t11ViewModel::openTransactionDetail,
                                     onCloseDetail = t11ViewModel::closeTransactionDetail,
                                     onOpenRefundDialog = t11ViewModel::openRefundDialog,
-                                    onDismissBanner = t11ViewModel::clearBanner
+                                    onDismissBanner = t11ViewModel::clearBanner,
+                                    onOpenReceipt = t12ViewModel?.let { vm ->
+                                        { txId -> vm.openReceipt(txId, openedFromHistory = true) }
+                                    }
                                 )
                             }
                         }
@@ -1560,7 +1620,13 @@ fun T05RootScreen(
             onRequestUsageApproval = { candidate ->
                 t09ViewModel.requestApprovalForCandidate(candidate)
             },
-            onDismiss = t09ViewModel::dismissCheckoutDialog
+            onDismiss = t09ViewModel::dismissCheckoutDialog,
+            onOpenReceipt = t12ViewModel?.let { vm ->
+                { txId ->
+                    t09ViewModel.dismissCheckoutDialog()
+                    vm.openReceipt(txId, openedFromHistory = false)
+                }
+            }
         )
     }
 
@@ -1631,6 +1697,28 @@ fun T05RootScreen(
                 onDismiss = t11ViewModel::dismissRefundDialog
             )
         }
+    }
+
+    if (t12ViewModel != null && t12State != null && t12State.isDialogOpen) {
+        T12ReceiptDialog(
+            state = t12State,
+            onSelectPaperWidth = t12ViewModel::selectPaperWidth,
+            onSelectPrinter = t12ViewModel::selectPrinter,
+            onRefreshPrinters = t12ViewModel::refreshPrinters,
+            onRequestBluetoothPermission = {
+                val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Manifest.permission.BLUETOOTH_CONNECT
+                } else {
+                    Manifest.permission.BLUETOOTH
+                }
+                bluetoothPermissionLauncher.launch(permission)
+            },
+            onShare = t12ViewModel::requestShareReceipt,
+            onExportPdf = t12ViewModel::requestPdfExport,
+            onPrint = t12ViewModel::printReceipt,
+            onDismissBanner = t12ViewModel::clearBanner,
+            onDismiss = t12ViewModel::dismissDialog
+        )
     }
 }
 

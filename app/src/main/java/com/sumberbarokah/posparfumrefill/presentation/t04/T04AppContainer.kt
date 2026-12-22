@@ -57,6 +57,15 @@ import com.sumberbarokah.posparfumrefill.domain.refund.GetRefundableTransactionD
 import com.sumberbarokah.posparfumrefill.domain.refund.ListOpenCashSessionsForRefundUseCase
 import com.sumberbarokah.posparfumrefill.domain.refund.ListSaleTransactionsUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t11.T11Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomReceiptRepository
+import com.sumberbarokah.posparfumrefill.domain.receipt.ExportReceiptPdfUseCase
+import com.sumberbarokah.posparfumrefill.domain.receipt.GetReceiptUseCase
+import com.sumberbarokah.posparfumrefill.domain.receipt.PrintReceiptUseCase
+import com.sumberbarokah.posparfumrefill.domain.receipt.ShareReceiptUseCase
+import com.sumberbarokah.posparfumrefill.platform.export.ReceiptPdfGenerator
+import com.sumberbarokah.posparfumrefill.platform.printing.AndroidBluetoothSppPrinter
+import com.sumberbarokah.posparfumrefill.presentation.t12.T12Dependencies
+import android.net.Uri
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -505,6 +514,39 @@ class T04AppContainer(context: Context) {
                 getRefundableTransactionDetailUseCase = GetRefundableTransactionDetailUseCase(refundRepo),
                 listOpenCashSessionsForRefundUseCase = ListOpenCashSessionsForRefundUseCase(refundRepo),
                 createRefundUseCase = CreateRefundUseCase(refundRepo),
+                clockProvider = clock
+            )
+        )
+    }
+
+    fun openT12Dependencies(): DomainResult<T12Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val receiptRepo = RoomReceiptRepository(
+            database = db,
+            clockProvider = clock
+        )
+        val printerClient = AndroidBluetoothSppPrinter(appContext)
+        val pdfGenerator = ReceiptPdfGenerator(appContext)
+
+        return DomainResult.Success(
+            T12Dependencies(
+                getReceiptUseCase = GetReceiptUseCase(receiptRepo),
+                shareReceiptUseCase = ShareReceiptUseCase(receiptRepo),
+                exportReceiptPdfUseCase = ExportReceiptPdfUseCase(receiptRepo),
+                printReceiptUseCase = PrintReceiptUseCase(receiptRepo, printerClient),
+                printerClient = printerClient,
+                pdfWriter = { uriString, snapshot, isCopy, paperWidth ->
+                    pdfGenerator.exportToUri(
+                        uri = Uri.parse(uriString),
+                        snapshot = snapshot,
+                        isCopy = isCopy,
+                        paperWidth = paperWidth
+                    )
+                },
                 clockProvider = clock
             )
         )

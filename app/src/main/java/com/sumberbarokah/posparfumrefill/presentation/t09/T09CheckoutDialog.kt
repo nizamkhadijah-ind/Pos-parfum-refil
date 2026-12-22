@@ -77,7 +77,8 @@ fun T09CheckoutDialog(
     onFillRemaining: (String) -> Unit,
     onSubmitCheckout: () -> Unit,
     onRequestUsageApproval: (UsageApprovalCandidateUi) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenReceipt: ((String) -> Unit)? = null
 ) {
     val settled = state.lastSettledTransaction
 
@@ -164,6 +165,15 @@ fun T09CheckoutDialog(
                         .testTag("t09_cancel_checkout_button")
                 ) {
                     Text("Batal")
+                }
+            } else if (onOpenReceipt != null) {
+                OutlinedButton(
+                    onClick = { onOpenReceipt(settled.transactionId) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("t09_open_receipt_button")
+                ) {
+                    Text("Lihat Struk")
                 }
             }
         }
