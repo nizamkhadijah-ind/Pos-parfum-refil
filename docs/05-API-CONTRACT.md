@@ -94,7 +94,7 @@ Aturan:
 - Pencarian berdasarkan Brand/Nama Parfum/metadata aroma harus mengembalikan UUID parfum yang sama untuk seluruh kata kunci yang cocok.
 - KASIR hanya melihat item aktif dan harga jual; tidak menerima harga modal.
 - OWNER dapat mengelola katalog lokal dan data operasional toko.
-- Katalog pusat bersifat read-only. Data sumber pusat tidak dapat diedit; OWNER hanya memilih/download ke katalog aktif toko ketika entitlement Premium valid.
+- Katalog pusat tertanam read-only. Data sumber tidak dapat diedit; OWNER Premium hanya mengubah relasi pilihan tenant.
 - Entri lokal dibuat melalui use case terpisah, bukan dengan mengubah hasil pencarian katalog pusat.
 
 ### 4.2 Harga dan resep
@@ -439,7 +439,7 @@ Kontrak ini menjadi acuan internal antar-layer dan QR untuk implementasi POS off
 ## Kontrak Tambahan — Dashboard dan Katalog
 - Dashboard memakai satu kontrak baca untuk OWNER/KASIR dengan hasil dibatasi role. Respons KASIR tidak boleh memuat HPP, laba, biaya, atau nilai persediaan.
 - Ringkasan menyediakan agregasi penjualan hari ini/bulan ini, jumlah transaksi, performa aroma berdasarkan ml bibit, transaksi terakhir, dan peringatan stok. Data kosong dikembalikan sebagai null/daftar kosong, bukan angka dummy.
-- Download katalog pusat hanya menambahkan item pilihan dan metadata sumber; tidak menerima atau mengubah harga jual toko.
+- Aktivasi katalog pusat hanya menyimpan pilihan UUID tenant; tidak menyalin record asset atau mengubah harga jual toko.
 - Parfum tanpa harga jual per ml valid masuk query/hasil Harga Belum Diatur. Pengaturan harga individual/massal hanya OWNER.
 - Validasi harga dilakukan saat item masuk cart dan checkout. NULL/kosong bukan nol; item tanpa harga valid ditolak dengan error domain stabil.
 - Sinkronisasi memakai stable source identity dan source version, idempoten, mempertahankan item yang pernah dipakai, dan tidak menimpa data operasional lokal.
@@ -464,3 +464,20 @@ Ketentuan ini menggantikan kontrak lama yang mengasumsikan 14 kolom atau menggun
 - Supplier dicatat dalam kontrak pembelian/penerimaan stok, bukan sebagai properti katalog pusat.
 - Update pusat hanya memperbarui data sumber yang diizinkan; tidak mengubah data lokal atau snapshot historis. Item pusat yang tidak lagi dipublikasikan tidak dihapus otomatis dari tenant yang telah mengunduh/menggunakannya.
 - Item yang belum memiliki harga/ml valid dikembalikan sebagai status operasional `PRICE_NOT_CONFIGURED`/daftar `Harga Belum Diatur`; status tersebut berasal dari data harga lokal, bukan dari katalog pusat.
+
+## Addendum — Kontrak Domain Katalog Tertanam T15
+
+Model ini menggantikan endpoint/use case download dan import katalog pusat pada MVP. Operasi katalog merupakan use case lokal/offline; tidak memerlukan API jaringan.
+
+### Read/search catalog
+- SearchEmbeddedCentralCatalog(query, filters, page) membaca asset tertanam read-only. Hanya OWNER dengan Premium aktif yang dapat mengakses halaman manajemen.
+- GetEmbeddedCentralCatalogItem(centralCatalogItemUuid) mengambil detail dari asset menggunakan UUID permanen.
+
+### Tenant selection
+- SetTenantCentralCatalogSelection(tenantId, centralCatalogItemUuid, selected) menulis hanya ke tenant_central_catalog_selection. Wajib OWNER, tenant aktif, Premium aktif, UUID tersedia pada asset, dan operasi idempoten.
+- ListTenantCentralCatalogSelection(tenantId) mengembalikan pilihan tenant; saat entitlement tidak aktif, data pilihan tetap dipertahankan tetapi tidak diekspos ke POS.
+- SearchPosCatalog untuk item pusat wajib menerapkan filter Premium entitlement ACTIVE AND tenant selection is_selected=1 AND operational active AND valid selling price. Katalog lokal diproses terpisah sesuai entitlement paket.
+- ListUnpricedCentralCatalogItems mengembalikan item pusat terpilih yang belum memiliki harga jual/ml valid. Hanya OWNER yang dapat mengubah harga.
+- Ketika Premium expired/inactive, pencarian POS tidak mengembalikan item pusat dan perubahan selection ditolak dengan PREMIUM_REQUIRED; pilihan yang sudah ada tidak dihapus. Setelah renewal, query mengaktifkannya kembali otomatis.
+- Tidak ada download, import, sync, atau penyalinan record pusat ke tabel tenant dalam alur MVP.
+- Update versi asset dilakukan melalui rilis aplikasi. UUID harus stabil; data harga/stok/resep/transaksi tenant tidak boleh ditimpa. Asset tidak boleh memuat harga atau data operasional toko.
