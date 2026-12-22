@@ -220,7 +220,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 ## 9. MVP Lanjutan
 
 - [ ] **TC-087 / T15** — Katalog pusat memuat tepat 11 kolom PRD dengan `ID Parfum` berformat PMTX + enam digit; field opsional kosong tidak menggagalkan impor.
-- [ ] **TC-088 / T15** — Download selektif Premium menyimpan hanya pilihan; sumber pusat read-only.
+- [ ] **TC-088 / T15** — Seluruh katalog tertanam offline; hanya UUID pilihan tenant yang disimpan, tanpa download/cache record per tenant.
 - [ ] **TC-089 / T15** — Update katalog pusat tidak menimpa kustomisasi lokal toko.
 - [ ] **TC-090 / T16** — Nomor member otomatis mengikuti prefix/start/digit dan tidak pernah digunakan ulang.
 - [ ] **TC-091 / T16** — Consent WhatsApp marketing default false; kontak transaksi tidak mengaktifkan consent.
@@ -270,8 +270,8 @@ Rilis internal MVP Utama hanya setelah seluruh checklist T00–T14 yang berlaku 
 - [ ] OWNER melihat metrik keuangan sensitif; KASIR tidak menerima atau melihat HPP, laba, pengeluaran, maupun nilai persediaan melalui UI/kontrak data.
 - [ ] Dashboard tanpa transaksi menampilkan empty state tanpa angka/grafik dummy.
 - [ ] Shortcut hanya membuka modul tersedia dan terotorisasi.
-- [ ] Download katalog pusat tidak membuat atau mengisi harga jual toko.
-- [ ] Semua item hasil download tanpa harga/ml valid masuk Harga Belum Diatur; NULL/kosong tidak dianggap nol.
+- [ ] Aktivasi pilihan katalog pusat tidak membuat atau mengisi harga jual toko.
+- [ ] Semua item pusat terpilih tanpa harga/ml valid masuk Harga Belum Diatur; NULL/kosong tidak dianggap nol.
 - [ ] OWNER menetapkan harga individual dan massal; harga massal hanya memengaruhi item terpilih dan tetap konsisten setelah restart.
 - [ ] Item tanpa harga valid ditolak saat masuk cart dan checkout; manipulasi UI tidak melewati validasi domain.
 - [ ] Harga jual, harga modal, stok, pemasok, status aktif, dan data operasional lokal tidak berubah setelah update pusat.
@@ -280,7 +280,7 @@ Rilis internal MVP Utama hanya setelah seluruh checklist T00–T14 yang berlaku 
 - [ ] UUID tetap sama sepanjang update; PMTX tidak tampil di UI.
 - [ ] PMTX mengikuti format PMTX + enam digit; generator aman terhadap dua penambahan bersamaan.
 - [ ] Benturan PMTX hanya mengubah kode sekunder item lokal; UUID, relasi harga/stok, transaksi, snapshot, dan histori tetap utuh.
-- [ ] Sequence lokal tidak ditentukan dari jumlah item pusat yang diunduh; uji toko yang hanya mengunduh subset katalog.
+- [ ] Pilihan tenant tidak memengaruhi tenant lain; PMTX tidak menjadi dasar primary key atau sequence tenant.
 
 ## Addendum — Skenario Uji Standar Katalog Final
 
@@ -298,3 +298,23 @@ Skenario ini menggantikan pengujian lama yang mengharuskan 14 kolom katalog atau
 - [ ] Item yang belum memiliki harga bibit/ml valid muncul pada `Harga Belum Diatur`; NULL tidak dianggap Rp0 dan checkout menolak item tersebut.
 - [ ] Item pusat yang diarsipkan tidak menghapus item lokal yang memiliki relasi atau histori transaksi.
 - [ ] Jika kode PMTX lokal direalokasi karena benturan, UUID, relasi, transaksi, snapshot, dan histori tetap identik.
+
+## Addendum — Pengujian Final Katalog Tertanam T15
+
+Skenario ini menggantikan TC katalog yang menyebut download selektif.
+
+- [ ] Asset aplikasi memuat tepat 3.000 record dan 11 kolom sesuai PRD; field notes opsional kosong tidak menggagalkan pembacaan.
+- [ ] Aplikasi dapat mencari/membuka detail katalog tertanam sepenuhnya offline; tidak ada request jaringan untuk membaca katalog.
+- [ ] Dataset asset read-only; OWNER/CASHIER tidak dapat mengubah data sumber.
+- [ ] OWNER Premium dapat mengaktifkan/nonaktifkan record pada tenant A; pilihan tenant B tidak berubah.
+- [ ] Record tidak dipilih tidak muncul di Katalog Aktif Toko maupun pencarian POS.
+- [ ] Premium expired menyembunyikan semua item pusat dari POS dan mengunci halaman manajemen tanpa menghapus pilihan; katalog lokal tetap tersedia.
+- [ ] Premium renewal memulihkan visibilitas pilihan tenant secara otomatis tanpa download/import.
+- [ ] Item pusat terpilih tanpa harga/ml valid masuk Harga Belum Diatur; NULL bukan Rp0 dan checkout menolak item.
+- [ ] Harga individual/massal hanya mengubah tenant aktif dan tidak mengubah asset pusat atau tenant lain.
+- [ ] Kasir tidak dapat mengakses use case OWNER untuk mengubah selection/harga; validasi domain tetap menolak pemanggilan langsung.
+- [ ] Upgrade versi asset mempertahankan UUID untuk seluruh record yang sama dan mempertahankan selection, harga, stok, resep, transaksi, dan histori.
+- [ ] Record yang dihapus/retired dari versi baru tidak menghapus histori atau data operasional yang sudah terhubung.
+- [ ] Tidak ada tabel Room yang menggandakan seluruh 3.000 row per tenant; hanya relasi selection per tenant.
+- [ ] Manifest UUID tidak menggunakan fuzzy matching atau nama/brand/gender sebagai identitas; PMTX tidak menjadi PK/FK.
+- [ ] Ukuran asset, waktu cold-start, pencarian, dan penggunaan memori diuji pada HP target RAM 4 GB.
