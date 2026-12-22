@@ -308,3 +308,10 @@ Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi l
 - Tampilkan indikator permanen yang jelas pada UI/status diagnostik: SIMULASI DEBUG — BUKAN LISENSI PRODUKSI.
 - Jangan log plaintext katalog, key, payload rahasia, PIN, atau material sensitif. Jangan menulis hasil dekripsi ke file permanen.
 - Jangan mengklaim RELEASE siap menerima lisensi produksi sebelum integrasi Platform Administrator App dan public key resmi benar-benar tersedia serta diuji.
+
+## Addendum — Implementasi Demo untuk Katalog T15
+
+- Jangan membatasi katalog dengan kondisi `paid Premium` saja. Gunakan capability Premium hasil entitlement evaluator.
+- Demo 14 hari yang masih aktif wajib dianggap memiliki capability Premium untuk katalog pusat.
+- Jangan membuat key, asset, simulator, atau jalur verifikasi khusus Demo. Gunakan mekanisme entitlement dan enkripsi yang sama dengan Premium berbayar.
+- Tambahkan test untuk Demo aktif, Demo expired, offline selama Demo aktif, dan isolasi tenant. Jangan mengubah durasi Demo atau grace period.
