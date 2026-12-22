@@ -327,7 +327,7 @@
 
 **Batas inventori MVP Utama:** pembelian, batch, ledger, FIFO/HPP, koreksi nota, dan penyesuaian stok OWNER adalah fondasi transaksi sesuai PRD 5.1.F. `stock_opname`, `stock_opname_line`, dan `non_sale_stock_out` tetap MVP Lanjutan.
 
-**MVP Lanjutan:** central_catalog_item dan alur unduh selektif; customer_profile, customer_fragrance_preference, customer_segment, customer_segment_member; promotion_rule/application; loyalty_point_ledger, loyalty_visit; stock_opname, stock_opname_line, non_sale_stock_out; laporan lanjutan; Perfume Blend Assistant dan Essential Oil Assistant memakai tabel domain khusus setelah aturan modul ditetapkan.
+**MVP Lanjutan:** asset katalog pusat tertanam + tenant_central_catalog_selection; customer_profile, customer_fragrance_preference, customer_segment, customer_segment_member; promotion_rule/application; loyalty_point_ledger, loyalty_visit; stock_opname, stock_opname_line, non_sale_stock_out; laporan lanjutan; Perfume Blend Assistant dan Essential Oil Assistant memakai tabel domain khusus setelah aturan modul ditetapkan.
 
 **Cuci botol metanol gratis (MVP Utama):** `methanol_wash_config` menyimpan status aktif dan takaran tetap ml/botol tanpa harga layanan. `sale_line_service` menyimpan pilihan per botol/refill dan snapshot takaran. Tidak ada biaya pelanggan. Konsumsi stok dan HPP diposting T09 melalui `inventory_ledger` dan `stock_batch_allocation` FIFO dalam checkout atomik.
 
