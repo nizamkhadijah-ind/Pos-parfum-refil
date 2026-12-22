@@ -111,6 +111,12 @@ jobs:
           echo "FAIL: Unable to prefetch and verify ${BASE_NAME} from any Maven mirror"
           exit 1
 
+      - name: Run catalog pipeline unit tests
+        run: python3 -m unittest discover -s tools/catalog_pipeline -p 'test_*.py' -v
+
+      - name: Generate and verify DEBUG central catalog before compilation
+        run: ./gradlew --no-daemon verifyDebugCentralCatalog
+
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
@@ -137,10 +143,13 @@ jobs:
                   badging = subprocess.check_output([aapt2[-1], "dump", "badging", apk_path], text=True)
                   assert "package: name='com.sumberbarokah.parfummatrix'" in badging, "DEBUG APK badging applicationId mismatch"
               with zipfile.ZipFile(apk_path) as zf:
+                  names = set(zf.namelist())
+                  assert "assets/central_catalog/central_catalog_debug.enc" in names, "Missing central_catalog_debug.enc in DEBUG APK"
+                  assert "assets/central_catalog/central_catalog_debug_meta.json" in names, "Missing central_catalog_debug_meta.json in DEBUG APK"
                   dex_bytes = b"".join(zf.read(n) for n in zf.namelist() if n.endswith(".dex"))
                   assert b"Lcom/sumberbarokah/posparfumrefill/MainActivity;" in dex_bytes, "New MainActivity missing in DEBUG DEX"
                   assert b"com/aistudio/posparfum" not in dex_bytes and b"zrpfrm" not in dex_bytes, "Old package found in DEBUG DEX"
-          print("PASS: DEBUG merged manifest and APK identity verified")
+          print("PASS: DEBUG merged manifest, central catalog asset, and APK identity verified")
           PY
 
       - name: Upload debug APK
@@ -202,6 +211,9 @@ jobs:
               "Demo 14 Hari (Premium)",
               "Aktif Biasa 30 Hari",
               "Aktif Premium 30 Hari",
+              "DebugCentralCatalogKeyMaterial",
+              "DEBUG_ONLY_CONTENT_KEY_B64",
+              "central_catalog_debug",
           ]
 
           # 2. Keygen / PKCS#8 private-key parsing tokens: forbidden in release/ and everywhere in main/
@@ -324,6 +336,9 @@ jobs:
               b"Demo 14 Hari (Premium)",
               b"Aktif Biasa 30 Hari",
               b"Aktif Premium 30 Hari",
+              b"DebugCentralCatalogKeyMaterial",
+              b"DEBUG_ONLY_CONTENT_KEY_B64",
+              b"central_catalog_debug",
           ]
 
           release_manifests = glob.glob("app/build/intermediates/merged_manifest/release/*/AndroidManifest.xml")
@@ -342,6 +357,9 @@ jobs:
                   badging = subprocess.check_output([aapt2[-1], "dump", "badging", apk_path], text=True)
                   assert "package: name='com.sumberbarokah.parfummatrix'" in badging, "RELEASE APK badging applicationId mismatch"
               with zipfile.ZipFile(apk_path) as zf:
+                  names = set(zf.namelist())
+                  assert "assets/central_catalog/central_catalog_debug.enc" not in names, "DEBUG central catalog enc leaked into RELEASE APK"
+                  assert "assets/central_catalog/central_catalog_debug_meta.json" not in names, "DEBUG central catalog meta leaked into RELEASE APK"
                   dex_names = [n for n in zf.namelist() if n.endswith(".dex")]
                   dex_bytes = b"".join(zf.read(n) for n in dex_names)
                   arsc_bytes = zf.read("resources.arsc") if "resources.arsc" in zf.namelist() else b""

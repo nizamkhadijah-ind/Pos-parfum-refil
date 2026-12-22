@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -92,3 +94,192 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+val generateDebugCentralCatalog by tasks.registering {
+    group = "centralCatalog"
+    description = "Generates encrypted DEBUG central catalog assets and DebugCentralCatalogKeyMaterial.kt before DEBUG compilation."
+
+    val catalogCsvOverride = providers.gradleProperty("centralCatalogCsv").orNull
+    val dictionaryCsvOverride = providers.gradleProperty("centralDictionaryCsv").orNull
+    val catalogVersionValue = providers.gradleProperty("centralCatalogVersion").orElse("2026.12.22-dev.1")
+
+    val pipelineScript = rootProject.file("tools/catalog_pipeline/generate_central_catalog.py")
+    val aesCliJava = rootProject.file("tools/catalog_pipeline/AesGcmCli.java")
+    val manifestFile = rootProject.file("tools/catalog_pipeline/central_catalog_uuid_manifest.json")
+    val reportFile = rootProject.file("tools/catalog_pipeline/last_validation_report.json")
+
+    val debugAssetDir = layout.projectDirectory.dir("src/debug/assets/central_catalog").asFile
+    val debugEncFile = File(debugAssetDir, "central_catalog_debug.enc")
+    val debugMetaFile = File(debugAssetDir, "central_catalog_debug_meta.json")
+    val debugKotlinFile = layout.projectDirectory.file(
+        "src/debug/java/com/sumberbarokah/posparfumrefill/platform/centralcatalog/DebugCentralCatalogKeyMaterial.kt"
+    ).asFile
+
+    val candidateCatalogCsvs = listOfNotNull(
+        catalogCsvOverride?.let { rootProject.file(it) },
+        rootProject.file("tools/catalog_pipeline/sources/Katalog_Pusat.csv"),
+        rootProject.file("Katalog_Pusat.csv")
+    )
+    val candidateDictionaryCsvs = listOfNotNull(
+        dictionaryCsvOverride?.let { rootProject.file(it) },
+        rootProject.file("tools/catalog_pipeline/sources/Kamus_Aroma.csv"),
+        rootProject.file("Kamus_Aroma.csv")
+    )
+
+    inputs.file(pipelineScript)
+    inputs.file(aesCliJava)
+    inputs.property("catalogVersion", catalogVersionValue)
+    candidateCatalogCsvs.filter { it.isFile }.forEach { inputs.file(it) }
+    candidateDictionaryCsvs.filter { it.isFile }.forEach { inputs.file(it) }
+
+    outputs.file(debugEncFile)
+    outputs.file(debugMetaFile)
+    outputs.file(debugKotlinFile)
+
+    doLast {
+        val sourceCatalog = candidateCatalogCsvs.firstOrNull { it.isFile }
+        val sourceDictionary = candidateDictionaryCsvs.firstOrNull { it.isFile }
+
+        if (sourceCatalog != null) {
+            val pythonCmd = listOf("python3", "python").firstOrNull { cmd ->
+                try {
+                    ProcessBuilder(cmd, "--version").start().waitFor() == 0
+                } catch (_: Exception) {
+                    false
+                }
+            } ?: throw GradleException(
+                "T15 DEBUG catalog regeneration failed: python3/python is required to run tools/catalog_pipeline/generate_central_catalog.py."
+            )
+
+            val args = mutableListOf(
+                pythonCmd,
+                pipelineScript.absolutePath,
+                "--catalog-csv", sourceCatalog.absolutePath,
+                "--manifest", manifestFile.absolutePath,
+                "--out-dir", debugAssetDir.absolutePath,
+                "--report-out", reportFile.absolutePath,
+                "--catalog-version", catalogVersionValue.get(),
+                "--environment", "debug",
+                "--generate-debug-key",
+                "--debug-kotlin-out", debugKotlinFile.absolutePath
+            )
+            if (sourceDictionary != null) {
+                args.add("--dictionary-csv")
+                args.add(sourceDictionary.absolutePath)
+            }
+
+            val process = ProcessBuilder(args)
+                .directory(rootProject.projectDir)
+                .redirectErrorStream(true)
+                .start()
+            val outputText = process.inputStream.bufferedReader().readText()
+            val exitCode = process.waitFor()
+            if (exitCode != 0) {
+                if (debugKotlinFile.exists()) {
+                    debugKotlinFile.delete()
+                }
+                throw GradleException(
+                    "T15 DEBUG catalog generator failed (exit=$exitCode). Halting build so stale key material cannot be used.\n$outputText"
+                )
+            }
+            logger.lifecycle("T15 DEBUG catalog regenerated from ${sourceCatalog.name}: $outputText")
+        } else {
+            val hasPrebuiltFiles = debugEncFile.isFile && debugMetaFile.isFile && debugKotlinFile.isFile
+            val ktContent = if (debugKotlinFile.isFile) debugKotlinFile.readText(Charsets.UTF_8) else ""
+            val isFallbackDummy = ktContent.contains("FALLBACK DUMMY") ||
+                ktContent.contains("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+            if (!hasPrebuiltFiles || isFallbackDummy) {
+                throw GradleException(
+                    "T15 DEBUG catalog blocker: source CSV (tools/catalog_pipeline/sources/Katalog_Pusat.csv) is missing, " +
+                        "and authentic generated DEBUG artifacts (central_catalog_debug.enc, central_catalog_debug_meta.json, " +
+                        "non-dummy DebugCentralCatalogKeyMaterial.kt) are unavailable. Refusing to compile DEBUG with missing or dummy catalog material."
+                )
+            }
+            logger.lifecycle("T15 DEBUG catalog source CSV absent; using verified pre-generated DEBUG asset & key material.")
+        }
+    }
+}
+
+val verifyDebugCentralCatalog by tasks.registering {
+    group = "centralCatalog"
+    description = "Verifies DebugCentralCatalogKeyMaterial.kt exists in src/debug and matches central_catalog_debug.enc/.json before compileDebugKotlin."
+    dependsOn(generateDebugCentralCatalog)
+
+    val debugAssetDir = layout.projectDirectory.dir("src/debug/assets/central_catalog").asFile
+    val debugEncFile = File(debugAssetDir, "central_catalog_debug.enc")
+    val debugMetaFile = File(debugAssetDir, "central_catalog_debug_meta.json")
+    val debugKotlinFile = layout.projectDirectory.file(
+        "src/debug/java/com/sumberbarokah/posparfumrefill/platform/centralcatalog/DebugCentralCatalogKeyMaterial.kt"
+    ).asFile
+
+    doLast {
+        if (!debugKotlinFile.isFile) {
+            throw GradleException("Missing DEBUG source file before compileDebugKotlin: ${debugKotlinFile.absolutePath}")
+        }
+        if (!debugEncFile.isFile || !debugMetaFile.isFile) {
+            throw GradleException("Missing DEBUG encrypted catalog assets in ${debugAssetDir.absolutePath}")
+        }
+        val ktText = debugKotlinFile.readText(Charsets.UTF_8)
+        if (ktText.contains("FALLBACK DUMMY") || ktText.contains("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")) {
+            throw GradleException("Invalid fallback dummy DebugCentralCatalogKeyMaterial.kt detected. Real generated key material is required.")
+        }
+        val requiredFragments = listOf(
+            "package com.sumberbarokah.posparfumrefill.platform.centralcatalog",
+            "internal object DebugCentralCatalogKeyMaterial",
+            "const val ASSET_PATH: String =",
+            "const val META_PATH: String =",
+            "const val CATALOG_VERSION: String =",
+            "const val CIPHERTEXT_SHA256: String =",
+            "const val DEBUG_ONLY_CONTENT_KEY_B64: String ="
+        )
+        requiredFragments.forEach { fragment ->
+            if (!ktText.contains(fragment)) {
+                throw GradleException("DebugCentralCatalogKeyMaterial.kt missing expected declaration '$fragment'")
+            }
+        }
+
+        val encBytes = debugEncFile.readBytes()
+        val actualSha256 = MessageDigest.getInstance("SHA-256")
+            .digest(encBytes)
+            .joinToString("") { b -> "%02x".format(b) }
+        val metaText = debugMetaFile.readText(Charsets.UTF_8)
+        val shaMatch = Regex("\"ciphertext_sha256\"\\s*:\\s*\"([a-fA-F0-9]{64})\"").find(metaText)
+            ?: throw GradleException("central_catalog_debug_meta.json missing ciphertext_sha256")
+        val metaSha256 = shaMatch.groupValues[1].lowercase()
+        if (!actualSha256.equals(metaSha256, ignoreCase = true)) {
+            throw GradleException(
+                "central_catalog_debug.enc SHA-256 ($actualSha256) does not match metadata ($metaSha256). Regenerate DEBUG catalog."
+            )
+        }
+        if (!ktText.contains(metaSha256)) {
+            throw GradleException(
+                "DebugCentralCatalogKeyMaterial.kt CIPHERTEXT_SHA256 does not match central_catalog_debug_meta.json ($metaSha256)."
+            )
+        }
+
+        listOf(
+            layout.projectDirectory.dir("src/main").asFile,
+            layout.projectDirectory.dir("src/release").asFile
+        ).forEach { dir ->
+            if (dir.exists()) {
+                dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                    if (f.name.contains("DebugCentralCatalogKeyMaterial") || f.name.contains("central_catalog_debug")) {
+                        throw GradleException("SECURITY VIOLATION: DEBUG catalog file leaked into ${f.absolutePath}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+tasks.matching { task ->
+    task.name in setOf(
+        "kspDebugKotlin",
+        "compileDebugKotlin",
+        "mergeDebugAssets",
+        "generateDebugAssets"
+    )
+}.configureEach {
+    dependsOn(verifyDebugCentralCatalog)
+}
+

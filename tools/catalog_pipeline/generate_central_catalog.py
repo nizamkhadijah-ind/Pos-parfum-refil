@@ -617,6 +617,10 @@ def run_pipeline(args: argparse.Namespace) -> int:
         all_warnings.extend(dict_stats["warnings"])  # type: ignore[arg-type]
 
     if all_errors:
+        if args.debug_kotlin_out:
+            kt_out = Path(args.debug_kotlin_out).resolve()
+            if "/src/debug/" in str(kt_out).replace("\\", "/") and kt_out.exists():
+                kt_out.unlink(missing_ok=True)
         report_path.parent.mkdir(parents=True, exist_ok=True)
         fail_report = {
             "status": "FAILED",
