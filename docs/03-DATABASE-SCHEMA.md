@@ -68,9 +68,9 @@
 
 ## 4. Katalog, Produk, Inventori, dan Harga
 
-### 4.1 central_catalog_item (MVP Lanjutan — Premium)
-- `id`, `tenant_id`; `central_catalog_code` TEXT NOT NULL; `source_identity` TEXT NOT NULL; `brand`; `perfume_name` TEXT NOT NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `source_version` TEXT; `downloaded_at` INTEGER.
-- UNIQUE(tenant_id, central_catalog_code) dan UNIQUE(tenant_id, source_identity). Read-only cache lokal dari tepat 11 kolom katalog pusat. `central_catalog_code` memetakan kolom `ID Parfum` berformat PMTX; UUID `id` tetap primary key. `source_identity` adalah metadata internal sinkronisasi. Overall notes dapat dibentuk dari top/middle/base saat impor; field kosong diperbolehkan.
+### 4.1 central_catalog_item (asset tertanam read-only; bukan tabel tenant Room)
+- Dataset asset memiliki `id` UUID permanen, `central_catalog_code` PMTX sekunder, 11 field katalog, dan `catalog_version`; tidak memiliki `tenant_id`/`downloaded_at`.
+- UUID ditetapkan melalui manifest stabil antarversi; PMTX bukan PK/FK. Asset read-only dan tidak disalin per tenant. Field opsional boleh kosong.
 
 ### 4.2 product_catalog
 - `id`, `tenant_id`; `product_type` TEXT CHECK FRAGRANCE/SEED/BOTTLE/PERFUME_BAG/ACCESSORY/MATERIAL; `product_name` TEXT NOT NULL; `brand` TEXT NULL; `is_active` INTEGER; `created_at`, `updated_at`.
@@ -367,9 +367,9 @@ Ketentuan ini menggantikan definisi lama `central_catalog_item` yang memuat 14 f
 - `id` TEXT PRIMARY KEY: UUID permanen lokal.
 - `tenant_id` TEXT NOT NULL.
 - `central_catalog_code` TEXT NOT NULL: nilai kolom workbook `ID Parfum`, format `PMTX` + enam digit. Bukan PK/FK.
-- `source_identity` TEXT NOT NULL: metadata internal stabil untuk pencocokan sumber saat sinkronisasi; bukan kolom workbook/UI.
-- `brand` TEXT NULL; `perfume_name` TEXT NOT NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `source_version` TEXT; `downloaded_at` INTEGER.
-- UNIQUE(tenant_id, central_catalog_code) dan UNIQUE(tenant_id, source_identity). Impor ulang sumber yang sama harus idempotent.
+- UUID permanen ditetapkan melalui manifest/mapping asset versioned; jangan membuat identitas dari nama/brand/gender dan jangan fuzzy-match.
+- `brand` TEXT NULL; `perfume_name` TEXT NOT NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `catalog_version` TEXT.
+- UUID unik pada asset; tidak ada unique key berbasis tenant karena dataset bersifat global read-only.
 - Cache lokal read-only dari 11 kolom katalog pusat; kolom `ID Parfum` dipetakan ke `central_catalog_code`. UUID dibuat/ditetapkan di database. Jangan menyimpan aliases, display_name, atau release_year pada tabel ini.
 
 ### Relasi katalog ke produk operasional
@@ -384,3 +384,25 @@ Ketentuan ini menggantikan definisi lama `central_catalog_item` yang memuat 14 f
 - PMTX adalah kode sekunder dari kolom `ID Parfum`; tidak boleh menjadi FK.
 - Kode PMTX pusat dikelola sumber pusat. Untuk item lokal, alokasi harus aman terhadap benturan. Re-alokasi kode lokal tidak boleh mengubah UUID, relasi, harga, stok, resep, transaksi, snapshot, atau histori.
 - Metadata `source_identity` tetap stabil meskipun data deskriptif berubah; `source_version` mengatur pembaruan. Penghapusan/arsip sumber tidak boleh menghapus histori atau item lokal yang telah digunakan.
+
+## Addendum — Skema Final Katalog Tertanam T15
+
+Bagian ini menggantikan model lama central_catalog_item sebagai cache/download tenant. Jangan membuat tabel cache 3.000 record per tenant.
+
+### Sumber katalog pusat (asset aplikasi)
+- central_catalog_item adalah dataset read-only tertanam, bukan tabel Room tenant. Setiap row berisi id UUID permanen, central_catalog_code (PMTX sekunder), 11 field katalog, serta metadata asset catalog_version.
+- UUID ditetapkan dalam manifest/mapping versioned yang stabil antarversi. PMTX bukan PK/FK. Tidak ada tenant_id, downloaded_at, atau source_version pada asset.
+- Asset tidak boleh dimutasi oleh OWNER atau CASHIER.
+
+### tenant_central_catalog_selection (Room, per tenant)
+- tenant_id TEXT NOT NULL; central_catalog_item_uuid TEXT NOT NULL; is_selected INTEGER NOT NULL DEFAULT 1; selected_at INTEGER NOT NULL; updated_at INTEGER NOT NULL.
+- PRIMARY KEY (tenant_id, central_catalog_item_uuid).
+- is_selected hanya 0/1. Record menyimpan pilihan OWNER, bukan salinan data katalog.
+- Referensi UUID harus cocok dengan manifest asset versi aplikasi. Migrasi katalog tidak boleh mengganti UUID existing.
+- Pilihan disimpan saat Premium aktif. Saat entitlement tidak aktif, jangan menghapus atau menulis ulang pilihan; query POS cukup mengecualikannya.
+
+### Relasi dan query operasional
+- Tabel harga, inventori, resep, transaksi, dan snapshot tetap menjadi sumber data operasional tenant; relasi parfum pusat memakai UUID permanen, bukan PMTX atau nama.
+- Harga Belum Diatur adalah query item pusat terpilih yang tidak memiliki harga jual/ml valid.
+- Query POS wajib menggabungkan: tenant selection aktif + Premium entitlement aktif + status operasional aktif + harga jual/ml valid.
+- Katalog lokal toko tetap berada di jalur/tabel lokal dan tidak terkena penguncian katalog pusat.
