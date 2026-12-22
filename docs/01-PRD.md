@@ -622,3 +622,12 @@ Addendum ini menggantikan seluruh ketentuan terdahulu yang menyebut download/und
 - Distribusi paket katalog bertanda tangan melalui CDN/static hosting merupakan opsi V2, bukan scope T15.
 
 Alur OWNER: buka Katalog Pusat (Premium) → cari/tinjau record tertanam → aktifkan/nonaktifkan pilihan tenant → isi harga/ml yang belum diatur. Alur POS: entitlement Premium aktif + pilihan tenant aktif + harga valid → item dapat dicari/dipakai transaksi.
+
+
+## Addendum — Simulasi Langganan Selama Pengembangan
+
+- Selama pengembangan dan pengujian T15, status langganan/entitlement Premium boleh disimulasikan melalui jalur DEBUG yang terisolasi.
+- Simulasi hanya untuk pengujian developer; tidak mengubah model bisnis, durasi demo, masa aktif, grace period, atau aturan entitlement produksi.
+- Build DEBUG harus menampilkan label yang jelas bahwa status Premium dan akses katalog merupakan SIMULASI DEBUG.
+- Build RELEASE tidak boleh menerima status Premium, signature, kunci katalog, atau bypass yang berasal dari simulator DEBUG. Jika otorisasi resmi belum tersedia, akses katalog pusat harus fail-closed.
+- Simulasi menggunakan kontrak dan pemeriksaan domain yang sama dengan alur lisensi normal; yang diganti hanya sumber penerbit bukti uji, bukan aturan verifikasi atau entitlement.
