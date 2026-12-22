@@ -38,6 +38,79 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v4
 
+      - name: Cache Robolectric runtime artifact
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-16-robolectric-13921718-i7
+          restore-keys: |
+            ${{ runner.os }}-robolectric-
+
+      - name: Prefetch and verify Robolectric SDK 36 artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          GROUP_PATH="org/robolectric/android-all-instrumented"
+          VERSION="16-robolectric-13921718-i7"
+          BASE_NAME="android-all-instrumented-${VERSION}"
+          REL_DIR="${GROUP_PATH}/${VERSION}"
+          TARGET_DIR="${HOME}/.m2/repository/${REL_DIR}"
+          MIRRORS=(
+            "https://maven-central.storage-download.googleapis.com/maven2"
+            "https://repo1.maven.org/maven2"
+            "https://repo.maven.apache.org/maven2"
+          )
+
+          verify_dir() {
+            local dir="$1"
+            for ext in pom.sha512 pom jar.sha512 jar; do
+              [[ -s "${dir}/${BASE_NAME}.${ext}" ]] || return 1
+            done
+            local expected_pom actual_pom expected_jar actual_jar
+            expected_pom="$(tr -d '[:space:]' < "${dir}/${BASE_NAME}.pom.sha512" | tr '[:upper:]' '[:lower:]')"
+            actual_pom="$(sha512sum "${dir}/${BASE_NAME}.pom" | awk '{print tolower($1)}')"
+            [[ "${expected_pom}" == "${actual_pom}" ]] || return 1
+            expected_jar="$(tr -d '[:space:]' < "${dir}/${BASE_NAME}.jar.sha512" | tr '[:upper:]' '[:lower:]')"
+            actual_jar="$(sha512sum "${dir}/${BASE_NAME}.jar" | awk '{print tolower($1)}')"
+            [[ "${expected_jar}" == "${actual_jar}" ]] || return 1
+            return 0
+          }
+
+          if verify_dir "${TARGET_DIR}"; then
+            echo "PASS: Verified cached Robolectric artifact at ${TARGET_DIR}"
+            exit 0
+          fi
+
+          rm -rf "${TARGET_DIR}"
+          mkdir -p "${TARGET_DIR}"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+
+          for mirror in "${MIRRORS[@]}"; do
+            echo "Prefetching ${BASE_NAME} from ${mirror}..."
+            rm -f "${TMP_DIR}/${BASE_NAME}."*
+            ok=1
+            for ext in pom.sha512 pom jar.sha512 jar; do
+              if ! curl -fSL --connect-timeout 30 --max-time 300 --retry 5 --retry-all-errors --retry-delay 5 \
+                "${mirror}/${REL_DIR}/${BASE_NAME}.${ext}" \
+                -o "${TMP_DIR}/${BASE_NAME}.${ext}"; then
+                echo "WARN: Failed to download .${ext} from ${mirror}"
+                ok=0
+                break
+              fi
+            done
+            if [[ "${ok}" -eq 1 ]] && verify_dir "${TMP_DIR}"; then
+              mv "${TMP_DIR}/${BASE_NAME}."* "${TARGET_DIR}/"
+              verify_dir "${TARGET_DIR}"
+              echo "PASS: Downloaded and SHA-512 verified ${BASE_NAME} from ${mirror}"
+              exit 0
+            fi
+            echo "WARN: Verification failed for artifact downloaded from ${mirror}"
+          done
+
+          echo "FAIL: Unable to prefetch and verify ${BASE_NAME} from any Maven mirror"
+          exit 1
+
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
