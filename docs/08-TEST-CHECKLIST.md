@@ -320,3 +320,19 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Deselect/Premium expired tidak menghapus product, harga, stok, batch, resep, atau histori; reselect memakai UUID dan relasi operasional yang sama.
 - [ ] Manifest mapping PMTX → UUID dibuat satu kali, dipertahankan antarversi, dan perubahan PMTX memerlukan mapping migrasi eksplisit; tidak memakai fuzzy matching/nama/brand/gender; PMTX bukan PK/FK.
 - [ ] Ukuran asset, waktu cold-start, pencarian, dan penggunaan memori diuji pada HP target RAM 4 GB.
+
+## Addendum — Pengujian Enkripsi dan Akses Offline Katalog T15
+
+- [ ] Asset katalog yang dibundel tidak menyimpan dataset dalam bentuk plaintext yang dapat dibaca langsung dari APK.
+- [ ] Tidak ada kunci dekripsi katalog atau private signing key hardcoded di source, resource, BuildConfig, atau APK.
+- [ ] QR aktivasi valid mengikat product_id, tenant_id, device_id, entitlement Premium, masa berlaku, dan versi katalog; otorisasi tersimpan dengan Android Keystore.
+- [ ] Setelah aktivasi berhasil, tutup paksa dan buka ulang aplikasi berkali-kali dalam kondisi offline; katalog tetap dapat dicari tanpa QR ulang selama Premium aktif.
+- [ ] Restart perangkat dan mode pesawat tidak memaksa pemindaian QR selama entitlement lokal masih valid.
+- [ ] QR replay/duplikat tidak memperpanjang masa Premium, mengganti binding, atau membuat otorisasi ganda.
+- [ ] QR dengan tanda tangan salah, tenant/device/product tidak cocok, entitlement tidak Premium, masa berlaku tidak valid, atau versi katalog tidak cocok ditolak.
+- [ ] Data terenkripsi yang dimodifikasi/korup gagal autentikasi AES-GCM dan katalog pusat tidak dibuka; aplikasi tidak crash dan data toko tidak berubah.
+- [ ] Premium kedaluwarsa mengunci katalog pusat sesuai kebijakan entitlement; pilihan tenant, harga, stok, resep, transaksi, dan histori tetap ada.
+- [ ] Perpanjangan melalui QR resmi memulihkan akses katalog tertanam tanpa download/import ulang.
+- [ ] Tidak ditemukan file plaintext katalog permanen, log yang memuat notes katalog, atau secret pada log/debug output.
+- [ ] Build produksi tidak menerima debug key/test trust anchor; test fixture hanya tersedia pada jalur pengujian.
+- [ ] Uji pemakaian memori, waktu dekripsi/pencarian, cold-start, dan stabilitas pada HP target RAM 4 GB.
