@@ -369,7 +369,7 @@ Bagian ini menggantikan model lama central_catalog_item sebagai cache/download t
 
 ### Sumber katalog pusat (asset aplikasi)
 - central_catalog_item adalah dataset read-only tertanam, bukan tabel Room tenant. Setiap row berisi id UUID permanen, central_catalog_code (PMTX sekunder), 11 field katalog, serta metadata asset catalog_version.
-- UUID ditetapkan dalam manifest/mapping versioned yang stabil antarversi. PMTX bukan PK/FK. Tidak ada tenant_id, downloaded_at, atau source_version pada asset.
+- UUID ditetapkan sekali dan dipertahankan dalam manifest mapping eksplisit PMTX → UUID yang versioned. PMTX bukan PK/FK; bila PMTX berubah wajib ada mapping migrasi eksplisit. Tidak ada tenant_id, downloaded_at, atau source_version pada asset.
 - Asset tidak boleh dimutasi oleh OWNER atau CASHIER.
 
 ### tenant_central_catalog_selection (Room, per tenant)
