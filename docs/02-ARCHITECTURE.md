@@ -170,8 +170,8 @@ Versi dependency dan konfigurasi build ditetapkan ketika proyek kode dibuat. Dok
 - Transaksi tidak boleh bergantung pada koneksi internet.
 - Semua perubahan transaksi penting disimpan lokal secara transaksional.
 - Status lisensi dan entitlement terakhir yang diterima disimpan lokal bersama metadata validasi.
-- Data katalog pusat yang dipilih dan diunduh secara sah disimpan lokal untuk penggunaan offline sesuai entitlement.
-- Tidak perlu mengunduh seluruh katalog pusat sekitar 140.000 data ke perangkat.
+- Seluruh katalog pusat tertanam sebagai asset offline read-only; pilihan tenant disimpan sebagai relasi UUID lokal sesuai entitlement.
+- Dataset MVP berisi 3.000 record dan dibundel di APK; tidak ada proses download katalog saat runtime.
 - Ketika jaringan tidak tersedia, aplikasi tidak boleh menampilkan seolah-olah validasi server baru saja berhasil.
 - Fitur yang memang membutuhkan server pada masa depan harus memiliki state offline, retry, dan pesan kegagalan yang eksplisit.
 - Jangan menghapus data toko ketika lisensi, demo, atau langganan berakhir.
@@ -1155,7 +1155,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Data katalog yang dinonaktifkan tidak dihapus jika pernah direferensikan transaksi.
 - Harga jual per aroma dan aturan harga khusus merupakan konfigurasi toko.
 - Data pusat yang dipilih untuk digunakan disimpan sebagai referensi katalog terpilih; toko tidak boleh mengubah sumber pusat, tetapi boleh mengatur harga jual toko sesuai hak paket.
-- Katalog pusat yang tidak tersedia offline tidak boleh disamarkan seolah-olah sudah terunduh.
+- Katalog pusat tersedia offline dari asset aplikasi; entitlement tetap wajib diperiksa.
 
 ### 22.2 Pengguna dan hak akses
 - Aktor utama: OWNER dan CASHIER.
@@ -1432,8 +1432,8 @@ Setiap promosi memiliki identitas, nama/deskripsi, status, periode berlaku, kond
 
 ## 30. Ketergantungan Desain Katalog
 
-- Model katalog pusat mengikuti keputusan PRD terbaru dan data katalog yang telah diseleksi; target katalog aktif sekitar 3.000 record, bukan mengunduh seluruh sumber awal sekitar 140.000 baris ke perangkat.
-- Katalog pusat bersifat read-only bagi toko. OWNER hanya dapat memilih/mengunduh entri dan menambahkan baris lokal melalui form; baris lokal yang dibuat toko dapat diedit OWNER.
+- Model katalog pusat mengikuti keputusan PRD terbaru: 3.000 record tertanam di APK; pilihan aktif disimpan per tenant.
+- Katalog pusat bersifat read-only bagi toko. OWNER Premium hanya dapat mengaktifkan pilihan tenant dan menambahkan baris lokal melalui form; baris lokal dapat diedit OWNER.
 - Katalog barang jual dan item bahan inventori tetap entitas berbeda yang terhubung melalui referensi eksplisit bila diperlukan.
 
 ## 31. Keranjang, Penyelesaian Transaksi, dan Struk
@@ -1661,7 +1661,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 - Gunakan UUID untuk identitas record yang perlu stabil lintas perangkat/migrasi. Nomor transaksi yang mudah dibaca adalah nomor tampilan terpisah, bukan primary key.
 - Operasi transaksi, pembayaran, konsumsi stok, ledger, dan audit yang saling bergantung wajib berada dalam satu transaksi database atomik.
 - Operasi POS dasar tidak boleh memerlukan internet. Data lisensi/entitlement terakhir disimpan lokal dengan metadata validasi dan sequence.
-- Data katalog pusat hanya dapat dipakai jika entitlement Premium sah; salinan terpilih disimpan lokal. Target katalog pusat adalah 3.000 record, bukan 140.000.
+- Seluruh 3.000 record katalog pusat tertanam offline; penggunaan dan halaman manajemen tetap digate oleh entitlement Premium.
 - Tidak ada sinkronisasi multi-device pada MVP Utama. Jangan menambahkan antrean sinkronisasi kompleks sebelum backend dan kebijakan konflik disetujui.
 
 ### 33.4 Keamanan, peran, dan otorisasi
@@ -1764,3 +1764,18 @@ Ketentuan ini menggantikan keputusan lama yang menyebut 14 kolom katalog, aliase
 - Supplier terkait penerimaan/pembelian/batch, bukan atribut tunggal permanen pada identitas parfum; hal ini mendukung pembelian dari pemasok berbeda.
 - `Harga Belum Diatur` adalah query/filter item aktif yang telah diunduh dan belum memiliki harga jual bibit/ml valid, bukan salinan data atau tabel parfum kedua.
 - Pembaruan sumber pusat tidak boleh menimpa data operasional lokal maupun histori. Item pusat yang diarsipkan tidak otomatis menghapus cache/relasi yang telah digunakan.
+
+## Addendum — Arsitektur Final Katalog Tertanam T15
+
+Ketentuan ini menggantikan desain lama yang menggunakan download selektif, cache baris katalog per tenant, atau sinkronisasi sumber pusat pada MVP.
+
+1. Distribusi data: bundel seluruh 3.000 record sebagai asset read-only dalam APK. Pilih format runtime efisien (SQLite read-only atau JSON terkompresi yang diindeks); jangan parsing XLSX saat runtime dan jangan membutuhkan internet untuk membaca katalog.
+2. Identitas: setiap record memiliki UUID permanen yang ditetapkan dalam manifest/mapping sumber yang versioned dan dipertahankan antar rilis. PMTX dari kolom ID Parfum hanya kode sekunder. Jangan membuat UUID dari nama/brand/gender, jangan fuzzy-match, dan jangan mengubah UUID saat deskripsi berubah.
+3. Penyimpanan tenant: Room menyimpan relasi pilihan tenant_central_catalog_selection(tenant_id, central_catalog_item_uuid, is_selected, selected_at, updated_at) dengan PK gabungan (tenant_id, central_catalog_item_uuid) dan FK logis ke UUID asset. Tidak menyimpan salinan 11 kolom pusat pada tabel tenant. Jika aplikasi satu tenant per instalasi, tenant_id tetap dipertahankan demi isolasi dan ekspansi.
+4. Pemisahan operasional: harga jual/ml, harga modal, stok/batch, supplier/pembelian, resep, dan status operasional tetap pada tabel tenant yang sudah ada dan mereferensikan UUID pusat atau UUID produk operasional secara konsisten. Jangan menulis ke asset pusat.
+5. Akses: entitlement Premium wajib diperiksa pada domain/use case/repository, bukan UI saja. OWNER Premium dapat menelusuri seluruh asset dan mengubah pilihan tenant. POS hanya mencari record yang dipilih tenant, entitlement Premium aktif, status operasional aktif, dan harga jual/ml valid.
+6. Kedaluwarsa: ketika Premium tidak aktif, query POS mengecualikan semua record pusat tanpa menghapus pilihan. Katalog lokal toko tetap mengikuti entitlement paketnya. Setelah Premium aktif kembali, pilihan pusat yang tersimpan kembali terlihat otomatis.
+7. Harga: item pusat terpilih tanpa harga valid masuk query Harga Belum Diatur; pengisian individual/massal OWNER memperbarui tabel harga tenant. Checkout menolak NULL/kosong/tidak valid.
+8. Versi dan migrasi: setiap asset memiliki catalog_version dan checksum. Update APK memvalidasi asset, mempertahankan UUID mapping, dan menjalankan migrasi terkontrol. Record yang dihapus dari versi baru tidak boleh menghapus histori atau relasi operasional; tandai retired/hidden secara kompatibel.
+9. Batas keamanan: asset tertanam dapat diekstrak dari APK. Premium adalah feature entitlement, bukan mekanisme kerahasiaan/DRM katalog.
+10. V2: distribusi paket katalog bertanda tangan melalui CDN/static hosting dapat dipertimbangkan jika frekuensi update/ukuran data membutuhkannya; bukan kebutuhan T15.
