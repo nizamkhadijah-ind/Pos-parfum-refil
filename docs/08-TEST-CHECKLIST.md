@@ -336,3 +336,17 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Tidak ditemukan file plaintext katalog permanen, log yang memuat notes katalog, atau secret pada log/debug output.
 - [ ] Build produksi tidak menerima debug key/test trust anchor; test fixture hanya tersedia pada jalur pengujian.
 - [ ] Uji pemakaian memori, waktu dekripsi/pencarian, cold-start, dan stabilitas pada HP target RAM 4 GB.
+
+
+## Addendum — Pengujian Isolasi DEBUG/RELEASE Katalog T15
+
+- [ ] Build DEBUG menampilkan label SIMULASI DEBUG — BUKAN LISENSI PRODUKSI saat entitlement simulasi aktif.
+- [ ] Simulator T04-D dapat menerbitkan Premium test entitlement dan material kunci asset DEBUG; katalog terbuka tanpa internet.
+- [ ] DEBUG tetap menolak signature salah, challenge expired/replay, sequence mundur, product/tenant/device mismatch, entitlement non-Premium, asset version mismatch, dan GCM tag salah.
+- [ ] Force close, app relaunch, dan restart perangkat dalam mode pesawat tidak meminta QR ulang selama entitlement DEBUG masih valid.
+- [ ] Build RELEASE tidak memuat kelas simulator, private signing key DEBUG, test content key, tombol simulasi, maupun flag bypass.
+- [ ] RELEASE menolak payload/entitlement DEBUG dan tidak pernah fallback ke debug key.
+- [ ] RELEASE tanpa trust anchor/material produksi resmi tetap fail-closed untuk katalog pusat tanpa crash dan tanpa mengubah data toko.
+- [ ] Debug asset dan production asset dibedakan; debug content key tidak dapat membuka production asset.
+- [ ] Tidak ada debug key atau production key hardcoded pada source/resource/BuildConfig/log; tidak ada plaintext katalog permanen.
+- [ ] Hasil uji simulator DEBUG tidak dihitung sebagai bukti integrasi Platform Administrator App atau kesiapan lisensi produksi.
