@@ -182,13 +182,12 @@ jobs:
           import os
           import subprocess
           import sys
+          import tempfile
           import zipfile
 
+          # 1. Globally forbidden anywhere in app/src/main and app/src/release (zero exceptions)
           forbidden_source_tokens = [
-              "KeyPairGenerator",
               "initSign",
-              "ECGenParameterSpec",
-              "PKCS8EncodedKeySpec",
               "ECPrivateKey",
               "runtimeDebugKeyPair",
               "SIMULASI DEBUG",
@@ -198,19 +197,48 @@ jobs:
               "debug_simulate_qr_button",
               "debug_simulator_warning_label",
               "debug-sim-p256-runtime",
+              "dbg-res-",
+              "dbg-lic-",
+              "Demo 14 Hari (Premium)",
+              "Aktif Biasa 30 Hari",
+              "Aktif Premium 30 Hari",
           ]
+
+          # 2. Keygen / PKCS#8 private-key parsing tokens: forbidden in release/ and everywhere in main/
+          #    EXCEPT the audited backup archive encryption module (ECDH + AES-GCM, zero QR signing).
+          scoped_crypto_tokens = [
+              "KeyPairGenerator",
+              "ECGenParameterSpec",
+              "PKCS8EncodedKeySpec",
+          ]
+          allowed_backup_crypto_rel = "app/src/main/java/com/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto.kt"
 
           for src_root in ["app/src/main", "app/src/release"]:
               for path in glob.glob(f"{src_root}/**/*", recursive=True):
                   if not os.path.isfile(path):
                       continue
+                  norm_path = path.replace("\\", "/")
                   with open(path, "r", encoding="utf-8", errors="ignore") as f:
                       content = f.read()
                   for token in forbidden_source_tokens:
                       if token in content:
-                          print(f"FAIL: Forbidden token '{token}' found in {path}")
+                          print(f"FAIL: Forbidden token '{token}' found in {norm_path}")
                           sys.exit(1)
+                  if norm_path != allowed_backup_crypto_rel:
+                      for token in scoped_crypto_tokens:
+                          if token in content:
+                              print(f"FAIL: Scoped crypto token '{token}' found outside BackupArchiveCrypto in {norm_path}")
+                              sys.exit(1)
 
+          # Audit BackupArchiveCrypto.kt to guarantee it stays strictly ECDH/AES-GCM backup crypto with zero QR signing
+          with open(allowed_backup_crypto_rel, "r", encoding="utf-8") as f:
+              backup_crypto_src = f.read()
+          for required_tok in ["KeyAgreement", "AES/GCM/NoPadding"]:
+              assert required_tok in backup_crypto_src, f"BackupArchiveCrypto missing expected crypto primitive {required_tok}"
+          for forbidden_in_backup in ["Signature", "initSign", "initVerify", "QrLicense", "EcdsaQrSignatureVerifier", "PlatformQrLicenseEnvironment", "DebugQrSimulator"]:
+              assert forbidden_in_backup not in backup_crypto_src, f"Forbidden QR/signing token '{forbidden_in_backup}' found in BackupArchiveCrypto.kt"
+
+          # 3. Verify compiled RELEASE classes via javap
           release_env_classes = [
               p for p in glob.glob("app/build/**/com/sumberbarokah/posparfumrefill/platform/qr/PlatformQrLicenseEnvironment$bridge$1.class", recursive=True)
               if "/release/" in p.replace("\\", "/")
@@ -219,20 +247,62 @@ jobs:
               p for p in glob.glob("app/build/**/com/sumberbarokah/posparfumrefill/presentation/t04/DebugQrSimulatorSlot.class", recursive=True)
               if "/release/" in p.replace("\\", "/")
           ]
-          if not release_env_classes or not release_slot_classes:
-              print("FAIL: Compiled RELEASE classes for PlatformQrLicenseEnvironment/DebugQrSimulatorSlot not found")
+          release_verifier_classes = [
+              p for p in glob.glob("app/build/**/com/sumberbarokah/posparfumrefill/platform/qr/EcdsaQrSignatureVerifier.class", recursive=True)
+              if "/release/" in p.replace("\\", "/")
+          ]
+          if not release_env_classes or not release_slot_classes or not release_verifier_classes:
+              print("FAIL: Compiled RELEASE classes for PlatformQrLicenseEnvironment/DebugQrSimulatorSlot/EcdsaQrSignatureVerifier not found")
               sys.exit(1)
 
           env_javap = subprocess.check_output(["javap", "-c", "-p", release_env_classes[0]], text=True)
           assert "isDebugSimulationAvailable" in env_javap, "Missing isDebugSimulationAvailable"
           assert "aconst_null" in env_javap, "simulateSignedResponseWire must return null in RELEASE"
           assert "emptyList" in env_javap, "trustedPublicKeysForBuild must return emptyList in RELEASE fail-closed mode"
-          assert "KeyPairGenerator" not in env_javap and "initSign" not in env_javap, "Signer found in RELEASE bytecode"
+          for bad in ["KeyPairGenerator", "ECGenParameterSpec", "PKCS8EncodedKeySpec", "initSign", "ECPrivateKey", "Signature"]:
+              assert bad not in env_javap, f"Unexpected token '{bad}' found in RELEASE PlatformQrLicenseEnvironment bytecode"
+
+          verifier_javap = subprocess.check_output(["javap", "-c", "-p", release_verifier_classes[0]], text=True)
+          assert "initVerify" in verifier_javap, "EcdsaQrSignatureVerifier must verify public keys"
+          for bad in ["KeyPairGenerator", "ECGenParameterSpec", "PKCS8EncodedKeySpec", "initSign", "ECPrivateKey"]:
+              assert bad not in verifier_javap, f"Unexpected token '{bad}' found in RELEASE EcdsaQrSignatureVerifier bytecode"
 
           slot_javap = subprocess.check_output(["javap", "-c", "-p", release_slot_classes[0]], text=True)
           for ui_token in ["FilterChip", "T04PrimaryButton", "Surface", "Text", "SIMULASI"]:
               assert ui_token not in slot_javap, f"UI simulator token '{ui_token}' found in RELEASE DebugQrSimulatorSlot"
 
+          # Scan ALL compiled RELEASE classes under com/sumberbarokah/posparfumrefill in fast batches
+          all_release_classes = sorted(
+              p for p in glob.glob("app/build/**/com/sumberbarokah/posparfumrefill/**/*.class", recursive=True)
+              if "/release/" in p.replace("\\", "/")
+          )
+          assert all_release_classes, "Missing compiled RELEASE classes"
+
+          backup_crypto_classes = []
+          non_backup_classes = []
+          for cls_path in all_release_classes:
+              cls_norm = cls_path.replace("\\", "/")
+              if cls_norm.endswith("/platform/backup/BackupArchiveCrypto.class") or "/platform/backup/BackupArchiveCrypto$" in cls_norm:
+                  backup_crypto_classes.append(cls_path)
+              else:
+                  non_backup_classes.append(cls_path)
+
+          assert backup_crypto_classes, "Missing compiled RELEASE BackupArchiveCrypto classes"
+          backup_javap = subprocess.check_output(["javap", "-c", "-p", *backup_crypto_classes], text=True)
+          for bad in ["initSign", "ECPrivateKey", "runtimeDebugKeyPair", "java/security/Signature"]:
+              assert bad not in backup_javap, f"Forbidden signing/QR token '{bad}' in RELEASE BackupArchiveCrypto bytecode"
+
+          batch_forbidden = ["initSign", "ECPrivateKey", "runtimeDebugKeyPair"] + scoped_crypto_tokens
+          for i in range(0, len(non_backup_classes), 200):
+              batch = non_backup_classes[i:i + 200]
+              batch_out = subprocess.check_output(["javap", "-c", "-p", *batch], text=True)
+              if any(tok in batch_out for tok in batch_forbidden):
+                  for cls_path in batch:
+                      single_out = subprocess.check_output(["javap", "-c", "-p", cls_path], text=True)
+                      for tok in batch_forbidden:
+                          assert tok not in single_out, f"Forbidden token '{tok}' leaked into RELEASE class {cls_path}"
+
+          # 4. Verify RELEASE APK manifest, badging, resources, and per-class DEX bytecode via dexdump
           release_apks = sorted(glob.glob("app/build/outputs/apk/release/*.apk"))
           if not release_apks:
               print("FAIL: No RELEASE APK generated")
@@ -240,14 +310,11 @@ jobs:
 
           forbidden_apk_bytes = [
               b"runtimeDebugKeyPair",
-              b"KeyPairGenerator",
               b"initSign",
-              b"ECGenParameterSpec",
-              b"PKCS8EncodedKeySpec",
               b"ECPrivateKey",
               b"SIMULASI DEBUG",
               b"BUKAN LISENSI PRODUKSI",
-              b"Simulasikan & Verifikasi QR Response",
+              b"Simulasikan & Verifikasi",
               b"debug_qr_simulator_card",
               b"debug_simulate_qr_button",
               b"debug_simulator_warning_label",
@@ -267,12 +334,16 @@ jobs:
           assert 'android:name="com.sumberbarokah.posparfumrefill.MainActivity"' in rel_manifest, "RELEASE MainActivity mismatch"
 
           aapt2 = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_SDK_ROOT", ""), "build-tools", "*", "aapt2")))
+          dexdump = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_SDK_ROOT", ""), "build-tools", "*", "dexdump")))
+          assert dexdump, "Missing dexdump tool in ANDROID_SDK_ROOT/build-tools"
+
           for apk_path in release_apks:
               if aapt2:
                   badging = subprocess.check_output([aapt2[-1], "dump", "badging", apk_path], text=True)
                   assert "package: name='com.sumberbarokah.parfummatrix'" in badging, "RELEASE APK badging applicationId mismatch"
               with zipfile.ZipFile(apk_path) as zf:
-                  dex_bytes = b"".join(zf.read(n) for n in zf.namelist() if n.endswith(".dex"))
+                  dex_names = [n for n in zf.namelist() if n.endswith(".dex")]
+                  dex_bytes = b"".join(zf.read(n) for n in dex_names)
                   arsc_bytes = zf.read("resources.arsc") if "resources.arsc" in zf.namelist() else b""
                   assert b"Lcom/sumberbarokah/posparfumrefill/MainActivity;" in dex_bytes, "Release DEX missing new MainActivity"
                   assert b"com/aistudio/posparfum" not in dex_bytes and b"zrpfrm" not in dex_bytes, "Old package found in RELEASE DEX"
@@ -283,6 +354,31 @@ jobs:
                       if needle in combined:
                           print(f"FAIL: Forbidden bytes {needle!r} found inside {apk_path}")
                           sys.exit(1)
+
+                  with tempfile.TemporaryDirectory() as td:
+                      for dn in dex_names:
+                          dex_file = os.path.join(td, os.path.basename(dn))
+                          with open(dex_file, "wb") as out_f:
+                              out_f.write(zf.read(dn))
+                          dump = subprocess.check_output([dexdump[-1], "-d", dex_file], text=True, errors="ignore")
+                          current_cls = None
+                          for line in dump.splitlines():
+                              stripped = line.strip()
+                              if stripped.startswith("Class descriptor") and "'" in stripped:
+                                  current_cls = stripped.split("'")[1]
+                              elif current_cls and current_cls.startswith("Lcom/sumberbarokah/posparfumrefill/"):
+                                  is_backup_crypto_cls = (
+                                      current_cls == "Lcom/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto;"
+                                      or current_cls.startswith("Lcom/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto$")
+                                  )
+                                  for forbidden in ["initSign", "ECPrivateKey", "runtimeDebugKeyPair"]:
+                                      assert forbidden not in line, f"Forbidden DEX ref '{forbidden}' in {current_cls}"
+                                  if not is_backup_crypto_cls:
+                                      for tok in scoped_crypto_tokens:
+                                          assert tok not in line, f"Scoped crypto DEX ref '{tok}' leaked into {current_cls}"
+                                  else:
+                                      assert "Ljava/security/Signature;" not in line, f"Signature API leaked into {current_cls}"
+
               print(f"PASS: RELEASE isolation and identity verified for {apk_path}")
           PY
 

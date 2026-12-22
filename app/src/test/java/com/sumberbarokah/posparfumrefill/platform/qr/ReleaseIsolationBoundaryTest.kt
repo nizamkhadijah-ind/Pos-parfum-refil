@@ -1,0 +1,201 @@
+package com.sumberbarokah.posparfumrefill.platform.qr
+
+import com.sumberbarokah.posparfumrefill.domain.backup.BackupTrigger
+import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyEntry
+import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
+import com.sumberbarokah.posparfumrefill.platform.backup.BackupArchiveCrypto
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.security.SecureRandom
+
+/**
+ * Memverifikasi batas isolasi keamanan antara:
+ * 1. Simulator QR Lisensi KHUSUS DEBUG (src/debug) dan source set RELEASE fail-closed (src/release).
+ * 2. Kriptografi arsip backup T13 (BackupArchiveCrypto di src/main) yang sah memakai ECDH P-256 +
+ *    AES-256-GCM tanpa memiliki kapabilitas penandatanganan lisensi QR (`Signature` / `initSign`).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ReleaseIsolationBoundaryTest {
+
+    private fun resolveAppDir(): File {
+        val candidates = listOf(
+            File("."),
+            File("app")
+        )
+        return candidates.firstOrNull { File(it, "src/main").isDirectory && File(it, "src/release").isDirectory }
+            ?: error("Direktori module app/src tidak ditemukan dari working directory: ${File(".").absolutePath}")
+    }
+
+    @Test
+    fun sourceSets_isolateQrSimulatorAndSigning_whileScopingKeygenStrictlyToBackupCrypto() {
+        val appDir = resolveAppDir()
+        val mainDir = File(appDir, "src/main")
+        val releaseDir = File(appDir, "src/release")
+        val allowedBackupCrypto = File(
+            appDir,
+            "src/main/java/com/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto.kt"
+        ).canonicalFile
+
+        val globallyForbidden = listOf(
+            "initSign",
+            "ECPrivateKey",
+            "runtimeDebugKeyPair",
+            "SIMULASI DEBUG",
+            "BUKAN LISENSI PRODUKSI",
+            "Simulasikan & Verifikasi",
+            "debug_qr_simulator_card",
+            "debug_simulate_qr_button",
+            "debug_simulator_warning_label",
+            "debug-sim-p256-runtime",
+            "dbg-res-",
+            "dbg-lic-",
+            "Demo 14 Hari (Premium)",
+            "Aktif Biasa 30 Hari",
+            "Aktif Premium 30 Hari"
+        )
+        val scopedKeygenTokens = listOf(
+            "KeyPairGenerator",
+            "ECGenParameterSpec",
+            "PKCS8EncodedKeySpec"
+        )
+
+        listOf(mainDir, releaseDir).forEach { root ->
+            root.walkTopDown()
+                .filter { it.isFile }
+                .forEach { file ->
+                    val content = file.readText()
+                    for (token in globallyForbidden) {
+                        assertFalse(
+                            "Token terlarang '$token' ditemukan pada ${file.path}",
+                            content.contains(token)
+                        )
+                    }
+                    if (file.canonicalFile != allowedBackupCrypto) {
+                        for (token in scopedKeygenTokens) {
+                            assertFalse(
+                                "Token keygen/PKCS8 '$token' bocor di luar BackupArchiveCrypto pada ${file.path}",
+                                content.contains(token)
+                            )
+                        }
+                    }
+                }
+        }
+    }
+
+    @Test
+    fun backupArchiveCrypto_onlyImplementsEcdhBackupEncryption_neverQrLicenseSigning() {
+        val appDir = resolveAppDir()
+        val backupCryptoFile = File(
+            appDir,
+            "src/main/java/com/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto.kt"
+        )
+        val source = backupCryptoFile.readText()
+
+        assertTrue(source.contains("KeyPairGenerator"))
+        assertTrue(source.contains("ECGenParameterSpec"))
+        assertTrue(source.contains("PKCS8EncodedKeySpec"))
+        assertTrue(source.contains("KeyAgreement"))
+        assertTrue(source.contains("AES/GCM/NoPadding"))
+
+        val forbiddenQrOrSigningTokens = listOf(
+            "Signature",
+            "initSign",
+            "initVerify",
+            "QrLicense",
+            "EcdsaQrSignatureVerifier",
+            "PlatformQrLicenseEnvironment",
+            "DebugQrSimulator"
+        )
+        for (token in forbiddenQrOrSigningTokens) {
+            assertFalse(
+                "BackupArchiveCrypto tidak boleh memuat primitif penandatanganan/QR '$token'",
+                source.contains(token)
+            )
+        }
+
+        // Runtime verification: backup ECDH keypair tetap berfungsi penuh untuk enkripsi/dekripsi arsip,
+        // dan material public key / ciphertext arsip backup bukan signature QR yang diterima verifier.
+        val crypto = BackupArchiveCrypto()
+        val setup = (crypto.generateRecoveryKeySetup("rk-isolation") as DomainResult.Success).data
+        val recoveryKey = setup.oneTimeDisplayKey.copyOf()
+        val dek = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val payload = "SQLITE-BACKUP-PAYLOAD".toByteArray()
+
+        val encrypted = crypto.encryptArchive(
+            envelope = setup.envelope,
+            backupId = "b-iso-1",
+            tenantId = "tenant-1",
+            deviceFingerprintHash = "fp-1",
+            appVersion = "0.1.0",
+            schemaVersion = 6,
+            createdAtEpochMillis = 1_769_000_000_000L,
+            trigger = BackupTrigger.MANUAL,
+            changeWatermark = "wm-1",
+            fileName = "b-iso-1.posbak",
+            ephemeralDbKey = dek,
+            databaseBytes = payload
+        )
+        assertTrue(encrypted is DomainResult.Success)
+        val (_, archiveBytes) = (encrypted as DomainResult.Success).data
+
+        val decrypted = crypto.decryptAndVerifyArchive(archiveBytes, recoveryKey)
+        assertTrue(decrypted is DomainResult.Success)
+        val unwrapped = (decrypted as DomainResult.Success).data
+        assertTrue(payload.contentEquals(unwrapped.databaseBytes))
+        unwrapped.wipe()
+
+        val qrVerifier = EcdsaQrSignatureVerifier()
+        val entryFromBackupPublicKey = TrustedPublicKeyEntry(
+            keyId = setup.envelope.keyId,
+            algorithm = EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM,
+            spkiPublicKeyBytes = setup.envelope.publicKeySpki,
+            revoked = false
+        )
+        assertFalse(
+            qrVerifier.verify(
+                payloadBytes = "POSQR-RES|v1|payload".toByteArray(),
+                signatureBytes = setup.envelope.wrappedPrivateKeyCiphertext,
+                keyEntry = entryFromBackupPublicKey
+            )
+        )
+    }
+
+    @Test
+    fun releaseQrEnvironmentAndSlot_andPublicVerifier_enforceFailClosedSeparation() {
+        val appDir = resolveAppDir()
+        val releaseEnv = File(
+            appDir,
+            "src/release/java/com/sumberbarokah/posparfumrefill/platform/qr/PlatformQrLicenseEnvironment.kt"
+        ).readText()
+        val releaseSlot = File(
+            appDir,
+            "src/release/java/com/sumberbarokah/posparfumrefill/presentation/t04/DebugQrSimulatorSlot.kt"
+        ).readText()
+        val verifierSrc = File(
+            appDir,
+            "src/main/java/com/sumberbarokah/posparfumrefill/platform/qr/EcdsaQrSignatureVerifier.kt"
+        ).readText()
+
+        assertTrue(releaseEnv.contains("isDebugSimulationAvailable: Boolean = false"))
+        assertTrue(releaseEnv.contains("trustedPublicKeysForBuild(): List<TrustedPublicKeyEntry> = emptyList()"))
+        assertTrue(releaseEnv.contains("): String? = null"))
+        assertFalse(releaseEnv.contains("java.security."))
+
+        assertFalse(releaseSlot.contains("FilterChip"))
+        assertFalse(releaseSlot.contains("T04PrimaryButton"))
+        assertFalse(releaseSlot.contains("SIMULASI"))
+        assertFalse(releaseSlot.contains("onSimulateAndVerify()"))
+
+        assertTrue(verifierSrc.contains("initVerify"))
+        assertEquals(false, verifierSrc.contains("initSign"))
+        assertFalse(verifierSrc.contains("KeyPairGenerator"))
+        assertFalse(verifierSrc.contains("ECPrivateKey"))
+    }
+}
