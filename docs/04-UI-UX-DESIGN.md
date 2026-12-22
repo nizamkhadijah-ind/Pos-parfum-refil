@@ -327,8 +327,8 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 
 ### 4.9 Katalog dan harga OWNER
 
-- Tab/segmen Katalog Aktif Toko, pencarian katalog pusat (jika Premium), dan katalog lokal sesuai PRD.
-- Katalog pusat read-only; tindakan yang tersedia hanya pilih/download ke katalog aktif toko.
+- Tab/segmen Katalog Aktif Toko, pencarian katalog pusat tertanam (jika Premium), dan katalog lokal sesuai PRD.
+- Katalog pusat read-only; OWNER Premium hanya mengaktifkan/nonaktifkan pilihan untuk tenant saat ini.
 - Form katalog lokal terpisah dari hasil pencarian katalog pusat.
 - Form harga jual per ml dan harga modal/pembelian ditampilkan sebagai konsep berbeda.
 - KASIR hanya melihat harga jual yang diperlukan untuk transaksi.
@@ -383,9 +383,9 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 
 ### 4.14 Katalog Pusat Premium (MVP Lanjutan)
 - Search/filter Brand, Nama Parfum, Gender, notes, keluarga aroma, dan keyword.
-- Hasil sumber pusat selalu read-only; OWNER memilih entri untuk download selektif ke katalog aktif toko.
-- Tampilkan status entitlement Premium dan progres download; jangan mengunduh seluruh katalog tanpa pilihan.
-- Empty/error state membedakan tidak ditemukan, entitlement tidak aktif, dan data belum diunduh.
+- Hasil sumber pusat selalu read-only; OWNER memilih entri untuk mengaktifkan/nonaktifkan pada katalog aktif tenant.
+- Tampilkan status entitlement Premium dan status pilihan tenant; jangan tampilkan kontrol/progres download.
+- Empty/error state membedakan tidak ditemukan dan entitlement tidak aktif; dataset sudah tertanam sehingga tidak ada status belum diunduh.
 
 ### 4.15 Pelanggan dan Member (MVP Lanjutan)
 - Daftar dan pencarian member berdasarkan nomor, nama, dan WhatsApp; hasil menampilkan status aktif/nonaktif.
@@ -505,7 +505,7 @@ Dokumen ini menetapkan standar pengalaman UI profesional modern dan wireframe te
 - Daftar katalog mempertahankan seluruh data standar yang akhirnya disepakati; di HP boleh memakai list/card dengan detail yang dapat dibuka.
 - Form tambah parfum lokal mengikuti standar katalog setelah pembahasan kolom selesai, ditambah field operasional lokal yang relevan. Jangan mengarang atau mengunci daftar kolom sebelum keputusan final.
 - ID PMTX dan UUID tidak ditampilkan pada daftar, detail, atau form.
-- Setelah download, tampilkan shortcut/status Harga Belum Diatur beserta jumlah item.
+- Setelah aktivasi pilihan, tampilkan shortcut/status Harga Belum Diatur beserta jumlah item.
 - Halaman Harga Belum Diatur menampilkan nama parfum dan harga/ml; OWNER dapat mengisi individual atau massal. KASIR tidak dapat mengubah harga.
 - Item tanpa harga valid tidak dapat dipilih pada transaksi.
 - Pengaturan cuci botol/metanol tetap di pengaturan operasional, bukan produk/item jual katalog.
@@ -516,9 +516,21 @@ Ketentuan ini menggantikan desain lama yang menampilkan 14 kolom, alias/nama tam
 
 - Daftar/pencarian katalog pusat menggunakan informasi: PMTX (kode internal; tidak ditampilkan kepada pengguna), Brand, Nama Parfum, Gender, Karakter/Keluarga Aroma, Top/Middle/Base Notes, Keseluruhan Notes, Rekomendasi Musim, dan Waktu Pemakaian.
 - PMTX dan UUID tidak ditampilkan di UI kasir/pemilik. Tidak ada kolom alias atau nama tampilan lokal pada form standar MVP.
-- Katalog pusat bersifat read-only; alur pengguna adalah mencari, melihat detail, memilih, lalu mengunduh item.
-- Setelah download, item tanpa harga bibit/ml valid tampil pada halaman/daftar `Harga Belum Diatur`. Ini adalah filter, bukan entri duplikat.
+- Katalog pusat bersifat read-only; alur pengguna adalah mencari, melihat detail, lalu mengaktifkan/nonaktifkan pilihan tenant.
+- Setelah aktivasi, item tanpa harga bibit/ml valid tampil pada halaman/daftar `Harga Belum Diatur`. Ini adalah filter, bukan entri duplikat.
 - OWNER dapat mengisi harga per ml untuk satu item atau beberapa item terpilih; setelah harga massal, setiap item tetap dapat diedit sendiri. KASIR tidak dapat mengubah harga.
 - Item dengan harga NULL/kosong tidak dapat dipilih untuk transaksi. UI harus memberi alasan yang jelas dan mengarahkan OWNER ke pengaturan harga.
 - Stok, supplier/pembelian, dan resep dikelola melalui modul operasional masing-masing, bukan kolom pada katalog pusat. Supplier ditampilkan dalam konteks riwayat pembelian/penerimaan.
 - Empty/loading/error state katalog dan harga harus menggunakan data lokal nyata; tidak ada data dummy.
+
+## Addendum — UI Katalog Tertanam T15
+
+Ketentuan ini menggantikan alur download/progress download terdahulu.
+
+- Halaman Katalog Pusat hanya dapat dibuka OWNER dengan entitlement Premium aktif. Dataset sudah tertanam; jangan tampilkan tombol download, progres download, status belum diunduh, atau ketergantungan internet.
+- OWNER dapat mencari/meninjau seluruh record asset read-only, lalu mengaktifkan atau menonaktifkan pilihan untuk tenant saat ini. Tampilkan status pilihan dengan jelas.
+- Katalog Aktif Toko/POS hanya menampilkan item pusat yang dipilih tenant, entitlement Premium aktif, status operasional aktif, dan harga/ml valid.
+- Item terpilih tanpa harga/ml valid ditampilkan pada Harga Belum Diatur; OWNER dapat mengisi harga individual atau massal.
+- Saat Premium kedaluwarsa, tampilkan status akses terkunci. Pilihan tidak hilang dan tidak dapat diubah saat terkunci. Item pusat tidak muncul pada pencarian POS; katalog lokal tetap berjalan sesuai paket.
+- Setelah Premium aktif kembali, pilihan tersimpan otomatis aktif lagi tanpa proses impor/download.
+- Kasir tidak melihat halaman pengelolaan katalog pusat dan tidak dapat mengubah pilihan, harga, atau status.
