@@ -65,7 +65,27 @@ import com.sumberbarokah.posparfumrefill.domain.receipt.ShareReceiptUseCase
 import com.sumberbarokah.posparfumrefill.platform.export.ReceiptPdfGenerator
 import com.sumberbarokah.posparfumrefill.platform.printing.AndroidBluetoothSppPrinter
 import com.sumberbarokah.posparfumrefill.presentation.t12.T12Dependencies
+import com.sumberbarokah.posparfumrefill.BuildConfig
+import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
+import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
+import com.sumberbarokah.posparfumrefill.domain.backup.ExportBackupUseCase
+import com.sumberbarokah.posparfumrefill.domain.backup.GetBackupStatusUseCase
+import com.sumberbarokah.posparfumrefill.domain.backup.InitializeRecoveryKeyOnceUseCase
+import com.sumberbarokah.posparfumrefill.domain.backup.RestoreBackupUseCase
+import com.sumberbarokah.posparfumrefill.domain.backup.RestoreValidationReport
+import com.sumberbarokah.posparfumrefill.domain.backup.RunAutoBackupIfDueUseCase
+import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
+import com.sumberbarokah.posparfumrefill.platform.backup.BackupArchiveCrypto
+import com.sumberbarokah.posparfumrefill.platform.backup.BackupIoErrors
+import com.sumberbarokah.posparfumrefill.platform.backup.LocalBackupGenerationStore
+import com.sumberbarokah.posparfumrefill.platform.backup.NoBackupFileRecoveryKeyEnvelopeStore
+import com.sumberbarokah.posparfumrefill.platform.backup.SqlCipherSnapshotBridge
+import com.sumberbarokah.posparfumrefill.platform.security.database.DatabaseKeyManager
+import com.sumberbarokah.posparfumrefill.platform.security.database.NoBackupFileDatabaseKeyStore
+import com.sumberbarokah.posparfumrefill.presentation.t13.T13Dependencies
 import android.net.Uri
+import android.provider.OpenableColumns
+import java.io.IOException
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -547,6 +567,137 @@ class T04AppContainer(context: Context) {
                         paperWidth = paperWidth
                     )
                 },
+                clockProvider = clock
+            )
+        )
+    }
+
+    fun openT13Dependencies(
+        onRestoreCompleted: (RestoreValidationReport) -> Unit = {}
+    ): DomainResult<T13Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val keyManager = DatabaseKeyManager(
+            keyStore = NoBackupFileDatabaseKeyStore(appContext)
+        )
+        val crypto = BackupArchiveCrypto()
+        val envelopeStore = NoBackupFileRecoveryKeyEnvelopeStore(appContext)
+        val generationStore = LocalBackupGenerationStore(context = appContext, crypto = crypto)
+        val snapshotBridge = SqlCipherSnapshotBridge(appContext)
+        val backupRepo = RoomBackupRepository(
+            activeDatabaseProvider = { openDatabase ?: db },
+            activeDbFileProvider = { appContext.getDatabasePath(PosParfumDatabase.DATABASE_NAME) },
+            closeActiveDatabase = {
+                openDatabase?.close()
+                openDatabase = null
+            },
+            reopenActiveDatabase = {
+                val reopen = databaseOpener.open()
+                if (reopen is DomainResult.Success) {
+                    openDatabase = reopen.data
+                }
+                reopen
+            },
+            localDeviceKeyResolver = { dbExists -> keyManager.resolveDatabaseKey(dbExists) },
+            onDatabaseSwapped = { newDb -> openDatabase = newDb },
+            crypto = crypto,
+            envelopeStore = envelopeStore,
+            generationStore = generationStore,
+            snapshotBridge = snapshotBridge,
+            deviceFingerprintProvider = deviceFingerprintProvider,
+            clockProvider = clock,
+            appVersion = BuildConfig.VERSION_NAME
+        )
+
+        return DomainResult.Success(
+            T13Dependencies(
+                getBackupStatusUseCase = GetBackupStatusUseCase(backupRepo),
+                initializeRecoveryKeyOnceUseCase = InitializeRecoveryKeyOnceUseCase(backupRepo),
+                createManualBackupUseCase = CreateManualBackupUseCase(backupRepo),
+                runAutoBackupIfDueUseCase = RunAutoBackupIfDueUseCase(backupRepo),
+                exportBackupUseCase = ExportBackupUseCase(backupRepo),
+                restoreBackupUseCase = RestoreBackupUseCase(backupRepo),
+                safWriter = { uriString, bytes ->
+                    try {
+                        val uri = Uri.parse(uriString)
+                        val stream = appContext.contentResolver.openOutputStream(uri, "wt")
+                            ?: return@T13Dependencies DomainResult.Failure(
+                                code = ErrorCode.DATABASE_WRITE_FAILED,
+                                safeMessage = "Lokasi tujuan ekspor tidak dapat dibuka.",
+                                retryable = true
+                            )
+                        stream.use { out ->
+                            out.write(bytes)
+                            out.flush()
+                        }
+                        DomainResult.Success(bytes.size.toLong())
+                    } catch (ex: IOException) {
+                        if (BackupIoErrors.isStorageFull(ex)) {
+                            DomainResult.Failure(
+                                code = ErrorCode.STORAGE_FULL,
+                                safeMessage = "Ruang penyimpanan tujuan penuh saat mengekspor backup.",
+                                retryable = true
+                            )
+                        } else {
+                            DomainResult.Failure(
+                                code = ErrorCode.DATABASE_WRITE_FAILED,
+                                safeMessage = "Gagal menulis arsip backup ke lokasi tujuan.",
+                                retryable = true
+                            )
+                        }
+                    } catch (_: SecurityException) {
+                        DomainResult.Failure(
+                            code = ErrorCode.PERMISSION_DENIED,
+                            safeMessage = "Izin akses ke lokasi penyimpanan tujuan ditolak.",
+                            retryable = false
+                        )
+                    }
+                },
+                safReader = { uriString ->
+                    try {
+                        val uri = Uri.parse(uriString)
+                        val displayName = appContext.contentResolver.query(
+                            uri,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null,
+                            null,
+                            null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: "backup.posbak"
+                        val stream = appContext.contentResolver.openInputStream(uri)
+                            ?: return@T13Dependencies DomainResult.Failure(
+                                code = ErrorCode.BACKUP_INVALID,
+                                safeMessage = "Berkas backup yang dipilih tidak dapat dibaca.",
+                                retryable = false
+                            )
+                        val bytes = stream.use { it.readBytes() }
+                        if (bytes.isEmpty()) {
+                            DomainResult.Failure(
+                                code = ErrorCode.BACKUP_INVALID,
+                                safeMessage = "Berkas backup yang dipilih kosong.",
+                                retryable = false
+                            )
+                        } else {
+                            DomainResult.Success(displayName to bytes)
+                        }
+                    } catch (_: IOException) {
+                        DomainResult.Failure(
+                            code = ErrorCode.BACKUP_INVALID,
+                            safeMessage = "Gagal membaca berkas backup yang dipilih.",
+                            retryable = false
+                        )
+                    } catch (_: SecurityException) {
+                        DomainResult.Failure(
+                            code = ErrorCode.PERMISSION_DENIED,
+                            safeMessage = "Izin membaca berkas backup ditolak.",
+                            retryable = false
+                        )
+                    }
+                },
+                onRestoreCompleted = onRestoreCompleted,
                 clockProvider = clock
             )
         )

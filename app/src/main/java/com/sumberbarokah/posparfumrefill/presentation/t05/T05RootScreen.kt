@@ -108,6 +108,12 @@ import com.sumberbarokah.posparfumrefill.presentation.t11.T11RefundDialog
 import com.sumberbarokah.posparfumrefill.presentation.t11.T11RefundViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t12.T12ReceiptDialog
 import com.sumberbarokah.posparfumrefill.presentation.t12.T12ReceiptViewModel
+import com.sumberbarokah.posparfumrefill.domain.backup.BackupConstants
+import com.sumberbarokah.posparfumrefill.presentation.t13.OneTimeRecoveryKeyDialog
+import com.sumberbarokah.posparfumrefill.presentation.t13.RestoreConfirmationDialog
+import com.sumberbarokah.posparfumrefill.presentation.t13.RestoreReportDialog
+import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupScreen
+import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupViewModel
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -152,7 +158,8 @@ fun T05RootScreen(
     t09ViewModel: T09CheckoutViewModel? = null,
     t10ViewModel: T10CashViewModel? = null,
     t11ViewModel: T11RefundViewModel? = null,
-    t12ViewModel: T12ReceiptViewModel? = null
+    t12ViewModel: T12ReceiptViewModel? = null,
+    t13ViewModel: T13BackupViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -163,6 +170,7 @@ fun T05RootScreen(
     val t10State = t10ViewModel?.uiState?.collectAsState()?.value
     val t11State = t11ViewModel?.uiState?.collectAsState()?.value
     val t12State = t12ViewModel?.uiState?.collectAsState()?.value
+    val t13State = t13ViewModel?.uiState?.collectAsState()?.value
 
     val localContext = LocalContext.current
     val pdfCreateLauncher = rememberLauncherForActivityResult(
@@ -174,6 +182,48 @@ fun T05RootScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         t12ViewModel?.onBluetoothPermissionResult(granted)
+    }
+    var pendingExportBackupId by remember { mutableStateOf<String?>(null) }
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(BackupConstants.ARCHIVE_MIME_TYPE)
+    ) { uri ->
+        val backupId = pendingExportBackupId
+        pendingExportBackupId = null
+        t13ViewModel?.exportBackupToUri(backupId = backupId, uriString = uri?.toString())
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        t13ViewModel?.onExternalBackupSelected(uri?.toString())
+    }
+
+    LaunchedEffect(t13ViewModel, state.isOwner) {
+        if (state.isOwner && t13ViewModel != null) {
+            t13ViewModel.loadStatus()
+            t13ViewModel.triggerAutoBackupIfDue()
+        }
+    }
+
+    LaunchedEffect(t13State?.pendingExport) {
+        val req = t13State?.pendingExport ?: return@LaunchedEffect
+        pendingExportBackupId = req.backupId
+        t13ViewModel?.onExportLauncherConsumed()
+        try {
+            backupExportLauncher.launch(req.suggestedFileName)
+        } catch (_: ActivityNotFoundException) {
+            pendingExportBackupId = null
+            t13ViewModel?.exportBackupToUri(backupId = req.backupId, uriString = null)
+        }
+    }
+
+    LaunchedEffect(t13State?.openExternalPickerRequested) {
+        if (t13State?.openExternalPickerRequested != true) return@LaunchedEffect
+        t13ViewModel?.onExternalPickerConsumed()
+        try {
+            backupImportLauncher.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            t13ViewModel?.onExternalBackupSelected(null)
+        }
     }
 
     LaunchedEffect(t12State?.pendingPdfFileName) {
@@ -234,7 +284,8 @@ fun T05RootScreen(
                 lainnyaSubScreen == LainnyaSubScreen.DISCOUNTS ||
                 lainnyaSubScreen == LainnyaSubScreen.USERS ||
                 lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
-                lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY)
+                lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY ||
+                lainnyaSubScreen == LainnyaSubScreen.BACKUP_RESTORE)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
             viewModel.selectTab(T05Tab.CATALOG)
@@ -289,7 +340,8 @@ fun T05RootScreen(
                 target == LainnyaSubScreen.DISCOUNTS ||
                 target == LainnyaSubScreen.USERS ||
                 target == LainnyaSubScreen.PURCHASES ||
-                target == LainnyaSubScreen.STOCK_INVENTORY)
+                target == LainnyaSubScreen.STOCK_INVENTORY ||
+                target == LainnyaSubScreen.BACKUP_RESTORE)
         ) {
             showOwnerOnlyNotice(
                 when (target) {
@@ -300,6 +352,7 @@ fun T05RootScreen(
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
                     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
                     LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
+                    LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
                     LainnyaSubScreen.MENU,
                     LainnyaSubScreen.CATALOG,
                     LainnyaSubScreen.CASH_SESSION -> "Pengaturan Pemilik"
@@ -320,6 +373,7 @@ fun T05RootScreen(
             }
             LainnyaSubScreen.STOCK_INVENTORY -> t06ViewModel?.loadAll()
             LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
+            LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
             else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
         }
     }
@@ -347,6 +401,9 @@ fun T05RootScreen(
             }
             t12ViewModel != null && t12State?.isDialogOpen == true -> {
                 t12ViewModel.dismissDialog()
+            }
+            t13ViewModel != null && t13State?.hasOpenDialog == true -> {
+                t13ViewModel.closeTopDialog()
             }
             t11ViewModel != null && t11State?.hasOpenDialog == true -> {
                 t11ViewModel.dismissRefundDialog()
@@ -926,6 +983,20 @@ fun T05RootScreen(
                                         },
                                         onOpenQrActivation = onOpenQrActivation,
                                         onOpenStoreProfile = onOpenStoreProfile,
+                                        onOpenBackupRestore = if (t13ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.BACKUP_RESTORE) }
+                                        } else {
+                                            null
+                                        },
+                                        backupRestoreSubtitle = t13State?.takeIf { state.isOwner }?.let { bs ->
+                                            val st = bs.status
+                                            when {
+                                                st == null -> "Backup otomatis harian, enkripsi lokal, ekspor & restore terverifikasi"
+                                                !st.recoveryKeyStatus.initialized -> "Recovery key OWNER belum diaktifkan"
+                                                st.backups.isEmpty() -> "Recovery key aktif • belum ada arsip backup"
+                                                else -> "${st.backups.size}/${st.maxGenerations} generasi backup tersimpan"
+                                            }
+                                        },
                                         onRequestLogout = { showLogoutConfirm = true },
                                         onOwnerOnlyLockedClick = ::showOwnerOnlyNotice,
                                         onDismissBanner = viewModel::clearBanner
@@ -1194,6 +1265,24 @@ fun T05RootScreen(
                                             onOpenCloseDialog = t10ViewModel::openCloseSessionDialog,
                                             onSelectSession = t10ViewModel::selectSession,
                                             onOpenOwnerCorrection = t10ViewModel::openOwnerCorrectionDialog
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.BACKUP_RESTORE -> {
+                                    if (state.isOwner && t13ViewModel != null && t13State != null) {
+                                        T13BackupScreen(
+                                            state = t13State,
+                                            isWide = isWide,
+                                            onRefresh = t13ViewModel::loadStatus,
+                                            onInitializeRecoveryKey = t13ViewModel::initializeRecoveryKeyOnce,
+                                            onCreateManualBackup = t13ViewModel::createManualBackup,
+                                            onExportBackup = t13ViewModel::requestExportBackup,
+                                            onSelectExternalRestore = t13ViewModel::requestOpenExternalBackupPicker,
+                                            onRestoreFromLocal = { meta ->
+                                                t13ViewModel.openRestoreFromLocal(meta.backupId, meta.fileName)
+                                            },
+                                            onDismissBanner = t13ViewModel::clearBanner
                                         )
                                     }
                                 }
@@ -1720,6 +1809,31 @@ fun T05RootScreen(
             onDismiss = t12ViewModel::dismissDialog
         )
     }
+
+    if (state.isOwner && t13ViewModel != null && t13State != null) {
+        t13State.oneTimeRecoveryKeyDialog?.let { dialogState ->
+            OneTimeRecoveryKeyDialog(
+                state = dialogState,
+                onAcknowledgedChange = t13ViewModel::setRecoveryKeyAcknowledged,
+                onConfirmDone = t13ViewModel::dismissOneTimeRecoveryKeyDialog
+            )
+        }
+        t13State.restoreDialog?.let { dialogState ->
+            RestoreConfirmationDialog(
+                state = dialogState,
+                onKeyChange = t13ViewModel::updateRestoreRecoveryKey,
+                onConfirmedChange = t13ViewModel::updateRestoreConfirmed,
+                onSubmit = t13ViewModel::submitRestore,
+                onDismiss = t13ViewModel::dismissRestoreDialog
+            )
+        }
+        t13State.lastRestoreReport?.let { report ->
+            RestoreReportDialog(
+                report = report,
+                onDismiss = t13ViewModel::dismissRestoreReport
+            )
+        }
+    }
 }
 
 private fun mainDestinationLabel(destination: MainWorkspaceDestination): String = when (destination) {
@@ -1760,6 +1874,7 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
     LainnyaSubScreen.STOCK_INVENTORY -> "Stok, Batch & Penyesuaian"
     LainnyaSubScreen.CASH_SESSION -> "Sesi Kas Kasir"
+    LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
 }
 
 private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {

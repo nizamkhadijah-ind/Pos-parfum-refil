@@ -992,6 +992,8 @@ internal fun WorkspaceLainnyaScreen(
     discountsSubtitle: String? = null,
     onOpenCashSession: (() -> Unit)? = null,
     cashSessionSubtitle: String? = null,
+    onOpenBackupRestore: (() -> Unit)? = null,
+    backupRestoreSubtitle: String? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onRequestLogout: () -> Unit,
@@ -1259,6 +1261,19 @@ internal fun WorkspaceLainnyaScreen(
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                             onDisabledClick = { onOwnerOnlyLockedClick("Edit Profil Toko & Struk") },
                             modifier = Modifier.testTag("t05_account_profile_button")
+                        )
+
+                        T05SubtleDivider()
+                        T05AccountMenuRow(
+                            title = "Backup & Restore Data",
+                            subtitle = backupRestoreSubtitle
+                                ?: "Backup terenkripsi otomatis/manual, ekspor file, dan pemulihan aman",
+                            icon = Icons.Rounded.Lock,
+                            onClick = { onOpenBackupRestore?.invoke() },
+                            enabled = state.isOwner && onOpenBackupRestore != null,
+                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Backup & Restore Data") },
+                            modifier = Modifier.testTag("t13_lainnya_backup_restore")
                         )
 
                         T05SubtleDivider()

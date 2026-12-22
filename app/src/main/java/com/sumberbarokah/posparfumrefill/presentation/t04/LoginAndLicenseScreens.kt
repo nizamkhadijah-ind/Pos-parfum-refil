@@ -257,7 +257,8 @@ internal fun LicenseStatusScreen(
     onLogout: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenOperationalWorkspace: (() -> Unit)? = null
+    onOpenOperationalWorkspace: (() -> Unit)? = null,
+    onOpenRecoveryExportBackup: (() -> Unit)? = null
 ) {
     val tenant = state.tenant
     val profile = state.storeProfile
@@ -458,6 +459,14 @@ internal fun LicenseStatusScreen(
                 icon = Icons.Rounded.Edit,
                 testTag = "status_edit_profile_button"
             )
+            if (onOpenRecoveryExportBackup != null && summary?.status == SubscriptionStatus.RECOVERY_MODE) {
+                T04SecondaryButton(
+                    text = "Ekspor Backup Data",
+                    onClick = onOpenRecoveryExportBackup,
+                    icon = Icons.Rounded.Lock,
+                    testTag = "status_recovery_export_backup_button"
+                )
+            }
         }
 
         T04SecondaryButton(

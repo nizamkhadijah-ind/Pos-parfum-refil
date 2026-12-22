@@ -34,7 +34,14 @@ import com.sumberbarokah.posparfumrefill.presentation.t08.T08DiscountViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t10.T10CashViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t11.T11RefundViewModel
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.sumberbarokah.posparfumrefill.domain.backup.BackupConstants
 import com.sumberbarokah.posparfumrefill.presentation.t12.T12ReceiptViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -78,6 +85,8 @@ class MainActivity : ComponentActivity() {
             PosParfumTheme(themeMode = themeMode) {
                 val t04State by viewModel.uiState.collectAsState()
                 var stayInLicenseStatus by rememberSaveable { mutableStateOf(false) }
+                var dbGeneration by remember { mutableStateOf(0) }
+                var pendingPostRestoreReload by remember { mutableStateOf(false) }
                 val activeSession = t04State.activeSession
 
                 val authenticatedSession = activeSession?.takeIf {
@@ -107,11 +116,11 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (isWorkspaceVisible) {
-                    val t05Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId) {
+                    val t05Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, dbGeneration) {
                         (container.openT05Dependencies() as? DomainResult.Success)?.data
                     }
                     if (t05Deps != null) {
-                        val sessionKey = "t05_${authenticatedSession.tenantId.value}_${authenticatedSession.userId.value}_${authenticatedSession.role.name}"
+                        val sessionKey = "t05_${authenticatedSession.tenantId.value}_${authenticatedSession.userId.value}_${authenticatedSession.role.name}_g$dbGeneration"
                         val t05ViewModel = ViewModelProvider(
                             this,
                             T05ViewModel.Factory(
@@ -121,7 +130,7 @@ class MainActivity : ComponentActivity() {
                             )
                         )[sessionKey, T05ViewModel::class.java]
 
-                        val userMgmtDeps = remember(authenticatedSession.tenantId, authenticatedSession.userId) {
+                        val userMgmtDeps = remember(authenticatedSession.tenantId, authenticatedSession.userId, dbGeneration) {
                             (container.openUserManagementDependencies() as? DomainResult.Success)?.data
                         }
                         val userMgmtViewModel = userMgmtDeps?.let { deps ->
@@ -134,7 +143,7 @@ class MainActivity : ComponentActivity() {
                             )["user_mgmt_$sessionKey", UserManagementViewModel::class.java]
                         }
 
-                        val t06Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                        val t06Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
                             if (authenticatedSession.role == UserRole.OWNER) {
                                 (container.openT06InventoryDependencies() as? DomainResult.Success)?.data
                             } else {
@@ -151,7 +160,7 @@ class MainActivity : ComponentActivity() {
                             )["t06_inv_$sessionKey", T06InventoryViewModel::class.java]
                         }
 
-                        val t07Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                        val t07Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
                             (container.openT07Dependencies() as? DomainResult.Success)?.data
                         }
                         val t07ViewModel = t07Deps?.let { deps ->
@@ -164,7 +173,7 @@ class MainActivity : ComponentActivity() {
                             )["t07_cart_$sessionKey", T07CartViewModel::class.java]
                         }
 
-                        val t08Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                        val t08Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
                             (container.openT08Dependencies() as? DomainResult.Success)?.data
                         }
                         val t08ViewModel = t08Deps?.let { deps ->
@@ -177,7 +186,7 @@ class MainActivity : ComponentActivity() {
                             )["t08_discount_$sessionKey", T08DiscountViewModel::class.java]
                         }
 
-                        val t09Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                        val t09Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
                             (container.openT09Dependencies() as? DomainResult.Success)?.data
                         }
                         val t09ViewModel = t09Deps?.let { deps ->
@@ -190,7 +199,7 @@ class MainActivity : ComponentActivity() {
                             )["t09_checkout_$sessionKey", T09CheckoutViewModel::class.java]
                         }
 
-                        val t10Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                        val t10Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
                             (container.openT10Dependencies() as? DomainResult.Success)?.data
                         }
                         val t10ViewModel = t10Deps?.let { deps ->
@@ -203,7 +212,7 @@ class MainActivity : ComponentActivity() {
                             )["t10_cash_$sessionKey", T10CashViewModel::class.java]
                         }
 
-                        val t11Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                        val t11Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
                             (container.openT11Dependencies() as? DomainResult.Success)?.data
                         }
                         val t11ViewModel = t11Deps?.let { deps ->
@@ -216,7 +225,7 @@ class MainActivity : ComponentActivity() {
                             )["t11_refund_$sessionKey", T11RefundViewModel::class.java]
                         }
 
-                        val t12Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                        val t12Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
                             (container.openT12Dependencies() as? DomainResult.Success)?.data
                         }
                         val t12ViewModel = t12Deps?.let { deps ->
@@ -227,6 +236,36 @@ class MainActivity : ComponentActivity() {
                                     session = authenticatedSession
                                 )
                             )["t12_receipt_$sessionKey", T12ReceiptViewModel::class.java]
+                        }
+
+                        val t13Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
+                            if (authenticatedSession.role == UserRole.OWNER) {
+                                (container.openT13Dependencies(
+                                    onRestoreCompleted = {
+                                        pendingPostRestoreReload = true
+                                    }
+                                ) as? DomainResult.Success)?.data
+                            } else {
+                                null
+                            }
+                        }
+                        val t13ViewModel = t13Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T13BackupViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t13_backup_$sessionKey", T13BackupViewModel::class.java]
+                        }
+                        val t13UiState = t13ViewModel?.uiState?.collectAsState()?.value
+                        LaunchedEffect(pendingPostRestoreReload, t13UiState?.lastRestoreReport) {
+                            if (pendingPostRestoreReload && t13UiState?.lastRestoreReport == null) {
+                                pendingPostRestoreReload = false
+                                stayInLicenseStatus = false
+                                dbGeneration += 1
+                                viewModel.initialize()
+                            }
                         }
 
                         T05RootScreen(
@@ -253,7 +292,8 @@ class MainActivity : ComponentActivity() {
                             t09ViewModel = t09ViewModel,
                             t10ViewModel = t10ViewModel,
                             t11ViewModel = t11ViewModel,
-                            t12ViewModel = t12ViewModel
+                            t12ViewModel = t12ViewModel,
+                            t13ViewModel = t13ViewModel
                         )
                     } else {
                         T04RootScreen(
@@ -262,14 +302,75 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 } else {
+                    val recoveryOwnerSession = activeSession?.takeIf {
+                        it.isAuthenticated &&
+                            it.role == UserRole.OWNER &&
+                            t04State.licenseSummary?.status == SubscriptionStatus.RECOVERY_MODE
+                    }
+                    val recoveryT13Deps = remember(recoveryOwnerSession?.tenantId, recoveryOwnerSession?.userId) {
+                        if (recoveryOwnerSession != null) {
+                            (container.openT13Dependencies() as? DomainResult.Success)?.data
+                        } else {
+                            null
+                        }
+                    }
+                    val recoveryT13Vm = recoveryT13Deps?.let { deps ->
+                        recoveryOwnerSession?.let { session ->
+                            ViewModelProvider(
+                                this,
+                                T13BackupViewModel.Factory(
+                                    deps = deps,
+                                    session = session
+                                )
+                            )["t13_recovery_${session.tenantId.value}_${session.userId.value}", T13BackupViewModel::class.java]
+                        }
+                    }
+                    val recoveryState = recoveryT13Vm?.uiState?.collectAsState()?.value
+                    var pendingRecoveryBackupId by remember { mutableStateOf<String?>(null) }
+                    val recoveryExportLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.CreateDocument(BackupConstants.ARCHIVE_MIME_TYPE)
+                    ) { uri ->
+                        val bId = pendingRecoveryBackupId
+                        pendingRecoveryBackupId = null
+                        recoveryT13Vm?.exportBackupToUri(backupId = bId, uriString = uri?.toString())
+                    }
+                    LaunchedEffect(recoveryState?.pendingExport) {
+                        val req = recoveryState?.pendingExport ?: return@LaunchedEffect
+                        pendingRecoveryBackupId = req.backupId
+                        recoveryT13Vm?.onExportLauncherConsumed()
+                        try {
+                            recoveryExportLauncher.launch(req.suggestedFileName)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            pendingRecoveryBackupId = null
+                            recoveryT13Vm?.exportBackupToUri(backupId = req.backupId, uriString = null)
+                        }
+                    }
                     T04RootScreen(
                         viewModel = viewModel,
                         onOpenOperationalWorkspace = if (authenticatedSession != null) {
                             { stayInLicenseStatus = false }
                         } else {
                             null
+                        },
+                        onOpenRecoveryExportBackup = recoveryT13Vm?.let { vm ->
+                            {
+                                vm.loadStatus()
+                                vm.requestExportBackup(null)
+                            }
                         }
                     )
+                    recoveryState?.banner?.let { banner ->
+                        AlertDialog(
+                            onDismissRequest = { recoveryT13Vm?.clearBanner() },
+                            title = { Text("Ekspor Backup Data") },
+                            text = { Text(banner.message) },
+                            confirmButton = {
+                                TextButton(onClick = { recoveryT13Vm?.clearBanner() }) {
+                                    Text("Tutup")
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

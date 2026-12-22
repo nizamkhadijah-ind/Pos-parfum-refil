@@ -36,6 +36,33 @@ import java.util.UUID
 internal object AuditHashChain {
     val GENESIS_HASH: String = "0".repeat(64)
 
+    fun computeEntryHash(
+        id: String,
+        tenantId: String,
+        actorUserId: String?,
+        action: String,
+        objectType: String,
+        objectId: String,
+        reason: String?,
+        changeSummary: String?,
+        occurredAt: Long,
+        previousHash: String
+    ): String {
+        val material = listOf(
+            id,
+            tenantId,
+            actorUserId.orEmpty(),
+            action,
+            objectType,
+            objectId,
+            reason.orEmpty(),
+            changeSummary.orEmpty(),
+            occurredAt.toString(),
+            previousHash
+        ).joinToString(separator = "|")
+        return QrPayloadSerializer.sha256Hex(material.toByteArray(StandardCharsets.UTF_8))
+    }
+
     suspend fun append(
         dao: OnboardingLicenseDao,
         tenantId: String,
@@ -50,19 +77,18 @@ internal object AuditHashChain {
     ) {
         val previousHash = dao.getLatestAuditHash(tenantId) ?: GENESIS_HASH
         val id = idGenerator()
-        val material = listOf(
-            id,
-            tenantId,
-            actorUserId.orEmpty(),
-            action,
-            objectType,
-            objectId,
-            reason.orEmpty(),
-            changeSummary.orEmpty(),
-            occurredAt.toString(),
-            previousHash
-        ).joinToString(separator = "|")
-        val entryHash = QrPayloadSerializer.sha256Hex(material.toByteArray(StandardCharsets.UTF_8))
+        val entryHash = computeEntryHash(
+            id = id,
+            tenantId = tenantId,
+            actorUserId = actorUserId,
+            action = action,
+            objectType = objectType,
+            objectId = objectId,
+            reason = reason,
+            changeSummary = changeSummary,
+            occurredAt = occurredAt,
+            previousHash = previousHash
+        )
 
         dao.insertAuditLog(
             AuditLogEntity(

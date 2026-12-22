@@ -35,7 +35,8 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 fun T04RootScreen(
     viewModel: T04ViewModel,
     modifier: Modifier = Modifier,
-    onOpenOperationalWorkspace: (() -> Unit)? = null
+    onOpenOperationalWorkspace: (() -> Unit)? = null,
+    onOpenRecoveryExportBackup: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -118,7 +119,8 @@ fun T04RootScreen(
                     onRefreshStatus = viewModel::refreshStatus,
                     onLogout = viewModel::logout,
                     onDismissBanner = viewModel::clearBanner,
-                    onOpenOperationalWorkspace = onOpenOperationalWorkspace
+                    onOpenOperationalWorkspace = onOpenOperationalWorkspace,
+                    onOpenRecoveryExportBackup = onOpenRecoveryExportBackup
                 )
                 T04Screen.STORE_PROFILE_EDIT -> StoreProfileEditScreen(
                     state = state,
