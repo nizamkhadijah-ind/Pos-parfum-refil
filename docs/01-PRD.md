@@ -631,3 +631,12 @@ Alur OWNER: buka Katalog Pusat (Premium) → cari/tinjau record tertanam → akt
 - Build DEBUG harus menampilkan label yang jelas bahwa status Premium dan akses katalog merupakan SIMULASI DEBUG.
 - Build RELEASE tidak boleh menerima status Premium, signature, kunci katalog, atau bypass yang berasal dari simulator DEBUG. Jika otorisasi resmi belum tersedia, akses katalog pusat harus fail-closed.
 - Simulasi menggunakan kontrak dan pemeriksaan domain yang sama dengan alur lisensi normal; yang diganti hanya sumber penerbit bukti uji, bukan aturan verifikasi atau entitlement.
+
+## Addendum — Hak Katalog Pusat Selama Demo
+
+Ketentuan ini memperjelas Bagian 4.2–4.6 dan menjadi acuan implementasi T15:
+- Demo gratis 14 hari memberikan entitlement Premium penuh selama periode demo aktif, termasuk akses katalog pusat tertanam.
+- Akses katalog selama Demo dan Premium berbayar menggunakan satu entitlement capability yang sama; tidak boleh ada pemeriksaan yang mensyaratkan status pembayaran Premium berbayar saja.
+- Selama Demo aktif, OWNER dapat mencari dan memilih katalog pusat, dan KASIR dapat menggunakan item terpilih sesuai validasi harga/status operasional. Akses katalog tersedia offline selama entitlement lokal Demo masih valid.
+- Saat Demo berakhir, entitlement Premium dari Demo berakhir. Akses katalog mengikuti aturan expiry/grace/recovery yang berlaku; jangan memperpanjang akses katalog hanya karena data pilihan masih tersimpan.
+- Demo tidak membuat jalur lisensi, kunci enkripsi, atau simulator terpisah. Enkripsi asset dan verifikasi entitlement tetap sama dengan Premium.
