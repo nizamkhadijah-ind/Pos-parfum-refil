@@ -462,7 +462,7 @@ Ketentuan ini menggantikan kontrak lama yang mengasumsikan 14 kolom atau menggun
 - Kolom yang dihapus: `Nama Alternatif / Alias`, `Nama Tampilan`, `Tahun Rilis`, `Potensi Refill`, `Tingkat Keyakinan`, `Sumber Data`, `Status Verifikasi Data`. Jangan membuat alias otomatis.
 - Data harga jual/ml, stok, supplier, status aktif lokal, resep, dan pembelian tidak termasuk payload katalog pusat.
 - Supplier dicatat dalam kontrak pembelian/penerimaan stok, bukan sebagai properti katalog pusat.
-- Update pusat hanya memperbarui data sumber yang diizinkan; tidak mengubah data lokal atau snapshot historis. Item pusat yang tidak lagi dipublikasikan tidak dihapus otomatis dari tenant yang telah mengunduh/menggunakannya.
+- Upgrade asset pusat hanya memperbarui data sumber yang diizinkan; tidak mengubah data lokal atau snapshot historis. Item retired tidak menghapus relasi tenant atau histori.
 - Item yang belum memiliki harga/ml valid dikembalikan sebagai status operasional `PRICE_NOT_CONFIGURED`/daftar `Harga Belum Diatur`; status tersebut berasal dari data harga lokal, bukan dari katalog pusat.
 
 ## Addendum — Kontrak Domain Katalog Tertanam T15
