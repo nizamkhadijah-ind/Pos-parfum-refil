@@ -219,7 +219,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 
 ## 9. MVP Lanjutan
 
-- [ ] **TC-087 / T15** — Katalog pusat memuat tepat 11 kolom PRD dengan `ID Parfum` berformat PMTX + enam digit; field opsional kosong tidak menggagalkan impor.
+- [ ] **TC-087 / T15** — Asset katalog pusat memuat tepat 3.000 record dengan 11 kolom PRD; `ID Parfum` berformat PMTX + enam digit; field opsional kosong tidak menggagalkan pembacaan.
 - [ ] **TC-088 / T15** — Seluruh katalog tertanam offline; hanya UUID pilihan tenant yang disimpan, tanpa download/cache record per tenant.
 - [ ] **TC-089 / T15** — Update katalog pusat tidak menimpa kustomisasi lokal toko.
 - [ ] **TC-090 / T16** — Nomor member otomatis mengikuti prefix/start/digit dan tidak pernah digunakan ulang.
