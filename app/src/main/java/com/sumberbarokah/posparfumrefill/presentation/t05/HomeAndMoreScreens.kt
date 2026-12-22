@@ -102,6 +102,7 @@ internal fun WorkspaceBerandaScreen(
     onOpenRecipes: (() -> Unit)? = null,
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
+    onOpenReports: (() -> Unit)? = null,
     onOpenCart: (() -> Unit)? = null,
     onOpenCashSession: (() -> Unit)? = null,
     cashSessionSubtitle: String? = null,
@@ -601,47 +602,68 @@ internal fun WorkspaceBerandaScreen(
                             )
                         }
 
-                        if (state.isOwner && (onOpenPurchases != null || onOpenStockInventory != null || onOpenRecipes != null)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (onOpenPurchases != null) {
-                                    QuickShortcutTile(
-                                        title = "Pembelian",
-                                        subtitle = "Stok & pemasok",
-                                        icon = Icons.Rounded.Add,
-                                        enabled = true,
-                                        onClick = onOpenPurchases,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("t05_home_shortcut_purchases")
-                                    )
-                                }
-                                if (onOpenStockInventory != null) {
-                                    QuickShortcutTile(
-                                        title = "Stok & Batch",
-                                        subtitle = "Saldo & koreksi",
-                                        icon = Icons.Rounded.Settings,
-                                        enabled = true,
-                                        onClick = onOpenStockInventory,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("t05_home_shortcut_stock")
-                                    )
+                        if (state.isOwner && (onOpenPurchases != null || onOpenStockInventory != null || onOpenRecipes != null || onOpenReports != null)) {
+                            if (onOpenPurchases != null || onOpenStockInventory != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (onOpenPurchases != null) {
+                                        QuickShortcutTile(
+                                            title = "Pembelian",
+                                            subtitle = "Stok & pemasok",
+                                            icon = Icons.Rounded.Add,
+                                            enabled = true,
+                                            onClick = onOpenPurchases,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("t05_home_shortcut_purchases")
+                                        )
+                                    }
+                                    if (onOpenStockInventory != null) {
+                                        QuickShortcutTile(
+                                            title = "Stok & Batch",
+                                            subtitle = "Saldo & koreksi",
+                                            icon = Icons.Rounded.Settings,
+                                            enabled = true,
+                                            onClick = onOpenStockInventory,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("t05_home_shortcut_stock")
+                                        )
+                                    }
                                 }
                             }
-                            if (onOpenRecipes != null) {
-                                QuickShortcutTile(
-                                    title = "Resep Racikan",
-                                    subtitle = "Atur persentase bibit & bahan (total 100%)",
-                                    icon = Icons.Rounded.Build,
-                                    enabled = true,
-                                    onClick = onOpenRecipes,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("t05_home_shortcut_recipes")
-                                )
+                            if (onOpenRecipes != null || onOpenReports != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (onOpenRecipes != null) {
+                                        QuickShortcutTile(
+                                            title = "Resep Racikan",
+                                            subtitle = "Formula bibit & bahan",
+                                            icon = Icons.Rounded.Build,
+                                            enabled = true,
+                                            onClick = onOpenRecipes,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("t05_home_shortcut_recipes")
+                                        )
+                                    }
+                                    if (onOpenReports != null) {
+                                        QuickShortcutTile(
+                                            title = "Laporan",
+                                            subtitle = "Penjualan & laba",
+                                            icon = Icons.Rounded.Info,
+                                            enabled = true,
+                                            onClick = onOpenReports,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("t05_home_shortcut_reports")
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -986,6 +1008,7 @@ internal fun WorkspaceLainnyaScreen(
     onOpenUsers: (() -> Unit)? = null,
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
+    onOpenReports: (() -> Unit)? = null,
     onOpenMethanolWashConfig: (() -> Unit)? = null,
     methanolWashConfigSubtitle: String? = null,
     onOpenDiscounts: (() -> Unit)? = null,
@@ -1163,6 +1186,18 @@ internal fun WorkspaceLainnyaScreen(
                     lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                     onDisabledClick = { onOwnerOnlyLockedClick("Stok & Penyesuaian") },
                     modifier = Modifier.testTag("t05_lainnya_stock_inventory")
+                )
+
+                T05ActionListRow(
+                    title = "Laporan Keuangan & Stok",
+                    subtitle = "Penjualan bersih, HPP FIFO, laba kotor/operasional & nilai persediaan",
+                    icon = Icons.Rounded.Info,
+                    onClick = { onOpenReports?.invoke() },
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    enabled = state.isOwner && onOpenReports != null,
+                    lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                    onDisabledClick = { onOwnerOnlyLockedClick("Laporan Keuangan & Stok") },
+                    modifier = Modifier.testTag("t14_lainnya_reports")
                 )
             }
 

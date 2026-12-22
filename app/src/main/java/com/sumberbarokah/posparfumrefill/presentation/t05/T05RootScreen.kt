@@ -114,6 +114,8 @@ import com.sumberbarokah.posparfumrefill.presentation.t13.RestoreConfirmationDia
 import com.sumberbarokah.posparfumrefill.presentation.t13.RestoreReportDialog
 import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupScreen
 import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t14.T14BasicReportScreen
+import com.sumberbarokah.posparfumrefill.presentation.t14.T14ReportViewModel
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -159,7 +161,8 @@ fun T05RootScreen(
     t10ViewModel: T10CashViewModel? = null,
     t11ViewModel: T11RefundViewModel? = null,
     t12ViewModel: T12ReceiptViewModel? = null,
-    t13ViewModel: T13BackupViewModel? = null
+    t13ViewModel: T13BackupViewModel? = null,
+    t14ViewModel: T14ReportViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -171,6 +174,7 @@ fun T05RootScreen(
     val t11State = t11ViewModel?.uiState?.collectAsState()?.value
     val t12State = t12ViewModel?.uiState?.collectAsState()?.value
     val t13State = t13ViewModel?.uiState?.collectAsState()?.value
+    val t14State = t14ViewModel?.uiState?.collectAsState()?.value
 
     val localContext = LocalContext.current
     val pdfCreateLauncher = rememberLauncherForActivityResult(
@@ -285,6 +289,7 @@ fun T05RootScreen(
                 lainnyaSubScreen == LainnyaSubScreen.USERS ||
                 lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
                 lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY ||
+                lainnyaSubScreen == LainnyaSubScreen.REPORTS ||
                 lainnyaSubScreen == LainnyaSubScreen.BACKUP_RESTORE)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
@@ -341,6 +346,7 @@ fun T05RootScreen(
                 target == LainnyaSubScreen.USERS ||
                 target == LainnyaSubScreen.PURCHASES ||
                 target == LainnyaSubScreen.STOCK_INVENTORY ||
+                target == LainnyaSubScreen.REPORTS ||
                 target == LainnyaSubScreen.BACKUP_RESTORE)
         ) {
             showOwnerOnlyNotice(
@@ -352,6 +358,7 @@ fun T05RootScreen(
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
                     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
                     LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
+                    LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
                     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
                     LainnyaSubScreen.MENU,
                     LainnyaSubScreen.CATALOG,
@@ -372,6 +379,7 @@ fun T05RootScreen(
                 t06ViewModel?.loadAll()
             }
             LainnyaSubScreen.STOCK_INVENTORY -> t06ViewModel?.loadAll()
+            LainnyaSubScreen.REPORTS -> t14ViewModel?.loadReport()
             LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
             LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
             else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
@@ -767,6 +775,11 @@ fun T05RootScreen(
                                         } else {
                                             null
                                         },
+                                        onOpenReports = if (state.isOwner && t14ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.REPORTS) }
+                                        } else {
+                                            null
+                                        },
                                         onOpenCart = if (t07ViewModel != null) {
                                             { navigateBottom(MainWorkspaceDestination.TRANSAKSI) }
                                         } else {
@@ -893,6 +906,11 @@ fun T05RootScreen(
                                     } else {
                                         null
                                     },
+                                    onOpenReports = if (state.isOwner && t14ViewModel != null) {
+                                        { openLainnyaSubScreen(LainnyaSubScreen.REPORTS) }
+                                    } else {
+                                        null
+                                    },
                                     onOpenCart = if (t07ViewModel != null) {
                                         { navigateBottom(MainWorkspaceDestination.TRANSAKSI) }
                                     } else {
@@ -941,6 +959,11 @@ fun T05RootScreen(
                                         },
                                         onOpenStockInventory = if (t06ViewModel != null) {
                                             { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                        } else {
+                                            null
+                                        },
+                                        onOpenReports = if (t14ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.REPORTS) }
                                         } else {
                                             null
                                         },
@@ -1252,6 +1275,20 @@ fun T05RootScreen(
                                     }
                                 }
 
+                                LainnyaSubScreen.REPORTS -> {
+                                    if (state.isOwner && t14ViewModel != null && t14State != null) {
+                                        T14BasicReportScreen(
+                                            state = t14State,
+                                            isWide = isWide,
+                                            onSelectPreset = t14ViewModel::selectPreset,
+                                            onUpdateCustomDates = t14ViewModel::updateCustomDates,
+                                            onApplyCustomRange = t14ViewModel::applyCustomRange,
+                                            onRefresh = t14ViewModel::loadReport,
+                                            onDismissBanner = t14ViewModel::clearBanner
+                                        )
+                                    }
+                                }
+
                                 LainnyaSubScreen.CASH_SESSION -> {
                                     if (t10ViewModel != null && t10State != null) {
                                         T10CashScreen(
@@ -1300,6 +1337,7 @@ fun T05RootScreen(
                                     t08ViewModel?.selectPolicyForCart(null)
                                     t10ViewModel?.loadAll()
                                     t11ViewModel?.loadTransactions()
+                                    t14ViewModel?.loadReport()
                                 }
                                 T07CartScreen(
                                     state = t07State,
@@ -1356,14 +1394,21 @@ fun T05RootScreen(
                                 T11HistoryAndDetailScreen(
                                     state = t11State,
                                     isWide = isWide,
-                                    onRefresh = t11ViewModel::loadTransactions,
+                                    onRefresh = { t11ViewModel.loadTransactions(forceRefresh = true) },
                                     onSelectTransaction = t11ViewModel::openTransactionDetail,
                                     onCloseDetail = t11ViewModel::closeTransactionDetail,
                                     onOpenRefundDialog = t11ViewModel::openRefundDialog,
                                     onDismissBanner = t11ViewModel::clearBanner,
                                     onOpenReceipt = t12ViewModel?.let { vm ->
                                         { txId -> vm.openReceipt(txId, openedFromHistory = true) }
-                                    }
+                                    },
+                                    onSearchQueryChange = t11ViewModel::updateHistorySearchQuery,
+                                    onSelectStatusFilter = t11ViewModel::selectHistoryStatusFilter,
+                                    onSelectPaymentFilter = t11ViewModel::selectHistoryPaymentFilter,
+                                    onSelectPeriodPreset = t11ViewModel::selectHistoryPeriodPreset,
+                                    onUpdateCustomDates = t11ViewModel::updateHistoryCustomDates,
+                                    onApplyCustomDates = t11ViewModel::applyHistoryCustomDateRange,
+                                    onClearFilters = t11ViewModel::clearHistoryFilters
                                 )
                             }
                         }
@@ -1703,6 +1748,7 @@ fun T05RootScreen(
                         t08ViewModel?.selectPolicyForCart(null)
                         t10ViewModel?.loadAll()
                         t11ViewModel?.loadTransactions()
+                        t14ViewModel?.loadReport()
                     }
                 )
             },
@@ -1780,6 +1826,7 @@ fun T05RootScreen(
                             t06ViewModel?.loadAll()
                             t10ViewModel?.loadAll()
                             viewModel.loadAll()
+                            t14ViewModel?.loadReport()
                         }
                     )
                 },
@@ -1873,6 +1920,7 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
     LainnyaSubScreen.STOCK_INVENTORY -> "Stok, Batch & Penyesuaian"
+    LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
     LainnyaSubScreen.CASH_SESSION -> "Sesi Kas Kasir"
     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
 }

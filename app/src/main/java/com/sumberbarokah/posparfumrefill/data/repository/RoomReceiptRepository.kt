@@ -6,6 +6,8 @@ import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
+import com.sumberbarokah.posparfumrefill.domain.history.TransactionHistoryConstants
+import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.model.UnitType
@@ -36,7 +38,8 @@ import java.util.UUID
 class RoomReceiptRepository(
     private val database: PosParfumDatabase,
     private val clockProvider: ClockProvider,
-    private val idGenerator: () -> String = { UUID.randomUUID().toString() }
+    private val idGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val monotonicExpectedWallTimeProvider: () -> Long? = { null }
 ) : ReceiptRepository {
 
     private val checkoutDao get() = database.checkoutDao()
@@ -48,8 +51,16 @@ class RoomReceiptRepository(
         session: SessionContext,
         transactionId: String
     ): DomainResult<ReceiptSnapshot> = try {
-        val auth = session.requireAuthenticated()
-        if (auth is DomainResult.Failure) return auth
+        val guard = LiveAccessGuard.verify(
+            database = database,
+            session = session,
+            nowEpochMillis = clockProvider.nowEpochMillis(),
+            requireOwner = false,
+            requiredPermissions = setOf(TransactionHistoryConstants.PERMISSION_VIEW_TRANSACTION_HISTORY),
+            requiredEntitlement = LicenseEntitlement.VIEW_HISTORY,
+            expectedMonotonicWallTimeMillis = monotonicExpectedWallTimeProvider()
+        )
+        if (guard is DomainResult.Failure) return guard
         val tenantId = session.tenantId.value
 
         val tx = checkoutDao.getSaleTransactionById(tenantId, transactionId)
@@ -201,11 +212,23 @@ class RoomReceiptRepository(
         isCopy: Boolean,
         detail: String?
     ): DomainResult<Unit> = try {
-        val auth = session.requireAuthenticated()
-        if (auth is DomainResult.Failure) return auth
+        val now = clockProvider.nowEpochMillis()
+        val requiredPerms = buildSet {
+            add(TransactionHistoryConstants.PERMISSION_VIEW_TRANSACTION_HISTORY)
+            if (isCopy) add("REPRINT_RECEIPT")
+        }
+        val guard = LiveAccessGuard.verify(
+            database = database,
+            session = session,
+            nowEpochMillis = now,
+            requireOwner = false,
+            requiredPermissions = requiredPerms,
+            requiredEntitlement = LicenseEntitlement.VIEW_HISTORY,
+            expectedMonotonicWallTimeMillis = monotonicExpectedWallTimeProvider()
+        )
+        if (guard is DomainResult.Failure) return guard
         val tenantId = session.tenantId.value
         val actorUserId = session.userId.value
-        val now = clockProvider.nowEpochMillis()
 
         database.withTransaction {
             val summary = buildString {

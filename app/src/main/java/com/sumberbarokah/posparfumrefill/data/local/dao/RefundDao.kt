@@ -150,4 +150,69 @@ interface RefundDao {
         tenantId: String,
         saleLineId: String
     ): List<RefundLineEntity>
+
+    @Query(
+        """
+        SELECT * FROM sale_transaction
+        WHERE tenant_id = :tenantId
+          AND (:startAt IS NULL OR settled_at >= :startAt)
+          AND (:endAt IS NULL OR settled_at <= :endAt)
+        ORDER BY settled_at DESC, rowid DESC
+        """
+    )
+    suspend fun getSaleTransactionsWithOptionalPeriod(
+        tenantId: String,
+        startAt: Long?,
+        endAt: Long?
+    ): List<SaleTransactionEntity>
+
+    @Query(
+        """
+        SELECT * FROM sale_transaction
+        WHERE tenant_id = :tenantId
+          AND status != 'CANCELLED'
+          AND settled_at >= :startAt
+          AND settled_at <= :endAt
+        ORDER BY settled_at ASC, rowid ASC
+        """
+    )
+    suspend fun getNonCancelledSaleTransactionsInPeriod(
+        tenantId: String,
+        startAt: Long,
+        endAt: Long
+    ): List<SaleTransactionEntity>
+
+    @Query(
+        """
+        SELECT * FROM refund
+        WHERE tenant_id = :tenantId
+          AND refunded_at >= :startAt
+          AND refunded_at <= :endAt
+          AND status NOT IN ('CANCELLED', 'REJECTED', 'VOIDED')
+        ORDER BY refunded_at ASC, rowid ASC
+        """
+    )
+    suspend fun getNonVoidedRefundsInPeriod(
+        tenantId: String,
+        startAt: Long,
+        endAt: Long
+    ): List<RefundEntity>
+
+    @Query(
+        """
+        SELECT rl.* FROM refund_line rl
+        INNER JOIN refund r
+            ON r.tenant_id = rl.tenant_id AND r.id = rl.refund_id
+        WHERE rl.tenant_id = :tenantId
+          AND rl.sale_line_id = :saleLineId
+          AND r.status NOT IN ('CANCELLED', 'REJECTED', 'VOIDED')
+        ORDER BY r.refunded_at ASC, rl.rowid ASC
+        """
+    )
+    suspend fun getNonVoidedRefundLinesBySaleLine(
+        tenantId: String,
+        saleLineId: String
+    ): List<RefundLineEntity>
 }
+
+

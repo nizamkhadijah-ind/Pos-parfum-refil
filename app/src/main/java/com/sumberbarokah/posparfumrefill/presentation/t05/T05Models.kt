@@ -86,6 +86,7 @@ enum class LainnyaSubScreen {
     USERS,
     PURCHASES,
     STOCK_INVENTORY,
+    REPORTS,
     CASH_SESSION,
     BACKUP_RESTORE;
 
@@ -99,6 +100,7 @@ enum class LainnyaSubScreen {
         USERS,
         PURCHASES,
         STOCK_INVENTORY,
+        REPORTS,
         CASH_SESSION,
         BACKUP_RESTORE -> null
     }

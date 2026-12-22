@@ -52,6 +52,8 @@ import com.sumberbarokah.posparfumrefill.domain.cash.RecordCashMovementUseCase
 import com.sumberbarokah.posparfumrefill.domain.cash.RecordOwnerCashCorrectionUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t10.T10Dependencies
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRefundRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomTransactionHistoryRepository
+import com.sumberbarokah.posparfumrefill.domain.history.SearchTransactionHistoryUseCase
 import com.sumberbarokah.posparfumrefill.domain.refund.CreateRefundUseCase
 import com.sumberbarokah.posparfumrefill.domain.refund.GetRefundableTransactionDetailUseCase
 import com.sumberbarokah.posparfumrefill.domain.refund.ListOpenCashSessionsForRefundUseCase
@@ -65,6 +67,9 @@ import com.sumberbarokah.posparfumrefill.domain.receipt.ShareReceiptUseCase
 import com.sumberbarokah.posparfumrefill.platform.export.ReceiptPdfGenerator
 import com.sumberbarokah.posparfumrefill.platform.printing.AndroidBluetoothSppPrinter
 import com.sumberbarokah.posparfumrefill.presentation.t12.T12Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomBasicReportRepository
+import com.sumberbarokah.posparfumrefill.domain.report.GetBasicFinancialReportUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t14.T14Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
 import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
@@ -525,7 +530,13 @@ class T04AppContainer(context: Context) {
 
         val refundRepo = RoomRefundRepository(
             database = db,
-            clockProvider = clock
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
+        )
+        val historyRepo = RoomTransactionHistoryRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
         )
 
         return DomainResult.Success(
@@ -534,7 +545,8 @@ class T04AppContainer(context: Context) {
                 getRefundableTransactionDetailUseCase = GetRefundableTransactionDetailUseCase(refundRepo),
                 listOpenCashSessionsForRefundUseCase = ListOpenCashSessionsForRefundUseCase(refundRepo),
                 createRefundUseCase = CreateRefundUseCase(refundRepo),
-                clockProvider = clock
+                clockProvider = clock,
+                searchTransactionHistoryUseCase = SearchTransactionHistoryUseCase(historyRepo)
             )
         )
     }
@@ -547,7 +559,8 @@ class T04AppContainer(context: Context) {
 
         val receiptRepo = RoomReceiptRepository(
             database = db,
-            clockProvider = clock
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
         )
         val printerClient = AndroidBluetoothSppPrinter(appContext)
         val pdfGenerator = ReceiptPdfGenerator(appContext)
@@ -567,6 +580,26 @@ class T04AppContainer(context: Context) {
                         paperWidth = paperWidth
                     )
                 },
+                clockProvider = clock
+            )
+        )
+    }
+
+    fun openT14Dependencies(): DomainResult<T14Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val reportRepo = RoomBasicReportRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
+        )
+
+        return DomainResult.Success(
+            T14Dependencies(
+                getBasicFinancialReportUseCase = GetBasicFinancialReportUseCase(reportRepo),
                 clockProvider = clock
             )
         )

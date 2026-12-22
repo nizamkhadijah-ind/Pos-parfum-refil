@@ -1,6 +1,9 @@
 package com.sumberbarokah.posparfumrefill.presentation.t11
 
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
+import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
+import com.sumberbarokah.posparfumrefill.domain.history.HistoryPeriodPreset
+import com.sumberbarokah.posparfumrefill.domain.history.SearchTransactionHistoryUseCase
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentMethod
@@ -23,7 +26,8 @@ data class T11Dependencies(
     val getRefundableTransactionDetailUseCase: GetRefundableTransactionDetailUseCase,
     val listOpenCashSessionsForRefundUseCase: ListOpenCashSessionsForRefundUseCase,
     val createRefundUseCase: CreateRefundUseCase,
-    val clockProvider: ClockProvider
+    val clockProvider: ClockProvider,
+    val searchTransactionHistoryUseCase: SearchTransactionHistoryUseCase? = null
 )
 
 data class T11Banner(
@@ -120,7 +124,16 @@ data class T11RefundUiState(
     val transactions: List<SaleTransactionListItem> = emptyList(),
     val selectedDetail: RefundableTransactionDetail? = null,
     val refundForm: T11RefundFormState? = null,
-    val lastCompletedRefund: RefundRecord? = null
+    val lastCompletedRefund: RefundRecord? = null,
+    val searchQuery: String = "",
+    val selectedStatusFilter: SaleTransactionStatus? = null,
+    val selectedPaymentFilter: PaymentMethod? = null,
+    val selectedPeriodPreset: HistoryPeriodPreset = HistoryPeriodPreset.ALL,
+    val customStartDateIso: String = "",
+    val customEndDateIso: String = "",
+    val appliedStartEpochMillis: Long? = null,
+    val appliedEndEpochMillis: Long? = null,
+    val totalMatchedCount: Int = 0
 ) {
     val isOwner: Boolean
         get() = session.role == UserRole.OWNER
@@ -130,4 +143,10 @@ data class T11RefundUiState(
 
     val hasOpenDialog: Boolean
         get() = refundForm != null
+
+    val hasActiveFilters: Boolean
+        get() = searchQuery.isNotBlank() ||
+            selectedStatusFilter != null ||
+            selectedPaymentFilter != null ||
+            selectedPeriodPreset != HistoryPeriodPreset.ALL
 }

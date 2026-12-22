@@ -507,7 +507,117 @@ interface CatalogStockCoreDao {
         objectType: String,
         summaryPrefix: String
     ): AuditLogEntity?
+
+    @Query(
+        """
+        SELECT sba.allocated_cost_total
+        FROM stock_batch_allocation sba
+        INNER JOIN inventory_ledger il
+            ON il.tenant_id = sba.tenant_id AND il.id = sba.inventory_ledger_id
+        WHERE sba.tenant_id = :tenantId
+          AND il.movement_type IN ('SALE_OUT', 'REFILL_USE', 'WASH_USE')
+          AND (
+              (il.reference_type = 'SALE_LINE' AND EXISTS (
+                  SELECT 1 FROM sale_line sl
+                  INNER JOIN sale_transaction st
+                      ON st.tenant_id = sl.tenant_id AND st.id = sl.transaction_id
+                  WHERE sl.tenant_id = :tenantId
+                    AND sl.id = il.reference_id
+                    AND st.status != 'CANCELLED'
+                    AND st.settled_at >= :startAt
+                    AND st.settled_at <= :endAt
+              ))
+              OR
+              (il.reference_type = 'SALE_LINE_COMPONENT' AND EXISTS (
+                  SELECT 1 FROM sale_line_component slc
+                  INNER JOIN sale_line sl
+                      ON sl.tenant_id = slc.tenant_id AND sl.id = slc.sale_line_id
+                  INNER JOIN sale_transaction st
+                      ON st.tenant_id = sl.tenant_id AND st.id = sl.transaction_id
+                  WHERE slc.tenant_id = :tenantId
+                    AND slc.id = il.reference_id
+                    AND st.status != 'CANCELLED'
+                    AND st.settled_at >= :startAt
+                    AND st.settled_at <= :endAt
+              ))
+              OR
+              (il.reference_type = 'SALE_LINE_SERVICE' AND EXISTS (
+                  SELECT 1 FROM sale_line_service sls
+                  INNER JOIN sale_line sl
+                      ON sl.tenant_id = sls.tenant_id AND sl.id = sls.sale_line_id
+                  INNER JOIN sale_transaction st
+                      ON st.tenant_id = sl.tenant_id AND st.id = sl.transaction_id
+                  WHERE sls.tenant_id = :tenantId
+                    AND sls.id = il.reference_id
+                    AND st.status != 'CANCELLED'
+                    AND st.settled_at >= :startAt
+                    AND st.settled_at <= :endAt
+              ))
+          )
+        """
+    )
+    suspend fun getSaleFifoAllocatedCostsInPeriod(
+        tenantId: String,
+        startAt: Long,
+        endAt: Long
+    ): List<Long>
+
+    @Query(
+        """
+        SELECT pcl.*
+        FROM purchase_correction_line pcl
+        INNER JOIN purchase_correction pc
+            ON pc.tenant_id = pcl.tenant_id AND pc.id = pcl.purchase_correction_id
+        WHERE pcl.tenant_id = :tenantId
+          AND pc.status = 'APPLIED'
+          AND pc.applied_at IS NOT NULL
+          AND pc.applied_at >= :startAt
+          AND pc.applied_at <= :endAt
+        ORDER BY pc.applied_at ASC, pcl.rowid ASC
+        """
+    )
+    suspend fun getAppliedPurchaseCorrectionLinesInPeriod(
+        tenantId: String,
+        startAt: Long,
+        endAt: Long
+    ): List<PurchaseCorrectionLineEntity>
+
+    @Query(
+        """
+        SELECT COUNT(*)
+        FROM purchase_correction
+        WHERE tenant_id = :tenantId
+          AND status = 'APPLIED'
+          AND applied_at IS NOT NULL
+          AND applied_at >= :startAt
+          AND applied_at <= :endAt
+        """
+    )
+    suspend fun countAppliedPurchaseCorrectionsInPeriod(
+        tenantId: String,
+        startAt: Long,
+        endAt: Long
+    ): Int
+
+    @Query(
+        """
+        SELECT sba.allocated_cost_total
+        FROM stock_batch_allocation sba
+        INNER JOIN inventory_ledger il
+            ON il.tenant_id = sba.tenant_id AND il.id = sba.inventory_ledger_id
+        WHERE sba.tenant_id = :tenantId
+          AND il.movement_type = 'ADJUSTMENT_OUT'
+          AND il.occurred_at >= :startAt
+          AND il.occurred_at <= :endAt
+        """
+    )
+    suspend fun getAdjustmentOutAllocatedCostsInPeriod(
+        tenantId: String,
+        startAt: Long,
+        endAt: Long
+    ): List<Long>
 }
+
 
 /**
  * DAO inti keranjang, checkout attempt, transaksi, payment, dan diskon snapshot.

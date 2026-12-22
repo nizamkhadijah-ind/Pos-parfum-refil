@@ -252,4 +252,21 @@ interface CashSessionDao {
         objectType: String,
         action: String
     ): List<AuditLogEntity>
+
+    @Query(
+        """
+        SELECT * FROM cash_movement
+        WHERE tenant_id = :tenantId
+          AND direction = 'OUT'
+          AND occurred_at >= :startAt
+          AND occurred_at <= :endAt
+        ORDER BY occurred_at ASC, rowid ASC
+        """
+    )
+    suspend fun getCashMovementsOutInPeriod(
+        tenantId: String,
+        startAt: Long,
+        endAt: Long
+    ): List<CashMovementEntity>
 }
+

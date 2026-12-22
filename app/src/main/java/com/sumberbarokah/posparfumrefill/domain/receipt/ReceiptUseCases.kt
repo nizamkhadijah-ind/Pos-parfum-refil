@@ -13,6 +13,8 @@ class GetReceiptUseCase(
     ): DomainResult<ReceiptSnapshot> {
         val auth = session.requireAuthenticated()
         if (auth is DomainResult.Failure) return auth
+        val perm = session.requirePermission("VIEW_TRANSACTION_HISTORY")
+        if (perm is DomainResult.Failure) return perm
         if (transactionId.isBlank()) {
             return DomainResult.Failure(
                 code = ErrorCode.FIELD_REQUIRED,
@@ -33,10 +35,16 @@ class ShareReceiptUseCase(
     ): DomainResult<Pair<ReceiptSnapshot, String>> {
         val auth = session.requireAuthenticated()
         if (auth is DomainResult.Failure) return auth
+        val permView = session.requirePermission("VIEW_TRANSACTION_HISTORY")
+        if (permView is DomainResult.Failure) return permView
         val snapRes = repository.getReceiptSnapshot(session, transactionId.trim())
         if (snapRes is DomainResult.Failure) return snapRes
         val snapshot = (snapRes as DomainResult.Success).data
         val isCopy = forceCopy || snapshot.printCount > 0 || snapshot.pdfExportCount > 0
+        if (isCopy) {
+            val permReprint = session.requirePermission("REPRINT_RECEIPT")
+            if (permReprint is DomainResult.Failure) return permReprint
+        }
         val text = ReceiptFormatter.buildShareText(snapshot, isCopy = isCopy)
         repository.recordReceiptOutput(
             session = session,
@@ -60,10 +68,16 @@ class ExportReceiptPdfUseCase(
     ): DomainResult<Pair<ReceiptSnapshot, Boolean>> {
         val auth = session.requireAuthenticated()
         if (auth is DomainResult.Failure) return auth
+        val permView = session.requirePermission("VIEW_TRANSACTION_HISTORY")
+        if (permView is DomainResult.Failure) return permView
         val snapRes = repository.getReceiptSnapshot(session, transactionId.trim())
         if (snapRes is DomainResult.Failure) return snapRes
         val snapshot = (snapRes as DomainResult.Success).data
         val isCopy = forceCopy || snapshot.pdfExportCount > 0
+        if (isCopy) {
+            val permReprint = session.requirePermission("REPRINT_RECEIPT")
+            if (permReprint is DomainResult.Failure) return permReprint
+        }
         val writeRes = writer(snapshot, isCopy)
         if (writeRes is DomainResult.Failure) return writeRes
         repository.recordReceiptOutput(
@@ -91,6 +105,8 @@ class PrintReceiptUseCase(
     ): DomainResult<Pair<ReceiptSnapshot, Boolean>> {
         val auth = session.requireAuthenticated()
         if (auth is DomainResult.Failure) return auth
+        val permView = session.requirePermission("VIEW_TRANSACTION_HISTORY")
+        if (permView is DomainResult.Failure) return permView
         if (deviceAddress.isBlank()) {
             return DomainResult.Failure(
                 code = ErrorCode.FIELD_REQUIRED,
@@ -101,6 +117,10 @@ class PrintReceiptUseCase(
         if (snapRes is DomainResult.Failure) return snapRes
         val snapshot = (snapRes as DomainResult.Success).data
         val isCopy = forceCopy || snapshot.printCount > 0
+        if (isCopy) {
+            val permReprint = session.requirePermission("REPRINT_RECEIPT")
+            if (permReprint is DomainResult.Failure) return permReprint
+        }
         val payload = ReceiptFormatter.encodeEscPos(
             snapshot = snapshot,
             paperWidth = paperWidth,
@@ -124,3 +144,4 @@ class PrintReceiptUseCase(
         return DomainResult.Success(refreshed to isCopy)
     }
 }
+

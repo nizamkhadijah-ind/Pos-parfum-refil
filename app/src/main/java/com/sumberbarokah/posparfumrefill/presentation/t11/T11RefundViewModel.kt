@@ -3,6 +3,10 @@ package com.sumberbarokah.posparfumrefill.presentation.t11
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
+import com.sumberbarokah.posparfumrefill.domain.history.HistoryPeriodBoundary
+import com.sumberbarokah.posparfumrefill.domain.history.HistoryPeriodPreset
+import com.sumberbarokah.posparfumrefill.domain.history.TransactionHistoryFilter
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentMethod
 import com.sumberbarokah.posparfumrefill.domain.refund.CreateRefundInput
@@ -10,9 +14,11 @@ import com.sumberbarokah.posparfumrefill.domain.refund.RefundCalculator
 import com.sumberbarokah.posparfumrefill.domain.refund.RefundLineInput
 import com.sumberbarokah.posparfumrefill.domain.refund.RefundMode
 import com.sumberbarokah.posparfumrefill.domain.refund.RefundPaymentInput
+import com.sumberbarokah.posparfumrefill.domain.refund.SaleTransactionListItem
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,24 +47,190 @@ class T11RefundViewModel(
         _uiState.update { it.copy(banner = null) }
     }
 
-    fun loadTransactions() {
-        if (_uiState.value.isLoadingList) return
+    private var pendingReloadAfterInFlight: Boolean = false
+
+    fun loadTransactions(forceRefresh: Boolean = false) {
+        if (_uiState.value.isLoadingList && !forceRefresh) {
+            pendingReloadAfterInFlight = true
+            return
+        }
+        val filterSnapshot = _uiState.value
         _uiState.update { it.copy(isLoadingList = true) }
         viewModelScope.launch {
-            val res = withContext(ioDispatcher) {
-                deps.listSaleTransactionsUseCase.execute(session, limit = 100)
-            }
-            when (res) {
-                is DomainResult.Success -> _uiState.update {
-                    it.copy(isLoadingList = false, transactions = res.data)
+            val searchUseCase = deps.searchTransactionHistoryUseCase
+            if (searchUseCase != null) {
+                val filter = TransactionHistoryFilter(
+                    query = filterSnapshot.searchQuery,
+                    statuses = filterSnapshot.selectedStatusFilter?.let { setOf(it) } ?: emptySet(),
+                    paymentMethods = filterSnapshot.selectedPaymentFilter?.let { setOf(it) } ?: emptySet(),
+                    startEpochMillis = filterSnapshot.appliedStartEpochMillis,
+                    endEpochMillis = filterSnapshot.appliedEndEpochMillis,
+                    zoneId = ZoneId.systemDefault().id,
+                    limit = 200
+                )
+                when (val res = withContext(ioDispatcher) { searchUseCase.execute(session, filter) }) {
+                    is DomainResult.Success -> _uiState.update {
+                        it.copy(
+                            isLoadingList = false,
+                            transactions = res.data.items,
+                            totalMatchedCount = res.data.totalMatchedCount
+                        )
+                    }
+                    is DomainResult.Failure -> _uiState.update {
+                        it.copy(
+                            isLoadingList = false,
+                            banner = T11Banner(res.safeMessage, MessageSeverity.ERROR)
+                        )
+                    }
                 }
-                is DomainResult.Failure -> _uiState.update {
+            } else {
+                val res = withContext(ioDispatcher) {
+                    deps.listSaleTransactionsUseCase.execute(session, limit = 200)
+                }
+                when (res) {
+                    is DomainResult.Success -> {
+                        val filtered = filterInMemory(res.data, filterSnapshot)
+                        _uiState.update {
+                            it.copy(
+                                isLoadingList = false,
+                                transactions = filtered,
+                                totalMatchedCount = filtered.size
+                            )
+                        }
+                    }
+                    is DomainResult.Failure -> _uiState.update {
+                        it.copy(
+                            isLoadingList = false,
+                            banner = T11Banner(res.safeMessage, MessageSeverity.ERROR)
+                        )
+                    }
+                }
+            }
+            if (pendingReloadAfterInFlight) {
+                pendingReloadAfterInFlight = false
+                loadTransactions()
+            }
+        }
+    }
+
+    fun updateHistorySearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        loadTransactions(forceRefresh = true)
+    }
+
+    fun selectHistoryStatusFilter(status: SaleTransactionStatus?) {
+        _uiState.update { state ->
+            val next = if (state.selectedStatusFilter == status) null else status
+            state.copy(selectedStatusFilter = next)
+        }
+        loadTransactions(forceRefresh = true)
+    }
+
+    fun selectHistoryPaymentFilter(method: PaymentMethod?) {
+        _uiState.update { state ->
+            val next = if (state.selectedPaymentFilter == method) null else method
+            state.copy(selectedPaymentFilter = next)
+        }
+        loadTransactions(forceRefresh = true)
+    }
+
+    fun selectHistoryPeriodPreset(preset: HistoryPeriodPreset) {
+        if (preset == HistoryPeriodPreset.CUSTOM) {
+            _uiState.update { state ->
+                val (defaultStart, defaultEnd) = HistoryPeriodBoundary.defaultCustomIsoDates(
+                    deps.clockProvider.nowEpochMillis()
+                )
+                state.copy(
+                    selectedPeriodPreset = HistoryPeriodPreset.CUSTOM,
+                    customStartDateIso = state.customStartDateIso.ifBlank { defaultStart },
+                    customEndDateIso = state.customEndDateIso.ifBlank { defaultEnd },
+                    banner = null
+                )
+            }
+            return
+        }
+        val (startMillis, endMillis) = HistoryPeriodBoundary.resolvePresetRange(
+            preset = preset,
+            nowEpochMillis = deps.clockProvider.nowEpochMillis()
+        )
+        _uiState.update {
+            it.copy(
+                selectedPeriodPreset = preset,
+                appliedStartEpochMillis = startMillis,
+                appliedEndEpochMillis = endMillis,
+                banner = null
+            )
+        }
+        loadTransactions(forceRefresh = true)
+    }
+
+    fun updateHistoryCustomDates(startIso: String, endIso: String) {
+        _uiState.update {
+            it.copy(
+                customStartDateIso = startIso,
+                customEndDateIso = endIso,
+                banner = null
+            )
+        }
+    }
+
+    fun applyHistoryCustomDateRange() {
+        val state = _uiState.value
+        val parsed = HistoryPeriodBoundary.parseCustomDateRange(
+            startDateIso = state.customStartDateIso,
+            endDateIso = state.customEndDateIso
+        )
+        when (parsed) {
+            is DomainResult.Failure -> {
+                _uiState.update { it.copy(banner = T11Banner(parsed.safeMessage, MessageSeverity.WARNING)) }
+            }
+            is DomainResult.Success -> {
+                val (startMillis, endMillis) = parsed.data
+                _uiState.update {
                     it.copy(
-                        isLoadingList = false,
-                        banner = T11Banner(res.safeMessage, MessageSeverity.ERROR)
+                        selectedPeriodPreset = HistoryPeriodPreset.CUSTOM,
+                        appliedStartEpochMillis = startMillis,
+                        appliedEndEpochMillis = endMillis,
+                        banner = null
                     )
                 }
+                loadTransactions(forceRefresh = true)
             }
+        }
+    }
+
+    fun clearHistoryFilters() {
+        _uiState.update {
+            it.copy(
+                searchQuery = "",
+                selectedStatusFilter = null,
+                selectedPaymentFilter = null,
+                selectedPeriodPreset = HistoryPeriodPreset.ALL,
+                appliedStartEpochMillis = null,
+                appliedEndEpochMillis = null,
+                banner = null
+            )
+        }
+        loadTransactions(forceRefresh = true)
+    }
+
+    private fun filterInMemory(
+        items: List<SaleTransactionListItem>,
+        state: T11RefundUiState
+    ): List<SaleTransactionListItem> {
+        val queryNorm = state.searchQuery.trim().lowercase()
+        val start = state.appliedStartEpochMillis
+        val end = state.appliedEndEpochMillis
+        return items.filter { item ->
+            val matchesQuery = queryNorm.isEmpty() ||
+                item.transactionNumber.lowercase().contains(queryNorm) ||
+                item.cashierNameSnapshot.lowercase().contains(queryNorm) ||
+                (item.customerNameSnapshot?.lowercase()?.contains(queryNorm) == true)
+            val matchesStatus = state.selectedStatusFilter == null || item.status == state.selectedStatusFilter
+            val matchesPay = state.selectedPaymentFilter == null || state.selectedPaymentFilter in item.paymentMethods
+            val matchesStart = start == null || item.settledAtEpochMillis >= start
+            val matchesEnd = end == null || item.settledAtEpochMillis <= end
+            matchesQuery && matchesStatus && matchesPay && matchesStart && matchesEnd
         }
     }
 

@@ -3,6 +3,7 @@ package com.sumberbarokah.posparfumrefill.presentation.t11
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,15 +26,19 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -44,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
+import com.sumberbarokah.posparfumrefill.domain.history.HistoryPeriodPreset
+import com.sumberbarokah.posparfumrefill.domain.payment.PaymentMethod
 import com.sumberbarokah.posparfumrefill.domain.refund.RefundCalculator
 import com.sumberbarokah.posparfumrefill.domain.refund.RefundRecord
 import com.sumberbarokah.posparfumrefill.domain.refund.RefundableLineSummary
@@ -52,6 +59,7 @@ import com.sumberbarokah.posparfumrefill.domain.refund.SaleTransactionListItem
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05EmptyStateCard
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05StatusChip
+import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
@@ -69,7 +77,14 @@ fun T11HistoryAndDetailScreen(
     onOpenRefundDialog: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenReceipt: ((String) -> Unit)? = null
+    onOpenReceipt: ((String) -> Unit)? = null,
+    onSearchQueryChange: ((String) -> Unit)? = null,
+    onSelectStatusFilter: ((SaleTransactionStatus?) -> Unit)? = null,
+    onSelectPaymentFilter: ((PaymentMethod?) -> Unit)? = null,
+    onSelectPeriodPreset: ((HistoryPeriodPreset) -> Unit)? = null,
+    onUpdateCustomDates: ((String, String) -> Unit)? = null,
+    onApplyCustomDates: (() -> Unit)? = null,
+    onClearFilters: (() -> Unit)? = null
 ) {
     val detail = state.selectedDetail
     if (isWide) {
@@ -79,6 +94,13 @@ fun T11HistoryAndDetailScreen(
                 onRefresh = onRefresh,
                 onSelectTransaction = onSelectTransaction,
                 onDismissBanner = onDismissBanner,
+                onSearchQueryChange = onSearchQueryChange,
+                onSelectStatusFilter = onSelectStatusFilter,
+                onSelectPaymentFilter = onSelectPaymentFilter,
+                onSelectPeriodPreset = onSelectPeriodPreset,
+                onUpdateCustomDates = onUpdateCustomDates,
+                onApplyCustomDates = onApplyCustomDates,
+                onClearFilters = onClearFilters,
                 modifier = Modifier.weight(0.45f).fillMaxHeight()
             )
             VerticalDivider(color = MaterialTheme.colorScheme.outline)
@@ -124,6 +146,13 @@ fun T11HistoryAndDetailScreen(
             onRefresh = onRefresh,
             onSelectTransaction = onSelectTransaction,
             onDismissBanner = onDismissBanner,
+            onSearchQueryChange = onSearchQueryChange,
+            onSelectStatusFilter = onSelectStatusFilter,
+            onSelectPaymentFilter = onSelectPaymentFilter,
+            onSelectPeriodPreset = onSelectPeriodPreset,
+            onUpdateCustomDates = onUpdateCustomDates,
+            onApplyCustomDates = onApplyCustomDates,
+            onClearFilters = onClearFilters,
             modifier = modifier.fillMaxSize().testTag("t11_history_screen")
         )
     }
@@ -135,6 +164,13 @@ private fun TransactionHistoryListPane(
     onRefresh: () -> Unit,
     onSelectTransaction: (String) -> Unit,
     onDismissBanner: () -> Unit,
+    onSearchQueryChange: ((String) -> Unit)? = null,
+    onSelectStatusFilter: ((SaleTransactionStatus?) -> Unit)? = null,
+    onSelectPaymentFilter: ((PaymentMethod?) -> Unit)? = null,
+    onSelectPeriodPreset: ((HistoryPeriodPreset) -> Unit)? = null,
+    onUpdateCustomDates: ((String, String) -> Unit)? = null,
+    onApplyCustomDates: (() -> Unit)? = null,
+    onClearFilters: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -151,13 +187,23 @@ private fun TransactionHistoryListPane(
                 )
                 Text(
                     text = if (state.canCreateRefund) {
-                        "Lihat transaksi selesai & kelola refund OWNER"
+                        "Lihat transaksi selesai, cetak struk, & kelola refund OWNER"
                     } else {
-                        "Daftar transaksi toko (refund khusus Pemilik)"
+                        "Cari riwayat transaksi toko & buka struk (refund khusus Pemilik)"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            if (state.hasActiveFilters && onClearFilters != null) {
+                TextButton(
+                    onClick = onClearFilters,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("t11_history_clear_filters_top")
+                ) {
+                    Text("Reset")
+                }
             }
             IconButton(
                 onClick = onRefresh,
@@ -168,6 +214,107 @@ private fun TransactionHistoryListPane(
                     contentDescription = "Muat ulang riwayat transaksi",
                     modifier = Modifier.size(22.dp)
                 )
+            }
+        }
+
+        if (onSearchQueryChange != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = { Text("Cari nomor struk, kasir, atau pelanggan…") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Cari riwayat transaksi"
+                    )
+                },
+                trailingIcon = {
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { onSearchQueryChange("") },
+                            modifier = Modifier.testTag("t11_history_search_clear")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Hapus kata kunci riwayat"
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                colors = posOutlinedTextFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("t11_history_search_input")
+            )
+        }
+
+        if (onSelectPeriodPreset != null || onSelectStatusFilter != null || onSelectPaymentFilter != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (onSelectPeriodPreset != null) {
+                    HistoryFilterChip("Semua", state.selectedPeriodPreset == HistoryPeriodPreset.ALL, { onSelectPeriodPreset(HistoryPeriodPreset.ALL) }, "t11_filter_period_all")
+                    HistoryFilterChip("Hari Ini", state.selectedPeriodPreset == HistoryPeriodPreset.TODAY, { onSelectPeriodPreset(HistoryPeriodPreset.TODAY) }, "t11_filter_period_today")
+                    HistoryFilterChip("7 Hari", state.selectedPeriodPreset == HistoryPeriodPreset.LAST_7_DAYS, { onSelectPeriodPreset(HistoryPeriodPreset.LAST_7_DAYS) }, "t11_filter_period_7days")
+                    HistoryFilterChip("Bulan Ini", state.selectedPeriodPreset == HistoryPeriodPreset.THIS_MONTH, { onSelectPeriodPreset(HistoryPeriodPreset.THIS_MONTH) }, "t11_filter_period_month")
+                    HistoryFilterChip("Tanggal", state.selectedPeriodPreset == HistoryPeriodPreset.CUSTOM, { onSelectPeriodPreset(HistoryPeriodPreset.CUSTOM) }, "t11_filter_period_custom")
+                }
+                if (onSelectStatusFilter != null) {
+                    HistoryFilterChip("Lunas", state.selectedStatusFilter == SaleTransactionStatus.SETTLED, { onSelectStatusFilter(SaleTransactionStatus.SETTLED) }, "t11_filter_status_settled")
+                    HistoryFilterChip("Refund Sebagian", state.selectedStatusFilter == SaleTransactionStatus.PARTIALLY_REFUNDED, { onSelectStatusFilter(SaleTransactionStatus.PARTIALLY_REFUNDED) }, "t11_filter_status_partial")
+                    HistoryFilterChip("Direfund", state.selectedStatusFilter == SaleTransactionStatus.REFUNDED, { onSelectStatusFilter(SaleTransactionStatus.REFUNDED) }, "t11_filter_status_refunded")
+                }
+                if (onSelectPaymentFilter != null) {
+                    HistoryFilterChip("CASH", state.selectedPaymentFilter == PaymentMethod.CASH, { onSelectPaymentFilter(PaymentMethod.CASH) }, "t11_filter_pay_cash")
+                    HistoryFilterChip("TRANSFER", state.selectedPaymentFilter == PaymentMethod.TRANSFER, { onSelectPaymentFilter(PaymentMethod.TRANSFER) }, "t11_filter_pay_transfer")
+                    HistoryFilterChip("QRIS", state.selectedPaymentFilter == PaymentMethod.QRIS, { onSelectPaymentFilter(PaymentMethod.QRIS) }, "t11_filter_pay_qris")
+                }
+            }
+        }
+
+        if (state.selectedPeriodPreset == HistoryPeriodPreset.CUSTOM && onUpdateCustomDates != null && onApplyCustomDates != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = state.customStartDateIso,
+                    onValueChange = { onUpdateCustomDates(it, state.customEndDateIso) },
+                    label = { Text("Mulai") },
+                    singleLine = true,
+                    colors = posOutlinedTextFieldColors(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("t11_history_custom_start")
+                )
+                OutlinedTextField(
+                    value = state.customEndDateIso,
+                    onValueChange = { onUpdateCustomDates(state.customStartDateIso, it) },
+                    label = { Text("Akhir") },
+                    singleLine = true,
+                    colors = posOutlinedTextFieldColors(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("t11_history_custom_end")
+                )
+                Button(
+                    onClick = onApplyCustomDates,
+                    colors = posPrimaryButtonColors(),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("t11_history_custom_apply")
+                ) {
+                    Text("OK")
+                }
             }
         }
 
@@ -185,11 +332,29 @@ private fun TransactionHistoryListPane(
                 }
             }
             state.transactions.isEmpty() -> {
-                T05EmptyStateCard(
-                    title = "Belum Ada Transaksi",
-                    subtitle = "Transaksi yang selesai dibayar akan tampil di sini beserta sisa nilai yang dapat direfund.",
-                    testTag = "t11_history_empty"
-                )
+                if (state.hasActiveFilters && onClearFilters != null) {
+                    T05EmptyStateCard(
+                        title = "Tidak Ada Transaksi yang Cocok",
+                        subtitle = "Ubah kata kunci pencarian, status, metode bayar, atau rentang tanggal untuk melihat riwayat transaksi lain.",
+                        testTag = "t11_history_filtered_empty",
+                        action = {
+                            OutlinedButton(
+                                onClick = onClearFilters,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t11_history_reset_filters")
+                            ) {
+                                Text("Reset Filter")
+                            }
+                        }
+                    )
+                } else {
+                    T05EmptyStateCard(
+                        title = "Belum Ada Transaksi",
+                        subtitle = "Transaksi yang selesai dibayar akan tampil di sini beserta sisa nilai yang dapat direfund.",
+                        testTag = "t11_history_empty"
+                    )
+                }
             }
             else -> {
                 LazyColumn(
@@ -208,6 +373,23 @@ private fun TransactionHistoryListPane(
             }
         }
     }
+}
+
+@Composable
+private fun HistoryFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .testTag(testTag)
+    )
 }
 
 @Composable

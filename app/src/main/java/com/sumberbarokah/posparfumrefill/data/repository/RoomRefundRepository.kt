@@ -17,6 +17,8 @@ import com.sumberbarokah.posparfumrefill.domain.cash.CashMovementDirection
 import com.sumberbarokah.posparfumrefill.domain.cash.CashSessionConstants
 import com.sumberbarokah.posparfumrefill.domain.cash.CashSessionStatus
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
+import com.sumberbarokah.posparfumrefill.domain.history.TransactionHistoryConstants
+import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
@@ -59,7 +61,8 @@ class RoomRefundRepository(
     private val database: PosParfumDatabase,
     private val clockProvider: ClockProvider,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
-    internal val onBeforeCommitHookForTest: (suspend (stageTag: String) -> Unit)? = null
+    internal val onBeforeCommitHookForTest: (suspend (stageTag: String) -> Unit)? = null,
+    private val monotonicExpectedWallTimeProvider: () -> Long? = { null }
 ) : RefundRepository {
 
     private class AbortRefundFailure(val failure: DomainResult.Failure) : RuntimeException(failure.safeMessage)
@@ -730,44 +733,23 @@ class RoomRefundRepository(
         session: SessionContext,
         requireOwner: Boolean
     ): DomainResult<Unit> {
-        val auth = session.requireAuthenticated()
-        if (auth is DomainResult.Failure) return auth
-        val tenantId = session.tenantId.value
-        val actorUserId = session.userId.value
-
-        val tenant = tenantDao.getTenantById(tenantId)
-            ?: return DomainResult.Failure(
-                code = ErrorCode.SESSION_INVALID,
-                safeMessage = "Data toko aktif tidak ditemukan. Silakan masuk kembali."
-            )
-        if (tenant.status != TenantStatus.ACTIVE) {
-            return DomainResult.Failure(
-                code = ErrorCode.PERMISSION_DENIED,
-                safeMessage = "Status toko tidak aktif."
-            )
-        }
-        val actor = tenantDao.getUser(tenantId, actorUserId)
-            ?: return DomainResult.Failure(
-                code = ErrorCode.PERMISSION_DENIED,
-                safeMessage = "Akun pengguna tidak ditemukan pada toko aktif."
-            )
-        if (actor.tenantId != tenantId || actor.role != session.role || actor.isActive != 1) {
-            return DomainResult.Failure(
-                code = ErrorCode.PERMISSION_DENIED,
-                safeMessage = "Akun pengguna tidak aktif atau tidak sesuai dengan sesi aktif."
-            )
-        }
-        if (requireOwner) {
-            if (actor.role != UserRole.OWNER) {
-                return DomainResult.Failure(
-                    code = ErrorCode.PERMISSION_DENIED,
-                    safeMessage = "Hanya Pemilik Toko (OWNER) yang dapat memproses refund."
-                )
-            }
-            val perm = session.requirePermission(RefundConstants.PERMISSION_CREATE_REFUND)
-            if (perm is DomainResult.Failure) return perm
-        }
-        return DomainResult.Success(Unit)
+        return LiveAccessGuard.verify(
+            database = database,
+            session = session,
+            nowEpochMillis = clockProvider.nowEpochMillis(),
+            requireOwner = requireOwner,
+            requiredPermissions = if (requireOwner) {
+                setOf(RefundConstants.PERMISSION_CREATE_REFUND)
+            } else {
+                setOf(TransactionHistoryConstants.PERMISSION_VIEW_TRANSACTION_HISTORY)
+            },
+            requiredEntitlement = if (requireOwner) {
+                LicenseEntitlement.POS_TRANSACTION
+            } else {
+                LicenseEntitlement.VIEW_HISTORY
+            },
+            expectedMonotonicWallTimeMillis = monotonicExpectedWallTimeProvider()
+        )
     }
 
     companion object {
