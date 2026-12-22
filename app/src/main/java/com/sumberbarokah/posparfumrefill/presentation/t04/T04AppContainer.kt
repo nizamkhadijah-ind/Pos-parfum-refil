@@ -51,6 +51,12 @@ import com.sumberbarokah.posparfumrefill.domain.cash.OpenCashSessionUseCase
 import com.sumberbarokah.posparfumrefill.domain.cash.RecordCashMovementUseCase
 import com.sumberbarokah.posparfumrefill.domain.cash.RecordOwnerCashCorrectionUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t10.T10Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomRefundRepository
+import com.sumberbarokah.posparfumrefill.domain.refund.CreateRefundUseCase
+import com.sumberbarokah.posparfumrefill.domain.refund.GetRefundableTransactionDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.refund.ListOpenCashSessionsForRefundUseCase
+import com.sumberbarokah.posparfumrefill.domain.refund.ListSaleTransactionsUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t11.T11Dependencies
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -477,6 +483,28 @@ class T04AppContainer(context: Context) {
                 getCashSessionSummaryUseCase = GetCashSessionSummaryUseCase(cashRepo),
                 listCashSessionsUseCase = ListCashSessionsUseCase(cashRepo),
                 recordOwnerCashCorrectionUseCase = RecordOwnerCashCorrectionUseCase(cashRepo),
+                clockProvider = clock
+            )
+        )
+    }
+
+    fun openT11Dependencies(): DomainResult<T11Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val refundRepo = RoomRefundRepository(
+            database = db,
+            clockProvider = clock
+        )
+
+        return DomainResult.Success(
+            T11Dependencies(
+                listSaleTransactionsUseCase = ListSaleTransactionsUseCase(refundRepo),
+                getRefundableTransactionDetailUseCase = GetRefundableTransactionDetailUseCase(refundRepo),
+                listOpenCashSessionsForRefundUseCase = ListOpenCashSessionsForRefundUseCase(refundRepo),
+                createRefundUseCase = CreateRefundUseCase(refundRepo),
                 clockProvider = clock
             )
         )

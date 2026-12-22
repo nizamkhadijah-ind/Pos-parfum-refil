@@ -103,6 +103,9 @@ import com.sumberbarokah.posparfumrefill.presentation.t10.CloseCashSessionDialog
 import com.sumberbarokah.posparfumrefill.presentation.t10.OwnerCashCorrectionDialog
 import com.sumberbarokah.posparfumrefill.presentation.t10.T10CashScreen
 import com.sumberbarokah.posparfumrefill.presentation.t10.T10CashViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t11.T11HistoryAndDetailScreen
+import com.sumberbarokah.posparfumrefill.presentation.t11.T11RefundDialog
+import com.sumberbarokah.posparfumrefill.presentation.t11.T11RefundViewModel
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -138,7 +141,8 @@ fun T05RootScreen(
     t07ViewModel: T07CartViewModel? = null,
     t08ViewModel: T08DiscountViewModel? = null,
     t09ViewModel: T09CheckoutViewModel? = null,
-    t10ViewModel: T10CashViewModel? = null
+    t10ViewModel: T10CashViewModel? = null,
+    t11ViewModel: T11RefundViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -147,6 +151,7 @@ fun T05RootScreen(
     val t08State = t08ViewModel?.uiState?.collectAsState()?.value
     val t09State = t09ViewModel?.uiState?.collectAsState()?.value
     val t10State = t10ViewModel?.uiState?.collectAsState()?.value
+    val t11State = t11ViewModel?.uiState?.collectAsState()?.value
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -203,7 +208,8 @@ fun T05RootScreen(
     fun isBottomDestinationEnabled(dest: MainWorkspaceDestination): Boolean =
         dest == MainWorkspaceDestination.BERANDA ||
             dest == MainWorkspaceDestination.LAINNYA ||
-            (dest == MainWorkspaceDestination.TRANSAKSI && t07ViewModel != null)
+            (dest == MainWorkspaceDestination.TRANSAKSI && t07ViewModel != null) ||
+            (dest == MainWorkspaceDestination.RIWAYAT && t11ViewModel != null)
 
     fun navigateBottom(target: MainWorkspaceDestination) {
         if (!isBottomDestinationEnabled(target)) return
@@ -215,6 +221,8 @@ fun T05RootScreen(
             destination = target
             if (target == MainWorkspaceDestination.BERANDA && state.selectedDetail != null) {
                 viewModel.closeProductDetail()
+            } else if (target == MainWorkspaceDestination.RIWAYAT) {
+                t11ViewModel?.loadTransactions()
             }
         }
     }
@@ -283,6 +291,9 @@ fun T05RootScreen(
             t10ViewModel != null && t10State?.hasOpenDialog == true -> {
                 t10ViewModel.closeTopDialog()
             }
+            t11ViewModel != null && t11State?.hasOpenDialog == true -> {
+                t11ViewModel.dismissRefundDialog()
+            }
             t08ViewModel != null && t08State?.showForm == true -> {
                 t08ViewModel.closeForm()
             }
@@ -293,6 +304,9 @@ fun T05RootScreen(
             state.showRecipeForm -> viewModel.closeRecipeForm()
             state.showCatalogForm -> viewModel.closeCatalogForm()
             state.selectedDetail != null -> viewModel.closeProductDetail()
+            destination == MainWorkspaceDestination.RIWAYAT && t11State?.selectedDetail != null -> {
+                t11ViewModel?.closeTransactionDetail()
+            }
             lainnyaSubScreen == LainnyaSubScreen.PURCHASES && t06State?.selectedPurchaseDetail != null -> {
                 t06ViewModel.closePurchaseDetail()
             }
@@ -1139,6 +1153,7 @@ fun T05RootScreen(
                                     t06ViewModel?.loadAll()
                                     t08ViewModel?.selectPolicyForCart(null)
                                     t10ViewModel?.loadAll()
+                                    t11ViewModel?.loadTransactions()
                                 }
                                 T07CartScreen(
                                     state = t07State,
@@ -1190,8 +1205,21 @@ fun T05RootScreen(
                             }
                         }
 
-                        // RIWAYAT and PELANGGAN are disabled until their modules are built (TC-UI-03)
-                        MainWorkspaceDestination.RIWAYAT,
+                        MainWorkspaceDestination.RIWAYAT -> {
+                            if (t11ViewModel != null && t11State != null) {
+                                T11HistoryAndDetailScreen(
+                                    state = t11State,
+                                    isWide = isWide,
+                                    onRefresh = t11ViewModel::loadTransactions,
+                                    onSelectTransaction = t11ViewModel::openTransactionDetail,
+                                    onCloseDetail = t11ViewModel::closeTransactionDetail,
+                                    onOpenRefundDialog = t11ViewModel::openRefundDialog,
+                                    onDismissBanner = t11ViewModel::clearBanner
+                                )
+                            }
+                        }
+
+                        // PELANGGAN is disabled until its module is built (TC-UI-03)
                         MainWorkspaceDestination.PELANGGAN -> Unit
                     }
                 }
@@ -1525,6 +1553,7 @@ fun T05RootScreen(
                         t06ViewModel?.loadAll()
                         t08ViewModel?.selectPolicyForCart(null)
                         t10ViewModel?.loadAll()
+                        t11ViewModel?.loadTransactions()
                     }
                 )
             },
@@ -1566,6 +1595,40 @@ fun T05RootScreen(
                 onChangeReason = t10ViewModel::updateOwnerCorrectionReason,
                 onSubmit = t10ViewModel::submitOwnerCashCorrection,
                 onDismiss = t10ViewModel::closeOwnerCorrectionDialog
+            )
+        }
+    }
+
+    if (t11ViewModel != null && t11State != null && t11State.canCreateRefund) {
+        t11State.refundForm?.let { form ->
+            T11RefundDialog(
+                form = form,
+                isSubmitting = t11State.isSubmitting,
+                onSelectMode = t11ViewModel::selectRefundMode,
+                onToggleLineSelected = t11ViewModel::toggleLineSelected,
+                onUpdateLineQuantity = t11ViewModel::updateLineQuantity,
+                onToggleLineRestock = t11ViewModel::toggleLineRestock,
+                onUpdateLineRestockQuantity = t11ViewModel::updateLineRestockQuantity,
+                onAddPaymentRow = t11ViewModel::addPaymentRow,
+                onRemovePaymentRow = t11ViewModel::removePaymentRow,
+                onUpdatePaymentMethod = t11ViewModel::updatePaymentMethod,
+                onUpdatePaymentAmount = t11ViewModel::updatePaymentAmount,
+                onUpdatePaymentReference = t11ViewModel::updatePaymentReference,
+                onFillRemaining = t11ViewModel::fillRemainingOnPaymentRow,
+                onSelectCashSession = t11ViewModel::selectCashSession,
+                onUpdateReason = t11ViewModel::updateReason,
+                onProceedToConfirm = t11ViewModel::proceedToConfirmation,
+                onBackFromConfirm = t11ViewModel::backFromConfirmation,
+                onSubmitConfirm = {
+                    t11ViewModel.submitRefund(
+                        onRefundCompleted = {
+                            t06ViewModel?.loadAll()
+                            t10ViewModel?.loadAll()
+                            viewModel.loadAll()
+                        }
+                    )
+                },
+                onDismiss = t11ViewModel::dismissRefundDialog
             )
         }
     }
