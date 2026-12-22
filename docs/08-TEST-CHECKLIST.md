@@ -350,3 +350,12 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Debug asset dan production asset dibedakan; debug content key tidak dapat membuka production asset.
 - [ ] Tidak ada debug key atau production key hardcoded pada source/resource/BuildConfig/log; tidak ada plaintext katalog permanen.
 - [ ] Hasil uji simulator DEBUG tidak dihitung sebagai bukti integrasi Platform Administrator App atau kesiapan lisensi produksi.
+
+## Addendum — Pengujian Demo Mengakses Katalog Pusat T15
+
+- [ ] Demo 14 hari yang masih aktif memiliki capability Premium dan dapat membuka/mencari katalog pusat tertanam.
+- [ ] OWNER pada Demo aktif dapat memilih/nonaktifkan item katalog sesuai aturan tenant; KASIR hanya melihat item terpilih yang valid dan berharga.
+- [ ] Setelah aktivasi Demo yang valid, force close/relaunch dan mode pesawat tidak meminta QR ulang selama entitlement Demo lokal masih valid.
+- [ ] Demo expired tidak lagi memperoleh capability Premium; akses katalog mengikuti kebijakan expiry/grace/recovery yang berlaku.
+- [ ] Expiry Demo tidak menghapus selection, mapping, harga, stok, batch, resep, transaksi, atau histori tenant.
+- [ ] Demo dan Premium berbayar menggunakan asset, enkripsi AES-256-GCM, serta jalur verifikasi yang sama; tidak ada debug/demo key khusus di RELEASE.
