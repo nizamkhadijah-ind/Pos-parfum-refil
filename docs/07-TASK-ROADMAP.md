@@ -47,7 +47,7 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | T11 | `refund`, `refund_line`, `refund_payment` |
 | T12 | Snapshot `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
 | T13–T14 | `app_metadata`, `audit_log`, dan seluruh tabel operasional yang termasuk backup |
-| T15 | `central_catalog_item` |
+| T15 | Asset `central_catalog_item` (read-only) + Room `tenant_central_catalog_selection` |
 | T16 | `customer_profile` |
 | T17 | `promotion_rule`, `promotion_application`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit` |
 | T18 | `stock_opname`, `stock_opname_line`, `non_sale_stock_out`, `stock_adjustment`, `inventory_ledger` |
@@ -71,7 +71,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 | T11 | `refund.total_amount`, `refund.reason`, `refund_line.sale_line_id`, `refund_line.quantity`, `refund_line.refund_amount`, `refund_payment.method`, `refund_payment.amount` |
 | T12 | `sale_transaction.cashier_name_snapshot`, `sale_transaction.store_address_snapshot`, `sale_transaction.customer_member_number_snapshot`, `sale_line.item_name_snapshot`, `sale_line_component.component_name_snapshot` |
 | T13–T14 | `app_metadata.key` (value `schema_version`/`migration_state`), `app_metadata.value`, `audit_log.actor_user_id`, `audit_log.action`, `audit_log.entry_hash` |
-| T15 | `central_catalog_item.central_catalog_code`, `central_catalog_item.source_identity`, `central_catalog_item.perfume_name`, `central_catalog_item.top_notes`, `central_catalog_item.overall_notes` |
+| T15 | Asset: `central_catalog_item.id`, `central_catalog_item.central_catalog_code`, `central_catalog_item.perfume_name`, `central_catalog_item.top_notes`, `central_catalog_item.overall_notes`; Room: `tenant_central_catalog_selection.tenant_id`, `central_catalog_item_uuid`, `is_selected`, `selected_at`, `updated_at` |
 | T16 | `customer_profile.member_number`, `customer_profile.name`, `customer_profile.whatsapp_marketing_consent` |
 | T17 | `promotion_rule.promotion_type`, `promotion_application.actual_discount`, `loyalty_point_ledger.points_delta`, `loyalty_visit.transaction_id` |
 | T18 | `stock_opname.started_at`, `stock_opname_line.system_quantity_snapshot`, `stock_opname_line.physical_quantity`, `stock_opname_line.variance`, `non_sale_stock_out.reason_category` |
