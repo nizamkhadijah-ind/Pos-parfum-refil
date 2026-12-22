@@ -1744,12 +1744,12 @@ Arsitektur POS untuk Fase 2 menjadi baseline teknis untuk Database Schema. Keten
 - Peringkat aroma menghitung volume ml bibit terjual; transaksi batal/refund mengikuti aturan laporan dan tidak dihitung sebagai penjualan positif tanpa koreksi.
 - HPP, margin/laba, biaya, dan nilai stok hanya diproyeksikan untuk OWNER. KASIR menerima DTO ringkasan terbatas.
 - UUID adalah primary key permanen item parfum. PMTX + enam digit merupakan kode internal sekunder, bukan relasi database.
-- Generator PMTX aman terhadap konkurensi dan dijalankan dalam transaksi. Nomor urut tidak ditentukan dari jumlah baris yang diunduh tenant.
+- Generator PMTX lokal aman terhadap konkurensi; PMTX hanya kode sekunder dan tidak ditentukan dari jumlah pilihan tenant.
 - Update katalog pusat menggunakan stable source identity + source version dan upsert idempoten. Update tidak boleh menimpa harga jual, harga modal, stok, pemasok/pembelian, atau status aktif.
 - Jika kode PMTX lokal bertabrakan dengan alokasi pusat terbaru, hanya kode sekunder item lokal dialokasikan ulang. UUID dan foreign key tidak berubah.
 - Item yang diarsipkan dari pusat tidak otomatis menghapus salinan lokal maupun histori transaksi.
 - Harga Belum Diatur adalah query/filter parfum aktif tanpa harga jual per ml valid. Checkout memvalidasi harga di domain, bukan hanya UI.
-- Standar workbook katalog pusat sudah diputuskan: tepat 11 kolom dengan urutan dan pemetaan pada Addendum — Arsitektur Katalog Pusat, Identitas, dan Data Lokal. Implementasi impor, cache lokal, dan migrasi wajib mengikuti keputusan tersebut; referensi lama 14/18 kolom atau keputusan yang menyatakan kolom belum final telah digantikan.
+- Standar asset katalog pusat tepat 11 kolom dengan urutan pada addendum. Implementasi bundled asset, manifest UUID, dan migrasi wajib mengikuti keputusan tersebut; tidak ada impor/download/cache per tenant.
 
 ## Addendum — Arsitektur Katalog Pusat, Identitas, dan Data Lokal
 
@@ -1762,7 +1762,7 @@ Ketentuan ini menggantikan keputusan lama yang menyebut 14 kolom katalog, aliase
 - Hapus kebutuhan alias, nama tampilan lokal, dan tahun rilis dari standar MVP. Jangan membuat alias otomatis. Pencarian katalog memakai Brand, Nama Parfum, Gender, karakter/keluarga aroma, dan notes.
 - Pisahkan cache identitas pusat dari data operasional tenant. Harga per ml, status aktif, stok, resep, pembelian, batch, dan supplier tidak boleh berada di workbook pusat.
 - Supplier terkait penerimaan/pembelian/batch, bukan atribut tunggal permanen pada identitas parfum; hal ini mendukung pembelian dari pemasok berbeda.
-- `Harga Belum Diatur` adalah query/filter item aktif yang telah diunduh dan belum memiliki harga jual bibit/ml valid, bukan salinan data atau tabel parfum kedua.
+- `Harga Belum Diatur` adalah query/filter item pusat terpilih yang belum memiliki harga jual bibit/ml valid, bukan salinan data atau tabel parfum kedua.
 - Pembaruan sumber pusat tidak boleh menimpa data operasional lokal maupun histori. Item pusat yang diarsipkan tidak otomatis menghapus cache/relasi yang telah digunakan.
 
 ## Addendum — Arsitektur Final Katalog Tertanam T15
