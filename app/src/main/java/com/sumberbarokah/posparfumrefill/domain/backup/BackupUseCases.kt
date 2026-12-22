@@ -148,3 +148,13 @@ class RestoreBackupUseCase(
         }
     }
 }
+
+class RecoverPendingRescueBackupUseCase(
+    private val repository: BackupRepository
+) {
+    suspend fun execute(session: SessionContext): DomainResult<RescueBackupRecoveryReport> {
+        val auth = BackupAuthorizationGuard.requireOwnerForRestore(session)
+        if (auth is DomainResult.Failure) return auth
+        return repository.recoverPendingRescueBackup(session)
+    }
+}

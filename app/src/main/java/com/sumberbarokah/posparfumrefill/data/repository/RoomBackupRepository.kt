@@ -16,6 +16,7 @@ import com.sumberbarokah.posparfumrefill.domain.backup.BackupStatusSummary
 import com.sumberbarokah.posparfumrefill.domain.backup.BackupTrigger
 import com.sumberbarokah.posparfumrefill.domain.backup.RecoveryKeySetupResult
 import com.sumberbarokah.posparfumrefill.domain.backup.RecoveryKeyStatus
+import com.sumberbarokah.posparfumrefill.domain.backup.RescueBackupRecoveryReport
 import com.sumberbarokah.posparfumrefill.domain.backup.RestoreValidationReport
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
@@ -29,6 +30,8 @@ import com.sumberbarokah.posparfumrefill.platform.backup.BackupIoErrors
 import com.sumberbarokah.posparfumrefill.platform.backup.DatabaseSnapshotBridge
 import com.sumberbarokah.posparfumrefill.platform.backup.LocalBackupGenerationStore
 import com.sumberbarokah.posparfumrefill.platform.backup.RecoveryKeyEnvelopeStore
+import com.sumberbarokah.posparfumrefill.platform.backup.RescueBackupInspectionResult
+import com.sumberbarokah.posparfumrefill.platform.backup.RescueRecoveryResult
 import com.sumberbarokah.posparfumrefill.platform.backup.RollbackOutcome
 import com.sumberbarokah.posparfumrefill.platform.backup.RoomStagingDatabaseValidator
 import com.sumberbarokah.posparfumrefill.platform.backup.SecureFileWiper
@@ -464,13 +467,40 @@ class RoomBackupRepository(
     ): DomainResult<RestoreValidationReport> = withContext(Dispatchers.IO) {
         val keyCopy = recoveryKey.copyOf()
         mutex.withLock {
-            val activeDb = activeDatabaseProvider()
             val now = clockProvider.nowEpochMillis()
             val archiveIdForAudit = when (source) {
                 is BackupSource.LocalGeneration -> source.backupId
                 is BackupSource.ExternalArchive -> source.displayName.take(64)
             }
+            val activeDbFile = activeDbFileProvider()
 
+            // Refuse new restore immediately if rescue backups from an earlier failure exist on disk.
+            if (swapper.hasRescueBackups(activeDbFile)) {
+                keyCopy.fill('\u0000')
+                val rescueNames = when (val inspection = swapper.inspectRescueBackups(activeDbFile)) {
+                    is RescueBackupInspectionResult.PresentValidForRecovery ->
+                        inspection.existingFiles.joinToString(", ") { it.name }
+                    is RescueBackupInspectionResult.Ambiguous ->
+                        inspection.existingFiles.joinToString(", ") { it.name }
+                    is RescueBackupInspectionResult.NonePresent -> ""
+                }
+                val failure = DomainResult.Failure(
+                    code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                    safeMessage = "Ditemukan berkas penyelamatan dari pemulihan sebelumnya ($rescueNames). Restore baru ditolak untuk mencegah kehilangan data permanen. Pulihkan berkas penyelamatan terlebih dahulu.",
+                    retryable = false
+                )
+                val openDb = try {
+                    activeDatabaseProvider().takeIf { it.isOpen }
+                } catch (_: Throwable) {
+                    null
+                }
+                if (openDb != null) {
+                    recordRestoreFailureAudit(openDb, session, archiveIdForAudit, failure.code, now)
+                }
+                return@withLock failure
+            }
+
+            val activeDb = activeDatabaseProvider()
             var decryptedPayload = null as com.sumberbarokah.posparfumrefill.platform.backup.DecryptedBackupPayload?
             var stagingFile: File? = null
             var preparedFile: File? = null
@@ -532,7 +562,6 @@ class RoomBackupRepository(
                 val outcome = (validationRes as DomainResult.Success).data
 
                 // 4. Re-encrypt staging DB using this device's Android Keystore-wrapped SQLCipher key
-                val activeDbFile = activeDbFileProvider()
                 val keyRes = localDeviceKeyResolver(activeDbFile.exists() && activeDbFile.length() > 0L)
                 if (keyRes is DomainResult.Failure) {
                     recordRestoreFailureAudit(activeDb, session, metadata.backupId, keyRes.code, now)
@@ -680,6 +709,157 @@ class RoomBackupRepository(
                 SecureFileWiper.wipeAndDelete(preparedFile)
                 generationStore.cleanupStaleTempFiles()
             }
+        }
+    }
+
+    suspend fun inspectRescueBackupStatus(): RescueBackupInspectionResult = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            swapper.inspectRescueBackups(activeDbFileProvider())
+        }
+    }
+
+    override suspend fun recoverPendingRescueBackup(
+        session: SessionContext
+    ): DomainResult<RescueBackupRecoveryReport> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val now = clockProvider.nowEpochMillis()
+            val activeDbFile = activeDbFileProvider()
+            when (
+                val recovery = swapper.recoverFromRescueBackup(
+                    activeDbFile = activeDbFile,
+                    closeActiveDb = closeActiveDatabase,
+                    reopenActiveDb = reopenActiveDatabase,
+                    rescueIntegrityAndReadabilityVerifier = { stagedRescueMainFile ->
+                        verifyStagedRescueDatabase(
+                            stagedRescueMainFile = stagedRescueMainFile,
+                            expectedTenantId = session.tenantId.value
+                        )
+                    }
+                )
+            ) {
+                is RescueRecoveryResult.NoRescueBackupFound -> DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Tidak ada berkas penyelamatan (rescue backup) yang perlu dipulihkan.",
+                    retryable = false
+                )
+                is RescueRecoveryResult.CriticalFailure -> recovery.failure
+                is RescueRecoveryResult.Recovered -> {
+                    onDatabaseSwapped(recovery.database)
+                    try {
+                        val dao = recovery.database.onboardingLicenseDao()
+                        recovery.database.withTransaction {
+                            dao.upsertMetadata(
+                                AppMetadataEntity(BackupConstants.META_LAST_RESTORE_STATUS, "RESCUE_RECOVERED", now)
+                            )
+                            AuditHashChain.append(
+                                dao = dao,
+                                tenantId = session.tenantId.value,
+                                actorUserId = session.userId.value,
+                                action = "BACKUP_RESCUE_RECOVERED",
+                                objectType = "BACKUP",
+                                objectId = activeDbFile.name,
+                                reason = "RESCUE_BACKUP_RECOVERY",
+                                changeSummary = "recovered_files=${recovery.recoveredFiles.joinToString(",") { it.name }};cleaned=${recovery.cleanedUpAllRescueFiles}",
+                                occurredAt = now,
+                                idGenerator = idGenerator
+                            )
+                        }
+                    } catch (_: Throwable) {
+                        // Recovered DB is already open and verified; post-recovery audit failure must not mask success.
+                    }
+                    DomainResult.Success(
+                        RescueBackupRecoveryReport(
+                            recoveredFiles = recovery.recoveredFiles.map { it.name },
+                            cleanedUpRescueFiles = recovery.cleanedUpAllRescueFiles,
+                            recoveredAtEpochMillis = now
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun verifyStagedRescueDatabase(
+        stagedRescueMainFile: File,
+        expectedTenantId: String
+    ): DomainResult<Unit> {
+        var localKeyBytes: ByteArray? = null
+        var stagedDb: androidx.sqlite.db.SupportSQLiteDatabase? = null
+        return try {
+            val keyRes = localDeviceKeyResolver(true)
+            if (keyRes is DomainResult.Failure) {
+                return keyRes
+            }
+            localKeyBytes = (keyRes as DomainResult.Success).data
+            val openRes = snapshotBridge.openStagingDatabase(stagedRescueMainFile, localKeyBytes)
+            if (openRes is DomainResult.Failure) {
+                return openRes
+            }
+            stagedDb = (openRes as DomainResult.Success).data
+
+            val integrityOk = stagedDb.query("PRAGMA integrity_check").use { cursor ->
+                cursor.moveToFirst() && cursor.getString(0).equals("ok", ignoreCase = true)
+            }
+            if (!integrityOk) {
+                return DomainResult.Failure(
+                    code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                    safeMessage = "Pemeriksaan integritas SQLite pada berkas penyelamatan gagal.",
+                    retryable = false
+                )
+            }
+
+            val schemaVersion = stagedDb.query(
+                "SELECT `value` FROM `app_metadata` WHERE `key` = ? LIMIT 1",
+                arrayOf(DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0)?.toIntOrNull() else null
+            }
+            if (schemaVersion == null || schemaVersion <= 0 || schemaVersion > DatabaseMigrations.CURRENT_SCHEMA_VERSION) {
+                return DomainResult.Failure(
+                    code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                    safeMessage = "Metadata versi skema pada berkas penyelamatan tidak valid.",
+                    retryable = false
+                )
+            }
+
+            val tenants = mutableListOf<String>()
+            stagedDb.query("SELECT `id` FROM `tenant`").use { cursor ->
+                while (cursor.moveToNext()) {
+                    tenants += cursor.getString(0)
+                }
+            }
+            if (tenants.size != 1 || tenants.single() != expectedTenantId) {
+                return DomainResult.Failure(
+                    code = ErrorCode.TENANT_MISMATCH,
+                    safeMessage = "Identitas toko pada berkas penyelamatan tidak cocok atau tidak valid.",
+                    retryable = false
+                )
+            }
+
+            val fkViolation = stagedDb.query("PRAGMA foreign_key_check").use { cursor ->
+                cursor.moveToFirst()
+            }
+            if (fkViolation) {
+                return DomainResult.Failure(
+                    code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                    safeMessage = "Relasi foreign key pada berkas penyelamatan tidak konsisten.",
+                    retryable = false
+                )
+            }
+
+            DomainResult.Success(Unit)
+        } catch (_: Exception) {
+            DomainResult.Failure(
+                code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                safeMessage = "Berkas penyelamatan rusak atau tidak dapat dibaca.",
+                retryable = false
+            )
+        } finally {
+            try {
+                stagedDb?.close()
+            } catch (_: Throwable) {
+            }
+            localKeyBytes?.fill(0)
         }
     }
 

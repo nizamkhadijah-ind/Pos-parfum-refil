@@ -118,6 +118,12 @@ data class RestoreValidationReport(
     val restoredAtEpochMillis: Long
 )
 
+data class RescueBackupRecoveryReport(
+    val recoveredFiles: List<String>,
+    val cleanedUpRescueFiles: Boolean,
+    val recoveredAtEpochMillis: Long
+)
+
 data class AutoBackupOutcome(
     val executed: Boolean,
     val skippedReason: String? = null,

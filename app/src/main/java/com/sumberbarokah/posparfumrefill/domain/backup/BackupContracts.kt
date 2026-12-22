@@ -30,4 +30,8 @@ interface BackupRepository {
         source: BackupSource,
         recoveryKey: CharArray
     ): DomainResult<RestoreValidationReport>
+
+    suspend fun recoverPendingRescueBackup(
+        session: SessionContext
+    ): DomainResult<RescueBackupRecoveryReport>
 }

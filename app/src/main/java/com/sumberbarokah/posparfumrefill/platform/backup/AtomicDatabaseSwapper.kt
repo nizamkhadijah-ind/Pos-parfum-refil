@@ -35,8 +35,45 @@ sealed interface AtomicSwapResult {
     ) : AtomicSwapResult
 }
 
+data class RescueBackupSnapshot(
+    val mainBackup: File,
+    val walBackup: File?,
+    val shmBackup: File?
+)
+
+sealed interface RescueBackupInspectionResult {
+    data object NonePresent : RescueBackupInspectionResult
+
+    data class Ambiguous(
+        val reason: String,
+        val existingFiles: List<File>
+    ) : RescueBackupInspectionResult
+
+    data class PresentValidForRecovery(
+        val snapshot: RescueBackupSnapshot,
+        val existingFiles: List<File>
+    ) : RescueBackupInspectionResult
+}
+
+sealed interface RescueRecoveryResult {
+    data object NoRescueBackupFound : RescueRecoveryResult
+
+    data class Recovered(
+        val database: PosParfumDatabase,
+        val recoveredFiles: List<File>,
+        val cleanedUpAllRescueFiles: Boolean
+    ) : RescueRecoveryResult
+
+    data class CriticalFailure(
+        val failure: DomainResult.Failure,
+        val stage: String,
+        val preservedRescueFiles: List<File>
+    ) : RescueRecoveryResult
+}
+
 internal interface SwapFileOperations {
     fun exists(file: File): Boolean
+    fun isDirectory(file: File): Boolean
     fun length(file: File): Long
     fun ensureParentDir(file: File): DomainResult<Unit>
     fun deleteRequired(file: File): DomainResult<Unit>
@@ -49,6 +86,8 @@ internal object DefaultSwapFileOperations : SwapFileOperations {
     private const val MAX_WIPE_BYTES = 128L * 1024L * 1024L
 
     override fun exists(file: File): Boolean = file.exists()
+
+    override fun isDirectory(file: File): Boolean = file.isDirectory
 
     override fun length(file: File): Long = file.length()
 
@@ -251,11 +290,25 @@ class AtomicDatabaseSwapper internal constructor(
             )
         }
 
-        val walFile = File("${activeDbFile.path}-wal")
-        val shmFile = File("${activeDbFile.path}-shm")
-        val backupMain = File("${activeDbFile.path}.pre_restore_bak")
-        val backupWal = File("${activeDbFile.path}-wal.pre_restore_bak")
-        val backupShm = File("${activeDbFile.path}-shm.pre_restore_bak")
+        val walFile = walSidecarFile(activeDbFile)
+        val shmFile = shmSidecarFile(activeDbFile)
+        val backupMain = backupMainFile(activeDbFile)
+        val backupWal = backupWalFile(activeDbFile)
+        val backupShm = backupShmFile(activeDbFile)
+
+        // NEVER delete or overwrite pre-existing rescue backups from an earlier failed rollback.
+        val existingRescueFiles = findExistingRescueFiles(backupMain, backupWal, backupShm)
+        if (existingRescueFiles.isNotEmpty()) {
+            val names = existingRescueFiles.joinToString(", ") { it.name }
+            return AtomicSwapResult.Failure(
+                failure = DomainResult.Failure(
+                    code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                    safeMessage = "Ditemukan berkas penyelamatan dari pemulihan sebelumnya ($names). Restore baru dibatalkan untuk mencegah kehilangan data permanen. Pulihkan atau verifikasi berkas penyelamatan terlebih dahulu.",
+                    retryable = false
+                ),
+                rollbackOutcome = RollbackOutcome.NotRequired
+            )
+        }
 
         var activeClosed = false
         var hadActiveDb = false
@@ -292,19 +345,33 @@ class AtomicDatabaseSwapper internal constructor(
             walExistedBeforeSwap = fileOps.exists(walFile)
             shmExistedBeforeSwap = fileOps.exists(shmFile)
 
-            // Clean stale rescue backup files before taking fresh pre-swap snapshot
-            for (staleBackup in listOf(backupMain, backupWal, backupShm)) {
-                val delStale = fileOps.deleteRequired(staleBackup)
-                if (delStale is DomainResult.Failure) {
-                    val rb = rollbackNow()
-                    return buildFailureResult(
-                        primaryCode = delStale.code,
-                        rolledBackMessage = "Gagal membersihkan sisa cadangan pra-restore (${staleBackup.name}). Database lama tetap aktif.",
-                        criticalPrefix = "Gagal membersihkan sisa cadangan pra-restore (${staleBackup.name})",
-                        retryable = delStale.retryable,
-                        rollbackOutcome = rb
-                    )
+            // Defense-in-depth: re-verify after closing DB that no rescue files appeared or exist.
+            val rescueAppeared = findExistingRescueFiles(backupMain, backupWal, backupShm)
+            if (rescueAppeared.isNotEmpty()) {
+                val rb = if (hadActiveDb) {
+                    val reopenOld = reopenActiveDb()
+                    if (reopenOld is DomainResult.Success && readabilityVerifier(reopenOld.data)) {
+                        RollbackOutcome.SucceededAndVerified(reopenOld.data)
+                    } else {
+                        if (reopenOld is DomainResult.Success) {
+                            closeHandleSafely(reopenOld.data)
+                        }
+                        RollbackOutcome.Failed(
+                            stage = "PRE_SWAP_RESCUE_DETECTED",
+                            reason = "Berkas penyelamatan terdeteksi sebelum swap; tidak ada berkas yang dihapus.",
+                            preservedBackupFiles = rescueAppeared
+                        )
+                    }
+                } else {
+                    RollbackOutcome.NotRequired
                 }
+                return buildFailureResult(
+                    primaryCode = ErrorCode.RESTORE_VALIDATION_FAILED,
+                    rolledBackMessage = "Ditemukan berkas penyelamatan (${rescueAppeared.joinToString(", ") { it.name }}). Restore dibatalkan tanpa menghapus berkas penyelamatan.",
+                    criticalPrefix = "Ditemukan berkas penyelamatan sebelum swap",
+                    retryable = false,
+                    rollbackOutcome = rb
+                )
             }
 
             if (hadActiveDb) {
@@ -465,6 +532,331 @@ class AtomicDatabaseSwapper internal constructor(
         }
     }
 
+    fun hasRescueBackups(activeDbFile: File): Boolean =
+        findExistingRescueFiles(activeDbFile).isNotEmpty()
+
+    fun inspectRescueBackups(activeDbFile: File): RescueBackupInspectionResult {
+        val backupMain = backupMainFile(activeDbFile)
+        val backupWal = backupWalFile(activeDbFile)
+        val backupShm = backupShmFile(activeDbFile)
+        val existing = findExistingRescueFiles(backupMain, backupWal, backupShm)
+        if (existing.isEmpty()) {
+            return RescueBackupInspectionResult.NonePresent
+        }
+
+        for (file in existing) {
+            if (fileOps.isDirectory(file)) {
+                return RescueBackupInspectionResult.Ambiguous(
+                    reason = "Path berkas penyelamatan (${file.name}) adalah direktori, bukan berkas database yang valid.",
+                    existingFiles = existing
+                )
+            }
+        }
+
+        val mainExists = fileOps.exists(backupMain)
+        val walExists = fileOps.exists(backupWal)
+        val shmExists = fileOps.exists(backupShm)
+
+        if (!mainExists) {
+            return RescueBackupInspectionResult.Ambiguous(
+                reason = "Ditemukan sidecar penyelamatan (${existing.joinToString(", ") { it.name }}) tanpa berkas database utama (${backupMain.name}). Kondisi ambigu — penanganan manual diperlukan.",
+                existingFiles = existing
+            )
+        }
+
+        if (fileOps.length(backupMain) <= 0L) {
+            return RescueBackupInspectionResult.Ambiguous(
+                reason = "Berkas penyelamatan utama (${backupMain.name}) kosong (0 byte) atau rusak.",
+                existingFiles = existing
+            )
+        }
+
+        if (shmExists && !walExists) {
+            return RescueBackupInspectionResult.Ambiguous(
+                reason = "Ditemukan berkas penyelamatan SHM (${backupShm.name}) tanpa pasangan WAL (${backupWal.name}). Kondisi ambigu — penanganan manual diperlukan.",
+                existingFiles = existing
+            )
+        }
+
+        return RescueBackupInspectionResult.PresentValidForRecovery(
+            snapshot = RescueBackupSnapshot(
+                mainBackup = backupMain,
+                walBackup = if (walExists) backupWal else null,
+                shmBackup = if (shmExists) backupShm else null
+            ),
+            existingFiles = existing
+        )
+    }
+
+    /**
+     * Memulihkan berkas penyelamatan (`.pre_restore_bak`) secara aman dan terverifikasi:
+     * 1. Memeriksa ambiguitas/konsistensi main + WAL + SHM sebelum menyentuh DB aktif.
+     * 2. Menyalin set rescue ke direktori verifikasi terisolasi dan memverifikasi integritas/keterbacaannya.
+     * 3. Menyalin balik main DB dan memperlakukan WAL/SHM secara konsisten dengan mempertahankan berkas rescue.
+     * 4. Membuka ulang DB aktif serta memverifikasi keterbacaan/integritasnya SEBELUM menghapus berkas rescue.
+     */
+    fun recoverFromRescueBackup(
+        activeDbFile: File,
+        closeActiveDb: () -> Unit,
+        reopenActiveDb: () -> DomainResult<PosParfumDatabase>,
+        rescueIntegrityAndReadabilityVerifier: (stagedRescueMainFile: File) -> DomainResult<Unit>
+    ): RescueRecoveryResult {
+        val walFile = walSidecarFile(activeDbFile)
+        val shmFile = shmSidecarFile(activeDbFile)
+        val backupMain = backupMainFile(activeDbFile)
+        val backupWal = backupWalFile(activeDbFile)
+        val backupShm = backupShmFile(activeDbFile)
+
+        fun currentRescueFiles(): List<File> =
+            findExistingRescueFiles(backupMain, backupWal, backupShm)
+
+        val inspection = inspectRescueBackups(activeDbFile)
+        val validSnapshot = when (inspection) {
+            is RescueBackupInspectionResult.NonePresent -> return RescueRecoveryResult.NoRescueBackupFound
+            is RescueBackupInspectionResult.Ambiguous -> return RescueRecoveryResult.CriticalFailure(
+                failure = DomainResult.Failure(
+                    code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                    safeMessage = "KRITIS: ${inspection.reason} Seluruh berkas penyelamatan dipertahankan untuk penanganan manual.",
+                    retryable = false
+                ),
+                stage = "RESCUE_AMBIGUOUS_STATE",
+                preservedRescueFiles = inspection.existingFiles
+            )
+            is RescueBackupInspectionResult.PresentValidForRecovery -> inspection
+        }
+
+        val snapshot = validSnapshot.snapshot
+        val verifyDir = File(activeDbFile.parentFile ?: File("."), ".rescue_verify_${System.nanoTime()}")
+        val stagedMain = File(verifyDir, activeDbFile.name)
+        val stagedWal = File(verifyDir, "${activeDbFile.name}-wal")
+        val stagedShm = File(verifyDir, "${activeDbFile.name}-shm")
+
+        // Stage 1: Verify integrity & readability on an isolated copy BEFORE closing/modifying active DB
+        val preVerifyFailure: RescueRecoveryResult.CriticalFailure? = try {
+            val prepDir = fileOps.ensureParentDir(stagedMain)
+            if (prepDir is DomainResult.Failure) {
+                RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = prepDir.code,
+                        safeMessage = "KRITIS: Gagal menyiapkan ruang verifikasi rescue (${prepDir.safeMessage}). Berkas penyelamatan dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_VERIFY_DIR_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            } else {
+                val copyVerifyMain = fileOps.copyPreservingSource(snapshot.mainBackup, stagedMain)
+                val copyVerifyWal = if (copyVerifyMain is DomainResult.Success && snapshot.walBackup != null) {
+                    fileOps.copyPreservingSource(snapshot.walBackup, stagedWal)
+                } else {
+                    copyVerifyMain
+                }
+                val copyVerifyShm = if (copyVerifyWal is DomainResult.Success && snapshot.shmBackup != null) {
+                    fileOps.copyPreservingSource(snapshot.shmBackup, stagedShm)
+                } else {
+                    copyVerifyWal
+                }
+
+                if (copyVerifyShm is DomainResult.Failure) {
+                    RescueRecoveryResult.CriticalFailure(
+                        failure = DomainResult.Failure(
+                            code = copyVerifyShm.code,
+                            safeMessage = "KRITIS: Gagal menyalin berkas rescue untuk verifikasi (${copyVerifyShm.safeMessage}). Berkas penyelamatan dipertahankan.",
+                            retryable = copyVerifyShm.retryable
+                        ),
+                        stage = "RESCUE_STAGE_COPY_FAILED",
+                        preservedRescueFiles = currentRescueFiles()
+                    )
+                } else {
+                    val verifyRes = try {
+                        rescueIntegrityAndReadabilityVerifier(stagedMain)
+                    } catch (ex: Exception) {
+                        DomainResult.Failure(
+                            code = ErrorCode.RESTORE_VALIDATION_FAILED,
+                            safeMessage = ex.message ?: "Verifikasi integritas berkas rescue gagal.",
+                            retryable = false
+                        )
+                    }
+                    if (verifyRes is DomainResult.Failure) {
+                        RescueRecoveryResult.CriticalFailure(
+                            failure = DomainResult.Failure(
+                                code = verifyRes.code,
+                                safeMessage = "KRITIS: Verifikasi integritas atau keterbacaan rescue backup gagal (${verifyRes.safeMessage}). Seluruh berkas rescue dipertahankan tanpa perubahan.",
+                                retryable = false
+                            ),
+                            stage = "RESCUE_PRE_VERIFY_FAILED",
+                            preservedRescueFiles = currentRescueFiles()
+                        )
+                    } else {
+                        null
+                    }
+                }
+            }
+        } finally {
+            cleanupTempVerifyDir(verifyDir)
+        }
+        if (preVerifyFailure != null) {
+            return preVerifyFailure
+        }
+
+        // Stage 2: Close active DB, copy rescue main + matching WAL/SHM, reopen & verify BEFORE deleting rescue files
+        var recoveredDbToClose: PosParfumDatabase? = null
+        return try {
+            closeActiveDb()
+
+            val activeParent = fileOps.ensureParentDir(activeDbFile)
+            if (activeParent is DomainResult.Failure) {
+                return RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = activeParent.code,
+                        safeMessage = "KRITIS: Direktori database aktif tidak tersedia (${activeParent.safeMessage}). Berkas rescue dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_ACTIVE_DIR_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            }
+
+            val delActive = fileOps.deleteRequired(activeDbFile)
+            if (delActive is DomainResult.Failure) {
+                return RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = delActive.code,
+                        safeMessage = "KRITIS: Gagal menghapus database aktif bermasalah sebelum pemulihan rescue (${delActive.safeMessage}). Berkas rescue dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_DELETE_ACTIVE_MAIN_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            }
+
+            val copyMain = fileOps.copyPreservingSource(snapshot.mainBackup, activeDbFile)
+            if (copyMain is DomainResult.Failure) {
+                return RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = copyMain.code,
+                        safeMessage = "KRITIS: Gagal menyalin database utama rescue ke lokasi aktif (${copyMain.safeMessage}). Berkas rescue dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_COPY_MAIN_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            }
+
+            // WAL consistency: restore paired WAL backup, or delete any stale WAL from broken active DB
+            val delWal = fileOps.deleteRequired(walFile)
+            if (delWal is DomainResult.Failure) {
+                return RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = delWal.code,
+                        safeMessage = "KRITIS: Gagal membersihkan sidecar WAL lama sebelum pemulihan rescue (${delWal.safeMessage}). Berkas rescue dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_DELETE_ACTIVE_WAL_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            }
+            if (snapshot.walBackup != null) {
+                val copyWal = fileOps.copyPreservingSource(snapshot.walBackup, walFile)
+                if (copyWal is DomainResult.Failure) {
+                    return RescueRecoveryResult.CriticalFailure(
+                        failure = DomainResult.Failure(
+                            code = copyWal.code,
+                            safeMessage = "KRITIS: Gagal menyalin sidecar WAL rescue ke lokasi aktif (${copyWal.safeMessage}). Berkas rescue dipertahankan.",
+                            retryable = false
+                        ),
+                        stage = "RESCUE_COPY_WAL_FAILED",
+                        preservedRescueFiles = currentRescueFiles()
+                    )
+                }
+            }
+
+            // SHM consistency: restore paired SHM backup, or delete any stale SHM from broken active DB
+            val delShm = fileOps.deleteRequired(shmFile)
+            if (delShm is DomainResult.Failure) {
+                return RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = delShm.code,
+                        safeMessage = "KRITIS: Gagal membersihkan sidecar SHM lama sebelum pemulihan rescue (${delShm.safeMessage}). Berkas rescue dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_DELETE_ACTIVE_SHM_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            }
+            if (snapshot.shmBackup != null) {
+                val copyShm = fileOps.copyPreservingSource(snapshot.shmBackup, shmFile)
+                if (copyShm is DomainResult.Failure) {
+                    return RescueRecoveryResult.CriticalFailure(
+                        failure = DomainResult.Failure(
+                            code = copyShm.code,
+                            safeMessage = "KRITIS: Gagal menyalin sidecar SHM rescue ke lokasi aktif (${copyShm.safeMessage}). Berkas rescue dipertahankan.",
+                            retryable = false
+                        ),
+                        stage = "RESCUE_COPY_SHM_FAILED",
+                        preservedRescueFiles = currentRescueFiles()
+                    )
+                }
+            }
+
+            // Stage 3: Reopen & verify restored active DB BEFORE deleting any rescue backups
+            val reopenRes = reopenActiveDb()
+            if (reopenRes is DomainResult.Failure) {
+                return RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = if (reopenRes.code == ErrorCode.STORAGE_FULL) ErrorCode.STORAGE_FULL else ErrorCode.DATABASE_WRITE_FAILED,
+                        safeMessage = "KRITIS: Database aktif hasil pemulihan rescue gagal dibuka ulang (${reopenRes.safeMessage}). Berkas rescue dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_REOPEN_ACTIVE_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            }
+            val recoveredDb = (reopenRes as DomainResult.Success).data
+            recoveredDbToClose = recoveredDb
+            val readable = try {
+                readabilityVerifier(recoveredDb)
+            } catch (_: Exception) {
+                false
+            }
+            if (!readable) {
+                closeHandleSafely(recoveredDb)
+                recoveredDbToClose = null
+                return RescueRecoveryResult.CriticalFailure(
+                    failure = DomainResult.Failure(
+                        code = ErrorCode.DATABASE_WRITE_FAILED,
+                        safeMessage = "KRITIS: Database aktif hasil pemulihan rescue gagal verifikasi keterbacaan/integritas. Berkas rescue dipertahankan.",
+                        retryable = false
+                    ),
+                    stage = "RESCUE_POST_VERIFY_FAILED",
+                    preservedRescueFiles = currentRescueFiles()
+                )
+            }
+
+            // Stage 4: Only AFTER active DB reopened and verified readable, clean rescue backup files
+            recoveredDbToClose = null
+            val cleanupFailures = cleanupRescueBackups(backupMain, backupWal, backupShm)
+            RescueRecoveryResult.Recovered(
+                database = recoveredDb,
+                recoveredFiles = validSnapshot.existingFiles,
+                cleanedUpAllRescueFiles = cleanupFailures.isEmpty()
+            )
+        } catch (ex: Exception) {
+            closeHandleSafely(recoveredDbToClose)
+            recoveredDbToClose = null
+            val storageFull = BackupIoErrors.isStorageFull(ex)
+            RescueRecoveryResult.CriticalFailure(
+                failure = DomainResult.Failure(
+                    code = if (storageFull) ErrorCode.STORAGE_FULL else ErrorCode.DATABASE_WRITE_FAILED,
+                    safeMessage = "KRITIS: Pemulihan berkas rescue gagal (${ex.message ?: "kesalahan tidak terduga"}). Seluruh berkas rescue dipertahankan.",
+                    retryable = false
+                ),
+                stage = "RESCUE_RECOVERY_EXCEPTION",
+                preservedRescueFiles = currentRescueFiles()
+            )
+        }
+    }
+
     private fun performRollbackAndVerify(
         activeDbFile: File,
         walFile: File,
@@ -621,8 +1013,10 @@ class AtomicDatabaseSwapper internal constructor(
                 )
             }
 
-            // Cleanup rescue backups ONLY after old DB reopened & verified readable
-            cleanupRescueBackups(backupMain, backupWal, backupShm)
+            // Cleanup rescue backups ONLY after old DB reopened & verified readable, and ONLY if this swap created them
+            if (mainMovedToBackup || walMovedToBackup || shmMovedToBackup) {
+                cleanupRescueBackups(backupMain, backupWal, backupShm)
+            }
             RollbackOutcome.SucceededAndVerified(oldDb)
         } catch (ex: Exception) {
             RollbackOutcome.Failed(
@@ -699,10 +1093,52 @@ class AtomicDatabaseSwapper internal constructor(
         }
     }
 
+    private fun cleanupTempVerifyDir(verifyDir: File) {
+        if (!verifyDir.exists()) return
+        try {
+            verifyDir.listFiles()?.forEach { child ->
+                if (child.isFile) {
+                    fileOps.wipeAndDeleteChecked(child)
+                } else {
+                    child.deleteRecursively()
+                }
+            }
+            verifyDir.delete()
+        } catch (_: Throwable) {
+            // Isolated temp dir cleanup best-effort; rescue backups are never inside verifyDir.
+        }
+    }
+
+    private fun walSidecarFile(activeDbFile: File): File = File("${activeDbFile.path}-wal")
+
+    private fun shmSidecarFile(activeDbFile: File): File = File("${activeDbFile.path}-shm")
+
+    private fun backupMainFile(activeDbFile: File): File = File("${activeDbFile.path}.pre_restore_bak")
+
+    private fun backupWalFile(activeDbFile: File): File = File("${activeDbFile.path}-wal.pre_restore_bak")
+
+    private fun backupShmFile(activeDbFile: File): File = File("${activeDbFile.path}-shm.pre_restore_bak")
+
+    private fun findExistingRescueFiles(activeDbFile: File): List<File> =
+        findExistingRescueFiles(
+            backupMainFile(activeDbFile),
+            backupWalFile(activeDbFile),
+            backupShmFile(activeDbFile)
+        )
+
+    private fun findExistingRescueFiles(
+        backupMain: File,
+        backupWal: File,
+        backupShm: File
+    ): List<File> = listOf(backupMain, backupWal, backupShm).filter { fileOps.exists(it) }
+
     companion object {
         internal fun defaultVerifyPostRestoreReadability(db: PosParfumDatabase): Boolean {
             return try {
                 val readable = db.openHelper.readableDatabase
+                val integrityOk = readable.query("PRAGMA integrity_check").use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0).equals("ok", ignoreCase = true)
+                }
                 val hasSchema = readable.query(
                     "SELECT `value` FROM `app_metadata` WHERE `key` = ? LIMIT 1",
                     arrayOf(DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
@@ -710,7 +1146,7 @@ class AtomicDatabaseSwapper internal constructor(
                 val hasTenant = readable.query("SELECT `id` FROM `tenant` LIMIT 1").use { cursor ->
                     cursor.moveToFirst() && !cursor.getString(0).isNullOrBlank()
                 }
-                hasSchema && hasTenant
+                integrityOk && hasSchema && hasTenant
             } catch (_: Exception) {
                 false
             }
