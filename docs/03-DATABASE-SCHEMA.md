@@ -350,7 +350,7 @@ Dokumen ini adalah rancangan skema database POS yang diturunkan dari PRD dan kep
 Ketentuan berikut wajib dipenuhi saat pemetaan final ke tabel/kolom dilakukan. Standar workbook katalog pusat telah final dan dirinci pada addendum skema di bawah.
 - UUID item parfum merupakan primary key permanen. Foreign key harga, profil lokal, stok, resep, transaksi, dan histori mengacu ke UUID.
 - PMTX + enam digit adalah kode internal sekunder yang unik pada ruang lingkup tenant/katalog yang ditentukan arsitektur. Bukan primary key/foreign key dan tidak ditampilkan kepada pengguna.
-- Nomor PMTX lokal dialokasikan dari sequence global katalog pusat yang dipublikasikan, bukan COUNT item yang diunduh tenant. Sequence dan alokasi harus aman terhadap konkurensi.
+- PMTX adalah kode sekunder. UUID permanen menjadi PK; alokasi kode lokal aman terhadap konflik dan tidak bergantung pada pilihan tenant.
 - Jika sequence pusat terbaru bertabrakan dengan kode item lokal, kode lokal boleh berubah; UUID, relasi, harga, stok, transaksi, snapshot, dan histori tidak berubah.
 - Item pusat menyimpan stable source identity dan versi sumber untuk upsert idempoten.
 - Data sumber pusat dan data operasional toko terpisah. Pembaruan sumber tidak menulis harga jual, harga modal, stok, pemasok/pembelian, status aktif, atau data operasional lokal.
@@ -370,7 +370,7 @@ Ketentuan ini menggantikan definisi lama `central_catalog_item` yang memuat 14 f
 - UUID permanen ditetapkan melalui manifest/mapping asset versioned; jangan membuat identitas dari nama/brand/gender dan jangan fuzzy-match.
 - `brand` TEXT NULL; `perfume_name` TEXT NOT NULL; `gender` TEXT NULL; `fragrance_family` TEXT NULL; `top_notes` TEXT NULL; `middle_notes` TEXT NULL; `base_notes` TEXT NULL; `overall_notes` TEXT NULL; `season_recommendation` TEXT NULL; `time_of_day_recommendation` TEXT NULL; `catalog_version` TEXT.
 - UUID unik pada asset; tidak ada unique key berbasis tenant karena dataset bersifat global read-only.
-- Cache lokal read-only dari 11 kolom katalog pusat; kolom `ID Parfum` dipetakan ke `central_catalog_code`. UUID dibuat/ditetapkan di database. Jangan menyimpan aliases, display_name, atau release_year pada tabel ini.
+- Dataset read-only tertanam dari 11 kolom; `ID Parfum` dipetakan ke `central_catalog_code`. UUID berasal dari manifest asset stabil. Tidak ada cache Room per tenant atau field alias/display_name/release_year.
 
 ### Relasi katalog ke produk operasional
 - Produk operasional toko tetap memiliki UUID sendiri pada `product_catalog.id`; relasi ke cache pusat memakai FK UUID, bukan PMTX.
