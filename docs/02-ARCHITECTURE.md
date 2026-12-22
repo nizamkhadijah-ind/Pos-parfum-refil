@@ -1794,3 +1794,16 @@ Keputusan final:
 - Jangan menyimpan hasil dekripsi permanen sebagai file plaintext. Pilih jalur pembacaan yang membatasi plaintext ke memori atau penyimpanan sementara terenkripsi.
 - Android Keystore mengurangi risiko ekstraksi kunci saat tersimpan, tetapi tidak menjamin perlindungan absolut ketika aplikasi berjalan/perangkat telah dikompromikan. Jangan menjanjikan anti-ekstraksi mutlak.
 - Detail payload QR, rotasi kunci, dan mekanisme anti-rollback harus mengikuti kontrak Shared License Core dan ditinjau saat implementasi keamanan; jangan mengarang protokol baru di sisi POS.
+
+
+## Addendum — Simulasi DEBUG untuk Enkripsi dan Entitlement Katalog
+
+- T15 selama pengembangan menggunakan simulator lisensi/QR DEBUG yang sudah ditetapkan pada T04-D; jangan membuat simulator langganan atau sistem lisensi kedua.
+- Simulator DEBUG menerbitkan bukti Premium uji yang ditandatangani keypair DEBUG dan menyediakan material kunci uji yang diperlukan untuk membuka asset katalog DEBUG terenkripsi.
+- Asset dan kunci uji DEBUG harus dipisahkan tegas dari asset/kunci produksi. Material uji boleh tersedia hanya pada source set/build variant DEBUG dan tidak boleh ikut ke APK RELEASE.
+- Alur DEBUG tetap melewati serializer, signature verifier, challenge, expiry, sequence/replay protection, product/tenant/device binding, entitlement evaluator, serta AES-GCM authentication yang sama dengan jalur normal.
+- Status uji harus memiliki penanda/environment DEBUG yang eksplisit dan tidak dapat ditafsirkan sebagai lisensi produksi.
+- Build RELEASE hanya menerima trust anchor dan otorisasi resmi Shared License Core. Selama Platform Administrator App/public key resmi dan material kunci katalog produksi belum tersedia, katalog pusat pada RELEASE harus terkunci (fail-closed); jangan mengganti kekosongan itu dengan debug key atau fallback.
+- Asset produksi harus dienkripsi dengan kunci produksi yang dikelola di luar APK. Kunci dekripsi produksi hanya diberikan melalui otorisasi QR resmi dan dilindungi Android Keystore. Jangan menanam kunci produksi di source, resource, BuildConfig, atau CI artifact.
+- QR tidak diminta setiap app launch. Selama entitlement Premium lokal yang valid tersimpan, akses offline berlanjut sampai batas masa berlaku/kebijakan offline Shared License Core.
+- Jangan menyimpan plaintext katalog secara permanen atau menulisnya ke log/crash report.
