@@ -617,7 +617,7 @@ Addendum ini menggantikan seluruh ketentuan terdahulu yang menyebut download/und
 - Katalog lokal yang dibuat OWNER tetap terpisah dan tidak ikut disembunyikan oleh entitlement katalog pusat.
 - Data pusat read-only. Harga jual/ml, harga modal, stok, supplier/pembelian, resep, dan status operasional adalah data tenant dan tidak boleh ditulis ke asset pusat.
 - Item pusat yang telah diaktifkan tetapi belum memiliki harga jual/ml valid masuk daftar turunan Harga Belum Diatur. Hanya OWNER dapat mengisi harga satuan atau massal. Item tanpa harga valid tidak dapat masuk transaksi/checkout.
-- UUID permanen setiap record pusat harus ditetapkan melalui manifest/mapping yang dipelihara antarversi. Jangan membentuk identitas dari nama/brand/gender atau mengandalkan PMTX sebagai PK. PMTX tetap kode sekunder.
+- UUID permanen setiap record pusat ditetapkan sekali dan disimpan dalam manifest mapping eksplisit PMTX → UUID. PMTX tetap bukan PK/FK. Jika PMTX berubah pada versi sumber berikutnya, perubahan wajib memiliki mapping migrasi eksplisit ke UUID lama; jangan memakai fuzzy matching atau nama/brand/gender sebagai identitas.
 - Pembaruan katalog pada MVP dilakukan melalui pembaruan versi aplikasi/asset. Migrasi wajib mempertahankan UUID dan seluruh relasi tenant, harga, resep, stok, serta histori. Tidak boleh melakukan fuzzy matching atau mengganti UUID karena perubahan deskripsi.
 - Distribusi paket katalog bertanda tangan melalui CDN/static hosting merupakan opsi V2, bukan scope T15.
 
