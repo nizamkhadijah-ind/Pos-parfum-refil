@@ -284,3 +284,14 @@ Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi l
 7. Jangan pernah menimpa data operasional/histori ketika mengimpor pembaruan pusat. Sinkronisasi wajib idempotent.
 8. `Harga Belum Diatur` adalah filter item lokal aktif yang harga/ml validnya belum tersedia; NULL bukan nol dan transaksi harus ditolak.
 9. Semua relasi database menggunakan UUID. Perubahan/re-alokasi kode PMTX lokal tidak boleh mengubah relasi atau histori.
+
+## Addendum — Aturan Keamanan Katalog Tertanam Premium
+
+- Dilarang menanam AES key, private signing key, secret, atau kunci dekripsi katalog sebagai konstanta/resource/plaintext di APK.
+- Gunakan AES-256-GCM untuk asset katalog terenkripsi; nonce/IV harus unik untuk setiap operasi enkripsi sesuai batas algoritme dan tag autentikasi wajib diverifikasi.
+- Kunci katalog yang diterima dari alur QR harus berasal dari payload terverifikasi Shared License Core dan dilindungi Android Keystore saat tersimpan.
+- Jangan membuat tabel, entitlement, QR, atau mekanisme lisensi kedua yang terpisah dari Shared License Core.
+- Jangan meminta QR pada setiap app launch. Gunakan otorisasi lokal terverifikasi selama masa Premium yang berlaku.
+- Jangan menulis plaintext katalog ke file permanen, log, crash report, analytics, atau debug output. Batasi plaintext selama pemakaian dan bersihkan buffer sementara bila secara teknis memungkinkan.
+- Gagal verifikasi tanda tangan, GCM tag, binding tenant/device/product, masa berlaku, atau versi katalog harus fail-closed untuk katalog pusat tanpa menghapus data toko.
+- Jangan mengklaim enkripsi menjamin anti-ekstraksi mutlak; jangan menambahkan obfuscation/anti-root kompleks tanpa tugas dan kriteria roadmap.
