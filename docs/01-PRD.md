@@ -563,7 +563,7 @@ Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah de
 ### Identitas parfum dan kode PMTX
 - Setiap item parfum memiliki UUID permanen sebagai primary key/identitas relasional database.
 - Kode bisnis internal menggunakan format PMTX diikuti enam digit nomor urut, contoh PMTX000001. Kode dibuat otomatis dan tidak ditampilkan pada UI.
-- Nomor awal item lokal mengikuti nomor urut tertinggi katalog pusat yang diketahui dari sumber pusat, bukan jumlah item yang kebetulan diunduh tenant.
+- Alokasi kode PMTX lokal menggunakan allocator aman terhadap konflik; PMTX bukan identitas utama dan jumlah item pilihan tenant tidak memengaruhi identitas.
 - Kode PMTX bukan primary key atau foreign key. Semua relasi harga, stok, resep, transaksi, dan histori menggunakan UUID.
 - Jika pembaruan pusat menimbulkan benturan kode dengan item lokal, sistem boleh mengalokasikan ulang kode PMTX item lokal yang bertabrakan. UUID dan seluruh relasi/data operasional wajib tetap sama.
 - Item pusat dikenali menggunakan identitas sumber yang stabil dan versi sumber; pembaruan harus idempoten dan tidak membuat duplikasi.
@@ -598,7 +598,7 @@ Kolom `ID Parfum` yang sebelumnya berisi nomor urut file asal diganti nilainya m
 - PMTX pusat dikelola oleh katalog pusat. Kode PMTX untuk entri lokal harus mengikuti allocator yang aman terhadap konflik; jika kode sekunder lokal perlu dialokasikan ulang, UUID dan seluruh relasi/riwayat tetap tidak berubah.
 
 ### Pemisahan data toko
-- Data katalog pusat bersifat read-only. Toko hanya memilih dan mengunduh item.
+- Data katalog pusat bersifat read-only. OWNER Premium hanya mengaktifkan/nonaktifkan pilihan item per tenant.
 - Harga jual bibit per ml, status aktif lokal, stok, resep, dan hubungan pemasok/pembelian disimpan di data operasional toko, bukan di workbook pusat.
 - Pemasok dicatat pada transaksi pembelian/batch karena satu parfum dapat dibeli dari pemasok berbeda pada waktu berbeda; jangan memaksakan satu supplier permanen sebagai atribut katalog.
 - Tidak ada kolom alias atau nama tampilan lokal sebagai kebutuhan MVP. Pencarian menggunakan Brand, Nama Parfum, dan metadata aroma yang tersedia.
