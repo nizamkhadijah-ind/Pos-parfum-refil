@@ -377,7 +377,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T15 — Katalog Pusat Tertanam Premium
 
-**Prasyarat:** T14 LULUS; asset katalog 3.000 record dan manifest UUID stabil tersedia; entitlement Premium terdefinisi.  
+**Prasyarat:** T14 LULUS; workbook sumber katalog 3.000 record tersedia; entitlement Premium terdefinisi. Pembuatan asset bundled dan manifest UUID permanen termasuk scope T15.  
 **Target file:** asset katalog bundled/versioned, manifest UUID, domain/centralcatalog/**, tenant_central_catalog_selection entity/DAO/repository/use case, query POS, harga belum diatur, UI OWNER, tests, migrasi asset.  
 **Acceptance Criteria:**
 - Aplikasi membawa tepat 3.000 record katalog pusat offline dalam format runtime efisien; tidak parsing XLSX dan tidak melakukan download jaringan.
