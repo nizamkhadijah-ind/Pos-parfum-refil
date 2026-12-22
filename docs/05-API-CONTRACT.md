@@ -474,7 +474,7 @@ Model ini menggantikan endpoint/use case download dan import katalog pusat pada 
 - GetEmbeddedCentralCatalogItem(centralCatalogItemUuid) mengambil detail dari asset menggunakan UUID permanen.
 
 ### Tenant selection
-- SetTenantCentralCatalogSelection(tenantId, centralCatalogItemUuid, selected) menulis hanya ke tenant_central_catalog_selection. Wajib OWNER, tenant aktif, Premium aktif, UUID tersedia pada asset, dan operasi idempoten.
+- SetTenantCentralCatalogSelection(tenantId, centralCatalogItemUuid, selected) menulis ke tenant_central_catalog_selection. Saat selected=true, buat/reuse product_catalog + local_fragrance_profile tenant yang menghubungkan product_id ke UUID asset; jangan salin 11 field pusat. Saat selected=false, hanya nonaktifkan pilihan dan pertahankan relasi/harga/stok/histori. Wajib OWNER, tenant aktif, Premium aktif untuk perubahan, UUID tersedia pada asset, dan operasi idempoten.
 - ListTenantCentralCatalogSelection(tenantId) mengembalikan pilihan tenant; saat entitlement tidak aktif, data pilihan tetap dipertahankan tetapi tidak diekspos ke POS.
 - SearchPosCatalog untuk item pusat wajib menerapkan filter Premium entitlement ACTIVE AND tenant selection is_selected=1 AND operational active AND valid selling price. Katalog lokal diproses terpisah sesuai entitlement paket.
 - ListUnpricedCentralCatalogItems mengembalikan item pusat terpilih yang belum memiliki harga jual/ml valid. Hanya OWNER yang dapat mengubah harga.
