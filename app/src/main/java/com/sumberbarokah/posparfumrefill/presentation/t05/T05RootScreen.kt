@@ -98,6 +98,11 @@ import com.sumberbarokah.posparfumrefill.presentation.t08.DiscountPolicyOwnerScr
 import com.sumberbarokah.posparfumrefill.presentation.t08.T08DiscountViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutDialog
 import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t10.CashMovementDialog
+import com.sumberbarokah.posparfumrefill.presentation.t10.CloseCashSessionDialog
+import com.sumberbarokah.posparfumrefill.presentation.t10.OwnerCashCorrectionDialog
+import com.sumberbarokah.posparfumrefill.presentation.t10.T10CashScreen
+import com.sumberbarokah.posparfumrefill.presentation.t10.T10CashViewModel
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -132,7 +137,8 @@ fun T05RootScreen(
     t06ViewModel: T06InventoryViewModel? = null,
     t07ViewModel: T07CartViewModel? = null,
     t08ViewModel: T08DiscountViewModel? = null,
-    t09ViewModel: T09CheckoutViewModel? = null
+    t09ViewModel: T09CheckoutViewModel? = null,
+    t10ViewModel: T10CashViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -140,6 +146,7 @@ fun T05RootScreen(
     val t07State = t07ViewModel?.uiState?.collectAsState()?.value
     val t08State = t08ViewModel?.uiState?.collectAsState()?.value
     val t09State = t09ViewModel?.uiState?.collectAsState()?.value
+    val t10State = t10ViewModel?.uiState?.collectAsState()?.value
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -232,7 +239,8 @@ fun T05RootScreen(
                     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
                     LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
                     LainnyaSubScreen.MENU,
-                    LainnyaSubScreen.CATALOG -> "Pengaturan Pemilik"
+                    LainnyaSubScreen.CATALOG,
+                    LainnyaSubScreen.CASH_SESSION -> "Pengaturan Pemilik"
                 }
             )
             return
@@ -249,6 +257,7 @@ fun T05RootScreen(
                 t06ViewModel?.loadAll()
             }
             LainnyaSubScreen.STOCK_INVENTORY -> t06ViewModel?.loadAll()
+            LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
             else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
         }
     }
@@ -270,6 +279,9 @@ fun T05RootScreen(
             }
             t09ViewModel != null && t09State?.showCheckoutDialog == true -> {
                 t09ViewModel.dismissCheckoutDialog()
+            }
+            t10ViewModel != null && t10State?.hasOpenDialog == true -> {
+                t10ViewModel.closeTopDialog()
             }
             t08ViewModel != null && t08State?.showForm == true -> {
                 t08ViewModel.closeForm()
@@ -632,6 +644,18 @@ fun T05RootScreen(
                                         } else {
                                             null
                                         },
+                                        onOpenCashSession = if (t10ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION) }
+                                        } else {
+                                            null
+                                        },
+                                        cashSessionSubtitle = t10State?.let { cs ->
+                                            when {
+                                                cs.ownActiveSummary != null -> "Aktif • ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
+                                                cs.activeState?.lockingOpenSession != null -> "Terkunci (${cs.activeState!!.lockingOpenSession!!.cashierName})"
+                                                else -> "Belum ada sesi aktif"
+                                            }
+                                        },
                                         onDismissBanner = viewModel::clearBanner,
                                         modifier = Modifier.weight(if (detail != null) 0.50f else 1f)
                                     )
@@ -746,6 +770,18 @@ fun T05RootScreen(
                                     } else {
                                         null
                                     },
+                                    onOpenCashSession = if (t10ViewModel != null) {
+                                        { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION) }
+                                    } else {
+                                        null
+                                    },
+                                    cashSessionSubtitle = t10State?.let { cs ->
+                                        when {
+                                            cs.ownActiveSummary != null -> "Aktif • ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
+                                            cs.activeState?.lockingOpenSession != null -> "Terkunci (${cs.activeState!!.lockingOpenSession!!.cashierName})"
+                                            else -> "Belum ada sesi aktif"
+                                        }
+                                    },
                                     onDismissBanner = viewModel::clearBanner
                                 )
                             }
@@ -804,6 +840,18 @@ fun T05RootScreen(
                                         discountsSubtitle = t08State?.takeIf { state.isOwner }?.let { ds ->
                                             val activeCount = ds.policies.count { it.isActive }
                                             "$activeCount policy aktif • tanpa stacking"
+                                        },
+                                        onOpenCashSession = if (t10ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION) }
+                                        } else {
+                                            null
+                                        },
+                                        cashSessionSubtitle = t10State?.let { cs ->
+                                            when {
+                                                cs.ownActiveSummary != null -> "Sesi aktif • Ekspektasi ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
+                                                cs.activeState?.lockingOpenSession != null -> "Terkunci oleh ${cs.activeState!!.lockingOpenSession!!.cashierName}"
+                                                else -> "Buka kas awal, kas masuk/keluar, ekspektasi tunai, dan tutup shift"
+                                            }
                                         },
                                         onOpenQrActivation = onOpenQrActivation,
                                         onOpenStoreProfile = onOpenStoreProfile,
@@ -1061,6 +1109,23 @@ fun T05RootScreen(
                                         )
                                     }
                                 }
+
+                                LainnyaSubScreen.CASH_SESSION -> {
+                                    if (t10ViewModel != null && t10State != null) {
+                                        T10CashScreen(
+                                            state = t10State,
+                                            isWide = isWide,
+                                            onRefresh = { t10ViewModel.loadAll() },
+                                            onDismissBanner = t10ViewModel::clearBanner,
+                                            onUpdateOpeningCashRaw = t10ViewModel::updateOpeningCashRaw,
+                                            onSubmitOpenSession = t10ViewModel::submitOpenCashSession,
+                                            onOpenMovementDialog = t10ViewModel::openMovementDialog,
+                                            onOpenCloseDialog = t10ViewModel::openCloseSessionDialog,
+                                            onSelectSession = t10ViewModel::selectSession,
+                                            onOpenOwnerCorrection = t10ViewModel::openOwnerCorrectionDialog
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -1073,6 +1138,7 @@ fun T05RootScreen(
                                     viewModel.loadAll()
                                     t06ViewModel?.loadAll()
                                     t08ViewModel?.selectPolicyForCart(null)
+                                    t10ViewModel?.loadAll()
                                 }
                                 T07CartScreen(
                                     state = t07State,
@@ -1458,6 +1524,7 @@ fun T05RootScreen(
                         viewModel.loadAll()
                         t06ViewModel?.loadAll()
                         t08ViewModel?.selectPolicyForCart(null)
+                        t10ViewModel?.loadAll()
                     }
                 )
             },
@@ -1466,6 +1533,41 @@ fun T05RootScreen(
             },
             onDismiss = t09ViewModel::dismissCheckoutDialog
         )
+    }
+
+    if (t10ViewModel != null && t10State != null) {
+        if (t10State.showMovementDialog) {
+            CashMovementDialog(
+                form = t10State.movementForm,
+                isSubmitting = t10State.isSubmitting,
+                onSelectDirection = t10ViewModel::updateMovementDirection,
+                onSelectCategory = t10ViewModel::updateMovementCategory,
+                onChangeAmountRaw = t10ViewModel::updateMovementAmountRaw,
+                onChangeReason = t10ViewModel::updateMovementReason,
+                onSubmit = t10ViewModel::submitCashMovement,
+                onDismiss = t10ViewModel::closeMovementDialog
+            )
+        }
+        if (t10State.showCloseDialog) {
+            CloseCashSessionDialog(
+                form = t10State.closeForm,
+                isSubmitting = t10State.isSubmitting,
+                onChangePhysicalCashRaw = t10ViewModel::updateClosePhysicalCashRaw,
+                onChangeVarianceReason = t10ViewModel::updateCloseVarianceReason,
+                onSubmit = t10ViewModel::submitCloseCashSession,
+                onDismiss = t10ViewModel::closeCloseSessionDialog
+            )
+        }
+        if (t10State.showOwnerCorrectionDialog && t10State.canOwnerCorrect) {
+            OwnerCashCorrectionDialog(
+                form = t10State.ownerCorrectionForm,
+                isSubmitting = t10State.isSubmitting,
+                onChangeCorrectedPhysicalRaw = t10ViewModel::updateOwnerCorrectionPhysicalRaw,
+                onChangeReason = t10ViewModel::updateOwnerCorrectionReason,
+                onSubmit = t10ViewModel::submitOwnerCashCorrection,
+                onDismiss = t10ViewModel::closeOwnerCorrectionDialog
+            )
+        }
     }
 }
 
@@ -1506,6 +1608,7 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
     LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
     LainnyaSubScreen.STOCK_INVENTORY -> "Stok, Batch & Penyesuaian"
+    LainnyaSubScreen.CASH_SESSION -> "Sesi Kas Kasir"
 }
 
 private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {

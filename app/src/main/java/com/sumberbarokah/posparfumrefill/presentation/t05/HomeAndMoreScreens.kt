@@ -103,6 +103,8 @@ internal fun WorkspaceBerandaScreen(
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
     onOpenCart: (() -> Unit)? = null,
+    onOpenCashSession: (() -> Unit)? = null,
+    cashSessionSubtitle: String? = null,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -659,12 +661,14 @@ internal fun WorkspaceBerandaScreen(
                                     .testTag("t05_home_shortcut_cart")
                             )
                             QuickShortcutTile(
-                                title = "Laporan",
-                                subtitle = "Belum tersedia",
+                                title = "Sesi Kas",
+                                subtitle = cashSessionSubtitle ?: if (onOpenCashSession != null) "Buka / tutup kas" else "Belum tersedia",
                                 icon = Icons.Rounded.DateRange,
-                                enabled = false,
-                                onClick = {},
-                                modifier = Modifier.weight(1f)
+                                enabled = onOpenCashSession != null,
+                                onClick = { onOpenCashSession?.invoke() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("t05_home_shortcut_cash_session")
                             )
                         }
                     }
@@ -986,6 +990,8 @@ internal fun WorkspaceLainnyaScreen(
     methanolWashConfigSubtitle: String? = null,
     onOpenDiscounts: (() -> Unit)? = null,
     discountsSubtitle: String? = null,
+    onOpenCashSession: (() -> Unit)? = null,
+    cashSessionSubtitle: String? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onRequestLogout: () -> Unit,
@@ -1107,6 +1113,19 @@ internal fun WorkspaceLainnyaScreen(
                         lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                         onDisabledClick = { onOwnerOnlyLockedClick("Diskon Dasar (OWNER)") },
                         modifier = Modifier.testTag("t08_lainnya_discounts")
+                    )
+                }
+
+                if (onOpenCashSession != null) {
+                    T05ActionListRow(
+                        title = "Sesi Kas Kasir (T10)",
+                        subtitle = cashSessionSubtitle
+                            ?: "Buka kas awal, kas masuk/keluar, ekspektasi tunai, dan tutup shift",
+                        icon = Icons.Rounded.DateRange,
+                        onClick = onOpenCashSession,
+                        accentColor = posBrandAccentColor(),
+                        enabled = true,
+                        modifier = Modifier.testTag("t10_lainnya_cash_session")
                     )
                 }
             }

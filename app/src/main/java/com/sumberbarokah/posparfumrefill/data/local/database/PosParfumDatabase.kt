@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sumberbarokah.posparfumrefill.data.local.converter.RoomConverters
 import com.sumberbarokah.posparfumrefill.data.local.dao.AppMetadataDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CartDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.CashSessionDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CatalogStockCoreDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CheckoutDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.DiscountDao
@@ -137,6 +138,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun cartDao(): CartDao
     abstract fun discountDao(): DiscountDao
     abstract fun checkoutDao(): CheckoutDao
+    abstract fun cashSessionDao(): CashSessionDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

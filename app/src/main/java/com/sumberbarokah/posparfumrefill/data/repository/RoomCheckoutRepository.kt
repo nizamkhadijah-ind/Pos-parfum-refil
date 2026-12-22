@@ -7,6 +7,7 @@ import androidx.room.withTransaction
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.local.entity.CartEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CartLineEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CashMovementEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CheckoutAttemptEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountApplicationEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountPolicyEntity
@@ -28,6 +29,7 @@ import com.sumberbarokah.posparfumrefill.domain.cart.MethanolWashCalculator
 import com.sumberbarokah.posparfumrefill.domain.cart.MethanolWashCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.cart.MethanolWashConfigSnapshot
 import com.sumberbarokah.posparfumrefill.domain.cart.MethanolWashLineSnapshot
+import com.sumberbarokah.posparfumrefill.domain.cash.CashSessionConstants
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptStatus
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
@@ -127,6 +129,7 @@ class RoomCheckoutRepository(
     private val t05Dao get() = database.t05CatalogRecipeDao()
     private val stockDao get() = database.catalogStockCoreDao()
     private val discountDao get() = database.discountDao()
+    private val cashSessionDao get() = database.cashSessionDao()
 
     override suspend fun checkoutCart(
         session: SessionContext,
@@ -1811,6 +1814,39 @@ class RoomCheckoutRepository(
                 )
                 checkoutDao.insertPayment(entity)
                 paymentRecords += entity.toRecord()
+            }
+
+            // T10: Bila kasir membuka sesi kas aktif, catat pemasukan tunai SALE_CASH atomik (TRANSFER/QRIS dikecualikan)
+            val openCashSession = cashSessionDao.getOpenSessionForCashier(tenantId, actor.id)
+            if (openCashSession != null) {
+                for (payRecord in paymentRecords) {
+                    if (payRecord.method == PaymentMethod.CASH && payRecord.amount.amount > 0L) {
+                        val existingMovement = cashSessionDao.getCashMovementByReference(
+                            tenantId = tenantId,
+                            cashSessionId = openCashSession.id,
+                            referenceType = CashSessionConstants.REF_TYPE_PAYMENT,
+                            referenceId = payRecord.id
+                        )
+                        if (existingMovement == null) {
+                            cashSessionDao.insertCashMovement(
+                                CashMovementEntity(
+                                    id = idGenerator(),
+                                    tenantId = tenantId,
+                                    cashSessionId = openCashSession.id,
+                                    direction = "IN",
+                                    category = "SALE_CASH",
+                                    amount = payRecord.amount.amount,
+                                    reason = "Penjualan tunai $trxNumber",
+                                    actorUserId = actor.id,
+                                    approvedBy = null,
+                                    occurredAt = now,
+                                    referenceType = CashSessionConstants.REF_TYPE_PAYMENT,
+                                    referenceId = payRecord.id
+                                )
+                            )
+                        }
+                    }
+                }
             }
 
             // Consume approved stock usage approvals so they cannot be reused

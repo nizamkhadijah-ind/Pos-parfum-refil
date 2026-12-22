@@ -85,7 +85,8 @@ enum class LainnyaSubScreen {
     DISCOUNTS,
     USERS,
     PURCHASES,
-    STOCK_INVENTORY;
+    STOCK_INVENTORY,
+    CASH_SESSION;
 
     fun toT05TabOrNull(): T05Tab? = when (this) {
         MENU -> null
@@ -96,7 +97,8 @@ enum class LainnyaSubScreen {
         DISCOUNTS,
         USERS,
         PURCHASES,
-        STOCK_INVENTORY -> null
+        STOCK_INVENTORY,
+        CASH_SESSION -> null
     }
 }
 

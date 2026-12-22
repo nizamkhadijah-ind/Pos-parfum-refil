@@ -4,6 +4,7 @@ import android.content.Context
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCartRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCashSessionRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCheckoutRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDashboardSalesReadRepository
@@ -42,6 +43,14 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.ListPendingStockUsageAp
 import com.sumberbarokah.posparfumrefill.domain.checkout.ReconcileCheckoutAttemptUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t09.T09Dependencies
+import com.sumberbarokah.posparfumrefill.domain.cash.CloseCashSessionUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.GetActiveCashSessionUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.GetCashSessionSummaryUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.ListCashSessionsUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.OpenCashSessionUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.RecordCashMovementUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.RecordOwnerCashCorrectionUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t10.T10Dependencies
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -442,6 +451,32 @@ class T04AppContainer(context: Context) {
                 requestStockUsageApprovalUseCase = RequestStockUsageApprovalUseCase(checkoutRepo),
                 decideStockUsageApprovalUseCase = DecideStockUsageApprovalUseCase(checkoutRepo),
                 listPendingStockUsageApprovalsUseCase = ListPendingStockUsageApprovalsUseCase(checkoutRepo),
+                clockProvider = clock
+            )
+        )
+    }
+
+    fun openT10Dependencies(): DomainResult<T10Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val cashRepo = RoomCashSessionRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
+        )
+
+        return DomainResult.Success(
+            T10Dependencies(
+                openCashSessionUseCase = OpenCashSessionUseCase(cashRepo),
+                getActiveCashSessionUseCase = GetActiveCashSessionUseCase(cashRepo),
+                recordCashMovementUseCase = RecordCashMovementUseCase(cashRepo),
+                closeCashSessionUseCase = CloseCashSessionUseCase(cashRepo),
+                getCashSessionSummaryUseCase = GetCashSessionSummaryUseCase(cashRepo),
+                listCashSessionsUseCase = ListCashSessionsUseCase(cashRepo),
+                recordOwnerCashCorrectionUseCase = RecordOwnerCashCorrectionUseCase(cashRepo),
                 clockProvider = clock
             )
         )
