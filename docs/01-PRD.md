@@ -65,7 +65,7 @@ Pembagian fitur berikut menjadi **baseline rekomendasi yang telah disetujui** un
 | Pembelian dan stok | Ya | Ya |
 | Laporan dasar | Ya | Ya |
 | Data pelanggan | Ya | Ya |
-| Katalog parfum pusat dan download selektif | Tidak | Ya |
+| Katalog parfum pusat tertanam dan aktivasi pilihan per tenant | Tidak | Ya |
 | Perfume Blend Assistant | Dasar | Lengkap |
 | Essential Oil Assistant | Tidak | Ya |
 | Promosi dan poin | Dasar | Lengkap |
@@ -77,7 +77,7 @@ Ketentuan katalog yang sudah disepakati:
 - Paket Biasa menggunakan katalog aroma yang dibuat toko sendiri.
 - Premium dapat menggunakan katalog pusat dan tetap boleh menambahkan katalog sendiri.
 - Data katalog pusat yang ditampilkan dalam hasil pencarian bersifat hanya-baca (read-only). OWNER tidak dapat mengubah, menghapus, atau menimpa data sumber katalog pusat.
-- OWNER hanya dapat memilih/memasukkan entri katalog pusat ke Katalog Aktif Toko. Data sumber pusat tetap terpisah dan tidak berubah.
+- OWNER Premium hanya dapat mengaktifkan/nonaktifkan entri katalog pusat tertanam untuk tenant saat ini. Data sumber pusat tetap terpisah dan tidak berubah.
 - Data operasional toko disimpan terpisah dari data sumber katalog pusat. Untuk entri yang berasal dari katalog pusat, OWNER dapat mengelola data operasional milik tokonya sendiri, termasuk harga jual per ml dan status aktif; perubahan tersebut tidak boleh mengubah data sumber pusat.
 - Entri katalog lokal yang dibuat sendiri oleh OWNER harus ditambahkan melalui form khusus/t tersendiri, bukan dengan mengedit hasil pencarian katalog pusat. Entri lokal buatan toko dapat diedit oleh OWNER.
 - Harga jual merupakan data toko, bukan harga baku katalog pusat. OWNER menentukan harga jual sendiri, termasuk untuk parfum dari katalog pusat. Harga jual bibit per ml pada katalog toko dapat diisi dan diubah oleh OWNER. Data bibit juga menyimpan harga modal pembelian dan volume kemasan yang dibeli; sistem menghitung harga modal per ml untuk pencatatan biaya dan analisis laba.
@@ -178,7 +178,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Informasi yang tampil pada struk harus berasal dari snapshot transaksi agar struk historis tidak berubah ketika data katalog atau harga diperbarui.
 
 #### D. Katalog Lokal dan Data Operasional Toko
-- Toko dapat membuat/mengelola katalog lokal sendiri atau memilih data dari katalog pusat sesuai entitlement.
+- Toko dapat membuat/mengelola katalog lokal sendiri atau mengaktifkan data katalog pusat tertanam sesuai entitlement.
 - Identitas/informasi parfum dipisahkan dari data operasional toko. Data operasional disimpan per tenant dan dihubungkan ke identitas parfum melalui ID Parfum.
 - Harga jual bibit per ml merupakan data operasional milik toko, diatur OWNER, dan dapat berbeda antar-toko. Harga jual tidak disimpan atau dibagikan sebagai bagian dari katalog pusat.
 - OWNER dapat mengelola harga jual bibit per ml dan status aktif aroma.
@@ -219,7 +219,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Pencarian katalog berdasarkan Brand, Nama Parfum, Gender, notes, keluarga aroma, dan kata kunci.
 - Pencarian berdasarkan kebutuhan aroma menggunakan kolom kata kunci/filter pada form pencarian. Kata kunci seperti `green tea` dicocokkan terhadap Brand, Nama Parfum, Gender, karakter/keluarga aroma, serta seluruh field notes (Top, Middle, Base, dan Keseluruhan Notes), sehingga kasir dapat menemukan kandidat parfum meskipun pelanggan tidak mengetahui nama parfumnya.
 - Proses sortir, kurasi, atau verifikasi dataset merupakan proses pengelolaan data katalog, bukan fitur pencocokan parfum di dalam alur transaksi POS.
-- Premium dapat memilih parfum tertentu untuk diunduh dan dimasukkan ke Koleksi/Katalog Aktif Toko; seluruh dataset tidak wajib diunduh ke perangkat.
+- Seluruh 3.000 record tertanam di aplikasi; Premium memilih parfum tertentu untuk diaktifkan pada Katalog Aktif Toko tenant.
 - Data terpilih disimpan lokal dan dapat digunakan offline sesuai entitlement.
 - Katalog pusat adalah sumber terpusat yang tidak dapat diedit pemilik toko. Pemilik dapat membuat/mengubah data lokal miliknya sendiri, termasuk harga bibit per ml.
 - Pembaruan katalog pusat tidak boleh menimpa perubahan lokal toko secara diam-diam; identitas sumber pusat dan data/kustomisasi lokal harus tetap dapat dibedakan.
@@ -553,9 +553,9 @@ Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah de
 - Semua angka dan peringkat berasal dari transaksi/ledger aktual. Tidak boleh ada angka dummy. Periode tanpa transaksi menampilkan empty state.
 - Shortcut hanya membuka modul tersedia dan diizinkan; modul belum tersedia tidak boleh membuka placeholder atau alur palsu.
 
-### Harga parfum setelah download katalog pusat
-- Download katalog pusat hanya menambahkan identitas/informasi parfum pilihan; download tidak menetapkan harga jual.
-- Parfum hasil download tanpa harga jual per ml otomatis masuk halaman/daftar **Harga Belum Diatur**.
+### Harga parfum katalog pusat tertanam
+- Aktivasi katalog pusat hanya membuat pilihan tenant; aktivasi tidak menetapkan harga jual.
+- Parfum pusat terpilih tanpa harga jual per ml otomatis masuk halaman/daftar **Harga Belum Diatur**.
 - OWNER dapat menetapkan harga satu per satu atau massal untuk item yang dipilih; harga massal dapat dikoreksi per item.
 - Parfum tanpa harga jual per ml valid tidak boleh dipilih untuk transaksi, tidak boleh dianggap bernilai nol, dan tidak boleh lolos checkout.
 - Harga jual, harga modal, stok, pemasok, status aktif, dan penyesuaian/nama lokal berada di data operasional tenant; pembaruan pusat tidak boleh menimpanya.
@@ -602,5 +602,23 @@ Kolom `ID Parfum` yang sebelumnya berisi nomor urut file asal diganti nilainya m
 - Harga jual bibit per ml, status aktif lokal, stok, resep, dan hubungan pemasok/pembelian disimpan di data operasional toko, bukan di workbook pusat.
 - Pemasok dicatat pada transaksi pembelian/batch karena satu parfum dapat dibeli dari pemasok berbeda pada waktu berbeda; jangan memaksakan satu supplier permanen sebagai atribut katalog.
 - Tidak ada kolom alias atau nama tampilan lokal sebagai kebutuhan MVP. Pencarian menggunakan Brand, Nama Parfum, dan metadata aroma yang tersedia.
-- Item yang diunduh tanpa harga per ml valid masuk daftar turunan `Harga Belum Diatur`; bukan tabel/duplikasi parfum baru. NULL/kosong bukan Rp0 dan item tidak boleh dipakai transaksi sampai harga valid ditetapkan.
+- Item pusat terpilih tanpa harga per ml valid masuk daftar turunan `Harga Belum Diatur`; bukan tabel/duplikasi parfum baru. NULL/kosong bukan Rp0 dan item tidak boleh dipakai transaksi sampai harga valid ditetapkan.
 - Update katalog pusat tidak boleh menimpa harga, stok, status aktif, resep, data pembelian/pemasok, atau riwayat transaksi lokal.
+
+## Addendum — Keputusan Final Model Katalog Tertanam (T15)
+
+Addendum ini menggantikan seluruh ketentuan terdahulu yang menyebut download/unduh selektif, cache hasil download, atau distribusi baris katalog per tenant.
+
+- Seluruh 3.000 record katalog pusat tertanam di paket aplikasi sebagai asset offline read-only. Gunakan format runtime efisien (mis. SQLite/JSON terkompresi); aplikasi tidak membaca XLSX saat runtime.
+- Katalog pusat tetap tersedia secara fisik di aplikasi saat Premium tidak aktif, tetapi halaman pengelolaan dan penggunaan katalog pusat dikunci oleh entitlement Premium. Ini adalah kontrol fitur, bukan kerahasiaan data: isi asset secara teknis dapat diekstrak dari APK.
+- OWNER Premium memilih parfum dari katalog tertanam untuk diaktifkan pada tenant miliknya. Pilihan disimpan sebagai relasi UUID per tenant; tidak ada penyalinan seluruh record katalog ke tabel operasional tenant.
+- Pilihan setiap tenant independen. Item yang tidak dipilih tidak muncul pada katalog operasional atau pencarian POS.
+- Saat Premium kedaluwarsa/nonaktif, seluruh item pusat disembunyikan dari pencarian POS dan penggunaan kasir. Pilihan OWNER tidak dihapus. Saat Premium aktif kembali, item terpilih otomatis tersedia kembali.
+- Katalog lokal yang dibuat OWNER tetap terpisah dan tidak ikut disembunyikan oleh entitlement katalog pusat.
+- Data pusat read-only. Harga jual/ml, harga modal, stok, supplier/pembelian, resep, dan status operasional adalah data tenant dan tidak boleh ditulis ke asset pusat.
+- Item pusat yang telah diaktifkan tetapi belum memiliki harga jual/ml valid masuk daftar turunan Harga Belum Diatur. Hanya OWNER dapat mengisi harga satuan atau massal. Item tanpa harga valid tidak dapat masuk transaksi/checkout.
+- UUID permanen setiap record pusat harus ditetapkan melalui manifest/mapping yang dipelihara antarversi. Jangan membentuk identitas dari nama/brand/gender atau mengandalkan PMTX sebagai PK. PMTX tetap kode sekunder.
+- Pembaruan katalog pada MVP dilakukan melalui pembaruan versi aplikasi/asset. Migrasi wajib mempertahankan UUID dan seluruh relasi tenant, harga, resep, stok, serta histori. Tidak boleh melakukan fuzzy matching atau mengganti UUID karena perubahan deskripsi.
+- Distribusi paket katalog bertanda tangan melalui CDN/static hosting merupakan opsi V2, bukan scope T15.
+
+Alur OWNER: buka Katalog Pusat (Premium) → cari/tinjau record tertanam → aktifkan/nonaktifkan pilihan tenant → isi harga/ml yang belum diatur. Alur POS: entitlement Premium aktif + pilihan tenant aktif + harga valid → item dapat dicari/dipakai transaksi.
