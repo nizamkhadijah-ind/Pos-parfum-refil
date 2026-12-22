@@ -12,8 +12,10 @@ import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.platform.backup.AtomicDatabaseSwapper
+import com.sumberbarokah.posparfumrefill.platform.backup.AtomicSwapResult
 import com.sumberbarokah.posparfumrefill.platform.backup.BackupArchiveCrypto
 import com.sumberbarokah.posparfumrefill.platform.backup.LocalBackupGenerationStore
+import com.sumberbarokah.posparfumrefill.platform.backup.RollbackOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -152,22 +154,30 @@ class T13BackupAndRestoreTest {
         val stagingFile = File(context.filesDir, "staging_test.db")
         stagingFile.writeText("NEW-DB")
 
-        val db = Room.inMemoryDatabaseBuilder(context, PosParfumDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        db.tenantCoreDao().insertTenant(
-            TenantEntity("tenant-1", "T1", "Test", "Owner", "081", TenantStatus.ACTIVE, 1000L, 1000L, 1000L)
-        )
-        db.onboardingLicenseDao().upsertMetadata(
-            AppMetadataEntity(DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION, "6", 1000L)
-        )
+        suspend fun openFreshTestDb(): PosParfumDatabase {
+            val db = Room.inMemoryDatabaseBuilder(context, PosParfumDatabase::class.java)
+                .allowMainThreadQueries()
+                .build()
+            db.tenantCoreDao().insertTenant(
+                TenantEntity("tenant-1", "T1", "Test", "Owner", "081", TenantStatus.ACTIVE, 1000L, 1000L, 1000L)
+            )
+            db.onboardingLicenseDao().upsertMetadata(
+                AppMetadataEntity(DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION, "6", 1000L)
+            )
+            return db
+        }
 
+        val openedHandles = mutableListOf<PosParfumDatabase>()
         val swapper = AtomicDatabaseSwapper()
         val result = swapper.swapAndReopen(
             activeDbFile = activeFile,
             preparedStagingFile = stagingFile,
             closeActiveDb = {},
-            reopenActiveDb = { DomainResult.Success(db) },
+            reopenActiveDb = {
+                val handle = runBlocking { openFreshTestDb() }
+                openedHandles += handle
+                DomainResult.Success(handle)
+            },
             commitAction = {
                 DomainResult.Failure(
                     code = ErrorCode.DATABASE_WRITE_FAILED,
@@ -178,9 +188,12 @@ class T13BackupAndRestoreTest {
             }
         )
 
-        assertTrue(result is DomainResult.Failure)
-        assertEquals(ErrorCode.DATABASE_WRITE_FAILED, (result as DomainResult.Failure).code)
+        assertTrue(result is AtomicSwapResult.Failure)
+        val failureResult = result as AtomicSwapResult.Failure
+        assertEquals(ErrorCode.DATABASE_WRITE_FAILED, failureResult.failure.code)
+        assertTrue(failureResult.rollbackOutcome is RollbackOutcome.SucceededAndVerified)
         assertEquals("OLD-DB", activeFile.readText())
-        db.close()
+        assertFalse(File("${activeFile.path}.pre_restore_bak").exists())
+        openedHandles.forEach { if (it.isOpen) it.close() }
     }
 }

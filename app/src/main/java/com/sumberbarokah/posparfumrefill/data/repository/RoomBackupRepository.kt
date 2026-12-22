@@ -23,11 +23,13 @@ import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.domain.tenant.DeviceFingerprintProvider
 import com.sumberbarokah.posparfumrefill.platform.backup.AtomicDatabaseSwapper
+import com.sumberbarokah.posparfumrefill.platform.backup.AtomicSwapResult
 import com.sumberbarokah.posparfumrefill.platform.backup.BackupArchiveCrypto
 import com.sumberbarokah.posparfumrefill.platform.backup.BackupIoErrors
 import com.sumberbarokah.posparfumrefill.platform.backup.DatabaseSnapshotBridge
 import com.sumberbarokah.posparfumrefill.platform.backup.LocalBackupGenerationStore
 import com.sumberbarokah.posparfumrefill.platform.backup.RecoveryKeyEnvelopeStore
+import com.sumberbarokah.posparfumrefill.platform.backup.RollbackOutcome
 import com.sumberbarokah.posparfumrefill.platform.backup.RoomStagingDatabaseValidator
 import com.sumberbarokah.posparfumrefill.platform.backup.SecureFileWiper
 import kotlinx.coroutines.Dispatchers
@@ -473,6 +475,8 @@ class RoomBackupRepository(
             var stagingFile: File? = null
             var preparedFile: File? = null
             var localKeyBytes: ByteArray? = null
+            var swapAttempted = false
+            var swapCommitted = false
             try {
                 val archiveBytes = when (source) {
                     is BackupSource.LocalGeneration -> {
@@ -582,14 +586,20 @@ class RoomBackupRepository(
                         }
                         DomainResult.Success(Unit)
                     } catch (ex: Exception) {
+                        val storageFull = BackupIoErrors.isStorageFull(ex)
                         DomainResult.Failure(
-                            code = ErrorCode.DATABASE_WRITE_FAILED,
-                            safeMessage = "Gagal menulis metadata atau audit log pasca-pemulihan. Database lama dikembalikan utuh.",
-                            retryable = false
+                            code = if (storageFull) ErrorCode.STORAGE_FULL else ErrorCode.DATABASE_WRITE_FAILED,
+                            safeMessage = if (storageFull) {
+                                "Ruang penyimpanan penuh saat menulis metadata atau audit log pasca-pemulihan. Database lama dikembalikan utuh."
+                            } else {
+                                "Gagal menulis metadata atau audit log pasca-pemulihan. Database lama dikembalikan utuh."
+                            },
+                            retryable = storageFull
                         )
                     }
                 }
 
+                swapAttempted = true
                 val swapRes = swapper.swapAndReopen(
                     activeDbFile = activeDbFile,
                     preparedStagingFile = preparedFile,
@@ -597,14 +607,38 @@ class RoomBackupRepository(
                     reopenActiveDb = reopenActiveDatabase,
                     commitAction = commitAction
                 )
-                if (swapRes is DomainResult.Failure) {
-                    val safeDb = try { activeDatabaseProvider() } catch (_: Throwable) { null }
-                    if (safeDb != null) {
-                        recordRestoreFailureAudit(safeDb, session, metadata.backupId, swapRes.code, now)
+                val newActiveDb = when (swapRes) {
+                    is AtomicSwapResult.Failure -> {
+                        when (val rb = swapRes.rollbackOutcome) {
+                            is RollbackOutcome.SucceededAndVerified -> {
+                                onDatabaseSwapped(rb.reopenedOldDb)
+                                recordRestoreFailureAudit(
+                                    rb.reopenedOldDb,
+                                    session,
+                                    metadata.backupId,
+                                    swapRes.failure.code,
+                                    now
+                                )
+                            }
+                            is RollbackOutcome.NotRequired -> {
+                                recordRestoreFailureAudit(
+                                    activeDb,
+                                    session,
+                                    metadata.backupId,
+                                    swapRes.failure.code,
+                                    now
+                                )
+                            }
+                            is RollbackOutcome.Failed -> {
+                                // Critical rollback failure: old DB is NOT verified/open; preserve rescue backups
+                                // and do NOT open or mutate an unverified database with failure audit.
+                            }
+                        }
+                        return@withLock swapRes.failure
                     }
-                    return@withLock swapRes
+                    is AtomicSwapResult.Success -> swapRes.database
                 }
-                val newActiveDb = (swapRes as DomainResult.Success).data
+                swapCommitted = true
                 onDatabaseSwapped(newActiveDb)
 
                 DomainResult.Success(
@@ -621,18 +655,22 @@ class RoomBackupRepository(
                 )
             } catch (ex: Exception) {
                 val code = if (BackupIoErrors.isStorageFull(ex)) ErrorCode.STORAGE_FULL else ErrorCode.RESTORE_VALIDATION_FAILED
-                val safeDb = try { activeDatabaseProvider() } catch (_: Throwable) { null }
-                if (safeDb != null) {
-                    recordRestoreFailureAudit(safeDb, session, archiveIdForAudit, code, now)
+                if (!swapAttempted) {
+                    val safeDb = try { activeDatabaseProvider() } catch (_: Throwable) { null }
+                    if (safeDb != null) {
+                        recordRestoreFailureAudit(safeDb, session, archiveIdForAudit, code, now)
+                    }
                 }
                 DomainResult.Failure(
                     code = code,
-                    safeMessage = if (code == ErrorCode.STORAGE_FULL) {
-                        "Ruang penyimpanan penuh saat pemulihan. Database aktif tetap aman."
+                    safeMessage = if (swapCommitted) {
+                        "Pemulihan selesai tetapi terjadi kesalahan lanjutan saat finalisasi sesi."
+                    } else if (code == ErrorCode.STORAGE_FULL) {
+                        "Ruang penyimpanan penuh saat memulihkan database."
                     } else {
-                        "Pemulihan gagal diproses. Database aktif dipertahankan tanpa perubahan."
+                        "Pemulihan gagal diproses."
                     },
-                    retryable = code == ErrorCode.STORAGE_FULL
+                    retryable = code == ErrorCode.STORAGE_FULL && !swapAttempted
                 )
             } finally {
                 keyCopy.fill('\u0000')
