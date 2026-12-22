@@ -1807,3 +1807,10 @@ Keputusan final:
 - Asset produksi harus dienkripsi dengan kunci produksi yang dikelola di luar APK. Kunci dekripsi produksi hanya diberikan melalui otorisasi QR resmi dan dilindungi Android Keystore. Jangan menanam kunci produksi di source, resource, BuildConfig, atau CI artifact.
 - QR tidak diminta setiap app launch. Selama entitlement Premium lokal yang valid tersimpan, akses offline berlanjut sampai batas masa berlaku/kebijakan offline Shared License Core.
 - Jangan menyimpan plaintext katalog secara permanen atau menulisnya ke log/crash report.
+
+## Addendum — Penyelesaian Entitlement Demo untuk Katalog T15
+
+- Feature gate katalog pusat harus memeriksa capability Premium aktif dari entitlement evaluator, bukan memeriksa jenis pembayaran/subscription source secara langsung.
+- Entitlement Demo 14 hari memberikan capability Premium yang sama dengan Premium berbayar selama `demo_expires_at` masih valid.
+- Cache otorisasi offline dan pembukaan asset terenkripsi berlaku sama untuk Demo dan Premium berbayar; tidak perlu kunci, asset, atau jalur dekripsi khusus Demo.
+- Ketika Demo kedaluwarsa, evaluator menerapkan kebijakan expiry/grace/recovery yang sudah ada. Jangan mengubah durasi atau semantik grace period.
