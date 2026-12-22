@@ -8,6 +8,7 @@ import com.sumberbarokah.posparfumrefill.data.local.converter.RoomConverters
 import com.sumberbarokah.posparfumrefill.data.local.dao.AppMetadataDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CartDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CatalogStockCoreDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.CheckoutDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.DiscountDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.MethanolWashConfigDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.OnboardingLicenseDao
@@ -135,6 +136,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun methanolWashConfigDao(): MethanolWashConfigDao
     abstract fun cartDao(): CartDao
     abstract fun discountDao(): DiscountDao
+    abstract fun checkoutDao(): CheckoutDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

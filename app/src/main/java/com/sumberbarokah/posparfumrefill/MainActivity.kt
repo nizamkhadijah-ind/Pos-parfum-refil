@@ -31,6 +31,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t05.UserManagementViewMode
 import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t08.T08DiscountViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -173,6 +174,19 @@ class MainActivity : ComponentActivity() {
                             )["t08_discount_$sessionKey", T08DiscountViewModel::class.java]
                         }
 
+                        val t09Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role) {
+                            (container.openT09Dependencies() as? DomainResult.Success)?.data
+                        }
+                        val t09ViewModel = t09Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T09CheckoutViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t09_checkout_$sessionKey", T09CheckoutViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -193,7 +207,8 @@ class MainActivity : ComponentActivity() {
                             userManagementViewModel = userMgmtViewModel,
                             t06ViewModel = t06ViewModel,
                             t07ViewModel = t07ViewModel,
-                            t08ViewModel = t08ViewModel
+                            t08ViewModel = t08ViewModel,
+                            t09ViewModel = t09ViewModel
                         )
                     } else {
                         T04RootScreen(

@@ -149,6 +149,7 @@ class RoomCartRepository(
                     code = ErrorCode.TENANT_MISMATCH,
                     safeMessage = "Keranjang tidak ditemukan pada toko aktif."
                 )
+            ensureCartMutable(cart)?.let { return@withTransaction it }
 
             val product = t05Dao.getProductById(tenantId.value, input.productId.value)
                 ?: return@withTransaction DomainResult.Failure(
@@ -268,6 +269,7 @@ class RoomCartRepository(
                     code = ErrorCode.TENANT_MISMATCH,
                     safeMessage = "Keranjang tidak ditemukan pada toko aktif."
                 )
+            ensureCartMutable(cart)?.let { return@withTransaction it }
             val existing = cartDao.getCartLineById(tenantId.value, cartId, cartLineId)
                 ?: return@withTransaction DomainResult.Failure(
                     code = ErrorCode.VALIDATION_ERROR,
@@ -373,6 +375,7 @@ class RoomCartRepository(
                     code = ErrorCode.TENANT_MISMATCH,
                     safeMessage = "Keranjang tidak ditemukan pada toko aktif."
                 )
+            ensureCartMutable(cart)?.let { return@withTransaction it }
             val existing = cartDao.getCartLineById(tenantId.value, cartId, cartLineId)
                 ?: return@withTransaction DomainResult.Failure(
                     code = ErrorCode.VALIDATION_ERROR,
@@ -438,6 +441,7 @@ class RoomCartRepository(
                     code = ErrorCode.TENANT_MISMATCH,
                     safeMessage = "Keranjang tidak ditemukan pada toko aktif."
                 )
+            ensureCartMutable(cart)?.let { return@withTransaction it }
             cartDao.deleteCartLine(tenantId.value, cartId, cartLineId)
             cartDao.updateCartUpdatedAt(tenantId.value, cart.id, nowEpochMillis)
             loadCartRecordLocked(tenantId, cart.copy(updatedAt = nowEpochMillis))
@@ -552,7 +556,21 @@ class RoomCartRepository(
             )
         }
 
+    private fun ensureCartMutable(cart: CartEntity): DomainResult.Failure? = when (cart.status) {
+        STATUS_ACTIVE -> null
+        STATUS_CHECKOUT_PROCESSING -> DomainResult.Failure(
+            code = ErrorCode.CHECKOUT_IN_PROGRESS,
+            safeMessage = "Keranjang sedang dalam proses checkout dan tidak dapat diubah."
+        )
+        else -> DomainResult.Failure(
+            code = ErrorCode.VALIDATION_ERROR,
+            safeMessage = "Keranjang sudah selesai (${cart.status}) dan tidak dapat diubah."
+        )
+    }
+
     companion object {
         const val STATUS_ACTIVE = "ACTIVE"
+        const val STATUS_CHECKOUT_PROCESSING = "CHECKOUT_PROCESSING"
+        const val STATUS_COMPLETED = "COMPLETED"
     }
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
+import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountType
 import com.sumberbarokah.posparfumrefill.domain.discount.EligibleDiscountOptionUi
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
@@ -62,6 +63,8 @@ import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05EmptyStateCard
 import com.sumberbarokah.posparfumrefill.presentation.t05.formatRupiahId
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09Banner
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09OpenAttemptReconcileBanner
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
@@ -69,12 +72,11 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColo
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 
 /**
- * Layar keranjang/transaksi T07.
+ * Layar keranjang/transaksi T07 dengan pemicu checkout atomik T09.
  *
  * Keamanan tampilan:
  * - Tidak pernah menampilkan volume metanol (ml), harga modal, ataupun HPP kepada kasir/pelanggan.
  * - Layanan cuci botol hanya tampil sebagai "Cuci botol gratis" tanpa menambah grand total.
- * - Checkout/FIFO T09 tidak dijalankan dari layar ini.
  */
 @Composable
 fun T07CartScreen(
@@ -94,7 +96,13 @@ fun T07CartScreen(
     appliedDiscountAmount: Rupiah = Rupiah.ZERO,
     appliedDiscountName: String? = null,
     discountErrorMessage: String? = null,
-    onSelectDiscountPolicy: ((String?) -> Unit)? = null
+    onSelectDiscountPolicy: ((String?) -> Unit)? = null,
+    openCheckoutAttempt: CheckoutAttemptSummary? = null,
+    isReconcilingCheckout: Boolean = false,
+    t09Banner: T09Banner? = null,
+    onDismissT09Banner: (() -> Unit)? = null,
+    onReconcileCheckout: (() -> Unit)? = null,
+    onOpenCheckout: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -110,8 +118,21 @@ fun T07CartScreen(
                 .widthIn(max = if (isWide) 820.dp else 600.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (t09Banner != null && onDismissT09Banner != null) {
+                T07BannerCard(
+                    banner = T07Banner(t09Banner.message, t09Banner.severity),
+                    onDismiss = onDismissT09Banner
+                )
+            }
             if (state.banner != null) {
                 T07BannerCard(banner = state.banner, onDismiss = onDismissBanner)
+            }
+            if (openCheckoutAttempt != null && onReconcileCheckout != null) {
+                T09OpenAttemptReconcileBanner(
+                    attempt = openCheckoutAttempt,
+                    isReconciling = isReconcilingCheckout,
+                    onReconcile = onReconcileCheckout
+                )
             }
 
             Row(
@@ -148,7 +169,7 @@ fun T07CartScreen(
 
             Button(
                 onClick = onOpenAddItem,
-                enabled = !state.isLoading && !state.isMutatingCart,
+                enabled = !state.isLoading && !state.isMutatingCart && openCheckoutAttempt == null,
                 colors = posPrimaryButtonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -314,21 +335,44 @@ fun T07CartScreen(
                             }
 
                             Spacer(modifier = Modifier.height(4.dp))
-                            OutlinedButton(
-                                onClick = {},
-                                enabled = false,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t07_cart_checkout_disabled_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ShoppingCart,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Checkout Atomik (Segera di T09)")
+                            if (onOpenCheckout != null) {
+                                Button(
+                                    onClick = onOpenCheckout,
+                                    enabled = !state.isLoading &&
+                                        !state.isMutatingCart &&
+                                        state.cartId != null &&
+                                        openCheckoutAttempt == null,
+                                    colors = posPrimaryButtonColors(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t09_open_checkout_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ShoppingCart,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Lanjut ke Pembayaran")
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = {},
+                                    enabled = false,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t07_cart_checkout_disabled_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ShoppingCart,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Checkout Atomik")
+                                }
                             }
                         }
                     }

@@ -19,7 +19,7 @@ interface CartDao {
         SELECT * FROM cart
         WHERE tenant_id = :tenantId
           AND cashier_user_id = :cashierUserId
-          AND status = 'ACTIVE'
+          AND status IN ('ACTIVE', 'CHECKOUT_PROCESSING')
         ORDER BY updated_at DESC, created_at DESC, id ASC
         LIMIT 1
         """

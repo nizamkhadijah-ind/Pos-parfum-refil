@@ -52,10 +52,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
+import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09Banner
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09OwnerPendingApprovalsCard
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
@@ -423,7 +426,14 @@ internal fun UsageLimitsScreen(
     state: T05UiState,
     onOpenEditor: (InventoryItemId, String, InventoryCategory) -> Unit,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pendingApprovals: List<StockUsageApprovalRecord> = emptyList(),
+    isMutatingApproval: Boolean = false,
+    t09Banner: T09Banner? = null,
+    onDismissT09Banner: (() -> Unit)? = null,
+    onRefreshApprovals: (() -> Unit)? = null,
+    onApproveUsage: ((String) -> Unit)? = null,
+    onRejectUsage: ((String) -> Unit)? = null
 ) {
     val limitsByItem = state.usageLimits.associateBy { it.inventoryItemId }
 
@@ -433,6 +443,12 @@ internal fun UsageLimitsScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (t09Banner != null && onDismissT09Banner != null) {
+            T05BannerView(
+                banner = T05Banner(t09Banner.message, t09Banner.severity),
+                onDismiss = onDismissT09Banner
+            )
+        }
         if (state.banner != null) {
             T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
         }
@@ -444,9 +460,19 @@ internal fun UsageLimitsScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Tetapkan batas maksimal ml per baris transaksi untuk kasir. Antrean persetujuan kelebihan batas tersedia pada tahap T07/T09.",
+                text = "Tetapkan batas maksimal ml per baris transaksi untuk kasir dan kelola persetujuan permintaan kasir.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (onRefreshApprovals != null && onApproveUsage != null && onRejectUsage != null) {
+            T09OwnerPendingApprovalsCard(
+                approvals = pendingApprovals,
+                isMutating = isMutatingApproval,
+                onRefresh = onRefreshApprovals,
+                onApprove = onApproveUsage,
+                onReject = onRejectUsage
             )
         }
 

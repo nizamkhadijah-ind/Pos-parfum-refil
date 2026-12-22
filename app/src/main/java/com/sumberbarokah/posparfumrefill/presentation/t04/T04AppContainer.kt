@@ -5,6 +5,7 @@ import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCartRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCheckoutRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDashboardSalesReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDiscountRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
@@ -34,6 +35,13 @@ import com.sumberbarokah.posparfumrefill.domain.discount.DeactivateDiscountPolic
 import com.sumberbarokah.posparfumrefill.domain.discount.ListDiscountPoliciesUseCase
 import com.sumberbarokah.posparfumrefill.domain.discount.UpdateDiscountPolicyUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t08.T08Dependencies
+import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartUseCase
+import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalUseCase
+import com.sumberbarokah.posparfumrefill.domain.checkout.GetOpenCheckoutAttemptUseCase
+import com.sumberbarokah.posparfumrefill.domain.checkout.ListPendingStockUsageApprovalsUseCase
+import com.sumberbarokah.posparfumrefill.domain.checkout.ReconcileCheckoutAttemptUseCase
+import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09Dependencies
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -410,6 +418,31 @@ class T04AppContainer(context: Context) {
                 deactivateDiscountPolicyUseCase = DeactivateDiscountPolicyUseCase(discountRepo, clock),
                 calculateApplicableDiscountUseCase = CalculateApplicableDiscountUseCase(discountRepo, clock),
                 searchCatalogUseCase = SearchCatalogUseCase(catalogPricingRepo)
+            )
+        )
+    }
+
+    fun openT09Dependencies(): DomainResult<T09Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+
+        val checkoutRepo = RoomCheckoutRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
+        )
+
+        return DomainResult.Success(
+            T09Dependencies(
+                checkoutCartUseCase = CheckoutCartUseCase(checkoutRepo),
+                getOpenCheckoutAttemptUseCase = GetOpenCheckoutAttemptUseCase(checkoutRepo),
+                reconcileCheckoutAttemptUseCase = ReconcileCheckoutAttemptUseCase(checkoutRepo),
+                requestStockUsageApprovalUseCase = RequestStockUsageApprovalUseCase(checkoutRepo),
+                decideStockUsageApprovalUseCase = DecideStockUsageApprovalUseCase(checkoutRepo),
+                listPendingStockUsageApprovalsUseCase = ListPendingStockUsageApprovalsUseCase(checkoutRepo),
+                clockProvider = clock
             )
         )
     }

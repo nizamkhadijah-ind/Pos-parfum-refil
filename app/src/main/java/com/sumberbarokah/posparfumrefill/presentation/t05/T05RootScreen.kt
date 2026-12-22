@@ -96,6 +96,8 @@ import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartScreen
 import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t08.DiscountPolicyOwnerScreen
 import com.sumberbarokah.posparfumrefill.presentation.t08.T08DiscountViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutDialog
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutViewModel
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -129,13 +131,15 @@ fun T05RootScreen(
     userManagementViewModel: UserManagementViewModel? = null,
     t06ViewModel: T06InventoryViewModel? = null,
     t07ViewModel: T07CartViewModel? = null,
-    t08ViewModel: T08DiscountViewModel? = null
+    t08ViewModel: T08DiscountViewModel? = null,
+    t09ViewModel: T09CheckoutViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
     val t06State = t06ViewModel?.uiState?.collectAsState()?.value
     val t07State = t07ViewModel?.uiState?.collectAsState()?.value
     val t08State = t08ViewModel?.uiState?.collectAsState()?.value
+    val t09State = t09ViewModel?.uiState?.collectAsState()?.value
 
     var destination by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(MainWorkspaceDestination.BERANDA)
@@ -185,6 +189,10 @@ fun T05RootScreen(
         }
     }
 
+    LaunchedEffect(t07State?.cartId, t09ViewModel) {
+        t09ViewModel?.refreshOpenAttemptForCart(t07State?.cartId)
+    }
+
     fun isBottomDestinationEnabled(dest: MainWorkspaceDestination): Boolean =
         dest == MainWorkspaceDestination.BERANDA ||
             dest == MainWorkspaceDestination.LAINNYA ||
@@ -232,6 +240,7 @@ fun T05RootScreen(
         destination = MainWorkspaceDestination.LAINNYA
         lainnyaSubScreen = target
         when (target) {
+            LainnyaSubScreen.USAGE_LIMITS -> t09ViewModel?.loadPendingApprovals()
             LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.loadAll()
             LainnyaSubScreen.DISCOUNTS -> t08ViewModel?.loadOwnerData()
             LainnyaSubScreen.USERS -> userManagementViewModel?.loadCashiers()
@@ -258,6 +267,9 @@ fun T05RootScreen(
             }
             t07ViewModel != null && t07State?.showAddItemDialog == true -> {
                 t07ViewModel.closeAddItemDialog()
+            }
+            t09ViewModel != null && t09State?.showCheckoutDialog == true -> {
+                t09ViewModel.dismissCheckoutDialog()
             }
             t08ViewModel != null && t08State?.showForm == true -> {
                 t08ViewModel.closeForm()
@@ -945,7 +957,18 @@ fun T05RootScreen(
                                         UsageLimitsScreen(
                                             state = state,
                                             onOpenEditor = viewModel::openUsageLimitEditor,
-                                            onDismissBanner = viewModel::clearBanner
+                                            onDismissBanner = viewModel::clearBanner,
+                                            pendingApprovals = t09State?.pendingApprovals.orEmpty(),
+                                            isMutatingApproval = t09State?.isMutatingApproval == true,
+                                            t09Banner = t09State?.banner,
+                                            onDismissT09Banner = t09ViewModel?.let { vm -> vm::clearBanner },
+                                            onRefreshApprovals = t09ViewModel?.let { vm -> vm::loadPendingApprovals },
+                                            onApproveUsage = t09ViewModel?.let { vm ->
+                                                { approvalId -> vm.decideApproval(approvalId, approve = true) }
+                                            },
+                                            onRejectUsage = t09ViewModel?.let { vm ->
+                                                { approvalId -> vm.decideApproval(approvalId, approve = false) }
+                                            }
                                         )
                                     }
                                 }
@@ -1043,10 +1066,21 @@ fun T05RootScreen(
 
                         MainWorkspaceDestination.TRANSAKSI -> {
                             if (t07ViewModel != null && t07State != null) {
+                                val appliedDiscount = t08State?.appliedDiscountAmount
+                                    ?: com.sumberbarokah.posparfumrefill.domain.model.Rupiah.ZERO
+                                val refreshAfterSaleOrReconcile: () -> Unit = {
+                                    t07ViewModel.loadAll()
+                                    viewModel.loadAll()
+                                    t06ViewModel?.loadAll()
+                                    t08ViewModel?.selectPolicyForCart(null)
+                                }
                                 T07CartScreen(
                                     state = t07State,
                                     isWide = isWide,
-                                    onRefresh = t07ViewModel::loadAll,
+                                    onRefresh = {
+                                        t07ViewModel.loadAll()
+                                        t09ViewModel?.refreshOpenAttemptForCart(t07State.cartId)
+                                    },
                                     onOpenAddItem = t07ViewModel::openAddItemDialog,
                                     onCloseAddItem = t07ViewModel::closeAddItemDialog,
                                     onAddCatalogItem = t07ViewModel::addCatalogItemToCart,
@@ -1056,12 +1090,35 @@ fun T05RootScreen(
                                     onDismissBanner = t07ViewModel::clearBanner,
                                     eligibleDiscounts = t08State?.eligibleOptions.orEmpty(),
                                     selectedDiscountPolicyId = t08State?.selectedPolicyId,
-                                    appliedDiscountAmount = t08State?.appliedDiscountAmount
-                                        ?: com.sumberbarokah.posparfumrefill.domain.model.Rupiah.ZERO,
+                                    appliedDiscountAmount = appliedDiscount,
                                     appliedDiscountName = t08State?.appliedDiscountName,
                                     discountErrorMessage = t08State?.cartValidationError,
                                     onSelectDiscountPolicy = t08ViewModel?.let { vm ->
                                         { selectedId -> vm.selectPolicyForCart(selectedId) }
+                                    },
+                                    openCheckoutAttempt = t09State?.openAttemptToReconcile,
+                                    isReconcilingCheckout = t09State?.isReconciling == true,
+                                    t09Banner = t09State?.banner,
+                                    onDismissT09Banner = t09ViewModel?.let { vm -> vm::clearBanner },
+                                    onReconcileCheckout = t09ViewModel?.let { vm ->
+                                        { vm.reconcilePendingAttempt(onCompleted = refreshAfterSaleOrReconcile) }
+                                    },
+                                    onOpenCheckout = t09ViewModel?.let { vm ->
+                                        {
+                                            val cartId = t07State.cartId
+                                            if (cartId != null) {
+                                                vm.openCheckoutDialog(
+                                                    cartId = cartId,
+                                                    grossTotal = t07State.grandTotal,
+                                                    discountTotal = appliedDiscount,
+                                                    discountName = t08State?.appliedDiscountName,
+                                                    selectedDiscountPolicyId = t08State?.selectedPolicyId,
+                                                    hasFreeWashSelected = t07State.hasAnyWashSelected,
+                                                    cartLines = t07State.cartLines,
+                                                    catalogOptions = t07State.catalogOptions
+                                                )
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -1381,6 +1438,34 @@ fun T05RootScreen(
                 onDismiss = t06ViewModel::closeStockAdjustmentForm
             )
         }
+    }
+
+    if (t09ViewModel != null && t09State != null && t09State.showCheckoutDialog) {
+        T09CheckoutDialog(
+            state = t09State,
+            onUpdateCustomerName = t09ViewModel::updateCustomerName,
+            onUpdateCustomerContact = t09ViewModel::updateCustomerContact,
+            onAddPaymentRow = t09ViewModel::addPaymentRow,
+            onRemovePaymentRow = t09ViewModel::removePaymentRow,
+            onUpdatePaymentMethod = t09ViewModel::updatePaymentMethod,
+            onUpdatePaymentAmount = t09ViewModel::updatePaymentAmount,
+            onUpdatePaymentReferenceNote = t09ViewModel::updatePaymentReferenceNote,
+            onFillRemaining = t09ViewModel::fillRemainingOnRow,
+            onSubmitCheckout = {
+                t09ViewModel.submitCheckout(
+                    onSettled = {
+                        t07ViewModel?.loadAll()
+                        viewModel.loadAll()
+                        t06ViewModel?.loadAll()
+                        t08ViewModel?.selectPolicyForCart(null)
+                    }
+                )
+            },
+            onRequestUsageApproval = { candidate ->
+                t09ViewModel.requestApprovalForCandidate(candidate)
+            },
+            onDismiss = t09ViewModel::dismissCheckoutDialog
+        )
     }
 }
 
