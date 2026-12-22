@@ -1,12 +1,20 @@
 package com.sumberbarokah.posparfumrefill.data.repository
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
+import com.sumberbarokah.posparfumrefill.data.local.entity.AppMetadataEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
+import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
 import com.sumberbarokah.posparfumrefill.domain.backup.BackupTrigger
+import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
+import com.sumberbarokah.posparfumrefill.platform.backup.AtomicDatabaseSwapper
 import com.sumberbarokah.posparfumrefill.platform.backup.BackupArchiveCrypto
 import com.sumberbarokah.posparfumrefill.platform.backup.LocalBackupGenerationStore
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,7 +75,7 @@ class T13BackupAndRestoreTest {
             databaseBytes = dummyPayload
         )
         assertTrue(archiveRes is DomainResult.Success)
-        val (metaCreated, archiveBytes) = (archiveRes as DomainResult.Success).data
+        val (_, archiveBytes) = (archiveRes as DomainResult.Success).data
 
         val metaRes = crypto.readMetadataOnly(archiveBytes)
         assertTrue(metaRes is DomainResult.Success)
@@ -134,5 +142,45 @@ class T13BackupAndRestoreTest {
         assertEquals(3, list.size)
         assertFalse(list.any { it.backupId == "b-1" })
         assertTrue(list.any { it.backupId == "b-4" })
+    }
+
+    @Test
+    fun testAtomicSwapperRollbackOnCommitFailure() = runBlocking {
+        val activeFile = File(context.filesDir, "active_test.db")
+        activeFile.parentFile?.mkdirs()
+        activeFile.writeText("OLD-DB")
+        val stagingFile = File(context.filesDir, "staging_test.db")
+        stagingFile.writeText("NEW-DB")
+
+        val db = Room.inMemoryDatabaseBuilder(context, PosParfumDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        db.tenantCoreDao().insertTenant(
+            TenantEntity("tenant-1", "T1", "Test", "Owner", "081", TenantStatus.ACTIVE, 1000L, 1000L, 1000L)
+        )
+        db.onboardingLicenseDao().upsertMetadata(
+            AppMetadataEntity(DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION, "6", 1000L)
+        )
+
+        val swapper = AtomicDatabaseSwapper()
+        val result = swapper.swapAndReopen(
+            activeDbFile = activeFile,
+            preparedStagingFile = stagingFile,
+            closeActiveDb = {},
+            reopenActiveDb = { DomainResult.Success(db) },
+            commitAction = {
+                DomainResult.Failure(
+                    code = ErrorCode.DATABASE_WRITE_FAILED,
+                    safeMessage = "Metadata write failed",
+                    retryable = false,
+                    fieldErrors = emptyMap()
+                )
+            }
+        )
+
+        assertTrue(result is DomainResult.Failure)
+        assertEquals(ErrorCode.DATABASE_WRITE_FAILED, (result as DomainResult.Failure).code)
+        assertEquals("OLD-DB", activeFile.readText())
+        db.close()
     }
 }

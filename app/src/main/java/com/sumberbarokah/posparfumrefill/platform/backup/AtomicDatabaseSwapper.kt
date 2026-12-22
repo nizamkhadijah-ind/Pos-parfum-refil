@@ -10,16 +10,18 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Pengganti berkas database aktif secara aman (close -> cadangkan `.pre_restore_bak` ->
- * pindahkan berkas staging -> bersihkan sidecar WAL/SHM -> reopen -> smoke check).
- * Jika langkah mana pun gagal, database aktif sebelumnya dikembalikan utuh dan dibuka ulang.
+ * Pengganti berkas database aktif secara aman (close -> cadangkan `.pre_restore_bak` + sidecars ->
+ * pindahkan berkas staging -> reopen -> smoke check -> commitAction pasca-swap -> hapus backup lama).
+ * Jika langkah mana pun (termasuk penulisan metadata/audit pasca-swap) gagal, database aktif sebelumnya
+ * dikembalikan utuh (rollback) tanpa menghapus backup lama.
  */
 class AtomicDatabaseSwapper {
     fun swapAndReopen(
         activeDbFile: File,
         preparedStagingFile: File,
         closeActiveDb: () -> Unit,
-        reopenActiveDb: () -> DomainResult<PosParfumDatabase>
+        reopenActiveDb: () -> DomainResult<PosParfumDatabase>,
+        commitAction: (PosParfumDatabase) -> DomainResult<Unit> = { DomainResult.Success(Unit) }
     ): DomainResult<PosParfumDatabase> {
         if (!preparedStagingFile.exists() || preparedStagingFile.length() <= 0L) {
             return DomainResult.Failure(
@@ -50,16 +52,32 @@ class AtomicDatabaseSwapper {
                 val restored = tryReopenSilently(reopenActiveDb)
                 return DomainResult.Failure(
                     code = ErrorCode.DATABASE_WRITE_FAILED,
-                    safeMessage = if (restored != null) {
-                        "Gagal mengamankan database aktif sebelum swap. Database lama tetap aktif."
-                    } else {
-                        "Gagal mengamankan database aktif sebelum swap."
-                    },
+                    safeMessage = "Gagal mengamankan database aktif sebelum swap. Database lama tetap aktif.",
                     retryable = false
                 )
             }
-            if (walFile.exists()) moveFile(walFile, backupWal)
-            if (shmFile.exists()) moveFile(shmFile, backupShm)
+            if (walFile.exists()) {
+                if (!moveFile(walFile, backupWal)) {
+                    rollbackFiles(activeDbFile, walFile, shmFile, backupMain, backupWal, backupShm)
+                    tryReopenSilently(reopenActiveDb)
+                    return DomainResult.Failure(
+                        code = ErrorCode.DATABASE_WRITE_FAILED,
+                        safeMessage = "Gagal mengamankan sidecar WAL sebelum swap. Database lama dikembalikan utuh.",
+                        retryable = false
+                    )
+                }
+            }
+            if (shmFile.exists()) {
+                if (!moveFile(shmFile, backupShm)) {
+                    rollbackFiles(activeDbFile, walFile, shmFile, backupMain, backupWal, backupShm)
+                    tryReopenSilently(reopenActiveDb)
+                    return DomainResult.Failure(
+                        code = ErrorCode.DATABASE_WRITE_FAILED,
+                        safeMessage = "Gagal mengamankan sidecar SHM sebelum swap. Database lama dikembalikan utuh.",
+                        retryable = false
+                    )
+                }
+            }
 
             // Promote prepared staging DB into active path
             activeDbFile.parentFile?.mkdirs()
@@ -101,7 +119,19 @@ class AtomicDatabaseSwapper {
                 )
             }
 
-            // Success — clean up temporary rollback copies
+            // Execute mandatory post-swap actions (metadata & audit log insertion) BEFORE committing (deleting backup)
+            val commitRes = commitAction(newDb)
+            if (commitRes is DomainResult.Failure) {
+                try {
+                    newDb.close()
+                } catch (_: Throwable) {
+                }
+                rollbackFiles(activeDbFile, walFile, shmFile, backupMain, backupWal, backupShm)
+                tryReopenSilently(reopenActiveDb)
+                return commitRes
+            }
+
+            // Success — clean up temporary rollback copies only after fully committed
             SecureFileWiper.wipeAndDelete(backupMain)
             SecureFileWiper.wipeAndDelete(backupWal)
             SecureFileWiper.wipeAndDelete(backupShm)
@@ -156,9 +186,10 @@ class AtomicDatabaseSwapper {
                 cleanIfExists(activeDbFile)
                 cleanIfExists(walFile)
                 cleanIfExists(shmFile)
-                moveFile(backupMain, activeDbFile)
-                if (backupWal.exists()) moveFile(backupWal, walFile)
-                if (backupShm.exists()) moveFile(backupShm, shmFile)
+                if (moveFile(backupMain, activeDbFile)) {
+                    if (backupWal.exists()) moveFile(backupWal, walFile)
+                    if (backupShm.exists()) moveFile(backupShm, shmFile)
+                }
             }
         } catch (_: Throwable) {
             // Best-effort rollback; preserve backup files if rename fails.

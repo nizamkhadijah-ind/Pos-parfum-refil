@@ -31,6 +31,7 @@ import com.sumberbarokah.posparfumrefill.platform.backup.RecoveryKeyEnvelopeStor
 import com.sumberbarokah.posparfumrefill.platform.backup.RoomStagingDatabaseValidator
 import com.sumberbarokah.posparfumrefill.platform.backup.SecureFileWiper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -546,12 +547,55 @@ class RoomBackupRepository(
                     return@withLock prepRes
                 }
 
-                // 5. Atomic swap + reopen + readability smoke check (rolls back automatically on any error)
+                // 5. Atomic swap + reopen + commitAction (metadata & audit write) + cleanup rollback only after commit
+                val commitAction: (PosParfumDatabase) -> DomainResult<Unit> = { newActiveDb ->
+                    try {
+                        val newDao = newActiveDb.onboardingLicenseDao()
+                        runBlocking {
+                            newActiveDb.withTransaction {
+                                newDao.upsertMetadata(
+                                    AppMetadataEntity(BackupConstants.META_LAST_RESTORE_AT, now.toString(), now)
+                                )
+                                newDao.upsertMetadata(
+                                    AppMetadataEntity(BackupConstants.META_LAST_RESTORE_STATUS, "SUCCEEDED", now)
+                                )
+                                newDao.upsertMetadata(
+                                    AppMetadataEntity(
+                                        BackupConstants.META_LAST_RESTORE_REQUIRES_REAUTH,
+                                        outcome.requiresDeviceReauthorization.toString(),
+                                        now
+                                    )
+                                )
+                                AuditHashChain.append(
+                                    dao = newDao,
+                                    tenantId = outcome.tenantId.value,
+                                    actorUserId = session.userId.value,
+                                    action = BackupAuditAction.RESTORE_SUCCEEDED.code,
+                                    objectType = "BACKUP",
+                                    objectId = metadata.backupId,
+                                    reason = if (outcome.requiresDeviceReauthorization) "RESTORE_REAUTH_REQUIRED" else "RESTORE_VERIFIED",
+                                    changeSummary = "schema_v=${outcome.schemaVersion};checks=${outcome.checksPassed.size};reauth=${outcome.requiresDeviceReauthorization}",
+                                    occurredAt = now,
+                                    idGenerator = idGenerator
+                                )
+                            }
+                        }
+                        DomainResult.Success(Unit)
+                    } catch (ex: Exception) {
+                        DomainResult.Failure(
+                            code = ErrorCode.DATABASE_WRITE_FAILED,
+                            safeMessage = "Gagal menulis metadata atau audit log pasca-pemulihan. Database lama dikembalikan utuh.",
+                            retryable = false
+                        )
+                    }
+                }
+
                 val swapRes = swapper.swapAndReopen(
                     activeDbFile = activeDbFile,
                     preparedStagingFile = preparedFile,
                     closeActiveDb = closeActiveDatabase,
-                    reopenActiveDb = reopenActiveDatabase
+                    reopenActiveDb = reopenActiveDatabase,
+                    commitAction = commitAction
                 )
                 if (swapRes is DomainResult.Failure) {
                     val safeDb = try { activeDatabaseProvider() } catch (_: Throwable) { null }
@@ -562,36 +606,6 @@ class RoomBackupRepository(
                 }
                 val newActiveDb = (swapRes as DomainResult.Success).data
                 onDatabaseSwapped(newActiveDb)
-
-                // 6. Record non-secret restore metadata & audit log on newly restored DB
-                val newDao = newActiveDb.onboardingLicenseDao()
-                newActiveDb.withTransaction {
-                    newDao.upsertMetadata(
-                        AppMetadataEntity(BackupConstants.META_LAST_RESTORE_AT, now.toString(), now)
-                    )
-                    newDao.upsertMetadata(
-                        AppMetadataEntity(BackupConstants.META_LAST_RESTORE_STATUS, "SUCCEEDED", now)
-                    )
-                    newDao.upsertMetadata(
-                        AppMetadataEntity(
-                            BackupConstants.META_LAST_RESTORE_REQUIRES_REAUTH,
-                            outcome.requiresDeviceReauthorization.toString(),
-                            now
-                        )
-                    )
-                    AuditHashChain.append(
-                        dao = newDao,
-                        tenantId = outcome.tenantId.value,
-                        actorUserId = session.userId.value,
-                        action = BackupAuditAction.RESTORE_SUCCEEDED.code,
-                        objectType = "BACKUP",
-                        objectId = metadata.backupId,
-                        reason = if (outcome.requiresDeviceReauthorization) "RESTORE_REAUTH_REQUIRED" else "RESTORE_VERIFIED",
-                        changeSummary = "schema_v=${outcome.schemaVersion};checks=${outcome.checksPassed.size};reauth=${outcome.requiresDeviceReauthorization}",
-                        occurredAt = now,
-                        idGenerator = idGenerator
-                    )
-                }
 
                 DomainResult.Success(
                     RestoreValidationReport(
