@@ -77,7 +77,7 @@
 - Identitas produk operasional toko. Master yang pernah dipakai transaksi hanya dapat dinonaktifkan, bukan dihapus.
 
 ### 4.3 local_fragrance_profile
-- `id`, `tenant_id`; `product_id` TEXT NOT NULL; `central_catalog_item_id` TEXT NULL; `is_active` INTEGER. Profile hanya untuk status/atribut operasional lokal yang benar-benar diperlukan; informasi fragrance pusat dibaca dari `central_catalog_item`.
+- `id`, `tenant_id`; `product_id` TEXT NOT NULL; `central_catalog_item_id` TEXT NULL (UUID referensi ke asset tertanam); `is_active` INTEGER. Profile hanya untuk status/atribut operasional lokal yang benar-benar diperlukan; informasi fragrance pusat dibaca dari asset `central_catalog_item`.
 - Data operasional/kustomisasi toko terpisah dari sumber pusat. Pembaruan katalog pusat tidak boleh menimpa data lokal. Satu profile terkait satu product operasional.
 
 ### 4.4 inventory_item
