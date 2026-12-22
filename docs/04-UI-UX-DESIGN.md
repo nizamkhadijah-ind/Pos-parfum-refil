@@ -276,7 +276,7 @@ Semua item pengaturan tetap terlihat pada OWNER dan KASIR. Item OWNER-only pada 
 4. Setiap hasil menampilkan nama aroma, brand bila tersedia, informasi pembeda yang relevan, dan status aktif.
 5. Hasil pencarian selalu mengarah ke satu identitas parfum katalog; jangan membuat produk duplikat dari variasi kata kunci.
 6. Hasil kosong menjelaskan kata kunci tidak ditemukan dan menyediakan cara memperbaiki pencarian. Tidak boleh otomatis membuat aroma baru.
-7. Saat offline, pencarian memakai data lokal yang tersedia; jangan menampilkan hasil yang belum diunduh seolah tersedia.
+7. Saat offline, pencarian katalog pusat memakai asset tertanam dan pilihan tenant lokal; jangan menampilkan hasil yang tidak memenuhi entitlement/pilihan tenant.
 
 ### 4.5 Detail aroma dan konfigurasi item refill
 
