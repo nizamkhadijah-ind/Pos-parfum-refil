@@ -464,13 +464,59 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    private val V7_CENTRAL_CATALOG_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_tenant_central_catalog_selection_check_insert
+        BEFORE INSERT ON tenant_central_catalog_selection
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: tenant_central_catalog_selection.is_selected')
+            WHERE NEW.is_selected NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: tenant_central_catalog_selection.uuid_empty')
+            WHERE LENGTH(TRIM(NEW.central_catalog_item_uuid)) = 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_tenant_central_catalog_selection_check_update
+        BEFORE UPDATE ON tenant_central_catalog_selection
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: tenant_central_catalog_selection.is_selected')
+            WHERE NEW.is_selected NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: tenant_central_catalog_selection.uuid_empty')
+            WHERE LENGTH(TRIM(NEW.central_catalog_item_uuid)) = 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_local_fragrance_profile_central_id_insert
+        BEFORE INSERT ON local_fragrance_profile
+        FOR EACH ROW
+        WHEN NEW.central_catalog_item_id IS NOT NULL AND LENGTH(TRIM(NEW.central_catalog_item_id)) = 0
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_FAILED: local_fragrance_profile.central_catalog_item_id cannot be blank');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_local_fragrance_profile_central_id_update
+        BEFORE UPDATE ON local_fragrance_profile
+        FOR EACH ROW
+        WHEN NEW.central_catalog_item_id IS NOT NULL AND LENGTH(TRIM(NEW.central_catalog_item_id)) = 0
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_FAILED: local_fragrance_profile.central_catalog_item_id cannot be blank');
+        END
+        """.trimIndent()
+    )
+
+    const val V7_LOCAL_PROFILE_CENTRAL_UNIQUE_INDEX_SQL: String =
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_local_fragrance_profile_tenant_id_central_catalog_item_id` " +
+            "ON `local_fragrance_profile` (`tenant_id`, `central_catalog_item_id`)"
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
             V3_ADDITIONAL_TRIGGERS +
             V4_STOCK_ADJUSTMENT_TRIGGERS +
             V5_METHANOL_WASH_CONFIG_TRIGGERS +
-            V6_CART_LINE_WASH_TRIGGERS
+            V6_CART_LINE_WASH_TRIGGERS +
+            V7_CENTRAL_CATALOG_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -512,10 +558,20 @@ object DatabaseIntegritySql {
         }
     }
 
+    fun installV7TriggersAndIndices(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS trg_tenant_central_catalog_selection_check_insert")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_tenant_central_catalog_selection_check_update")
+        V7_CENTRAL_CATALOG_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+        db.execSQL(V7_LOCAL_PROFILE_CENTRAL_UNIQUE_INDEX_SQL)
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
         }
+        db.execSQL(V7_LOCAL_PROFILE_CENTRAL_UNIQUE_INDEX_SQL)
     }
 
     fun seedSchemaMetadata(db: SupportSQLiteDatabase, schemaVersion: Int, migrationState: String) {
@@ -541,7 +597,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_3 = 3
     const val SCHEMA_VERSION_4 = 4
     const val SCHEMA_VERSION_5 = 5
-    const val CURRENT_SCHEMA_VERSION = 6
+    const val SCHEMA_VERSION_6 = 6
+    const val CURRENT_SCHEMA_VERSION = 7
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -993,9 +1050,9 @@ object DatabaseMigrations {
      * - Memasang trigger CHECK v6 untuk memastikan konsistensi snapshot, tipe item, dan anti-nilai negatif.
      * - Tidak mengubah atau menghapus data keranjang, transaksi, katalog, ataupun stok historis.
      */
-    val MIGRATION_5_6: Migration = object : Migration(SCHEMA_VERSION_5, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_5_6: Migration = object : Migration(SCHEMA_VERSION_5, SCHEMA_VERSION_6) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_6, MIGRATION_STATE_MIGRATING)
 
             val cartLineCountBefore = db.query("SELECT COUNT(*) FROM `cart_line`").use { cursor ->
                 if (cursor.moveToFirst()) cursor.getLong(0) else 0L
@@ -1039,6 +1096,73 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_6, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 6 -> 7 (T15 Katalog Pusat Tertanam Premium):
+     * - Menambahkan tabel `tenant_central_catalog_selection` (composite PK tenant_id + central_catalog_item_uuid,
+     *   FK ke tenant(id) ON DELETE RESTRICT).
+     * - Memasang trigger CHECK untuk `is_selected IN (0, 1)` dan UUID non-kosong.
+     * - Memasang partial UNIQUE index `(tenant_id, central_catalog_item_id) WHERE central_catalog_item_id IS NOT NULL`
+     *   pada `local_fragrance_profile` secara non-destruktif.
+     * - Tidak menyalin atau menghapus data transaksi, katalog lokal, resep, maupun stok historis.
+     */
+    val MIGRATION_6_7: Migration = object : Migration(SCHEMA_VERSION_6, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            val duplicateCount = db.query(
+                """
+                SELECT COUNT(*) FROM (
+                    SELECT `tenant_id`, `central_catalog_item_id`, COUNT(*) AS c
+                    FROM `local_fragrance_profile`
+                    WHERE `central_catalog_item_id` IS NOT NULL
+                    GROUP BY `tenant_id`, `central_catalog_item_id`
+                    HAVING c > 1
+                )
+                """.trimIndent()
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            if (duplicateCount > 0L) {
+                throw IllegalStateException(
+                    "MIGRATION_6_7_ABORTED: Found $duplicateCount duplicate non-null (tenant_id, central_catalog_item_id) pairs in local_fragrance_profile."
+                )
+            }
+
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `tenant_central_catalog_selection` (
+                    `tenant_id` TEXT NOT NULL,
+                    `central_catalog_item_uuid` TEXT NOT NULL,
+                    `is_selected` INTEGER NOT NULL DEFAULT 1,
+                    `selected_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`tenant_id`, `central_catalog_item_uuid`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_tenant_central_catalog_selection_tenant_id_is_selected` " +
+                    "ON `tenant_central_catalog_selection` (`tenant_id`, `is_selected`)"
+            )
+
+            DatabaseIntegritySql.installV7TriggersAndIndices(db)
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_6_7_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
@@ -1048,6 +1172,7 @@ object DatabaseMigrations {
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
-        MIGRATION_5_6
+        MIGRATION_5_6,
+        MIGRATION_6_7
     )
 }

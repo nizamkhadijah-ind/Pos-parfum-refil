@@ -1017,6 +1017,9 @@ internal fun WorkspaceLainnyaScreen(
     cashSessionSubtitle: String? = null,
     onOpenBackupRestore: (() -> Unit)? = null,
     backupRestoreSubtitle: String? = null,
+    onOpenCentralCatalog: (() -> Unit)? = null,
+    onOpenCentralUnpriced: (() -> Unit)? = null,
+    centralUnpricedCount: Int = 0,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onRequestLogout: () -> Unit,
@@ -1072,6 +1075,35 @@ internal fun WorkspaceLainnyaScreen(
                     emphasized = true,
                     modifier = Modifier.testTag("t05_lainnya_catalog")
                 )
+
+                if (onOpenCentralCatalog != null) {
+                    T05ActionListRow(
+                        title = "Katalog Pusat Premium",
+                        subtitle = "Jelajahi katalog parfum tertanam offline (read-only) & aktifkan pilihan toko",
+                        icon = Icons.Rounded.Search,
+                        onClick = onOpenCentralCatalog,
+                        accentColor = posBrandAccentColor(),
+                        enabled = state.isOwner,
+                        lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                        onDisabledClick = { onOwnerOnlyLockedClick("Katalog Pusat Premium") },
+                        modifier = Modifier.testTag("t15_lainnya_central_catalog")
+                    )
+                }
+
+                if (onOpenCentralUnpriced != null) {
+                    T05ActionListRow(
+                        title = "Harga Belum Diatur",
+                        subtitle = "Atur harga jual per ml satuan atau massal untuk parfum katalog pusat aktif",
+                        icon = Icons.Rounded.Edit,
+                        onClick = onOpenCentralUnpriced,
+                        badgeText = if (state.isOwner && centralUnpricedCount > 0) "$centralUnpricedCount item" else null,
+                        accentColor = posWarningInkColor(),
+                        enabled = state.isOwner,
+                        lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                        onDisabledClick = { onOwnerOnlyLockedClick("Harga Belum Diatur") },
+                        modifier = Modifier.testTag("t15_lainnya_central_unpriced")
+                    )
+                }
 
                 T05ActionListRow(
                     title = "Resep Racikan",

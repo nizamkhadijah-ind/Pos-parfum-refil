@@ -116,12 +116,42 @@ class RoomCartRepository(
             .groupBy { it.inventoryItemId!! }
             .mapValues { it.value.first() }
 
+        val centralProfilesByProduct = database.tenantCentralCatalogSelectionDao()
+            .getAllLinkedCentralProfiles(tenantId.value)
+            .associateBy { it.productId }
+        val selectedCentralUuids = if (centralProfilesByProduct.isNotEmpty()) {
+            database.tenantCentralCatalogSelectionDao()
+                .getSelectedByTenant(tenantId.value)
+                .mapTo(HashSet()) { it.centralCatalogItemUuid }
+        } else {
+            emptySet()
+        }
+        val hasCentralEntitlement = if (centralProfilesByProduct.isNotEmpty()) {
+            CentralCatalogOperationalGuard.hasLiveCentralCatalogEntitlement(
+                database = database,
+                tenantId = tenantId.value,
+                nowEpochMillis = System.currentTimeMillis()
+            )
+        } else {
+            false
+        }
+
         val options = products.mapNotNull { product ->
             val type = ProductType.fromRaw(product.productType) ?: return@mapNotNull null
             if (type == ProductType.MATERIAL) return@mapNotNull null
+            val centralProfile = centralProfilesByProduct[product.id]
+            if (centralProfile != null) {
+                val centralUuid = centralProfile.centralCatalogItemId
+                if (!hasCentralEntitlement || centralUuid == null || centralUuid !in selectedCentralUuids) {
+                    return@mapNotNull null
+                }
+            }
             val invItem = invByProduct[product.id]
             val pricing = priceByProduct[product.id] ?: invItem?.let { priceByInvItem[it.id] }
                 ?: return@mapNotNull null
+            if (centralProfile != null && pricing.sellPrice <= 0L) {
+                return@mapNotNull null
+            }
             val unitType = invItem?.unitType?.let { runCatching { UnitType.valueOf(it) }.getOrNull() }
                 ?: type.defaultUnitType
             CartCatalogOption(
@@ -162,6 +192,13 @@ class RoomCartRepository(
                     safeMessage = "Produk sedang nonaktif dan tidak dapat ditambahkan ke keranjang."
                 )
             }
+            CentralCatalogOperationalGuard.validateIfCentralCatalogProduct(
+                database = database,
+                tenantId = tenantId.value,
+                productId = product.id,
+                productName = product.productName,
+                nowEpochMillis = nowEpochMillis
+            )?.let { return@withTransaction it }
 
             if (input.quantity <= 0) {
                 return@withTransaction DomainResult.Failure(

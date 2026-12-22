@@ -52,7 +52,8 @@ data class ProductCatalogEntity(
     ],
     indices = [
         Index(value = ["tenant_id", "id"], unique = true),
-        Index(value = ["tenant_id", "product_id"], unique = true)
+        Index(value = ["tenant_id", "product_id"], unique = true),
+        Index(value = ["tenant_id", "central_catalog_item_id"], unique = true)
     ]
 )
 data class LocalFragranceProfileEntity(

@@ -185,7 +185,10 @@ data class QrLicenseResponse(
     val validUntilEpochMillis: Long,
     val sequenceNumber: Long,
     val keyId: String,
-    val signature: ByteArray
+    val signature: ByteArray,
+    val catalogVersion: String? = null,
+    val catalogAssetSha256: String? = null,
+    val catalogKeyB64: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -206,7 +209,10 @@ data class QrLicenseResponse(
             validUntilEpochMillis == other.validUntilEpochMillis &&
             sequenceNumber == other.sequenceNumber &&
             keyId == other.keyId &&
-            signature.contentEquals(other.signature)
+            signature.contentEquals(other.signature) &&
+            catalogVersion == other.catalogVersion &&
+            catalogAssetSha256 == other.catalogAssetSha256 &&
+            catalogKeyB64 == other.catalogKeyB64
     }
 
     override fun hashCode(): Int {
@@ -223,7 +229,7 @@ data class QrLicenseResponse(
         "QrLicenseResponse(responseId=$responseId, requestId=$requestId, productId=$productId, " +
             "tenantId=${tenantId.value}, deviceId=${deviceId.value}, planCode=$planCode, " +
             "subscriptionStatus=$subscriptionStatus, sequenceNumber=$sequenceNumber, keyId=$keyId, " +
-            "signature=[REDACTED])"
+            "catalogVersion=$catalogVersion, catalogKey=[REDACTED], signature=[REDACTED])"
 }
 
 /**

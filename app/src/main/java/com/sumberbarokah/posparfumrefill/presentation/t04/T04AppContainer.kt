@@ -146,6 +146,19 @@ import com.sumberbarokah.posparfumrefill.platform.security.database.EncryptedDat
 import com.sumberbarokah.posparfumrefill.platform.time.SystemMonotonicClockProvider
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05Dependencies
 import com.sumberbarokah.posparfumrefill.presentation.t05.UserManagementDependencies
+import com.sumberbarokah.posparfumrefill.data.repository.AssetCentralCatalogRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomTenantCentralCatalogRepository
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.CentralCatalogKeyMaterial
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.EvaluateCentralCatalogAccessUseCase
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.SearchEmbeddedCentralCatalogUseCase
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.SetCentralCatalogPricesBulkUseCase
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.SetTenantCentralCatalogSelectionUseCase
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.ListUnpricedCentralCatalogItemsUseCase
+import com.sumberbarokah.posparfumrefill.platform.centralcatalog.CentralCatalogAssetCrypto
+import com.sumberbarokah.posparfumrefill.platform.centralcatalog.KeystoreCentralCatalogKeyStore
+import com.sumberbarokah.posparfumrefill.platform.centralcatalog.PlatformCentralCatalogEnvironment
+import com.sumberbarokah.posparfumrefill.presentation.t15.T15Dependencies
+import java.util.Base64
 
 /**
  * Kontrak dependensi T04 yang disuntikkan ke T04ViewModel (memudahkan pengujian Robolectric).
@@ -216,6 +229,15 @@ class T04AppContainer(context: Context) {
     private val trustedPublicKeys = TrustedPublicKeyRegistry(entries = qrBridge.trustedPublicKeysForBuild())
     private val hasTrustedPublicKey: Boolean = qrBridge.trustedPublicKeysForBuild().any { !it.revoked }
 
+    private val centralCatalogAssetSource = PlatformCentralCatalogEnvironment.createAssetSource(appContext)
+    private val centralCatalogKeyStore = KeystoreCentralCatalogKeyStore(appContext)
+    private val centralCatalogDecryptor = CentralCatalogAssetCrypto()
+    private val centralCatalogRepo = AssetCentralCatalogRepository(
+        assetSource = centralCatalogAssetSource,
+        keyStore = centralCatalogKeyStore,
+        decryptor = centralCatalogDecryptor
+    )
+
     @Volatile
     private var openDatabase: PosParfumDatabase? = null
 
@@ -271,7 +293,31 @@ class T04AppContainer(context: Context) {
                     publicKeyRegistry = trustedPublicKeys,
                     signatureVerifier = signatureVerifier,
                     licenseRepository = licenseRepository,
-                    clockProvider = clock
+                    clockProvider = clock,
+                    onVerifiedCatalogKeyMaterial = { tenantId, hasCatalogEntitlement, catalogVersion, assetSha256, catalogKeyB64 ->
+                        if (!hasCatalogEntitlement) {
+                            centralCatalogRepo.clearMemoryCache()
+                            centralCatalogKeyStore.clearKey(tenantId)
+                        } else if (!catalogVersion.isNullOrBlank() &&
+                            !assetSha256.isNullOrBlank() &&
+                            !catalogKeyB64.isNullOrBlank()
+                        ) {
+                            runCatching { Base64.getDecoder().decode(catalogKeyB64) }.getOrNull()?.let { keyBytes ->
+                                val material = CentralCatalogKeyMaterial(
+                                    tenantId = tenantId,
+                                    catalogVersion = catalogVersion,
+                                    assetSha256 = assetSha256,
+                                    keyBytes = keyBytes
+                                )
+                                try {
+                                    centralCatalogKeyStore.saveKey(material)
+                                } finally {
+                                    material.wipe()
+                                }
+                            }
+                            centralCatalogRepo.clearMemoryCache()
+                        }
+                    }
                 ),
                 qrDebugBridge = qrBridge
             )
@@ -736,7 +782,50 @@ class T04AppContainer(context: Context) {
         )
     }
 
+    fun openT15Dependencies(): DomainResult<T15Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val licenseRepo = RoomLicenseRepository(db)
+        val selectionRepo = RoomTenantCentralCatalogRepository(db)
+
+        return DomainResult.Success(
+            T15Dependencies(
+                evaluateAccessUseCase = EvaluateCentralCatalogAccessUseCase(
+                    centralCatalogRepository = centralCatalogRepo,
+                    licenseRepository = licenseRepo,
+                    clockProvider = clock
+                ),
+                searchUseCase = SearchEmbeddedCentralCatalogUseCase(
+                    centralCatalogRepository = centralCatalogRepo,
+                    tenantSelectionRepository = selectionRepo,
+                    licenseRepository = licenseRepo,
+                    clockProvider = clock
+                ),
+                setSelectionUseCase = SetTenantCentralCatalogSelectionUseCase(
+                    centralCatalogRepository = centralCatalogRepo,
+                    tenantSelectionRepository = selectionRepo,
+                    licenseRepository = licenseRepo,
+                    clockProvider = clock
+                ),
+                listUnpricedUseCase = ListUnpricedCentralCatalogItemsUseCase(
+                    tenantSelectionRepository = selectionRepo,
+                    licenseRepository = licenseRepo,
+                    clockProvider = clock
+                ),
+                setPricesBulkUseCase = SetCentralCatalogPricesBulkUseCase(
+                    tenantSelectionRepository = selectionRepo,
+                    licenseRepository = licenseRepo,
+                    clockProvider = clock
+                ),
+                centralCatalogRepository = centralCatalogRepo
+            )
+        )
+    }
+
     fun close() {
+        centralCatalogRepo.clearMemoryCache()
         openDatabase?.close()
         openDatabase = null
     }

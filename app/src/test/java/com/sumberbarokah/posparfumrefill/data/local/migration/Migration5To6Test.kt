@@ -80,7 +80,10 @@ class Migration5To6Test {
                     )
                 )
             )
-            assertEquals("6", metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
+            assertEquals(
+                DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(),
+                metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            )
             assertEquals("READY", metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE))
 
             // Existing v5 cart_line row preserved with safe defaults

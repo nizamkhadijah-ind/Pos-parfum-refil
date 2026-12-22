@@ -1122,6 +1122,15 @@ class RoomCheckoutRepository(
                     )
                 )
             }
+            CentralCatalogOperationalGuard.validateIfCentralCatalogProduct(
+                database = database,
+                tenantId = tenantId,
+                productId = product.id,
+                productName = product.productName,
+                nowEpochMillis = clockProvider.nowEpochMillis()
+            )?.let { failure ->
+                return PrepareCheckoutResult.ImmediateReturn(failure)
+            }
 
             // Verify subtotal matches line snapshot invariant
             val expectedSubtotal = try {

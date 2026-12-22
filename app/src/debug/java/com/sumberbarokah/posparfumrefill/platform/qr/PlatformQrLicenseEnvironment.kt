@@ -83,6 +83,8 @@ object PlatformQrLicenseEnvironment {
                 )
                 .mapTo(linkedSetOf()) { it.name }
 
+            val includeCatalogKey =
+                com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement.CENTRAL_CATALOG.name in entitlements
             val nextSequence = maxOf(currentSequence + 1L, 1L)
             val unsigned = QrLicenseResponse(
                 schemaVersion = QrPayloadSerializer.SUPPORTED_SCHEMA_VERSION,
@@ -101,7 +103,22 @@ object PlatformQrLicenseEnvironment {
                 validUntilEpochMillis = validUntil,
                 sequenceNumber = nextSequence,
                 keyId = DEBUG_KEY_ID,
-                signature = ByteArray(0)
+                signature = ByteArray(0),
+                catalogVersion = if (includeCatalogKey) {
+                    com.sumberbarokah.posparfumrefill.platform.centralcatalog.DebugCentralCatalogKeyMaterial.CATALOG_VERSION
+                } else {
+                    null
+                },
+                catalogAssetSha256 = if (includeCatalogKey) {
+                    com.sumberbarokah.posparfumrefill.platform.centralcatalog.DebugCentralCatalogKeyMaterial.CIPHERTEXT_SHA256
+                } else {
+                    null
+                },
+                catalogKeyB64 = if (includeCatalogKey) {
+                    com.sumberbarokah.posparfumrefill.platform.centralcatalog.DebugCentralCatalogKeyMaterial.DEBUG_ONLY_CONTENT_KEY_B64
+                } else {
+                    null
+                }
             )
 
             val canonicalBytes = QrPayloadSerializer.canonicalResponseBytes(unsigned)

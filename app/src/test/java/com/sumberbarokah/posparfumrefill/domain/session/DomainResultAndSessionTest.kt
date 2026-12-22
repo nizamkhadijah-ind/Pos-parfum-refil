@@ -278,6 +278,11 @@ class DomainResultAndSessionTest {
             listOf("REFILL", "PURE_SEED", "BOTTLE", "PERFUME_BAG", "ACCESSORY"),
             SaleItemType.entries.map { it.name }
         )
-        assertEquals(29, ErrorCode.entries.size)
+        assertEquals(32, ErrorCode.entries.size)
+        assertTrue(
+            ErrorCode.entries.map { it.name }.containsAll(
+                listOf("LICENSE_TRUST_UNAVAILABLE", "PREMIUM_REQUIRED", "CATALOG_ASSET_CORRUPT")
+            )
+        )
     }
 }

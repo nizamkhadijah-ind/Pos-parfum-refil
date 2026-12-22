@@ -77,8 +77,8 @@ object QrPayloadSerializer {
         )
     )
 
-    fun canonicalResponseBytes(response: QrLicenseResponse): ByteArray = encodeCanonical(
-        listOf(
+    fun canonicalResponseBytes(response: QrLicenseResponse): ByteArray {
+        val pairs = mutableListOf(
             "schema_version" to response.schemaVersion,
             "response_id" to response.responseId,
             "request_id" to response.requestId,
@@ -96,7 +96,17 @@ object QrPayloadSerializer {
             "sequence_number" to response.sequenceNumber.toString(),
             "key_id" to response.keyId
         )
-    )
+        if (!response.catalogVersion.isNullOrBlank()) {
+            pairs += "catalog_version" to response.catalogVersion.trim()
+        }
+        if (!response.catalogAssetSha256.isNullOrBlank()) {
+            pairs += "catalog_asset_sha256" to response.catalogAssetSha256.trim()
+        }
+        if (!response.catalogKeyB64.isNullOrBlank()) {
+            pairs += "catalog_key_b64" to response.catalogKeyB64.trim()
+        }
+        return encodeCanonical(pairs)
+    }
 
     fun encodeRequestToWire(request: QrLicenseRequest): String {
         val body = Base64.getUrlEncoder().withoutPadding().encodeToString(canonicalRequestBytes(request))
@@ -197,7 +207,10 @@ object QrPayloadSerializer {
                 validUntilEpochMillis = requireField(fields, "valid_until").toLong(),
                 sequenceNumber = requireField(fields, "sequence_number").toLong(),
                 keyId = requireField(fields, "key_id"),
-                signature = signatureBytes
+                signature = signatureBytes,
+                catalogVersion = fields["catalog_version"]?.takeIf { it.isNotBlank() },
+                catalogAssetSha256 = fields["catalog_asset_sha256"]?.takeIf { it.isNotBlank() },
+                catalogKeyB64 = fields["catalog_key_b64"]?.takeIf { it.isNotBlank() }
             )
             if (response.schemaVersion != version) {
                 DomainResult.Failure(
@@ -363,7 +376,8 @@ class VerifyAndApplyQrResponseUseCase(
     private val signatureVerifier: QrSignatureVerifier,
     private val licenseRepository: LicenseRepository,
     private val clockProvider: ClockProvider,
-    private val idGenerator: () -> String = { UUID.randomUUID().toString() }
+    private val idGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val onVerifiedCatalogKeyMaterial: ((TenantId, Boolean, String?, String?, String?) -> Unit)? = null
 ) {
     suspend fun executeWire(
         wirePayload: String,
@@ -577,7 +591,7 @@ class VerifyAndApplyQrResponseUseCase(
             QrRequestType.SYNC_LICENSE_STATUS -> null
         }
 
-        return licenseRepository.applyVerifiedQrLicenseAtomic(
+        val applyResult = licenseRepository.applyVerifiedQrLicenseAtomic(
             newState = newState,
             usedChallenge = usedChallenge,
             deviceBindingMutation = bindingMutation,
@@ -585,5 +599,17 @@ class VerifyAndApplyQrResponseUseCase(
             auditAction = "QR_${pendingRequest.requestType.name}",
             auditSummary = "status=${newState.subscriptionStatus.name};plan=${newState.planCode.name};seq=${newState.lastSequence};keyId=${response.keyId}"
         )
+        if (applyResult is DomainResult.Success) {
+            val evaluated = LicensePolicyEvaluator.evaluate(state = applyResult.data, nowEpochMillis = now)
+            val hasCatalogEntitlement = LicenseEntitlement.CENTRAL_CATALOG in evaluated.entitlements
+            onVerifiedCatalogKeyMaterial?.invoke(
+                response.tenantId,
+                hasCatalogEntitlement,
+                response.catalogVersion,
+                response.catalogAssetSha256,
+                response.catalogKeyB64
+            )
+        }
+        return applyResult
     }
 }

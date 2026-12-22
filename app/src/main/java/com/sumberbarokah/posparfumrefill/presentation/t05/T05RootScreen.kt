@@ -116,6 +116,9 @@ import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupScreen
 import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t14.T14BasicReportScreen
 import com.sumberbarokah.posparfumrefill.presentation.t14.T14ReportViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t15.T15CentralCatalogScreen
+import com.sumberbarokah.posparfumrefill.presentation.t15.T15CentralCatalogViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t15.T15UnpricedCentralCatalogScreen
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -162,7 +165,8 @@ fun T05RootScreen(
     t11ViewModel: T11RefundViewModel? = null,
     t12ViewModel: T12ReceiptViewModel? = null,
     t13ViewModel: T13BackupViewModel? = null,
-    t14ViewModel: T14ReportViewModel? = null
+    t14ViewModel: T14ReportViewModel? = null,
+    t15ViewModel: T15CentralCatalogViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -175,6 +179,7 @@ fun T05RootScreen(
     val t12State = t12ViewModel?.uiState?.collectAsState()?.value
     val t13State = t13ViewModel?.uiState?.collectAsState()?.value
     val t14State = t14ViewModel?.uiState?.collectAsState()?.value
+    val t15State = t15ViewModel?.uiState?.collectAsState()?.value
 
     val localContext = LocalContext.current
     val pdfCreateLauncher = rememberLauncherForActivityResult(
@@ -1020,6 +1025,17 @@ fun T05RootScreen(
                                                 else -> "${st.backups.size}/${st.maxGenerations} generasi backup tersimpan"
                                             }
                                         },
+                                        onOpenCentralCatalog = if (t15ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_CATALOG) }
+                                        } else {
+                                            null
+                                        },
+                                        onOpenCentralUnpriced = if (t15ViewModel != null) {
+                                            { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_UNPRICED) }
+                                        } else {
+                                            null
+                                        },
+                                        centralUnpricedCount = t15State?.unpricedItems?.size ?: 0,
                                         onRequestLogout = { showLogoutConfirm = true },
                                         onOwnerOnlyLockedClick = ::showOwnerOnlyNotice,
                                         onDismissBanner = viewModel::clearBanner
@@ -1320,6 +1336,47 @@ fun T05RootScreen(
                                                 t13ViewModel.openRestoreFromLocal(meta.backupId, meta.fileName)
                                             },
                                             onDismissBanner = t13ViewModel::clearBanner
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.CENTRAL_CATALOG -> {
+                                    if (state.isOwner && t15ViewModel != null && t15State != null) {
+                                        T15CentralCatalogScreen(
+                                            state = t15State,
+                                            isWide = isWide,
+                                            onRefresh = t15ViewModel::refreshAll,
+                                            onSearchQueryChange = t15ViewModel::updateSearchQuery,
+                                            onSelectStatusFilter = t15ViewModel::selectStatusFilter,
+                                            onSelectGender = t15ViewModel::selectGender,
+                                            onSelectFamily = t15ViewModel::selectFamily,
+                                            onSelectSeason = t15ViewModel::selectSeason,
+                                            onSelectTime = t15ViewModel::selectTime,
+                                            onResetFilters = t15ViewModel::resetFilters,
+                                            onLoadNextPage = t15ViewModel::loadNextPage,
+                                            onOpenDetail = t15ViewModel::openDetail,
+                                            onCloseDetail = t15ViewModel::closeDetail,
+                                            onToggleSelection = t15ViewModel::toggleSelection,
+                                            onOpenUnpricedScreen = { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_UNPRICED) },
+                                            onOpenQrActivation = onOpenQrActivation,
+                                            onDismissBanner = t15ViewModel::clearBanner
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.CENTRAL_UNPRICED -> {
+                                    if (state.isOwner && t15ViewModel != null && t15State != null) {
+                                        T15UnpricedCentralCatalogScreen(
+                                            state = t15State,
+                                            isWide = isWide,
+                                            onRefresh = t15ViewModel::loadUnpricedItems,
+                                            onToggleCheck = t15ViewModel::toggleUnpricedCheck,
+                                            onToggleSelectAll = t15ViewModel::toggleSelectAllUnpriced,
+                                            onBulkPriceChange = t15ViewModel::updateBulkPriceInput,
+                                            onApplyBulkPrice = t15ViewModel::applyBulkPrice,
+                                            onIndividualPriceChange = t15ViewModel::updateIndividualPriceInput,
+                                            onApplyIndividualPrice = t15ViewModel::applyIndividualPrice,
+                                            onDismissBanner = t15ViewModel::clearBanner
                                         )
                                     }
                                 }
@@ -1923,6 +1980,8 @@ private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (s
     LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
     LainnyaSubScreen.CASH_SESSION -> "Sesi Kas Kasir"
     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
+    LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
+    LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
 }
 
 private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {

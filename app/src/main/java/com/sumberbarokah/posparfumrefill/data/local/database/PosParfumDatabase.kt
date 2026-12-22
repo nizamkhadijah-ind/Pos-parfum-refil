@@ -16,6 +16,7 @@ import com.sumberbarokah.posparfumrefill.data.local.dao.OnboardingLicenseDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.RefundDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.SalesCoreDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.T05CatalogRecipeDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.TenantCentralCatalogSelectionDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.TenantCoreDao
 import com.sumberbarokah.posparfumrefill.data.local.entity.AppMetadataEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.AppUserEntity
@@ -58,6 +59,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.StockBatchAllocationE
 import com.sumberbarokah.posparfumrefill.data.local.entity.StockUsageApprovalEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.StoreProfileEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SupplierEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.TenantCentralCatalogSelectionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.UsedLicenseChallengeEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.UserCredentialEntity
@@ -88,6 +90,7 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         ItemPricingEntity::class,
         ServicePricingEntity::class,
         MethanolWashConfigEntity::class,
+        TenantCentralCatalogSelectionEntity::class,
         // Recipe & Usage Limits (4)
         RefillRecipeEntity::class,
         RecipeComponentEntity::class,
@@ -141,6 +144,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun checkoutDao(): CheckoutDao
     abstract fun cashSessionDao(): CashSessionDao
     abstract fun refundDao(): RefundDao
+    abstract fun tenantCentralCatalogSelectionDao(): TenantCentralCatalogSelectionDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"
