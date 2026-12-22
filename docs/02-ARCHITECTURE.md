@@ -1731,7 +1731,7 @@ Ketentuan berikut tidak termasuk MVP Utama dan tidak boleh diaktifkan hanya kare
 - Multi-device, sinkronisasi cloud, backend, VPS, atau resolusi konflik.
 - Produksi batch parfum jadi/BOM produksi.
 - Fitur paket Biasa/Premium final yang belum diputuskan.
-- Katalog pusat dengan target 140.000 record; target aktif adalah 3.000 record.
+- Katalog pusat berisi 3.000 record dan seluruhnya tertanam dalam asset aplikasi; pilihan aktif dikelola per tenant.
 - Stock opname terstruktur dan laporan selisih historis, yang ditempatkan pada MVP Lanjutan sesuai roadmap PRD.
 - Kewajiban PIN/persetujuan OWNER untuk pembatalan kasir atas transaksi belum settled.
 
