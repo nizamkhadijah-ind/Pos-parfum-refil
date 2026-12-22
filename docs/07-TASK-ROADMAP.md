@@ -498,3 +498,13 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Tugas harga harus membangun `Harga Belum Diatur` sebagai filter, pengaturan harga individual/massal OWNER, dan larangan transaksi jika harga NULL/kosong/tidak valid.
 - Data harga, stok, supplier/pembelian, status aktif, dan resep harus tetap terpisah dari data sumber pusat. Supplier dikelola pada konteks pembelian/batch.
 - Acceptance criteria tugas katalog harus menguji UUID stabil, PMTX bukan PK/FK, isolasi pilihan tenant, tidak ada download/cache tenant, tidak ada overwrite data lokal, dan migrasi asset tanpa duplikasi.
+
+#### Keputusan akses aman T15 — wajib dipenuhi
+
+- Asset katalog pusat dibundel terenkripsi dengan AES-256-GCM; tidak ada kunci dekripsi hardcoded di APK.
+- Otorisasi/kunci katalog berasal dari QR Platform Administrator App yang lolos verifikasi Shared License Core dan disimpan dengan perlindungan Android Keystore.
+- QR hanya dibutuhkan pada aktivasi awal atau pembaruan otorisasi yang sah; tidak setiap aplikasi dibuka.
+- Selama Premium aktif dan bukti entitlement lokal valid, katalog dapat dicari/dibaca offline tanpa internet dan tanpa QR berulang.
+- Premium tidak aktif/kedaluwarsa mengunci akses katalog pusat, tetapi tidak menghapus pilihan tenant maupun data operasional.
+- Tidak ada file plaintext katalog permanen atau sistem lisensi katalog terpisah.
+- Jika Platform Administrator App/public key belum tersedia, implementasi harus memakai seam/test fixture khusus pengujian yang tidak dapat aktif pada build produksi; jangan memasukkan debug key sebagai trust anchor produksi.
