@@ -1,0 +1,6 @@
+{
+  "name": "POS Parfum",
+  "description": "POS Parfum Refill - Aplikasi Kasir dan Manajemen Toko Parfum Refill",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

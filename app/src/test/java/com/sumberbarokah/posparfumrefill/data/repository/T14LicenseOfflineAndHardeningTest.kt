@@ -12,6 +12,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.AppUserEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DeviceBindingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryBatchEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryItemEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryLedgerEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ItemPricingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LicenseStateEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
@@ -234,6 +235,23 @@ class T14LicenseOfflineAndHardeningTest {
         db.catalogStockCoreDao().insertInventoryBatch(
             InventoryBatchEntity(id, tenantA.value, itemId, plId, now - dayMs, null, qty, qty, unitType, totalCost, scaled, totalCost, now - dayMs)
         )
+        db.catalogStockCoreDao().insertInventoryLedger(
+            InventoryLedgerEntity(
+                id = "led-$id",
+                tenantId = tenantA.value,
+                inventoryItemId = itemId,
+                batchId = id,
+                movementType = InventoryCostConstants.MOVEMENT_TYPE_PURCHASE_IN,
+                quantityDelta = qty,
+                referenceType = InventoryCostConstants.REFERENCE_TYPE_PURCHASE,
+                referenceId = "pur-hrd",
+                reasonCategory = null,
+                reason = "Penerimaan pembelian PO-HRD",
+                actorUserId = ownerA.value,
+                occurredAt = now - dayMs,
+                idempotencyKey = "seed-led-$id"
+            )
+        )
     }
 
     private fun ownerSession() = SessionContext(
@@ -344,6 +362,11 @@ class T14LicenseOfflineAndHardeningTest {
 
     @Test
     fun tc085_crashMidCheckoutIsSafelyReconciledAndStorageFullRollsBackAtomically() = runBlocking {
+        val cashRepo = RoomCashSessionRepository(database, clock)
+        val cashOpen = (OpenCashSessionUseCase(cashRepo).execute(
+            cashierSession(),
+            OpenCashSessionInput(openingCash = Rupiah(50_000L), idempotencyKey = "open-hard-crash")
+        ) as DomainResult.Success).data
         val cartRepo = RoomCartRepository(database)
         val cart = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashierSession()) as DomainResult.Success).data
         AddCartLineUseCase(cartRepo, clock).execute(
@@ -444,6 +467,7 @@ class T14LicenseOfflineAndHardeningTest {
                 mode = RefundMode.FULL,
                 lines = saleLines.map { RefundLineInput(it.id, it.quantity) },
                 payments = listOf(RefundPaymentInput(PaymentMethod.CASH, Rupiah(90_000L))),
+                cashSessionId = cashOpen.id,
                 reason = "Tes disk penuh",
                 idempotencyKey = "rfd-storage-full"
             )
@@ -508,11 +532,11 @@ class T14LicenseOfflineAndHardeningTest {
         // 1. Selesaikan transaksi, catat kas operasional, dan verifikasi Bluetooth printer gagal tidak membatalkan transaksi
         val cashRepo = RoomCashSessionRepository(database, clock)
         val openRes = (OpenCashSessionUseCase(cashRepo).execute(
-            ownerSession(),
+            cashierSession(),
             OpenCashSessionInput(openingCash = Rupiah(50_000L), idempotencyKey = "open-hrd")
         ) as DomainResult.Success).data
         RecordCashMovementUseCase(cashRepo).execute(
-            ownerSession(),
+            cashierSession(),
             RecordCashMovementInput(
                 cashSessionId = openRes.id,
                 direction = CashMovementDirection.OUT,
@@ -608,7 +632,7 @@ class T14LicenseOfflineAndHardeningTest {
 
         // Tambahkan mutasi pasca-backup (beban operasional tambahan Rp 10.000)
         RecordCashMovementUseCase(RoomCashSessionRepository(database, clock)).execute(
-            ownerSession(),
+            cashierSession(),
             RecordCashMovementInput(
                 cashSessionId = openRes.id,
                 direction = CashMovementDirection.OUT,
@@ -628,7 +652,7 @@ class T14LicenseOfflineAndHardeningTest {
             recoveryKey = recoveryKey,
             confirmationChecked = true
         )
-        assertTrue(restoreRes is DomainResult.Success)
+        assertTrue("Restore failed: $restoreRes", restoreRes is DomainResult.Success)
 
         val restoredHistory = (SearchTransactionHistoryUseCase(RoomTransactionHistoryRepository(database, clock)).execute(
             cashierSession(),

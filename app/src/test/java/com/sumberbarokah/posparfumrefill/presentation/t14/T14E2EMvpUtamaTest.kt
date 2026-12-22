@@ -304,7 +304,8 @@ class T14E2EMvpUtamaTest {
 
         val cartRepo = RoomCartRepository(database)
         val cart = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashierSession) as DomainResult.Success).data
-        val addRes = AddCartLineUseCase(cartRepo, clock).execute(
+        val addLineUseCase = AddCartLineUseCase(cartRepo, clock)
+        val addRes1 = addLineUseCase.execute(
             cashierSession,
             AddCartLineInput(
                 cartId = cart.id,
@@ -319,7 +320,23 @@ class T14E2EMvpUtamaTest {
                 methanolWashEnabled = true
             )
         )
-        assertTrue("AddCartLine failed: $addRes", addRes is DomainResult.Success)
+        assertTrue("AddCartLine #1 failed: $addRes1", addRes1 is DomainResult.Success)
+        val addRes2 = addLineUseCase.execute(
+            cashierSession,
+            AddCartLineInput(
+                cartId = cart.id,
+                productId = prodId,
+                inventoryItemId = seedId,
+                itemType = SaleItemType.REFILL,
+                quantity = 1,
+                unitPriceSnapshot = Rupiah(5_000L),
+                recipeId = RecipeId(recipe.id.value),
+                containerCapacityMl = 30,
+                actualFillMl = 30,
+                methanolWashEnabled = true
+            )
+        )
+        assertTrue("AddCartLine #2 failed: $addRes2", addRes2 is DomainResult.Success)
         val checkoutRes = CheckoutCartUseCase(RoomCheckoutRepository(database, clock)).execute(
             cashierSession,
             CheckoutCartInput(
@@ -327,7 +344,7 @@ class T14E2EMvpUtamaTest {
                 checkoutAttemptId = "chk-e2e-1",
                 selectedDiscountPolicyId = discountPolicy.id,
                 customerName = "Ibu Rina",
-                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(135_000L)))
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(270_000L)))
             )
         )
         assertTrue("CheckoutCart failed: $checkoutRes", checkoutRes is DomainResult.Success)
@@ -355,34 +372,49 @@ class T14E2EMvpUtamaTest {
             session = ownerSession,
             ioDispatcher = Dispatchers.Main
         )
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        fun awaitCondition(condition: () -> Boolean) {
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                if (condition()) return
+                Thread.sleep(10L)
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        awaitCondition { !t11Vm.uiState.value.isLoadingList }
         assertEquals(1, t11Vm.uiState.value.transactions.size)
 
         t11Vm.updateHistorySearchQuery("Rina")
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { !t11Vm.uiState.value.isLoadingList }
         assertEquals(1, t11Vm.uiState.value.transactions.size)
 
         t11Vm.selectHistoryStatusFilter(SaleTransactionStatus.REFUNDED)
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { !t11Vm.uiState.value.isLoadingList }
         assertTrue(t11Vm.uiState.value.transactions.isEmpty())
 
         t11Vm.clearHistoryFilters()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { !t11Vm.uiState.value.isLoadingList }
         assertEquals(1, t11Vm.uiState.value.transactions.size)
 
         // Refund sebagian 1 unit via T11RefundViewModel (Rp 135.000 CASH)
         t11Vm.openTransactionDetail(checkout.transactionId)
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { !t11Vm.uiState.value.isLoadingDetail && t11Vm.uiState.value.selectedDetail != null }
         t11Vm.openRefundDialog()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { t11Vm.uiState.value.refundForm != null }
         t11Vm.selectRefundMode(RefundMode.PARTIAL)
-        val lineId = t11Vm.uiState.value.refundForm!!.lines.single().saleLineId
+        val refundLines = t11Vm.uiState.value.refundForm!!.lines
+        assertEquals(2, refundLines.size)
+        val lineId = refundLines.first().saleLineId
+        val secondLineId = refundLines.last().saleLineId
+        t11Vm.toggleLineSelected(secondLineId, false)
         t11Vm.updateLineQuantity(lineId, 1)
         t11Vm.selectCashSession(cashSession.id)
         t11Vm.updateReason("Pelanggan hanya jadi ambil 1 botol")
         t11Vm.proceedToConfirmation()
         t11Vm.submitRefund()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { !t11Vm.uiState.value.isSubmitting && t11Vm.uiState.value.lastCompletedRefund != null }
+        awaitCondition { !t11Vm.uiState.value.isLoadingDetail && t11Vm.uiState.value.selectedDetail?.status == SaleTransactionStatus.PARTIALLY_REFUNDED }
         assertEquals(SaleTransactionStatus.PARTIALLY_REFUNDED, t11Vm.uiState.value.selectedDetail!!.status)
 
         // 9. Catat beban operasional kas Rp 15.000 & Tutup Sesi Kas
@@ -418,7 +450,7 @@ class T14E2EMvpUtamaTest {
             ioDispatcher = Dispatchers.Main,
             zoneId = zoneId
         )
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { !ownerReportVm.uiState.value.isLoading }
         val uiState = ownerReportVm.uiState.value
         assertTrue(uiState.canViewReport)
         assertNotNull(uiState.report)
@@ -444,7 +476,7 @@ class T14E2EMvpUtamaTest {
             ioDispatcher = Dispatchers.Main,
             zoneId = zoneId
         )
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        awaitCondition { !cashierReportVm.uiState.value.isLoading }
         assertFalse(cashierReportVm.uiState.value.canViewReport)
         assertNull(cashierReportVm.uiState.value.report)
         assertEquals(MessageSeverity.ERROR, cashierReportVm.uiState.value.banner?.severity)

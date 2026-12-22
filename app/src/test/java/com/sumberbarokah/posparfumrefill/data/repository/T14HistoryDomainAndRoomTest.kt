@@ -147,7 +147,7 @@ class T14HistoryDomainAndRoomTest {
 
         catalog.insertInventoryItem(InventoryItemEntity(seedItemId.value, tenantA.value, fragProdId.value, "Bibit Oud Velvet", "SEED", "ML", 1, 1, now, now))
         catalog.insertInventoryItem(InventoryItemEntity(alcItemId.value, tenantA.value, null, "Alkohol Absol", "ALCOHOL", "ML", 1, 1, now, now))
-        catalog.insertInventoryItem(InventoryItemEntity(methItemId.value, tenantA.value, null, "Metanol Cuci", "METHANOL", "ML", 0, 1, now, now))
+        catalog.insertInventoryItem(InventoryItemEntity(methItemId.value, tenantA.value, null, "Metanol Cuci", "METANOL", "ML", 0, 1, now, now))
         catalog.insertInventoryItem(InventoryItemEntity(botItemId.value, tenantA.value, bottleProdId.value, "Botol Kaca 30ml", "BOTTLE", "UNIT", 0, 1, now, now))
 
         catalog.insertItemPricing(ItemPricingEntity("pr-h1", tenantA.value, fragProdId.value, seedItemId.value, "SEED_SELL_PER_ML", 4_000L, now - 86_400_000L, null, 1, now))
@@ -234,7 +234,7 @@ class T14HistoryDomainAndRoomTest {
         licenseState = LicenseEntitlementSnapshot(
             planCode = PlanCode.PREMIUM,
             subscriptionStatus = SubscriptionStatus.ACTIVE,
-            activeEntitlements = setOf("POS_TRANSACTION", "VIEW_HISTORY", "EXPORT_REPORT"),
+            activeEntitlements = setOf("POS_TRANSACTION", "VIEW_HISTORY", "EXPORT_REPORT", "LOCAL_CATALOG"),
             verifiedAtEpochMillis = now
         ),
         effectivePermissions = PermissionCatalog.defaultPermissionsFor(UserRole.OWNER),
@@ -333,6 +333,7 @@ class T14HistoryDomainAndRoomTest {
     fun tc082_searchAndFilterHistoryByQueryStatusPaymentAndZoneDateRange() = runBlocking {
         val tBase = ZonedDateTime.of(2026, 12, 10, 23, 50, 0, 0, zoneId).toInstant().toEpochMilli()
         now = tBase
+        insertLicense(tenantA.value, SubscriptionStatus.ACTIVE, recovery = 0, clockAnomaly = 0)
         val txOldQris = checkoutTx(cashierSession(), customerName = "Andi Wijaya", paymentMethod = PaymentMethod.QRIS, withWash = true, includeBottle = true)
 
         // Hari ini: 21 Des 2026

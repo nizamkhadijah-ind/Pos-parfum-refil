@@ -196,7 +196,7 @@ class T14BasicReportCalculationAndRoomTest {
         catalog.insertInventoryItem(InventoryItemEntity(seedItemId.value, tenantA.value, fragProdId.value, "Bibit Amber", "SEED", "ML", 1, 1, now, now))
         catalog.insertInventoryItem(InventoryItemEntity(alcItemId.value, tenantA.value, null, "Alkohol Absol", "ALCOHOL", "ML", 1, 1, now, now))
         catalog.insertInventoryItem(InventoryItemEntity(dpgItemId.value, tenantA.value, null, "DPG Fixative", "DPG", "ML", 1, 1, now, now))
-        catalog.insertInventoryItem(InventoryItemEntity(methItemId.value, tenantA.value, null, "Metanol Cuci", "METHANOL", "ML", 0, 1, now, now))
+        catalog.insertInventoryItem(InventoryItemEntity(methItemId.value, tenantA.value, null, "Metanol Cuci", "METANOL", "ML", 0, 1, now, now))
         catalog.insertInventoryItem(InventoryItemEntity(botItemId.value, tenantA.value, bottleProdId.value, "Botol 30ml", "BOTTLE", "UNIT", 0, 1, now, now))
 
         catalog.insertItemPricing(ItemPricingEntity("pr-rep-1", tenantA.value, fragProdId.value, seedItemId.value, "SEED_SELL_PER_ML", 4_000L, now - 10_000L, null, 1, now))
@@ -232,6 +232,7 @@ class T14BasicReportCalculationAndRoomTest {
             activeEntitlements = setOf(
                 "POS_TRANSACTION",
                 "EXPORT_REPORT",
+                "LOCAL_CATALOG",
                 "STOCK_MANAGEMENT",
                 "SHIFT_CASH_MANAGEMENT",
                 "PROMOTIONS_AND_DISCOUNTS"
