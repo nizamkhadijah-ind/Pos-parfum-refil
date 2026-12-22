@@ -99,7 +99,13 @@ class CatalogPipelineTest(unittest.TestCase):
         _write_csv(self.cat_csv, pipe.EXPECTED_CATALOG_HEADERS, _sample_catalog_rows())
         _write_csv(self.dict_csv, pipe.EXPECTED_DICTIONARY_HEADERS, _sample_dict_rows())
 
-        res1 = self._run_cli(["--catalog-version", "1.0.0", "--environment", "debug", "--generate-debug-key"])
+        debug_kt = self.tmp / "app/src/debug/java/com/sumberbarokah/posparfumrefill/platform/centralcatalog/DebugCentralCatalogKeyMaterial.kt"
+        res1 = self._run_cli([
+            "--catalog-version", "1.0.0",
+            "--environment", "debug",
+            "--generate-debug-key",
+            "--debug-kotlin-out", str(debug_kt),
+        ])
         self.assertEqual(res1.returncode, 0, res1.stderr)
         manifest1 = json.loads(self.manifest.read_text(encoding="utf-8"))["identities"]
         self.assertEqual(len(manifest1), 2)
@@ -109,6 +115,16 @@ class CatalogPipelineTest(unittest.TestCase):
         self.assertEqual(meta1["column_count"], 11)
         self.assertEqual(meta1["kamus_aroma_record_count"], 2)
         self.assertEqual(meta1["kamus_aroma_column_count"], 5)
+
+        kt_text = debug_kt.read_text(encoding="utf-8")
+        for required_const in (
+            'const val META_PATH: String = "central_catalog/central_catalog_debug_meta.json"',
+            'const val ASSET_PATH: String = "central_catalog/central_catalog_debug.enc"',
+            'const val CATALOG_VERSION: String = "1.0.0"',
+            f'const val CIPHERTEXT_SHA256: String = "{meta1["ciphertext_sha256"]}"',
+            "const val DEBUG_ONLY_CONTENT_KEY_B64: String =",
+        ):
+            self.assertIn(required_const, kt_text)
 
         # Edit Brand, Name, and Notes while preserving PMTX codes -> UUID MUST stay identical
         edited = _sample_catalog_rows()
