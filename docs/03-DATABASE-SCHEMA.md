@@ -380,6 +380,9 @@ Bagian ini menggantikan model lama central_catalog_item sebagai cache/download t
 - Pilihan disimpan saat Premium aktif. Saat entitlement tidak aktif, jangan menghapus atau menulis ulang pilihan; query POS cukup mengecualikannya.
 
 ### Relasi dan query operasional
+- Saat OWNER pertama kali mengaktifkan UUID pusat, buat/reuse satu product_catalog tenant dan local_fragrance_profile yang menghubungkan product_id ke central_catalog_item_id (UUID asset). Simpan hanya identitas operasional minimum; seluruh 11 field deskriptif tetap dibaca dari asset pusat.
+- Tambahkan uniqueness tenant-scoped agar satu UUID pusat tidak membuat product_catalog/local_fragrance_profile ganda pada tenant yang sama.
+- Saat pilihan dinonaktifkan atau Premium expired, jangan hapus product_catalog, local_fragrance_profile, harga, stok, atau histori. Ubah pilihan saja; ini menjaga relasi transaksi dan memungkinkan reaktivasi.
 - Tabel harga, inventori, resep, transaksi, dan snapshot tetap menjadi sumber data operasional tenant; relasi parfum pusat memakai UUID permanen, bukan PMTX atau nama.
 - Harga Belum Diatur adalah query item pusat terpilih yang tidak memiliki harga jual/ml valid.
 - Query POS wajib menggabungkan: tenant selection aktif + Premium entitlement aktif + status operasional aktif + harga jual/ml valid.
