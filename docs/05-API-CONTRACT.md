@@ -481,3 +481,15 @@ Model ini menggantikan endpoint/use case download dan import katalog pusat pada 
 - Ketika Premium expired/inactive, pencarian POS tidak mengembalikan item pusat dan perubahan selection ditolak dengan PREMIUM_REQUIRED; pilihan yang sudah ada tidak dihapus. Setelah renewal, query mengaktifkannya kembali otomatis.
 - Tidak ada download, import, sync, atau penyalinan record pusat ke tabel tenant dalam alur MVP.
 - Update versi asset dilakukan melalui rilis aplikasi. UUID harus stabil; data harga/stok/resep/transaksi tenant tidak boleh ditimpa. Asset tidak boleh memuat harga atau data operasional toko.
+
+## Addendum — Kontrak Otorisasi Katalog Premium Offline
+
+- Katalog pusat dibundel di aplikasi dalam bentuk terenkripsi; tidak ada endpoint download katalog dan tidak ada permintaan jaringan untuk pencarian/pembacaan katalog.
+- QR aktivasi/perpanjangan yang diterbitkan Platform Administrator App menjadi jalur distribusi bukti entitlement dan material otorisasi katalog yang diperlukan. QR tidak diminta pada setiap app launch.
+- POS wajib memverifikasi tanda tangan, product_id, tenant_id, device_id, masa berlaku, entitlement Premium, identitas/versi katalog, dan request/replay identity sebelum menerima pembaruan otorisasi.
+- Otorisasi yang valid disimpan secara lokal; material kunci dilindungi Android Keystore. Data entitlement harus tetap konsisten dengan Shared License Core, bukan lisensi katalog terpisah.
+- Selama entitlement Premium lokal masih valid, katalog dapat dibuka offline tanpa QR berulang dan tanpa internet.
+- Saat entitlement tidak aktif/kedaluwarsa, katalog pusat dikunci tanpa menghapus pilihan tenant atau data operasional. Pembaruan entitlement yang valid memulihkan akses ke asset tertanam.
+- QR duplikat/replay harus idempotent dan tidak memperpanjang masa aktif atau mengganti binding secara tidak sah.
+- Kegagalan verifikasi, binding tidak cocok, katalog/version mismatch, atau material kunci tidak tersedia harus menghasilkan error eksplisit dan fail-closed untuk katalog pusat; katalog lokal serta data transaksi tetap aman.
+- Tidak ada klaim bahwa status pencabutan dapat diterima seketika pada perangkat offline. Terapkan batas offline/expiry sesuai kebijakan Shared License Core yang berlaku.
