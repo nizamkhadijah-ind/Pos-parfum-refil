@@ -504,3 +504,10 @@ Model ini menggantikan endpoint/use case download dan import katalog pusat pada 
 - RELEASE menerima hanya otorisasi resmi yang lolos trust registry resmi. Jika public key resmi/material produksi belum tersedia, gunakan error domain LICENSE_TRUST_UNAVAILABLE atau setara dan katalog pusat tetap terkunci; jangan menganggap simulator sebagai keberhasilan produksi.
 - QR aktivasi/perpanjangan resmi tidak diperlukan pada setiap peluncuran aplikasi. Entitlement lokal yang valid mengizinkan penggunaan offline sampai batas masa berlaku/kebijakan offline.
 - Gagal verifikasi atau GCM authentication harus fail-closed untuk katalog pusat dan tidak boleh mengubah data operasional toko.
+
+## Addendum — Kontrak Entitlement Demo pada Katalog T15
+
+- Katalog pusat meminta capability `PREMIUM_CATALOG` (atau nama capability kanonis yang telah ditetapkan Shared License Core), bukan status pembayaran Premium secara langsung.
+- Entitlement Demo aktif 14 hari harus menghasilkan capability Premium yang sama dengan langganan Premium berbayar.
+- Payload/otorisasi lokal tetap mengikat tenant, device, product, expiry, dan versi asset sesuai kontrak lisensi; sumber entitlement Demo tidak boleh menjadi alasan melewati signature, challenge, anti-replay, atau AES-GCM.
+- Setelah Demo berakhir, keputusan akses mengikuti evaluator dan kebijakan expiry/grace/recovery yang sudah ada.
