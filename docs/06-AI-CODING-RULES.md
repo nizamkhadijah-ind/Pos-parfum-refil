@@ -295,3 +295,16 @@ Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi l
 - Jangan menulis plaintext katalog ke file permanen, log, crash report, analytics, atau debug output. Batasi plaintext selama pemakaian dan bersihkan buffer sementara bila secara teknis memungkinkan.
 - Gagal verifikasi tanda tangan, GCM tag, binding tenant/device/product, masa berlaku, atau versi katalog harus fail-closed untuk katalog pusat tanpa menghapus data toko.
 - Jangan mengklaim enkripsi menjamin anti-ekstraksi mutlak; jangan menambahkan obfuscation/anti-root kompleks tanpa tugas dan kriteria roadmap.
+
+
+## Addendum — Isolasi Simulasi Langganan dan Kunci Katalog DEBUG
+
+- Gunakan simulator T04-D yang sudah ada; dilarang membuat jalur bypass Premium baru atau memodifikasi aturan entitlement produksi agar pengujian mudah.
+- Semua kode simulator, private signing key DEBUG, test entitlement, dan test catalog decryption key wajib berada di source set/build variant DEBUG saja.
+- Dilarang menaruh debug key, debug entitlement, atau flag bypass dalam src/main, src/release, resource bersama, BuildConfig RELEASE, atau kode yang dapat dipanggil dari RELEASE.
+- Debug asset harus terpisah dari production asset dan dienkripsi dengan material uji khusus DEBUG. Jangan menggunakan debug content key untuk mengenkripsi asset produksi.
+- Build RELEASE harus fail-closed jika trust anchor resmi atau otorisasi/kunci produksi belum tersedia. Tidak boleh fallback ke debug key, unsigned payload, atau entitlement hardcoded.
+- Jalur DEBUG wajib melewati signature verifier, challenge/expiry, anti-replay, binding product/tenant/device, entitlement evaluator, dan autentikasi AES-GCM yang sama. Hanya sumber trust/key provisioning yang berbeda dan diisolasi.
+- Tampilkan indikator permanen yang jelas pada UI/status diagnostik: SIMULASI DEBUG — BUKAN LISENSI PRODUKSI.
+- Jangan log plaintext katalog, key, payload rahasia, PIN, atau material sensitif. Jangan menulis hasil dekripsi ke file permanen.
+- Jangan mengklaim RELEASE siap menerima lisensi produksi sebelum integrasi Platform Administrator App dan public key resmi benar-benar tersedia serta diuji.
