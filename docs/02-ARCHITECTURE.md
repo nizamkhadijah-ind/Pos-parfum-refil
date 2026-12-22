@@ -1779,3 +1779,18 @@ Ketentuan ini menggantikan desain lama yang menggunakan download selektif, cache
 8. Versi dan migrasi: setiap asset memiliki catalog_version dan checksum. Update APK memvalidasi asset, mempertahankan UUID mapping, dan menjalankan migrasi terkontrol. Record yang dihapus dari versi baru tidak boleh menghapus histori atau relasi operasional; tandai retired/hidden secara kompatibel.
 9. Batas keamanan: asset tertanam dapat diekstrak dari APK. Premium adalah feature entitlement, bukan mekanisme kerahasiaan/DRM katalog.
 10. V2: distribusi paket katalog bertanda tangan melalui CDN/static hosting dapat dipertimbangkan jika frekuensi update/ukuran data membutuhkannya; bukan kebutuhan T15.
+
+## Addendum — Akses Katalog Tertanam Terenkripsi selama Premium
+
+Keputusan final:
+- Dataset katalog pusat tetap tertanam di APK dan dapat diakses offline.
+- Saat Premium aktif, katalog dapat digunakan terus-menerus tanpa QR setiap kali aplikasi dibuka.
+- QR dari Platform Administrator App diperlukan pada aktivasi awal dan saat pembaruan otorisasi setelah perpanjangan/pemulihan yang memang memerlukannya; bukan pada setiap peluncuran aplikasi.
+- Dataset katalog disimpan terenkripsi menggunakan AES-256-GCM. Kunci data tidak boleh ditanam sebagai konstanta, string, atau resource di APK.
+- Kunci akses katalog diterima melalui alur otorisasi QR yang ditandatangani Platform Administrator App, lalu dilindungi saat tersimpan menggunakan Android Keystore.
+- Saat aplikasi berjalan, entitlement Premium lokal yang telah diverifikasi menentukan apakah katalog boleh dibuka. Pembacaan katalog tidak memerlukan koneksi internet.
+- Ketika Premium tidak lagi aktif menurut bukti entitlement yang valid, akses katalog pusat dikunci; pilihan tenant dan seluruh data operasional tetap dipertahankan. Setelah otorisasi Premium diperbarui, akses pulih tanpa mengunduh katalog.
+- Kunci dan otorisasi harus terikat pada product_id, tenant_id, device_id, entitlement/masa berlaku, serta versi katalog yang sesuai. Implementasi tidak boleh membuat sistem lisensi kedua yang terpisah dari Shared License Core.
+- Jangan menyimpan hasil dekripsi permanen sebagai file plaintext. Pilih jalur pembacaan yang membatasi plaintext ke memori atau penyimpanan sementara terenkripsi.
+- Android Keystore mengurangi risiko ekstraksi kunci saat tersimpan, tetapi tidak menjamin perlindungan absolut ketika aplikasi berjalan/perangkat telah dikompromikan. Jangan menjanjikan anti-ekstraksi mutlak.
+- Detail payload QR, rotasi kunci, dan mekanisme anti-rollback harus mengikuti kontrak Shared License Core dan ditinjau saat implementasi keamanan; jangan mengarang protokol baru di sisi POS.
