@@ -375,16 +375,20 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ## 4. MVP Lanjutan
 
-### T15 — Katalog Pusat Premium dan Download Selektif
-**Prasyarat:** T14 LULUS; sumber katalog pusat tersedia dan entitlement Premium terdefinisi.  
-**Target file:** `domain/centralcatalog/**`, `data/local/entity/CentralCatalogItem*`, import/download repository, katalog UI, tests.  
+### T15 — Katalog Pusat Tertanam Premium
+
+**Prasyarat:** T14 LULUS; asset katalog 3.000 record dan manifest UUID stabil tersedia; entitlement Premium terdefinisi.  
+**Target file:** asset katalog bundled/versioned, manifest UUID, domain/centralcatalog/**, tenant_central_catalog_selection entity/DAO/repository/use case, query POS, harga belum diatur, UI OWNER, tests, migrasi asset.  
 **Acceptance Criteria:**
-- Katalog pusat tepat 11 kolom sesuai PRD; field opsional boleh kosong.
-- Overall Notes dibentuk dari Top/Middle/Base Notes saat impor bila dibutuhkan.
-- Search Brand, Nama Parfum, Gender, notes, family, keyword.
-- OWNER memilih baris untuk download; data pusat read-only.
-- Data operasional toko tetap terpisah; pembaruan sumber tidak menimpa data lokal.
-- Paket Biasa tidak dapat mengakses katalog Premium; data yang sudah diunduh mengikuti aturan entitlement PRD.
+- Aplikasi membawa tepat 3.000 record katalog pusat offline dalam format runtime efisien; tidak parsing XLSX dan tidak melakukan download jaringan.
+- Dataset 11 kolom read-only; UUID permanen berasal dari manifest stabil dan PMTX hanya kode sekunder.
+- Tidak ada salinan 3.000 record per tenant. Hanya pilihan UUID disimpan pada tenant_central_catalog_selection dengan PK gabungan tenant + UUID.
+- OWNER dengan Premium aktif dapat mencari seluruh asset dan mengaktifkan/nonaktifkan pilihan tenant; tenant lain tidak terpengaruh.
+- POS hanya menampilkan item terpilih saat Premium aktif, status operasional aktif, dan harga/ml valid.
+- Item terpilih tanpa harga valid muncul pada Harga Belum Diatur; OWNER dapat mengatur individual/massal; checkout menolak harga NULL/kosong/tidak valid.
+- Premium expired menyembunyikan item pusat dari POS dan mengunci manajemen tanpa menghapus pilihan; katalog lokal tetap tersedia. Renewal memulihkan pilihan otomatis.
+- Update asset via versi aplikasi mempertahankan UUID dan seluruh relasi/histori; tidak ada fuzzy matching atau overwrite data tenant.
+- Pengujian offline, isolasi tenant, entitlement, harga, migrasi asset, performa dan memori lulus.
 
 ### T16 — Profil Pelanggan dan Member
 **Prasyarat:** T14 LULUS.  
@@ -479,18 +483,18 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ## Ketentuan Tambahan Roadmap — Dashboard dan Katalog
 - T05/App Shell menghasilkan satu dashboard OWNER/KASIR dengan proyeksi data berdasarkan role. Ringkasan penjualan, performa aroma, transaksi terakhir, peringatan stok, dan shortcut memakai data nyata; data keuangan sensitif hanya OWNER. Modul belum tersedia tidak memiliki shortcut aktif palsu.
-- T15 mencakup Harga Belum Diatur setelah download selektif, pengaturan harga per ml individual/massal oleh OWNER, validasi larangan transaksi tanpa harga, serta pemisahan data sumber pusat dan operasional toko.
+- T15 mencakup asset katalog tertanam, aktivasi pilihan per tenant, Harga Belum Diatur, pengaturan harga individual/massal OWNER, validasi transaksi, dan pemisahan sumber pusat/operasional toko.
 - T15 memakai UUID permanen sebagai primary key dan PMTX enam digit sebagai kode internal sekunder tersembunyi. Penomoran item lokal memakai sequence pusat, bukan jumlah item unduhan tenant.
-- T15 menguji update pusat yang menambah, mengubah, dan mengarsipkan item serta benturan PMTX. Benturan hanya mengubah kode sekunder lokal; UUID, harga, stok, transaksi, dan histori tetap.
+- T15 menguji upgrade asset yang menambah, mengubah, dan me-retire item. UUID stabil; harga, stok, transaksi, dan histori tenant tetap.
 - Prasyarat T15 tetap mengikuti roadmap. Standar workbook katalog pusat telah final: tepat 11 kolom sesuai PRD, Schema, UI/UX, dan API Contract; implementasi T15 wajib mengikuti pemetaan final tersebut.
 
 ## Addendum — Penyesuaian Tugas Katalog Pusat
 
 Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang menyebut 14 kolom atau alias/nama tampilan.
 
-- Tugas implementasi katalog (termasuk T15) wajib mengimpor tepat 11 kolom workbook sesuai PRD; `ID Parfum` berisi PMTX + enam digit.
+- Tugas implementasi katalog (termasuk T15) wajib membundel dataset 11 kolom sesuai PRD; `ID Parfum` berisi PMTX + enam digit.
 - Pemetaan database: PMTX → `central_catalog_code`; UUID → primary key; `source_identity`/`source_version` → metadata internal sinkronisasi. Tidak ada kolom PMTX tambahan.
 - Hapus dari scope implementasi katalog: alias, nama tampilan lokal, tahun rilis, potensi refill, tingkat keyakinan, sumber data, dan status verifikasi.
 - Tugas harga harus membangun `Harga Belum Diatur` sebagai filter, pengaturan harga individual/massal OWNER, dan larangan transaksi jika harga NULL/kosong/tidak valid.
 - Data harga, stok, supplier/pembelian, status aktif, dan resep harus tetap terpisah dari data sumber pusat. Supplier dikelola pada konteks pembelian/batch.
-- Acceptance criteria tugas katalog harus menguji UUID stabil, PMTX bukan PK/FK, impor idempotent, tidak ada overwrite data lokal, serta tidak ada duplikasi ketika item pusat diperbarui/diarsipkan.
+- Acceptance criteria tugas katalog harus menguji UUID stabil, PMTX bukan PK/FK, isolasi pilihan tenant, tidak ada download/cache tenant, tidak ada overwrite data lokal, dan migrasi asset tanpa duplikasi.
