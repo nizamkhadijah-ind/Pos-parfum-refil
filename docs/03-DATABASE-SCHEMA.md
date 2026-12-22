@@ -299,7 +299,7 @@
 ## 12. Index Minimum
 
 - UNIQUE tenant + transaction_number; tenant + checkout idempotency key; tenant + purchase_number; tenant + member_number.
-- local_fragrance_profile(tenant_id, product_id); tenant_central_catalog_selection(tenant_id, central_catalog_item_uuid); tenant_central_catalog_selection(tenant_id, is_selected).
+- local_fragrance_profile(tenant_id, product_id); UNIQUE partial local_fragrance_profile(tenant_id, central_catalog_item_id) WHERE central_catalog_item_id IS NOT NULL; tenant_central_catalog_selection(tenant_id, central_catalog_item_uuid); tenant_central_catalog_selection(tenant_id, is_selected).
 - inventory_item(tenant_id, inventory_category); inventory_batch(tenant_id, inventory_item_id, received_at); inventory_ledger(tenant_id, inventory_item_id, occurred_at).
 - sale_transaction(tenant_id, settled_at); discount_application(tenant_id, transaction_id); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
 - cash_session(tenant_id, cashier_user_id, status); audit_log(tenant_id, occurred_at); customer_profile(tenant_id, phone).
@@ -381,7 +381,7 @@ Bagian ini menggantikan model lama central_catalog_item sebagai cache/download t
 
 ### Relasi dan query operasional
 - Saat OWNER pertama kali mengaktifkan UUID pusat, buat/reuse satu product_catalog tenant dan local_fragrance_profile yang menghubungkan product_id ke central_catalog_item_id (UUID asset). Simpan hanya identitas operasional minimum; seluruh 11 field deskriptif tetap dibaca dari asset pusat.
-- Tambahkan uniqueness tenant-scoped agar satu UUID pusat tidak membuat product_catalog/local_fragrance_profile ganda pada tenant yang sama.
+- Tambahkan UNIQUE partial index pada local_fragrance_profile(tenant_id, central_catalog_item_id) WHERE central_catalog_item_id IS NOT NULL agar satu UUID pusat tidak membuat mapping operasional ganda pada tenant yang sama.
 - Saat pilihan dinonaktifkan atau Premium expired, jangan hapus product_catalog, local_fragrance_profile, harga, stok, atau histori. Ubah pilihan saja; ini menjaga relasi transaksi dan memungkinkan reaktivasi.
 - Tabel harga, inventori, resep, transaksi, dan snapshot tetap menjadi sumber data operasional tenant; relasi parfum pusat memakai UUID permanen, bukan PMTX atau nama.
 - Harga Belum Diatur adalah query item pusat terpilih yang tidak memiliki harga jual/ml valid.
