@@ -728,6 +728,30 @@ class RoomCheckoutRepository(
             return PrepareCheckoutResult.ImmediateReturn(liveAuth)
         }
 
+        if (session.role == UserRole.CASHIER) {
+            val openSessions = cashSessionDao.getOpenSessionsByTenant(tenantId)
+            val otherOpen = openSessions.firstOrNull { it.cashierUserId != actorUserId }
+            if (otherOpen != null) {
+                val otherUser = tenantDao.getUser(tenantId, otherOpen.cashierUserId)
+                val otherName = otherUser?.displayName ?: otherOpen.cashierUserId
+                return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.PERMISSION_DENIED,
+                        safeMessage = "Sesi kas aktif milik $otherName. Kasir lain tidak dapat mengambil alih sesi."
+                    )
+                )
+            }
+            val ownOpen = openSessions.firstOrNull { it.cashierUserId == actorUserId }
+            if (ownOpen == null) {
+                return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.SESSION_INVALID,
+                        safeMessage = "Kasir wajib membuka sesi kas OPEN sebelum melakukan checkout."
+                    )
+                )
+            }
+        }
+
         // 1. Load cart & lines first (needed for canonical payloadHash & idempotency verification)
         val cart = checkoutDao.getCartById(tenantId, input.cartId)
             ?: return PrepareCheckoutResult.ImmediateReturn(

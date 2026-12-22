@@ -28,6 +28,10 @@ import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANO
 import com.sumberbarokah.posparfumrefill.domain.cart.GetOrCreateActiveCartUseCase
 import com.sumberbarokah.posparfumrefill.domain.cart.SetMethanolWashConfigInput
 import com.sumberbarokah.posparfumrefill.domain.cart.SetMethanolWashConfigUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.CashMovementCategory
+import com.sumberbarokah.posparfumrefill.domain.cash.GetCashSessionSummaryUseCase
+import com.sumberbarokah.posparfumrefill.domain.cash.OpenCashSessionInput
+import com.sumberbarokah.posparfumrefill.domain.cash.OpenCashSessionUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptStatus
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartUseCase
@@ -567,6 +571,11 @@ class RoomCheckoutRepositoryTest {
     fun tc058AndTc059CashierUsageLimitApprovalIsSingleUseAndAuditTracked() = runBlocking {
         val owner = ownerSession()
         val cashier = cashierSession()
+        val cashRepo = RoomCashSessionRepository(database, clock)
+        OpenCashSessionUseCase(cashRepo).execute(
+            cashier,
+            OpenCashSessionInput(openingCash = Rupiah(100_000L))
+        )
         // Set limit max 10ml for invSeedId
         database.t05CatalogRecipeDao().insertUsageLimit(
             CashierUsageLimitEntity("lim-1", tenantA.value, invSeedId.value, maxMlPerSaleLine = 10, isActive = 1, updatedBy = ownerA.value, updatedAt = now)
@@ -822,6 +831,11 @@ class RoomCheckoutRepositoryTest {
     @Test
     fun tc112CashierRedactionAndZeroCostOrMlLeakInSummaryAndAuditLog() = runBlocking {
         val cashier = cashierSession()
+        val cashRepo = RoomCashSessionRepository(database, clock)
+        OpenCashSessionUseCase(cashRepo).execute(
+            cashier,
+            OpenCashSessionInput(openingCash = Rupiah(100_000L))
+        )
         val cartId = setupSampleCart(cashier)
         val ok = CheckoutCartUseCase(checkoutRepo()).execute(
             cashier,
@@ -901,5 +915,118 @@ class RoomCheckoutRepositoryTest {
         )
         assertTrue(cashierRevoked is DomainResult.Failure)
         assertEquals(ErrorCode.PERMISSION_DENIED, (cashierRevoked as DomainResult.Failure).code)
+    }
+
+    @Test
+    fun cashierCheckoutWithoutOpenSessionRejected() = runBlocking {
+        val cashier = cashierSession()
+        val cartId = setupSampleCart(ownerSession())
+        val uc = CheckoutCartUseCase(checkoutRepo())
+
+        val res = uc.execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = cartId,
+                checkoutAttemptId = "att-cashier-nosession",
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(144_000L)))
+            )
+        )
+        assertTrue(res is DomainResult.Failure)
+        assertEquals(ErrorCode.SESSION_INVALID, (res as DomainResult.Failure).code)
+    }
+
+    @Test
+    fun cashierCheckoutWhenOtherCashierHasOpenSessionRejected() = runBlocking {
+        val cashierAUser = cashierSession()
+        val cashierBUser = SessionContext(
+            tenantId = tenantA,
+            userId = UserId("cashier-b"),
+            role = UserRole.CASHIER,
+            deviceId = deviceA,
+            licenseState = cashierAUser.licenseState,
+            effectivePermissions = cashierAUser.effectivePermissions,
+            isAuthenticated = true
+        )
+        database.tenantCoreDao().insertUser(AppUserEntity("cashier-b", tenantA.value, "Kasir B", UserRole.CASHIER, 1, now, now))
+
+        val cashRepo = RoomCashSessionRepository(database, clock)
+        val openRes = OpenCashSessionUseCase(cashRepo).execute(
+            cashierBUser,
+            OpenCashSessionInput(openingCash = Rupiah(50_000L))
+        )
+        assertTrue(openRes is DomainResult.Success)
+
+        val cartId = setupSampleCart(ownerSession())
+        val uc = CheckoutCartUseCase(checkoutRepo())
+
+        val res = uc.execute(
+            cashierAUser,
+            CheckoutCartInput(
+                cartId = cartId,
+                checkoutAttemptId = "att-cashier-other-open",
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(144_000L)))
+            )
+        )
+        assertTrue(res is DomainResult.Failure)
+        assertEquals(ErrorCode.PERMISSION_DENIED, (res as DomainResult.Failure).code)
+    }
+
+    @Test
+    fun cashierCheckoutWithCashPaymentRecordsSaleCashMovement() = runBlocking {
+        val cashier = cashierSession()
+        val cashRepo = RoomCashSessionRepository(database, clock)
+        val openRes = OpenCashSessionUseCase(cashRepo).execute(
+            cashier,
+            OpenCashSessionInput(openingCash = Rupiah(100_000L))
+        ) as DomainResult.Success
+        val sessionId = openRes.data.id
+
+        val cartId = setupSampleCart(ownerSession())
+        val uc = CheckoutCartUseCase(checkoutRepo())
+
+        val res = uc.execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = cartId,
+                checkoutAttemptId = "att-cashier-cash-ok",
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(144_000L)))
+            )
+        )
+        assertTrue(res is DomainResult.Success)
+
+        val sessionSummary = (GetCashSessionSummaryUseCase(cashRepo).execute(cashier, sessionId) as DomainResult.Success).data
+        assertEquals(1, sessionSummary.movements.size)
+        assertEquals(CashMovementCategory.SALE_CASH, sessionSummary.movements[0].category)
+        assertEquals(144_000L, sessionSummary.movements[0].amount.amount)
+        assertEquals(144_000L, sessionSummary.cashSalesTotal.amount)
+    }
+
+    @Test
+    fun cashierCheckoutWithTransferOrQrisDoesNotRecordCashMovement() = runBlocking {
+        val cashier = cashierSession()
+        val cashRepo = RoomCashSessionRepository(database, clock)
+        val openRes = OpenCashSessionUseCase(cashRepo).execute(
+            cashier,
+            OpenCashSessionInput(openingCash = Rupiah(100_000L))
+        ) as DomainResult.Success
+        val sessionId = openRes.data.id
+
+        val cartId = setupSampleCart(ownerSession())
+        val uc = CheckoutCartUseCase(checkoutRepo())
+
+        val res = uc.execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = cartId,
+                checkoutAttemptId = "att-cashier-transfer-ok",
+                payments = listOf(PaymentLineInput(PaymentMethod.TRANSFER, Rupiah(144_000L), "TRF-99"))
+            )
+        )
+        assertTrue(res is DomainResult.Success)
+
+        val sessionSummary = (GetCashSessionSummaryUseCase(cashRepo).execute(cashier, sessionId) as DomainResult.Success).data
+        assertTrue(sessionSummary.movements.isEmpty())
+        assertEquals(0L, sessionSummary.cashSalesTotal.amount)
+        assertEquals(144_000L, sessionSummary.transferSalesTotal.amount)
     }
 }
