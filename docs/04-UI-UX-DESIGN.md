@@ -534,3 +534,25 @@ Ketentuan ini menggantikan alur download/progress download terdahulu.
 - Saat Premium kedaluwarsa, tampilkan status akses terkunci. Pilihan tidak hilang dan tidak dapat diubah saat terkunci. Item pusat tidak muncul pada pencarian POS; katalog lokal tetap berjalan sesuai paket.
 - Setelah Premium aktif kembali, pilihan tersimpan otomatis aktif lagi tanpa proses impor/download.
 - Kasir tidak melihat halaman pengelolaan katalog pusat dan tidak dapat mengubah pilihan, harga, atau status.
+
+## Addendum — Struktur Navigasi Kategori Menu Lainnya
+
+Halaman bottom navigation **Lainnya** disederhanakan menjadi navigasi dua tingkat agar ringkas, mudah dipindai pada layar HP maupun tablet, dan tidak menumpuk seluruh pengaturan dalam satu halaman panjang.
+
+### Halaman Utama Lainnya
+Menampilkan **hanya** 7 kategori pengaturan dengan ikon, judul, deskripsi singkat, dan indikator buka:
+1. **Pengaturan Toko**: Profil Toko & Pengaturan Struk, Status Lisensi & Hak Akses, Aktivasi / Perpanjang QR, dan Backup & Restore Data.
+2. **Karyawan & Hak Akses**: satu entri **Pengguna & Hak Akses** untuk pengelolaan akun kasir, PIN individual, ubah nama, reset PIN, status aktif/nonaktif, dan izin individual.
+3. **Produk & Racikan**: Katalog & Harga Jual, Katalog Pusat Premium, Harga Belum Diatur, Resep Racikan, dan Batas Pemakaian Bahan Kasir.
+4. **Transaksi & Layanan**: Diskon Dasar (OWNER), Layanan Cuci Botol Metanol, Cuci Botol Gratis (T07), dan Sesi Kas Kasir (T10).
+5. **Pembelian & Persediaan**: Pembelian & Penerimaan Stok serta Stok, Batch & Penyesuaian.
+6. **Laporan**: Laporan Keuangan & Stok.
+7. **Tampilan Aplikasi**: pilihan tema Light, Dark, dan System.
+
+Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman Utama Lainnya (tidak masuk ke dalam kategori mana pun).
+
+### Halaman Detail Kategori & Hak Akses
+- Mengetuk kategori membuka halaman detail khusus yang hanya menampilkan pengaturan milik kategori tersebut beserta tombol Kembali di TopAppBar dan `BackHandler` untuk kembali ke Halaman Utama Lainnya.
+- Membuka modul dari dalam kategori tetap menyimpan konteks kategori sehingga tombol Kembali dari sub-layar modul mengembalikan pengguna ke halaman detail kategori terkait, sedangkan mengetuk tab **Lainnya** pada bottom navigation/rail akan kembali ke Halaman Utama Lainnya.
+- Entri `Pengguna & Hak Akses` tidak diduplikasi. Aturan akses `OWNER` dan `KASIR` tetap dipertahankan: fitur khusus `OWNER` tetap terlihat bagi `KASIR` dengan status terkunci (`Khusus Pemilik`) dan tidak memberi akses baru ke fitur terlarang.
+

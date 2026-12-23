@@ -272,6 +272,9 @@ fun T05RootScreen(
     var lainnyaSubScreen by rememberSaveable(state.session.userId.value, state.session.role.name) {
         mutableStateOf(LainnyaSubScreen.MENU)
     }
+    var selectedLainnyaCategory by rememberSaveable(state.session.userId.value, state.session.role.name) {
+        mutableStateOf<LainnyaCategory?>(null)
+    }
     var showAccountSheet by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
@@ -300,6 +303,7 @@ fun T05RootScreen(
                 lainnyaSubScreen == LainnyaSubScreen.CENTRAL_UNPRICED)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
+            selectedLainnyaCategory = null
             viewModel.selectTab(T05Tab.CATALOG)
         }
     }
@@ -346,6 +350,7 @@ fun T05RootScreen(
         if (!isBottomDestinationEnabled(target)) return
         if (target == MainWorkspaceDestination.LAINNYA && destination == MainWorkspaceDestination.LAINNYA) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
+            selectedLainnyaCategory = null
             viewModel.closeProductDetail()
             t06ViewModel?.closePurchaseDetail()
         } else {
@@ -361,7 +366,31 @@ fun T05RootScreen(
         }
     }
 
-    fun openLainnyaSubScreen(target: LainnyaSubScreen) {
+    fun openLainnyaCategory(category: LainnyaCategory) {
+        destination = MainWorkspaceDestination.LAINNYA
+        selectedLainnyaCategory = category
+        lainnyaSubScreen = LainnyaSubScreen.CATEGORY_DETAIL
+    }
+
+    fun navigateBackFromLainnyaSubScreen() {
+        if (lainnyaSubScreen == LainnyaSubScreen.PURCHASES &&
+            t06State?.selectedPurchaseDetail != null
+        ) {
+            t06ViewModel.closePurchaseDetail()
+        } else if (lainnyaSubScreen == LainnyaSubScreen.CATEGORY_DETAIL) {
+            selectedLainnyaCategory = null
+            lainnyaSubScreen = LainnyaSubScreen.MENU
+        } else {
+            viewModel.closeProductDetail()
+            lainnyaSubScreen = if (selectedLainnyaCategory != null) {
+                LainnyaSubScreen.CATEGORY_DETAIL
+            } else {
+                LainnyaSubScreen.MENU
+            }
+        }
+    }
+
+    fun openLainnyaSubScreen(target: LainnyaSubScreen, preserveCategory: Boolean = false) {
         if (!state.isOwner &&
             (target == LainnyaSubScreen.RECIPES ||
                 target == LainnyaSubScreen.USAGE_LIMITS ||
@@ -389,11 +418,15 @@ fun T05RootScreen(
                     LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
                     LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
                     LainnyaSubScreen.MENU,
+                    LainnyaSubScreen.CATEGORY_DETAIL,
                     LainnyaSubScreen.CATALOG,
                     LainnyaSubScreen.CASH_SESSION -> "Pengaturan Pemilik"
                 }
             )
             return
+        }
+        if (!preserveCategory) {
+            selectedLainnyaCategory = null
         }
         destination = MainWorkspaceDestination.LAINNYA
         lainnyaSubScreen = target
@@ -465,7 +498,7 @@ fun T05RootScreen(
                 t06ViewModel.closePurchaseDetail()
             }
             destination == MainWorkspaceDestination.LAINNYA && lainnyaSubScreen != LainnyaSubScreen.MENU -> {
-                lainnyaSubScreen = LainnyaSubScreen.MENU
+                navigateBackFromLainnyaSubScreen()
             }
             destination != MainWorkspaceDestination.BERANDA -> navigateBottom(MainWorkspaceDestination.BERANDA)
             else -> showLogoutConfirm = true
@@ -547,16 +580,7 @@ fun T05RootScreen(
                                 navigationIcon = {
                                     if (isInLainnyaSubPage) {
                                         IconButton(
-                                            onClick = {
-                                                if (lainnyaSubScreen == LainnyaSubScreen.PURCHASES &&
-                                                    t06State?.selectedPurchaseDetail != null
-                                                ) {
-                                                    t06ViewModel.closePurchaseDetail()
-                                                } else {
-                                                    viewModel.closeProductDetail()
-                                                    lainnyaSubScreen = LainnyaSubScreen.MENU
-                                                }
-                                            },
+                                            onClick = ::navigateBackFromLainnyaSubScreen,
                                             modifier = Modifier.testTag("t05_lainnya_sub_back")
                                         ) {
                                             Icon(
@@ -570,7 +594,7 @@ fun T05RootScreen(
                                     if (isInLainnyaSubPage) {
                                         Column {
                                             Text(
-                                                text = lainnyaSubScreenTitle(lainnyaSubScreen),
+                                                text = lainnyaSubScreenTitle(lainnyaSubScreen, selectedLainnyaCategory),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -987,102 +1011,139 @@ fun T05RootScreen(
                                         licenseSummary = licenseSummary,
                                         currentThemeMode = currentThemeMode,
                                         isWide = isWide,
-                                        onSelectThemeMode = onSelectThemeMode,
-                                        onOpenCatalog = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
-                                        onOpenRecipes = { openLainnyaSubScreen(LainnyaSubScreen.RECIPES) },
-                                        onOpenUsageLimits = { openLainnyaSubScreen(LainnyaSubScreen.USAGE_LIMITS) },
-                                        onOpenServicePricing = viewModel::openServicePricingEditor,
-                                        onOpenLicenseStatus = openLicenseAction,
-                                        onOpenUsers = if (userManagementViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.USERS) }
-                                        } else {
-                                            null
-                                        },
                                         activeCashierCount = userMgmtState?.cashiers?.count { it.user.isActive },
                                         totalCashierCount = userMgmtState?.cashiers?.size,
-                                        onOpenPurchases = if (t06ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenStockInventory = if (t06ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenReports = if (t14ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.REPORTS) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenMethanolWashConfig = if (t07ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.METHANOL_WASH_CONFIG) }
-                                        } else {
-                                            null
-                                        },
-                                        methanolWashConfigSubtitle = t07State?.takeIf { state.isOwner }?.ownerWashConfigForm?.let { form ->
-                                            if (form.hasLoadedConfig) {
-                                                if (form.enabled && form.mlPerBottleRaw.isNotBlank()) {
-                                                    "Aktif • ${form.mlPerBottleRaw} ml/botol (selalu gratis)"
-                                                } else {
-                                                    "Nonaktif • layanan selalu gratis"
-                                                }
-                                            } else {
-                                                null
-                                            }
-                                        },
-                                        onOpenDiscounts = if (t08ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.DISCOUNTS) }
-                                        } else {
-                                            null
-                                        },
-                                        discountsSubtitle = t08State?.takeIf { state.isOwner }?.let { ds ->
-                                            val activeCount = ds.policies.count { it.isActive }
-                                            "$activeCount policy aktif • tanpa stacking"
-                                        },
-                                        onOpenCashSession = if (t10ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION) }
-                                        } else {
-                                            null
-                                        },
-                                        cashSessionSubtitle = t10State?.let { cs ->
-                                            when {
-                                                cs.ownActiveSummary != null -> "Sesi aktif • Ekspektasi ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
-                                                cs.activeState?.lockingOpenSession != null -> "Terkunci oleh ${cs.activeState!!.lockingOpenSession!!.cashierName}"
-                                                else -> "Buka kas awal, kas masuk/keluar, ekspektasi tunai, dan tutup shift"
-                                            }
-                                        },
-                                        onOpenQrActivation = onOpenQrActivation,
-                                        onOpenStoreProfile = onOpenStoreProfile,
-                                        onOpenBackupRestore = if (t13ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.BACKUP_RESTORE) }
-                                        } else {
-                                            null
-                                        },
-                                        backupRestoreSubtitle = t13State?.takeIf { state.isOwner }?.let { bs ->
-                                            val st = bs.status
-                                            when {
-                                                st == null -> "Backup otomatis harian, enkripsi lokal, ekspor & restore terverifikasi"
-                                                !st.recoveryKeyStatus.initialized -> "Recovery key OWNER belum diaktifkan"
-                                                st.backups.isEmpty() -> "Recovery key aktif • belum ada arsip backup"
-                                                else -> "${st.backups.size}/${st.maxGenerations} generasi backup tersimpan"
-                                            }
-                                        },
-                                        onOpenCentralCatalog = if (t15ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_CATALOG) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenCentralUnpriced = if (t15ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_UNPRICED) }
-                                        } else {
-                                            null
-                                        },
                                         centralUnpricedCount = t15State?.unpricedItems?.size ?: 0,
+                                        onSelectCategory = ::openLainnyaCategory,
                                         onRequestLogout = { showLogoutConfirm = true },
-                                        onOwnerOnlyLockedClick = ::showOwnerOnlyNotice,
                                         onDismissBanner = viewModel::clearBanner
                                     )
+                                }
+
+                                LainnyaSubScreen.CATEGORY_DETAIL -> {
+                                    val activeCategory = selectedLainnyaCategory
+                                    if (activeCategory == null) {
+                                        WorkspaceLainnyaScreen(
+                                            state = state,
+                                            licenseSummary = licenseSummary,
+                                            currentThemeMode = currentThemeMode,
+                                            isWide = isWide,
+                                            activeCashierCount = userMgmtState?.cashiers?.count { it.user.isActive },
+                                            totalCashierCount = userMgmtState?.cashiers?.size,
+                                            centralUnpricedCount = t15State?.unpricedItems?.size ?: 0,
+                                            onSelectCategory = ::openLainnyaCategory,
+                                            onRequestLogout = { showLogoutConfirm = true },
+                                            onDismissBanner = viewModel::clearBanner
+                                        )
+                                    } else {
+                                        WorkspaceLainnyaCategoryDetailScreen(
+                                            category = activeCategory,
+                                            state = state,
+                                            licenseSummary = licenseSummary,
+                                            currentThemeMode = currentThemeMode,
+                                            isWide = isWide,
+                                            onSelectThemeMode = onSelectThemeMode,
+                                            onOpenCatalog = {
+                                                openLainnyaSubScreen(LainnyaSubScreen.CATALOG, preserveCategory = true)
+                                            },
+                                            onOpenRecipes = {
+                                                openLainnyaSubScreen(LainnyaSubScreen.RECIPES, preserveCategory = true)
+                                            },
+                                            onOpenUsageLimits = {
+                                                openLainnyaSubScreen(LainnyaSubScreen.USAGE_LIMITS, preserveCategory = true)
+                                            },
+                                            onOpenServicePricing = viewModel::openServicePricingEditor,
+                                            onOpenLicenseStatus = openLicenseAction,
+                                            onOpenUsers = if (userManagementViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.USERS, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            activeCashierCount = userMgmtState?.cashiers?.count { it.user.isActive },
+                                            totalCashierCount = userMgmtState?.cashiers?.size,
+                                            onOpenPurchases = if (t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenStockInventory = if (t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenReports = if (t14ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.REPORTS, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenMethanolWashConfig = if (t07ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.METHANOL_WASH_CONFIG, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            methanolWashConfigSubtitle = t07State?.takeIf { state.isOwner }?.ownerWashConfigForm?.let { form ->
+                                                if (form.hasLoadedConfig) {
+                                                    if (form.enabled && form.mlPerBottleRaw.isNotBlank()) {
+                                                        "Aktif • ${form.mlPerBottleRaw} ml/botol (selalu gratis)"
+                                                    } else {
+                                                        "Nonaktif • layanan selalu gratis"
+                                                    }
+                                                } else {
+                                                    null
+                                                }
+                                            },
+                                            onOpenDiscounts = if (t08ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.DISCOUNTS, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            discountsSubtitle = t08State?.takeIf { state.isOwner }?.let { ds ->
+                                                val activeCount = ds.policies.count { it.isActive }
+                                                "$activeCount policy aktif • tanpa stacking"
+                                            },
+                                            onOpenCashSession = if (t10ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            cashSessionSubtitle = t10State?.let { cs ->
+                                                when {
+                                                    cs.ownActiveSummary != null -> "Sesi aktif • Ekspektasi ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
+                                                    cs.activeState?.lockingOpenSession != null -> "Terkunci oleh ${cs.activeState!!.lockingOpenSession!!.cashierName}"
+                                                    else -> "Buka kas awal, kas masuk/keluar, ekspektasi tunai, dan tutup shift"
+                                                }
+                                            },
+                                            onOpenQrActivation = onOpenQrActivation,
+                                            onOpenStoreProfile = onOpenStoreProfile,
+                                            onOpenBackupRestore = if (t13ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.BACKUP_RESTORE, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            backupRestoreSubtitle = t13State?.takeIf { state.isOwner }?.let { bs ->
+                                                val st = bs.status
+                                                when {
+                                                    st == null -> "Backup otomatis harian, enkripsi lokal, ekspor & restore terverifikasi"
+                                                    !st.recoveryKeyStatus.initialized -> "Recovery key OWNER belum diaktifkan"
+                                                    st.backups.isEmpty() -> "Recovery key aktif • belum ada arsip backup"
+                                                    else -> "${st.backups.size}/${st.maxGenerations} generasi backup tersimpan"
+                                                }
+                                            },
+                                            onOpenCentralCatalog = if (t15ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_CATALOG, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenCentralUnpriced = if (t15ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_UNPRICED, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            centralUnpricedCount = t15State?.unpricedItems?.size ?: 0,
+                                            onOwnerOnlyLockedClick = ::showOwnerOnlyNotice,
+                                            onDismissBanner = viewModel::clearBanner
+                                        )
+                                    }
                                 }
 
                                 LainnyaSubScreen.CATALOG -> {
@@ -1404,7 +1465,9 @@ fun T05RootScreen(
                                             onOpenDetail = t15ViewModel::openDetail,
                                             onCloseDetail = t15ViewModel::closeDetail,
                                             onToggleSelection = t15ViewModel::toggleSelection,
-                                            onOpenUnpricedScreen = { openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_UNPRICED) },
+                                            onOpenUnpricedScreen = {
+                                                openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_UNPRICED, preserveCategory = true)
+                                            },
                                             onOpenQrActivation = onOpenQrActivation,
                                             onDismissBanner = t15ViewModel::clearBanner
                                         )
@@ -2027,8 +2090,12 @@ private fun mainDestinationIcon(
     MainWorkspaceDestination.LAINNYA -> Icons.Rounded.Menu
 }
 
-private fun lainnyaSubScreenTitle(subScreen: LainnyaSubScreen): String = when (subScreen) {
+private fun lainnyaSubScreenTitle(
+    subScreen: LainnyaSubScreen,
+    selectedCategory: LainnyaCategory?
+): String = when (subScreen) {
     LainnyaSubScreen.MENU -> "Lainnya"
+    LainnyaSubScreen.CATEGORY_DETAIL -> selectedCategory?.title ?: "Kategori Pengaturan"
     LainnyaSubScreen.CATALOG -> "Katalog & Harga Jual"
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"

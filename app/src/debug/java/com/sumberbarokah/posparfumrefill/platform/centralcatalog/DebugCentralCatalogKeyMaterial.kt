@@ -15,8 +15,8 @@ internal object DebugCentralCatalogKeyMaterial {
     const val RECORD_COUNT: Int = 3000
     const val COLUMN_COUNT: Int = 11
     const val PLAINTEXT_SHA256: String = "c0426828a58b06b83c56619df7212515af7f98dc45ed0d55e12889fa99f48fe8"
-    const val CIPHERTEXT_SHA256: String = "eb952652221582c30be66e411bef6891e619cb04e532b66325fb05408100b726"
-    const val IV_BASE64: String = "yzxGDwStHCmw2rne"
+    const val CIPHERTEXT_SHA256: String = "5704052e1297be4454ba5a0611e93ea5d678ec4390ab13e14dd136af642b5e77"
+    const val IV_BASE64: String = "X6Wy6/aqK7eA8k6T"
     const val AAD_UTF8: String = "2026.12.22-dev.1|debug|3000|c0426828a58b06b83c56619df7212515af7f98dc45ed0d55e12889fa99f48fe8"
-    const val DEBUG_ONLY_CONTENT_KEY_B64: String = "kstWPOfo1710OQDJDxXBtI4GFis1kLtJMQdNeBacWr8="
+    const val DEBUG_ONLY_CONTENT_KEY_B64: String = "kyR/iKZH2Hk564gsLg0rx+4v9taQbyHdPBFHpvWcFnY="
 }

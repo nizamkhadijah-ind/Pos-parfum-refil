@@ -359,3 +359,14 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Demo expired tidak lagi memperoleh capability Premium; akses katalog mengikuti kebijakan expiry/grace/recovery yang berlaku.
 - [ ] Expiry Demo tidak menghapus selection, mapping, harga, stok, batch, resep, transaksi, atau histori tenant.
 - [ ] Demo dan Premium berbayar menggunakan asset, enkripsi AES-256-GCM, serta jalur verifikasi yang sama; tidak ada debug/demo key khusus di RELEASE.
+
+## Addendum — Pengujian Navigasi Kategori Menu Lainnya
+
+- [ ] Halaman utama Lainnya menampilkan tepat 7 kategori (`Pengaturan Toko`, `Karyawan & Hak Akses`, `Produk & Racikan`, `Transaksi & Layanan`, `Pembelian & Persediaan`, `Laporan`, `Tampilan Aplikasi`) dan tombol `Keluar dari Sesi` terpisah di bagian bawah.
+- [ ] Membuka tiap kategori menampilkan judul kategori, tombol Kembali, dan hanya pengaturan milik kategori tersebut (tidak ada kebocoran item kategori lain).
+- [ ] Navigasi kembali dari sub-layar modul kembali ke halaman detail kategori asal, lalu kembali ke halaman utama Lainnya.
+- [ ] Entri `Pengguna & Hak Akses` hanya tampil satu kali pada kategori `Karyawan & Hak Akses`, berfungsi penuh untuk OWNER, dan berstatus terkunci `Khusus Pemilik` untuk KASIR.
+- [ ] Seluruh fitur khusus OWNER pada kategori lain tetap berstatus terkunci `Khusus Pemilik` untuk KASIR dan tidak membuka akses baru bagi KASIR.
+- [ ] Kategori `Tampilan Aplikasi` dapat mengubah tema `Light`, `Dark`, dan `System` dan mempertahankan state pilihan tema.
+- [ ] Tata letak kategori dan halaman detail tetap rapi dan responsif pada ukuran layar HP maupun tablet tanpa clipping teks atau target sentuh di bawah 48 dp.
+

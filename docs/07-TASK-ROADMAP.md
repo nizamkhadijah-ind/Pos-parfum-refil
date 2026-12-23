@@ -528,3 +528,10 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Akses offline tanpa QR berulang berlaku untuk Demo maupun Premium berbayar selama entitlement lokal masing-masing masih valid.
 - Setelah Demo berakhir, ikuti kebijakan expiry/grace/recovery yang sudah ditetapkan. Tidak ada jalur enkripsi atau simulator khusus Demo.
 - Acceptance tambahan: uji Demo aktif dapat membuka/mencari katalog offline; Demo expired tidak memperoleh capability Premium baru; data pilihan dan operasional tetap dipertahankan.
+
+#### Revisi UI — Navigasi Kategori Menu Lainnya
+- Halaman utama **Lainnya** hanya menampilkan 7 kategori pengaturan (`Pengaturan Toko`, `Karyawan & Hak Akses`, `Produk & Racikan`, `Transaksi & Layanan`, `Pembelian & Persediaan`, `Laporan`, `Tampilan Aplikasi`) dan tombol `Keluar dari Sesi` terpisah di bagian bawah.
+- Setiap kategori membuka halaman detail yang hanya berisi pengaturan milik kategori tersebut beserta tombol Kembali (`TopAppBar` & `BackHandler`) tanpa mengubah callback, dialog, use case, skema Room, maupun aturan otorisasi domain.
+- Entri `Pengguna & Hak Akses` tampil tepat satu kali di kategori `Karyawan & Hak Akses`, dengan status aktif untuk `OWNER` dan terkunci (`Khusus Pemilik`) untuk `KASIR`.
+- Tema Light, Dark, dan System terpusat di kategori `Tampilan Aplikasi`.
+

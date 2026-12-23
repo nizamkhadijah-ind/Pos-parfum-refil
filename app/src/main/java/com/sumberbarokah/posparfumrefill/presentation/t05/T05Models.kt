@@ -77,8 +77,51 @@ enum class MainWorkspaceDestination {
     LAINNYA
 }
 
+enum class LainnyaCategory(
+    val title: String,
+    val description: String,
+    val testTag: String
+) {
+    STORE_SETTINGS(
+        title = "Pengaturan Toko",
+        description = "Profil toko, pengaturan struk, status lisensi, aktivasi QR, dan backup data",
+        testTag = "t05_lainnya_cat_store"
+    ),
+    EMPLOYEES_ACCESS(
+        title = "Karyawan & Hak Akses",
+        description = "Pengguna & Hak Akses, akun kasir, PIN individual, dan izin khusus",
+        testTag = "t05_lainnya_cat_employees"
+    ),
+    PRODUCTS_RECIPES(
+        title = "Produk & Racikan",
+        description = "Katalog & harga jual, katalog pusat, harga belum diatur, resep, dan batas bahan",
+        testTag = "t05_lainnya_cat_products"
+    ),
+    TRANSACTIONS_SERVICES(
+        title = "Transaksi & Layanan",
+        description = "Diskon dasar, cuci botol metanol, cuci botol gratis, dan sesi kas kasir",
+        testTag = "t05_lainnya_cat_transactions"
+    ),
+    PURCHASES_INVENTORY(
+        title = "Pembelian & Persediaan",
+        description = "Pembelian & penerimaan stok, saldo batch FIFO, dan penyesuaian stok",
+        testTag = "t05_lainnya_cat_purchases"
+    ),
+    REPORTS(
+        title = "Laporan",
+        description = "Laporan keuangan, HPP FIFO, laba kotor/operasional, dan nilai persediaan",
+        testTag = "t05_lainnya_cat_reports"
+    ),
+    APPEARANCE(
+        title = "Tampilan Aplikasi",
+        description = "Tema Light, Tema Dark, dan Tema System perangkat",
+        testTag = "t05_lainnya_cat_appearance"
+    )
+}
+
 enum class LainnyaSubScreen {
     MENU,
+    CATEGORY_DETAIL,
     CATALOG,
     RECIPES,
     USAGE_LIMITS,
@@ -94,7 +137,8 @@ enum class LainnyaSubScreen {
     CENTRAL_UNPRICED;
 
     fun toT05TabOrNull(): T05Tab? = when (this) {
-        MENU -> null
+        MENU,
+        CATEGORY_DETAIL -> null
         CATALOG -> T05Tab.CATALOG
         RECIPES -> T05Tab.RECIPES
         USAGE_LIMITS -> T05Tab.USAGE_LIMITS
