@@ -260,6 +260,75 @@ class BerandaOrderAndCentralCatalogUiTest {
     }
 
     @Test
+    @org.robolectric.annotation.Config(sdk = [36], qualifiers = "w360dp-h800dp-xxhdpi")
+    fun beranda_headerLayoutMeasurements_phoneSize() {
+        val licenseSummary = LicenseSummaryUi(
+            status = SubscriptionStatus.DEMO,
+            planCode = PlanCode.BIASA,
+            isDemoActive = true,
+            isTransactionAllowed = true,
+            isNotYetActive = false,
+            recoveryMode = false,
+            clockAnomaly = false,
+            demoExpiresAtEpochMillis = 1_800_000_000_000L,
+            paidPeriodStartedAtEpochMillis = null,
+            paidPeriodExpiresAtEpochMillis = null,
+            graceExpiresAtEpochMillis = null,
+            lastVerifiedAtEpochMillis = 1_798_000_000_000L,
+            lastSequence = 1L,
+            remainingDays = 14L,
+            entitlements = emptySet()
+        )
+        composeRule.setContent {
+            PosParfumTheme(themeMode = com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode.LIGHT) {
+                WorkspaceBerandaScreen(
+                    state = T05UiState(
+                        session = testSession,
+                        storeName = "Toko Parfum Jaya",
+                        dashboardSalesSummary = DashboardSalesSummary()
+                    ),
+                    licenseSummary = licenseSummary,
+                    isWide = false,
+                    userDisplayName = "Ali",
+                    pendingApprovalCount = 0,
+                    onOpenCatalogInLainnya = {},
+                    onOpenUnpricedCatalog = {},
+                    onDismissBanner = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val density = composeRule.density.density
+        val headerBounds = composeRule.onNodeWithTag("t05_home_app_header").fetchSemanticsNode().boundsInRoot
+        val backdropBounds = composeRule.onNodeWithTag("t05_home_header_backdrop").fetchSemanticsNode().boundsInRoot
+        val identityBounds = composeRule.onNodeWithTag("t05_home_identity_row").fetchSemanticsNode().boundsInRoot
+        val greetingAreaBounds = composeRule.onNodeWithTag("t05_home_greeting_area").fetchSemanticsNode().boundsInRoot
+        val storeCardBounds = composeRule.onNodeWithTag("t05_home_store_card").fetchSemanticsNode().boundsInRoot
+        val searchBarBounds = composeRule.onNodeWithTag("t05_home_search_bar").fetchSemanticsNode().boundsInRoot
+
+        val headerHeightDp = headerBounds.height / density
+        val backdropHeightDp = backdropBounds.height / density
+        val identityHeightDp = identityBounds.height / density
+        val greetingHeightDp = greetingAreaBounds.height / density
+        val storeCardHeightDp = storeCardBounds.height / density
+        val searchBarHeightDp = searchBarBounds.height / density
+        println(
+            "HEADER_MEASUREMENTS: density=$density header=${headerHeightDp}dp " +
+                "backdrop=${backdropHeightDp}dp identity=${identityHeightDp}dp " +
+                "greeting=${greetingHeightDp}dp storeCard=${storeCardHeightDp}dp " +
+                "searchBar=${searchBarHeightDp}dp"
+        )
+        assertTrue(identityHeightDp in 52f..56f)
+        assertTrue(greetingHeightDp in 40f..48f)
+        assertTrue(storeCardHeightDp <= 84f)
+        assertTrue(storeCardHeightDp < 76f)
+        assertTrue(searchBarHeightDp in 52f..56f)
+        assertTrue(backdropHeightDp <= 205f)
+        composeRule.onNodeWithText("Assalamu'alaikum,").assertIsDisplayed()
+        composeRule.onNodeWithText("Ali").assertIsDisplayed()
+    }
+
+    @Test
     fun beranda_salesChartAndNotifications_renderEmptyErrorLoadingAndRealBadgeStates() {
         var isLoading by mutableStateOf(true)
         var salesError by mutableStateOf<String?>(null)

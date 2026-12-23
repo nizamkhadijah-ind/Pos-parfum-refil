@@ -175,35 +175,44 @@ internal fun AppHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
-            .background(headerBrush)
-            .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp)
             .testTag("t05_home_app_header"),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.TopCenter
     ) {
+        // Backdrop hijau gelap berakhir di tengah Search Bar (split-edge) agar tinggi area hijau berkurang nyata
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(bottom = 26.dp)
+                .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+                .background(headerBrush)
+                .testTag("t05_home_header_backdrop")
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = maxContentWidth)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
         ) {
-            // A. Header Identitas: tinggi 52–56dp, logo ringkas, nama 19–21sp, badge 12–13sp
+            // A. Baris Identitas Aplikasi: tinggi 52–56dp, logo 36–40dp, nama 19–20sp, badge 12–13sp, ikon 22–24dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp, max = 56.dp),
+                    .heightIn(min = 52.dp, max = 56.dp)
+                    .testTag("t05_home_identity_row"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(Color.White.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -211,8 +220,8 @@ internal fun AppHeader(
                             painter = painterResource(id = R.drawable.ic_launcher_emerald_1797781090080),
                             contentDescription = "Logo Pos Parfum Refill",
                             modifier = Modifier
-                                .size(22.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(7.dp))
                         )
                     }
                     Row(
@@ -256,7 +265,7 @@ internal fun AppHeader(
                                     "Notifikasi"
                                 },
                                 tint = PosTextOnPrimary,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(23.dp)
                             )
                             if (unreadAlertCount > 0) {
                                 Box(
@@ -278,24 +287,27 @@ internal fun AppHeader(
                             imageVector = Icons.Outlined.AccountCircle,
                             contentDescription = "Menu akun, profil toko, dan lisensi",
                             tint = PosTextOnPrimary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(23.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // C. Greeting: sapaan 15–16sp, nama pengguna 18–20sp
+            // C. Area Sapaan: 40–48dp ("Assalamu'alaikum," 14–15sp + nama 18–20sp, jarak 2dp)
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 40.dp, max = 48.dp)
+                    .testTag("t05_home_greeting_area"),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
             ) {
                 Text(
-                    text = "Assalamu'alaikum, Selamat Datang",
+                    text = "Assalamu'alaikum,",
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        lineHeight = 19.sp
+                        fontSize = 14.sp,
+                        lineHeight = 16.sp
                     ),
                     color = PosTextOnPrimary.copy(alpha = 0.86f),
                     maxLines = 1,
@@ -304,8 +316,8 @@ internal fun AppHeader(
                 Text(
                     text = userDisplayName.ifBlank { if (isOwner) "Pemilik Toko" else "Kasir" },
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontSize = 19.sp,
-                        lineHeight = 23.sp,
+                        fontSize = 18.5.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = PosTextOnPrimary,
@@ -315,9 +327,9 @@ internal fun AppHeader(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // B. Kartu Identitas Toko: tinggi 76–84dp, ikon toko 42–44dp
+            // B. Kartu Identitas Toko: ringkas <= 84dp (target ~62dp), ikon 40dp, padding horizontal 12dp
             StoreIdentityCard(
                 storeName = storeName.ifBlank { stringResource(R.string.app_name) },
                 licenseSummary = licenseSummary,
@@ -326,7 +338,7 @@ internal fun AppHeader(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // D. Search Bar Dashboard: 52–56dp
+            // D. Search Bar Dashboard: 52–56dp, menjembatani tepi bawah header hijau dan konten
             DashboardSearchBar(
                 searchQuery = searchQuery,
                 activeFilterCount = activeFilterCount,
@@ -357,7 +369,7 @@ internal fun StoreIdentityCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 76.dp, max = 84.dp)
+            .heightIn(min = 60.dp, max = 84.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("t05_home_store_card"),
         shape = RoundedCornerShape(PosCardMainRadius),
@@ -367,14 +379,14 @@ internal fun StoreIdentityCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(PosIconContainerRadius))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(PosAccentLight.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -388,7 +400,7 @@ internal fun StoreIdentityCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = storeName,
@@ -455,7 +467,7 @@ internal fun DashboardSearchBar(
             .testTag("t05_home_search_bar"),
         shape = RoundedCornerShape(PosSearchBarRadius),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = if (isDark) 0.dp else 2.dp,
+        shadowElevation = if (isDark) 0.dp else 3.dp,
         border = BorderStroke(1.dp, posBorderSubtleColor())
     ) {
         Row(

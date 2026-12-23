@@ -187,7 +187,7 @@ internal fun WorkspaceBerandaScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = if (isWide) 880.dp else 600.dp)
-                .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 22.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (state.banner != null) {
