@@ -92,7 +92,7 @@ fun posShellContentColor(): Color = PosTextOnPrimary
 fun posShellDisabledContentColor(): Color = PosHeaderMenuDisabled
 
 @Composable
-fun posShellSelectedIndicatorColor(): Color = PosPrimaryDark
+fun posShellSelectedIndicatorColor(): Color = PosPrimary
 
 @Composable
 fun posElevatedSurfaceColor(): Color =
@@ -108,15 +108,15 @@ fun posBorderSubtleColor(): Color =
 
 @Composable
 fun posChartGridLineColor(): Color =
-    if (LocalPosDarkTheme.current) PosBorderDark.copy(alpha = 0.72f) else PosChartGridLine
+    if (LocalPosDarkTheme.current) PosBorderDark.copy(alpha = 0.72f) else PosBorderSubtle
 
 @Composable
 fun posChartBarColor(): Color =
-    if (LocalPosDarkTheme.current) PosAccentGreen else PosStatSalesTint
+    if (LocalPosDarkTheme.current) PosAccentGreen else PosPrimary
 
 @Composable
 fun posChartBarHighlightColor(): Color =
-    if (LocalPosDarkTheme.current) PosAccentLight else PosPrimary
+    if (LocalPosDarkTheme.current) PosAccentLight else PosStatSalesTint
 
 @Composable
 fun posActiveMenuColor(): Color =
@@ -227,7 +227,7 @@ fun isPosDarkThemeActive(themeMode: PosThemeMode): Boolean = when (themeMode) {
 
 @Composable
 fun PosParfumTheme(
-    themeMode: PosThemeMode = PosThemeMode.SYSTEM,
+    themeMode: PosThemeMode = PosThemeMode.LIGHT,
     content: @Composable () -> Unit
 ) {
     val useDarkTheme = isPosDarkThemeActive(themeMode)

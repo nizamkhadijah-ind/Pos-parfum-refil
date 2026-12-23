@@ -28,9 +28,9 @@ class PosThemePreferencesTest {
     }
 
     @Test
-    fun freshInstallDefaultsToSystemThemeMode() {
+    fun freshInstallDefaultsToLightThemeMode() {
         val prefs = ThemePreferences(context)
-        assertEquals(PosThemeMode.SYSTEM, prefs.loadThemeMode())
+        assertEquals(PosThemeMode.LIGHT, prefs.loadThemeMode())
     }
 
     @Test

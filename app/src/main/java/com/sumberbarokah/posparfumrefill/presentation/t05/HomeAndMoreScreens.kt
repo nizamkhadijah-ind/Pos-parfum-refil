@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,6 +70,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.AromaSalesPerformance
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
@@ -158,6 +161,7 @@ internal fun WorkspaceBerandaScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .testTag("t05_home_screen"),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -183,7 +187,7 @@ internal fun WorkspaceBerandaScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = if (isWide) 880.dp else 600.dp)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.banner != null) {
@@ -235,15 +239,39 @@ internal fun WorkspaceBerandaScreen(
             val monthTx = salesSummary?.monthTransactionCount ?: 0
             val stockCounts = salesSummary?.stockStatusCounts
 
-            T05SectionGroup(
-                title = "Ringkasan Penjualan",
-                subtitle = "Data aktual transaksi selesai dan status persediaan toko.",
-                modifier = Modifier.testTag("t05_home_sales_section")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("t05_home_sales_section")
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Ringkasan Penjualan",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Pantau performa transaksi & stok toko",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         DashboardStatisticCard(
                             label = "Penjualan Hari Ini",
@@ -256,6 +284,7 @@ internal fun WorkspaceBerandaScreen(
                             onClick = onOpenHistory,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("t05_home_today_sales_card")
                         )
                         DashboardStatisticCard(
@@ -268,13 +297,16 @@ internal fun WorkspaceBerandaScreen(
                             onClick = onOpenHistory,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("t05_home_transactions_card")
                         )
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         DashboardStatisticCard(
                             label = "Omzet Bulan Ini",
@@ -287,6 +319,7 @@ internal fun WorkspaceBerandaScreen(
                             onClick = onOpenReports ?: onOpenHistory,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("t05_home_month_sales_card")
                         )
                         DashboardStatisticCard(
@@ -310,6 +343,7 @@ internal fun WorkspaceBerandaScreen(
                             onClick = onOpenStockInventory ?: onOpenCatalogInLainnya,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("t05_home_stock_card")
                         )
                     }
@@ -523,7 +557,7 @@ internal fun WorkspaceBerandaScreen(
                     }
                 }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 

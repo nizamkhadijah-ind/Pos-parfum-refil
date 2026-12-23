@@ -64,6 +64,7 @@ import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentGreen
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosCardMainRadius
@@ -74,8 +75,8 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.PosIconContainerRadi
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryDeep
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSearchBarRadius
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextMuted
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextOnPrimary
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextSecondary
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBorderSubtleColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
@@ -177,7 +178,7 @@ internal fun AppHeader(
             .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
             .background(headerBrush)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("t05_home_app_header"),
         contentAlignment = Alignment.Center
     ) {
@@ -185,7 +186,7 @@ internal fun AppHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = maxContentWidth),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // A. Header Identitas: App emblem + Brand name + Notification + Store/Profile
             Row(
@@ -339,17 +340,17 @@ internal fun StoreIdentityCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 54.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("t05_home_store_card"),
         shape = RoundedCornerShape(PosCardMainRadius),
-        color = Color.White.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+        color = Color(0xFF146846).copy(alpha = 0.56f),
+        border = BorderStroke(1.dp, PosAccentLight.copy(alpha = 0.28f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -357,7 +358,7 @@ internal fun StoreIdentityCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(PosIconContainerRadius))
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(PosAccentLight.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -419,16 +420,18 @@ internal fun DashboardSearchBar(
     onOpenFilterSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalPosDarkTheme.current
     val textColor = MaterialTheme.colorScheme.onSurface
     val accentColor = posBrandAccentColor()
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 54.dp)
             .testTag("t05_home_search_bar"),
         shape = RoundedCornerShape(PosSearchBarRadius),
-        color = posElevatedSurfaceColor(),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = if (isDark) 0.dp else 2.dp,
         border = BorderStroke(1.dp, posBorderSubtleColor())
     ) {
         Row(
@@ -454,7 +457,7 @@ internal fun DashboardSearchBar(
                     Text(
                         text = "Cari parfum atau aroma...",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = PosTextMuted,
+                        color = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else PosTextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -525,6 +528,7 @@ internal fun DashboardStatisticCard(
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null
 ) {
+    val isDark = LocalPosDarkTheme.current
     val (iconBg, iconTint) = posStatIconColors(lightIconContainer, lightIconTint)
     val clickModifier = if (onClick != null) {
         Modifier
@@ -533,27 +537,29 @@ internal fun DashboardStatisticCard(
     } else {
         Modifier
     }
+    val valueFontSize = when {
+        value.length >= 14 -> 17.sp
+        value.length >= 12 -> 19.sp
+        else -> 21.sp
+    }
 
     Surface(
         modifier = modifier.then(clickModifier),
         shape = RoundedCornerShape(PosCardStatRadius),
         color = MaterialTheme.colorScheme.surface,
+        shadowElevation = if (isDark) 0.dp else 1.5.dp,
         border = BorderStroke(1.dp, posBorderSubtleColor())
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(PosIconContainerRadius))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
@@ -562,36 +568,48 @@ internal fun DashboardStatisticCard(
                         painter = iconPainter,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
+
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 19.sp,
-                        lineHeight = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = valueFontSize,
+                        lineHeight = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = valueColor,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = supporting,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -613,7 +631,7 @@ internal fun PrimaryActionButton(
         colors = posPrimaryButtonColors(),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 52.dp)
             .semantics {
                 if (!enabled) disabled()
             }

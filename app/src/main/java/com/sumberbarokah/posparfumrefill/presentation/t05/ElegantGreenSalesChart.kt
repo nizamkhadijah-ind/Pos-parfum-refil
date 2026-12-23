@@ -35,8 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -46,16 +48,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.DailySalesPoint
 import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardSalesSummary
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentGreen
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosCardMainRadius
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosIconContainerRadius
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextOnPrimary
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextSecondary
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBorderSubtleColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posChartBarColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posChartBarHighlightColor
@@ -74,6 +81,7 @@ internal fun SalesChartCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalPosDarkTheme.current
     val points = summary?.dailySalesLast7Days.orEmpty()
     val hasSales = summary?.hasSalesLast7Days == true && points.isNotEmpty()
     val total7DaysIdr = points.sumOf { it.totalSalesIdr }
@@ -86,6 +94,7 @@ internal fun SalesChartCard(
             .testTag("t05_home_sales_chart_card"),
         shape = RoundedCornerShape(PosCardMainRadius),
         color = MaterialTheme.colorScheme.surface,
+        shadowElevation = if (isDark) 0.dp else 1.5.dp,
         border = BorderStroke(1.dp, posBorderSubtleColor())
     ) {
         Column(
@@ -105,7 +114,11 @@ internal fun SalesChartCard(
                 ) {
                     Text(
                         text = "Penjualan 7 Hari Terakhir",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 23.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -241,44 +254,48 @@ internal fun SalesChartCard(
                 }
 
                 else -> {
-                    if (selectedPoint != null) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("t05_home_chart_tooltip"),
-                            shape = RoundedCornerShape(12.dp),
-                            color = posSurfaceSoftColor(),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                        ) {
-                            Row(
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        SevenDayRoundedBarChart(
+                            points = points,
+                            selectedIndex = selectedBarIndex,
+                            onSelectIndex = { idx ->
+                                selectedBarIndex = if (selectedBarIndex == idx) null else idx
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (selectedPoint != null) {
+                            Surface(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 2.dp, end = 2.dp)
+                                    .testTag("t05_home_chart_tooltip"),
+                                shape = RoundedCornerShape(10.dp),
+                                color = PosPrimaryDark,
+                                shadowElevation = 3.dp
                             ) {
-                                Text(
-                                    text = "${selectedPoint.dayShortLabel}, ${selectedPoint.dateLabel}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "${formatRupiahId(Rupiah(selectedPoint.totalSalesIdr))} • ${selectedPoint.transactionCount} trx",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = posSuccessInkColor()
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${selectedPoint.dayShortLabel}, ${selectedPoint.dateLabel}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                        color = PosTextOnPrimary.copy(alpha = 0.88f)
+                                    )
+                                    Text(
+                                        text = formatRupiahId(Rupiah(selectedPoint.totalSalesIdr)),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = PosTextOnPrimary
+                                    )
+                                }
                             }
                         }
                     }
-
-                    SevenDayRoundedBarChart(
-                        points = points,
-                        selectedIndex = selectedBarIndex,
-                        onSelectIndex = { idx ->
-                            selectedBarIndex = if (selectedBarIndex == idx) null else idx
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             }
         }
@@ -317,30 +334,32 @@ private fun SevenDayRoundedBarChart(
     onSelectIndex: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalPosDarkTheme.current
     val maxSales = remember(points) {
         computeNiceMaxScale(points.maxOfOrNull { it.totalSalesIdr } ?: 0L)
     }
     val gridColor = posChartGridLineColor()
     val barColor = posChartBarColor()
     val highlightColor = posChartBarHighlightColor()
-    val mutedAxisColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val selectedBarColor = if (isDark) PosAccentGreen else PosAccentGreen
+    val mutedAxisColor = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else PosTextSecondary
 
     Column(
         modifier = modifier
             .semantics {
                 contentDescription = "Grafik batang penjualan 7 hari terakhir. Ketuk batang hari untuk melihat detail nominal."
             },
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(144.dp),
+                .height(172.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             Column(
                 modifier = Modifier
-                    .width(50.dp)
+                    .width(52.dp)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -385,8 +404,8 @@ private fun SevenDayRoundedBarChart(
                 val canvasH = size.height
                 val strokePx = 1.dp.toPx()
 
-                // 3 subtle horizontal gridlines (top, middle, baseline)
-                listOf(0f, canvasH * 0.5f, canvasH - strokePx * 0.5f).forEach { y ->
+                // 4 subtle horizontal gridlines (#E7ECE8 in Light mode)
+                listOf(0f, canvasH / 3f, (canvasH * 2f) / 3f, canvasH - strokePx * 0.5f).forEach { y ->
                     drawLine(
                         color = gridColor,
                         start = Offset(0f, y),
@@ -399,33 +418,55 @@ private fun SevenDayRoundedBarChart(
 
                 val count = points.size
                 val slotW = canvasW / count.toFloat()
-                val barWidth = (slotW * 0.44f).coerceIn(12.dp.toPx(), 26.dp.toPx())
-                val cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                val barWidth = (slotW * 0.48f).coerceIn(14.dp.toPx(), 28.dp.toPx())
+                val topRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
 
                 points.forEachIndexed { idx, point ->
                     val centerX = slotW * idx + slotW * 0.5f
                     val leftX = centerX - barWidth * 0.5f
                     val isSelected = selectedIndex == idx
-                    val isEmphasized = isSelected || (selectedIndex == null && point.isToday)
+                    val isTodayHighlight = selectedIndex == null && point.isToday
 
                     if (point.totalSalesIdr <= 0L) {
                         val zeroHeight = 3.dp.toPx()
-                        drawRoundRect(
-                            color = if (isSelected) highlightColor else gridColor,
-                            topLeft = Offset(leftX, canvasH - zeroHeight),
-                            size = Size(barWidth, zeroHeight),
-                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                        val zeroPath = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    left = leftX,
+                                    top = canvasH - zeroHeight,
+                                    right = leftX + barWidth,
+                                    bottom = canvasH,
+                                    topLeftCornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                                    topRightCornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                )
+                            )
+                        }
+                        drawPath(
+                            path = zeroPath,
+                            color = if (isSelected) selectedBarColor else gridColor
                         )
                     } else {
-                        val fraction = (point.totalSalesIdr.toFloat() / maxSales.toFloat()).coerceIn(0.05f, 1f)
-                        val barH = (canvasH * fraction).coerceAtLeast(8.dp.toPx())
+                        val fraction = (point.totalSalesIdr.toFloat() / maxSales.toFloat()).coerceIn(0.06f, 1f)
+                        val barH = (canvasH * fraction).coerceAtLeast(10.dp.toPx())
                         val topY = canvasH - barH
-                        drawRoundRect(
-                            color = if (isEmphasized) highlightColor else barColor,
-                            topLeft = Offset(leftX, topY),
-                            size = Size(barWidth, barH),
-                            cornerRadius = cornerRadius
-                        )
+                        val resolvedColor = when {
+                            isSelected -> selectedBarColor
+                            isTodayHighlight -> highlightColor
+                            else -> barColor
+                        }
+                        val barPath = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    left = leftX,
+                                    top = topY,
+                                    right = leftX + barWidth,
+                                    bottom = canvasH,
+                                    topLeftCornerRadius = topRadius,
+                                    topRightCornerRadius = topRadius
+                                )
+                            )
+                        }
+                        drawPath(path = barPath, color = resolvedColor)
                     }
                 }
             }
@@ -433,7 +474,7 @@ private fun SevenDayRoundedBarChart(
 
         // X-axis day labels aligned with Canvas slots
         Row(modifier = Modifier.fillMaxWidth()) {
-            Spacer(modifier = Modifier.width(58.dp))
+            Spacer(modifier = Modifier.width(60.dp))
             Row(modifier = Modifier.weight(1f)) {
                 points.forEachIndexed { idx, point ->
                     val isSelected = selectedIndex == idx

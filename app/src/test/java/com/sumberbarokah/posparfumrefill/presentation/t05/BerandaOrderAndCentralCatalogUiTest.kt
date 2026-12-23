@@ -222,9 +222,12 @@ class BerandaOrderAndCentralCatalogUiTest {
 
         // 4 Stat Cards + 7-Day Sales Chart + Primary CTA "+ Tambah Pesanan"
         composeRule.onNodeWithTag("t05_home_today_sales_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Penjualan Hari Ini").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_transactions_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_month_sales_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Omzet Bulan Ini").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_stock_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Stok Habis").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_sales_chart_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_chart_trend_badge").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_chart_canvas").performClick()

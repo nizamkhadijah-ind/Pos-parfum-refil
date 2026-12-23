@@ -138,6 +138,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentGreen
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectionAccent
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
@@ -156,7 +157,7 @@ fun T05RootScreen(
     modifier: Modifier = Modifier,
     userDisplayName: String = "",
     licenseSummary: LicenseSummaryUi? = null,
-    currentThemeMode: PosThemeMode = PosThemeMode.SYSTEM,
+    currentThemeMode: PosThemeMode = PosThemeMode.LIGHT,
     onSelectThemeMode: ((PosThemeMode) -> Unit)? = null,
     onOpenLicenseStatus: (() -> Unit)? = null,
     onOpenQrActivation: (() -> Unit)? = null,
@@ -542,7 +543,7 @@ fun T05RootScreen(
         }
 
         val navBarColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = shellContentColor,
+            selectedIconColor = PosAccentLight,
             selectedTextColor = shellContentColor,
             indicatorColor = shellSelectedIndicatorColor,
             unselectedIconColor = shellContentColor.copy(alpha = 0.72f),
@@ -552,7 +553,7 @@ fun T05RootScreen(
         )
 
         val navRailColors = NavigationRailItemDefaults.colors(
-            selectedIconColor = shellContentColor,
+            selectedIconColor = PosAccentLight,
             selectedTextColor = shellContentColor,
             indicatorColor = shellSelectedIndicatorColor,
             unselectedIconColor = shellContentColor.copy(alpha = 0.72f),

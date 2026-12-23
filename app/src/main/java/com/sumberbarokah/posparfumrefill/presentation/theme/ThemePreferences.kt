@@ -6,7 +6,7 @@ import android.content.SharedPreferences
 /**
  * Penyimpanan preferensi tema lokal (Light / Dark / System).
  * Menggunakan SharedPreferences sinkron agar dapat dibaca sebelum frame UI pertama dirender
- * tanpa flash tema default. Instalasi bersih default ke [PosThemeMode.SYSTEM].
+ * tanpa flash tema default. Instalasi bersih default ke [PosThemeMode.LIGHT] (Elegant Green).
  */
 class ThemePreferences(context: Context) {
 
@@ -14,8 +14,8 @@ class ThemePreferences(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadThemeMode(): PosThemeMode {
-        val raw = prefs.getString(KEY_THEME_MODE, null) ?: return PosThemeMode.SYSTEM
-        return PosThemeMode.entries.firstOrNull { it.name == raw } ?: PosThemeMode.SYSTEM
+        val raw = prefs.getString(KEY_THEME_MODE, null) ?: return PosThemeMode.LIGHT
+        return PosThemeMode.entries.firstOrNull { it.name == raw } ?: PosThemeMode.LIGHT
     }
 
     fun saveThemeMode(mode: PosThemeMode) {

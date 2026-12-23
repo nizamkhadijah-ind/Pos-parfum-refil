@@ -6,10 +6,10 @@ import androidx.compose.ui.unit.dp
 
 // Elegant Green Shape Tokens
 val PosCardMainRadius = 18.dp
-val PosCardStatRadius = 16.dp
+val PosCardStatRadius = 18.dp
 val PosSearchBarRadius = 16.dp
 val PosCtaRadius = 16.dp
-val PosIconContainerRadius = 12.dp
+val PosIconContainerRadius = 14.dp
 val PosDialogRadius = 22.dp
 
 val PosShapes = Shapes(
