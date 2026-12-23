@@ -93,7 +93,7 @@ enum class LainnyaCategory(
         testTag = "t05_lainnya_cat_products"
     ),
     TRANSACTIONS_SERVICES(
-        title = "Transaksi & Layanan",
+        title = "Transaksi & Kas",
         description = "Diskon dasar, cuci botol gratis, dan sesi kas kasir",
         testTag = "t05_lainnya_cat_transactions"
     ),

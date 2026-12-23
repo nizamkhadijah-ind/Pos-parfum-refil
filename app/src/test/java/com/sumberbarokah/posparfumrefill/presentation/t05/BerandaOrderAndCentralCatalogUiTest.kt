@@ -185,9 +185,6 @@ class BerandaOrderAndCentralCatalogUiTest {
         var catalogOpenedCount = 0
         var pricingOpenedCount = 0
         var cartOpenedCount = 0
-        var filterAppliedCount = 0
-        var searchSubmitCount = 0
-
         var licenseOpenedCount = 0
 
         composeRule.setContent {
@@ -202,16 +199,16 @@ class BerandaOrderAndCentralCatalogUiTest {
                     onOpenUnpricedCatalog = { pricingOpenedCount += 1 },
                     onOpenCart = { cartOpenedCount += 1 },
                     onOpenLicenseStatus = { licenseOpenedCount += 1 },
-                    onApplyCatalogFilters = { _, _, _, _, _, _ -> filterAppliedCount += 1 },
-                    onSubmitSearch = { searchSubmitCount += 1 },
                     onDismissBanner = {}
                 )
             }
         }
 
-        // Elegant Green Header, Greeting, Subscription Strip (NO large Store Card), Search Bar
+        // Elegant Green Header, Greeting, Subscription Strip (NO large Store Card, NO search/filter)
         composeRule.onNodeWithTag("t05_home_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_app_header").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_app_name").assertIsDisplayed()
+        composeRule.onNodeWithText("POS Parfum").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_greeting_name").assertIsDisplayed()
         composeRule.onAllNodesWithTag("t05_home_store_card").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_home_subscription_strip").assertIsDisplayed()
@@ -219,13 +216,16 @@ class BerandaOrderAndCentralCatalogUiTest {
         composeRule.onNodeWithText("Premium").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_subscription_detail_button").performClick()
         assertEquals(1, licenseOpenedCount)
-        composeRule.onNodeWithTag("t05_home_search_input").assertIsDisplayed()
-        composeRule.onNodeWithTag("t05_home_filter_button").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t05_home_search_bar").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_home_filter_button").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_filter_bottom_sheet").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t05_home_notification_badge", useUnmergedTree = true).assertCountEquals(0)
 
-        // Catalog list cards & permanent filter chips must NOT be rendered inside Dashboard
+        // Catalog list cards, permanent filter chips, & catalog operational summary must NOT be rendered inside Dashboard
         composeRule.onAllNodesWithTag("t05_active_filter_chips_row").assertCountEquals(0)
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Katalog Aktif").assertCountEquals(0)
         composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
 
         // 4 Stat Cards + 7-Day Sales Chart + Primary CTA "Tambah Pesanan"
@@ -249,19 +249,13 @@ class BerandaOrderAndCentralCatalogUiTest {
         composeRule.onNodeWithTag("t05_home_shortcut_pricing").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, pricingOpenedCount)
 
-        // Filter button opens ModalBottomSheet and Apply routes to Catalog search flow
-        composeRule.onNodeWithTag("t05_home_filter_button").performScrollTo().performClick()
-        composeRule.onNodeWithTag("t05_filter_bottom_sheet").assertIsDisplayed()
-        composeRule.onNodeWithTag("t05_filter_apply_button").performClick()
-        assertEquals(1, filterAppliedCount)
-        assertEquals(1, searchSubmitCount)
-
         // Tablet & Dark Mode verification
         composeRule.runOnIdle {
             isWide = true
             themeMode = com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode.DARK
         }
         composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("t05_home_search_bar").assertCountEquals(0)
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
         composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_home_sales_chart_card").performScrollTo().assertIsDisplayed()
@@ -293,7 +287,16 @@ class BerandaOrderAndCentralCatalogUiTest {
                     state = T05UiState(
                         session = testSession,
                         storeName = "Toko Parfum Jaya",
-                        dashboardSalesSummary = DashboardSalesSummary()
+                        dashboardSalesSummary = DashboardSalesSummary(
+                            todaySalesTotalIdr = 150_000L,
+                            monthSalesTotalIdr = 1_250_000L,
+                            todayTransactionCount = 3,
+                            monthTransactionCount = 24,
+                            stockStatusCounts = com.sumberbarokah.posparfumrefill.domain.catalog.InventoryStockStatusCounts(
+                                activeItemCount = 8,
+                                outOfStockItemCount = 1
+                            )
+                        )
                     ),
                     licenseSummary = licenseSummary,
                     isWide = false,
@@ -310,44 +313,70 @@ class BerandaOrderAndCentralCatalogUiTest {
         val density = composeRule.density.density
         val headerBounds = composeRule.onNodeWithTag("t05_home_app_header").fetchSemanticsNode().boundsInRoot
         val identityBounds = composeRule.onNodeWithTag("t05_home_identity_row").fetchSemanticsNode().boundsInRoot
+        val appNameBounds = composeRule.onNodeWithTag("t05_home_app_name").fetchSemanticsNode().boundsInRoot
+        val roleBadgeBounds = composeRule.onNodeWithTag("t05_header_role_badge").fetchSemanticsNode().boundsInRoot
+        val notifButtonBounds = composeRule.onNodeWithTag("t05_home_notification_button").fetchSemanticsNode().boundsInRoot
         val subStripBounds = composeRule.onNodeWithTag("t05_home_subscription_strip").fetchSemanticsNode().boundsInRoot
-        val searchBarBounds = composeRule.onNodeWithTag("t05_home_search_bar").fetchSemanticsNode().boundsInRoot
         val statCardBounds = composeRule.onNodeWithTag("t05_home_today_sales_card").fetchSemanticsNode().boundsInRoot
         val chartBounds = composeRule.onNodeWithTag("t05_home_sales_chart_card").fetchSemanticsNode().boundsInRoot
 
         val headerHeightDp = headerBounds.height / density
         val toolbarHeightDp = identityBounds.height / density
         val subStripHeightDp = subStripBounds.height / density
-        val searchBarHeightDp = searchBarBounds.height / density
         val statCardHeightDp = statCardBounds.height / density
+
+        // Search & filter must be completely removed from Beranda
+        composeRule.onAllNodesWithTag("t05_home_search_bar").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_home_filter_button").assertCountEquals(0)
+
+        // Header app name must fit completely on 1 line without ellipsis or overlap at 360dp
+        val appNameLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeRule.onNodeWithTag("t05_home_app_name").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(appNameLayouts)
+        assertTrue(appNameLayouts.isNotEmpty())
+        val layout = appNameLayouts.first()
+        assertEquals(1, layout.lineCount)
+        assertEquals(false, layout.isLineEllipsized(0))
+        assertEquals("POS Parfum".length, layout.getLineEnd(0))
+        assertTrue(appNameBounds.right <= roleBadgeBounds.left + 1f)
+        assertTrue(roleBadgeBounds.right <= notifButtonBounds.left + 1f)
 
         // Strict vertical ordering before scroll
         assertTrue(headerBounds.bottom <= subStripBounds.top + 1f)
-        assertTrue(subStripBounds.bottom <= searchBarBounds.top + 1f)
-        assertTrue(searchBarBounds.bottom <= statCardBounds.top + 1f)
+        assertTrue(subStripBounds.bottom <= statCardBounds.top + 1f)
         assertTrue(statCardBounds.bottom <= chartBounds.top + 1f)
+
+        // Horizontal stat card geometry: icon strictly left of text column across all 4 cards
+        listOf(
+            "t05_home_today_sales_card",
+            "t05_home_transactions_card",
+            "t05_home_month_sales_card",
+            "t05_home_stock_card"
+        ).forEach { cardTag ->
+            val iconBounds = composeRule.onNodeWithTag("${cardTag}_icon", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val textBounds = composeRule.onNodeWithTag("${cardTag}_text", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue("Expected $cardTag icon left of text", iconBounds.right <= textBounds.left + 1f)
+        }
 
         composeRule.onNodeWithTag("t05_home_add_order_button").performScrollTo().assertIsDisplayed()
         val ctaBoundsAfterScroll = composeRule.onNodeWithTag("t05_home_add_order_button").fetchSemanticsNode().boundsInRoot
         val chartBoundsAfterScroll = composeRule.onNodeWithTag("t05_home_sales_chart_card").fetchSemanticsNode().boundsInRoot
         val ctaHeightDp = ctaBoundsAfterScroll.height / density
-        println(
-            "SIMULASI2_MEASUREMENTS: density=$density header=${headerHeightDp}dp " +
-                "toolbar=${toolbarHeightDp}dp subStrip=${subStripHeightDp}dp " +
-                "searchBar=${searchBarHeightDp}dp statCard=${statCardHeightDp}dp " +
-                "cta=${ctaHeightDp}dp"
-        )
 
         composeRule.onAllNodesWithTag("t05_home_store_card").assertCountEquals(0)
         assertTrue(toolbarHeightDp in 55f..57f)
         assertTrue(headerHeightDp in 118f..135f)
         assertTrue(subStripHeightDp in 64f..66f)
-        assertTrue(searchBarHeightDp in 55f..57f)
-        assertTrue(statCardHeightDp >= 116f)
+        assertTrue(statCardHeightDp >= 84f)
         assertTrue(ctaHeightDp >= 54f)
         assertTrue(chartBoundsAfterScroll.bottom <= ctaBoundsAfterScroll.top + 1f)
 
         composeRule.onNodeWithTag("t05_home_app_header").performScrollTo()
+        composeRule.onNodeWithText("POS Parfum").assertIsDisplayed()
         composeRule.onNodeWithText("Assalamu'alaikum,").assertIsDisplayed()
         composeRule.onNodeWithText("Ali").assertIsDisplayed()
         composeRule.onNodeWithText("Status Langganan").assertIsDisplayed()

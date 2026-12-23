@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -30,7 +27,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -57,7 +52,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,10 +67,8 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryDeep
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryLight
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSearchBarRadius
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextOnPrimary
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextSecondary
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBorderSubtleColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
@@ -175,7 +167,7 @@ internal fun AppHeader(
             .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
             .background(headerBrush)
             .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 12.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -183,7 +175,7 @@ internal fun AppHeader(
                 .fillMaxWidth()
                 .widthIn(max = maxContentWidth)
         ) {
-            // Toolbar: tinggi 56dp, logo 40x40dp, nama 21sp, badge 12sp, notifikasi 24dp, profil 26dp
+            // Toolbar: tinggi 56dp, logo 36x36dp, nama aplikasi utuh tanpa terpotong, badge 12sp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -195,12 +187,12 @@ internal fun AppHeader(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(Color.White.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -208,26 +200,26 @@ internal fun AppHeader(
                             painter = painterResource(id = R.drawable.ic_launcher_emerald_1797781090080),
                             contentDescription = "Logo Pos Parfum Refill",
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(26.dp)
                                 .clip(RoundedCornerShape(8.dp))
                         )
                     }
                     Row(
                         modifier = Modifier.weight(1f, fill = false),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 21.sp,
-                                lineHeight = 25.sp,
+                                fontSize = 18.sp,
+                                lineHeight = 24.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = PosTextOnPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.testTag("t05_home_app_name")
                         )
                         T05RoleBadge(
                             isOwner = isOwner,
@@ -237,8 +229,7 @@ internal fun AppHeader(
                 }
 
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
                         onClick = onOpenNotifications,
@@ -273,7 +264,7 @@ internal fun AppHeader(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.AccountCircle,
-                            contentDescription = "Menu akun, profil toko, dan lisensi",
+                            contentDescription = "Informasi akun dan profil pengguna",
                             tint = PosTextOnPrimary,
                             modifier = Modifier.size(26.dp)
                         )
@@ -481,118 +472,6 @@ internal fun SubscriptionStatusStrip(
 }
 
 @Composable
-internal fun DashboardSearchBar(
-    searchQuery: String,
-    activeFilterCount: Int,
-    onSearchQueryChange: (String) -> Unit,
-    onSearchSubmit: () -> Unit,
-    onOpenFilterSheet: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isDark = LocalPosDarkTheme.current
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val accentColor = posBrandAccentColor()
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp, max = 56.dp)
-            .testTag("t05_home_search_bar"),
-        shape = RoundedCornerShape(PosSearchBarRadius),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = if (isDark) 0.dp else 1.5.dp,
-        border = BorderStroke(1.dp, posBorderSubtleColor())
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "Cari parfum atau aroma",
-                tint = accentColor,
-                modifier = Modifier.size(24.dp)
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        text = "Cari parfum atau aroma...",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp
-                        ),
-                        color = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else PosTextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                        color = textColor
-                    ),
-                    cursorBrush = SolidColor(accentColor),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp)
-                        .testTag("t05_home_search_input")
-                )
-            }
-
-            if (searchQuery.isNotEmpty()) {
-                IconButton(
-                    onClick = { onSearchQueryChange("") },
-                    modifier = Modifier.testTag("t05_home_search_clear_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Bersihkan pencarian",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onOpenFilterSheet,
-                modifier = Modifier.testTag("t05_home_filter_button")
-            ) {
-                Box(contentAlignment = Alignment.TopEnd) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_filter_sliders),
-                        contentDescription = "Filter pencarian parfum",
-                        tint = if (activeFilterCount > 0) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    if (activeFilterCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(accentColor)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun DashboardStatisticCard(
     label: String,
     value: String,
@@ -602,21 +481,24 @@ internal fun DashboardStatisticCard(
     lightIconTint: Color,
     modifier: Modifier = Modifier,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    iconTag: String? = null,
+    textColumnTag: String? = null,
     onClick: (() -> Unit)? = null
 ) {
     val isDark = LocalPosDarkTheme.current
     val (iconBg, iconTint) = posStatIconColors(lightIconContainer, lightIconTint)
     val clickModifier = if (onClick != null) {
         Modifier
-            .heightIn(min = 116.dp)
+            .heightIn(min = 84.dp)
             .clickable(role = Role.Button, onClick = onClick)
     } else {
-        Modifier.heightIn(min = 116.dp)
+        Modifier.heightIn(min = 84.dp)
     }
-    val valueFontSize = when {
-        value.length >= 14 -> 17.sp
-        value.length >= 12 -> 19.sp
-        else -> 23.sp
+    val (valueFontSize, valueLineHeight) = when {
+        value.length >= 15 -> 12.sp to 16.sp
+        value.length >= 12 -> 13.sp to 17.sp
+        value.length >= 9 -> 14.5.sp to 19.sp
+        else -> 17.sp to 21.sp
     }
 
     Surface(
@@ -626,49 +508,51 @@ internal fun DashboardStatisticCard(
         shadowElevation = if (isDark) 0.dp else 1.5.dp,
         border = BorderStroke(1.dp, posBorderSubtleColor())
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(iconBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = iconPainter,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconBg)
+                    .then(if (iconTag != null) Modifier.testTag(iconTag) else Modifier),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = iconPainter,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
 
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (textColumnTag != null) Modifier.testTag(textColumnTag) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        lineHeight = 19.sp,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
                         fontWeight = FontWeight.Medium
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = valueFontSize,
-                        lineHeight = 27.sp,
+                        lineHeight = valueLineHeight,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.2).sp,
                         fontFeatureSettings = "tnum"
@@ -680,9 +564,10 @@ internal fun DashboardStatisticCard(
                 )
                 Text(
                     text = supporting,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Normal
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,

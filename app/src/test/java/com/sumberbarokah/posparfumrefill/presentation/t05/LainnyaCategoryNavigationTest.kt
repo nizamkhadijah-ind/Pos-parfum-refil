@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -271,6 +272,8 @@ class LainnyaCategoryNavigationTest {
         LainnyaCategory.entries.forEach { category ->
             composeRule.onNodeWithTag(category.testTag).performScrollTo().assertIsDisplayed()
         }
+        composeRule.onNodeWithText("Transaksi & Kas").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Transaksi & Layanan").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_account_logout_button").performScrollTo().assertIsDisplayed()
 
         val detailTags = listOf(
@@ -520,5 +523,101 @@ class LainnyaCategoryNavigationTest {
         composeRule.onNodeWithContentDescription("Kembali ke menu sebelumnya").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t05_lainnya_screen").assertIsDisplayed()
+    }
+
+    @Test
+    fun accountMenuSheetShowsOnlyReadOnlyIdentityWithoutOperationalMenus_forOwnerAndCashier() {
+        var role by mutableStateOf(UserRole.OWNER)
+        var displayName by mutableStateOf("Owner Toko")
+        val t05Deps = buildT05Deps()
+        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Main)
+        val ownerVm = T05ViewModel(t05Deps, sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Main)
+        val cashierVm = T05ViewModel(t05Deps, sessionFor(UserRole.CASHIER), "Toko Wangi", Dispatchers.Main)
+        drainMain()
+
+        composeRule.setContent {
+            PosParfumTheme {
+                val activeVm = if (role == UserRole.OWNER) ownerVm else cashierVm
+                T05RootScreen(
+                    viewModel = activeVm,
+                    userDisplayName = displayName,
+                    licenseSummary = sampleLicenseSummary(),
+                    currentThemeMode = PosThemeMode.SYSTEM,
+                    onSelectThemeMode = {},
+                    userManagementViewModel = userVm,
+                    onOpenQrActivation = {},
+                    onOpenStoreProfile = {},
+                    onExitWorkspace = {},
+                    onLogout = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // OWNER: click account icon -> sheet displays ONLY read-only identity & license status
+        composeRule.onNodeWithTag("t05_account_menu_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_account_sheet").assertIsDisplayed()
+        composeRule.onNodeWithText("Informasi Akun").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_account_sheet_name")
+            .assertIsDisplayed()
+            .assertTextEquals("Owner Toko")
+        composeRule.onNodeWithTag("t05_account_sheet_role")
+            .assertIsDisplayed()
+            .assertTextEquals("Pemilik Toko (OWNER)")
+        composeRule.onNodeWithTag("t05_account_sheet_store")
+            .assertIsDisplayed()
+            .assertTextEquals("Toko Wangi")
+        composeRule.onNodeWithTag("t05_account_sheet_license_status")
+            .assertIsDisplayed()
+            .assertTextEquals("Aktif • 30 hr")
+
+        // Operational menus & buttons must NOT exist in the Account sheet
+        listOf(
+            "t05_sheet_users_button",
+            "t05_sheet_license_button",
+            "t05_sheet_qr_button",
+            "t05_sheet_profile_button",
+            "t05_sheet_logout_button",
+            "t05_theme_light",
+            "t05_theme_dark",
+            "t05_theme_system"
+        ).forEach { tag ->
+            composeRule.onAllNodesWithTag(tag).assertCountEquals(0)
+        }
+        listOf(
+            "Tema Aplikasi",
+            "Pengguna & Hak Akses",
+            "Status Lisensi & Hak Akses",
+            "Aktivasi / Perpanjang QR",
+            "Edit Profil Toko & Struk",
+            "Keluar dari Sesi"
+        ).forEach { text ->
+            composeRule.onAllNodesWithText(text).assertCountEquals(0)
+        }
+
+        // Switch to CASHIER session and re-open Account sheet
+        composeRule.runOnIdle {
+            role = UserRole.CASHIER
+            displayName = "Kasir Satu"
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_account_menu_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_account_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_account_sheet_name")
+            .assertIsDisplayed()
+            .assertTextEquals("Kasir Satu")
+        composeRule.onNodeWithTag("t05_account_sheet_role")
+            .assertIsDisplayed()
+            .assertTextEquals("Kasir")
+        composeRule.onNodeWithTag("t05_account_sheet_store")
+            .assertIsDisplayed()
+            .assertTextEquals("Toko Wangi")
+        composeRule.onNodeWithTag("t05_account_sheet_license_status")
+            .assertIsDisplayed()
+            .assertTextEquals("Aktif • 30 hr")
+        composeRule.onAllNodesWithTag("t05_sheet_users_button").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_sheet_logout_button").assertCountEquals(0)
     }
 }

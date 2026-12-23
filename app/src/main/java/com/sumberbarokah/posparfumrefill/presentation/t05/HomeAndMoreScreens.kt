@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +26,6 @@ import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
@@ -42,8 +39,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,12 +64,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.AromaSalesPerformance
-import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
-import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
-import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
@@ -94,7 +84,6 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBorderSubtleColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
-import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 import java.time.Instant
@@ -107,7 +96,6 @@ private val DASHBOARD_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPatte
     Locale.Builder().setLanguage("id").setRegion("ID").build()
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkspaceBerandaScreen(
     state: T05UiState,
@@ -130,22 +118,10 @@ internal fun WorkspaceBerandaScreen(
     onOpenPendingApprovals: (() -> Unit)? = null,
     onOpenLicenseStatus: (() -> Unit)? = null,
     onOpenHistory: (() -> Unit)? = null,
-    onSearchQueryChange: (String) -> Unit = {},
-    onSubmitSearch: () -> Unit = onOpenCatalogInLainnya,
-    onApplyCatalogFilters: (
-        productType: ProductType?,
-        unpricedOnly: Boolean,
-        gender: String?,
-        family: String?,
-        includeInactive: Boolean,
-        sortOption: CatalogSortOption
-    ) -> Unit = { _, _, _, _, _, _ -> },
-    onResetAllFilters: () -> Unit = {},
     onRetryLoad: () -> Unit = {}
 ) {
     val salesSummary = state.dashboardSalesSummary
     val unpricedCount = state.unpricedActiveCatalogCount
-    var showFilterSheet by remember { mutableStateOf(false) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
 
     val alerts = remember(licenseSummary, state.isOwner, pendingApprovalCount) {
@@ -180,9 +156,7 @@ internal fun WorkspaceBerandaScreen(
         SubscriptionStatusStrip(
             licenseSummary = licenseSummary,
             isWide = isWide,
-            onOpenDetail = {
-                (onOpenLicenseStatus ?: onOpenAccountSheet)?.invoke()
-            }
+            onOpenDetail = { onOpenLicenseStatus?.invoke() }
         )
 
         Column(
@@ -234,16 +208,7 @@ internal fun WorkspaceBerandaScreen(
                 }
             }
 
-            // 3. Search Bar dan Tombol Filter (56dp)
-            DashboardSearchBar(
-                searchQuery = state.searchQuery,
-                activeFilterCount = state.activeCatalogFilterCount,
-                onSearchQueryChange = onSearchQueryChange,
-                onSearchSubmit = onSubmitSearch,
-                onOpenFilterSheet = { showFilterSheet = true }
-            )
-
-            // 4. Empat Kartu Statistik dalam Grid 2 Kolom (jarak horizontal & vertikal 12dp)
+            // 3. Empat Kartu Statistik Horizontal dalam Grid 2 Kolom (jarak horizontal & vertikal 12dp)
             val todayTotal = salesSummary?.todaySalesTotalIdr ?: 0L
             val monthTotal = salesSummary?.monthSalesTotalIdr ?: 0L
             val todayTx = salesSummary?.todayTransactionCount ?: 0
@@ -270,6 +235,8 @@ internal fun WorkspaceBerandaScreen(
                         lightIconContainer = PosStatSalesContainer,
                         lightIconTint = PosStatSalesTint,
                         valueColor = if (todayTx > 0) posSuccessInkColor() else MaterialTheme.colorScheme.onSurface,
+                        iconTag = "t05_home_today_sales_card_icon",
+                        textColumnTag = "t05_home_today_sales_card_text",
                         onClick = onOpenHistory,
                         modifier = Modifier
                             .weight(1f)
@@ -283,6 +250,8 @@ internal fun WorkspaceBerandaScreen(
                         iconPainter = painterResource(id = R.drawable.ic_receipt_outline),
                         lightIconContainer = PosStatTxContainer,
                         lightIconTint = PosStatTxTint,
+                        iconTag = "t05_home_transactions_card_icon",
+                        textColumnTag = "t05_home_transactions_card_text",
                         onClick = onOpenHistory,
                         modifier = Modifier
                             .weight(1f)
@@ -305,6 +274,8 @@ internal fun WorkspaceBerandaScreen(
                         lightIconContainer = PosStatCustomerContainer,
                         lightIconTint = PosStatCustomerTint,
                         valueColor = if (monthTx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        iconTag = "t05_home_month_sales_card_icon",
+                        textColumnTag = "t05_home_month_sales_card_text",
                         onClick = onOpenReports ?: onOpenHistory,
                         modifier = Modifier
                             .weight(1f)
@@ -312,11 +283,10 @@ internal fun WorkspaceBerandaScreen(
                             .testTag("t05_home_month_sales_card")
                     )
                     DashboardStatisticCard(
-                        label = if (stockCounts != null) "Stok Habis" else "Katalog Aktif",
-                        value = stockCounts?.let { "${it.outOfStockItemCount} item" }
-                            ?: "${state.allActiveCatalogCount} item",
+                        label = "Stok Habis",
+                        value = stockCounts?.let { "${it.outOfStockItemCount} item" } ?: "0 item",
                         supporting = when {
-                            stockCounts == null -> if (unpricedCount > 0) "$unpricedCount belum bertarif" else "Semua harga siap"
+                            stockCounts == null -> "Data stok belum tersedia"
                             stockCounts.activeItemCount == 0 -> "Belum ada bahan aktif"
                             stockCounts.outOfStockItemCount == 0 -> "Semua (${stockCounts.activeItemCount}) tersedia"
                             else -> "dari ${stockCounts.activeItemCount} bahan aktif"
@@ -329,7 +299,9 @@ internal fun WorkspaceBerandaScreen(
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
-                        onClick = onOpenStockInventory ?: onOpenCatalogInLainnya,
+                        iconTag = "t05_home_stock_card_icon",
+                        textColumnTag = "t05_home_stock_card_text",
+                        onClick = onOpenStockInventory,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -545,31 +517,7 @@ internal fun WorkspaceBerandaScreen(
                     }
                 }
 
-            Spacer(modifier = Modifier.height(16.dp))
         }
-    }
-
-    if (showFilterSheet) {
-        CatalogFilterBottomSheet(
-            state = state,
-            onApplyFilters = { productType, unpricedOnly, gender, family, includeInactive, sortOption ->
-                onApplyCatalogFilters(
-                    productType,
-                    unpricedOnly,
-                    gender,
-                    family,
-                    includeInactive,
-                    sortOption
-                )
-                showFilterSheet = false
-                onSubmitSearch()
-            },
-            onResetAllFilters = {
-                onResetAllFilters()
-                showFilterSheet = false
-            },
-            onDismiss = { showFilterSheet = false }
-        )
     }
 
     if (showNotificationsSheet) {
@@ -872,7 +820,7 @@ internal fun WorkspaceLainnyaScreen(
             T05SectionGroup(
                 title = "Kategori Pengaturan",
                 subtitle = if (state.isOwner) {
-                    "Pilih kategori untuk mengelola toko, karyawan, produk, layanan, stok, laporan, dan tampilan."
+                    "Pilih kategori untuk mengelola toko, karyawan, produk, transaksi & kas, stok, laporan, dan tampilan."
                 } else {
                     "Pilih kategori untuk melihat menu yang tersedia. Fitur bertanda Khusus Pemilik hanya untuk OWNER."
                 },

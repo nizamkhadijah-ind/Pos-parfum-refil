@@ -28,21 +28,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,6 +72,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -139,7 +131,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentGreen
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentLight
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectionAccent
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
@@ -662,7 +653,7 @@ fun T05RootScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.AccountCircle,
-                                                contentDescription = "Menu akun, profil toko, dan lisensi",
+                                                contentDescription = "Informasi akun dan profil pengguna",
                                                 tint = shellContentColor
                                             )
                                         }
@@ -896,10 +887,6 @@ fun T05RootScreen(
                                 } else {
                                     null
                                 },
-                                onSearchQueryChange = viewModel::updateSearchQuery,
-                                onSubmitSearch = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
-                                onApplyCatalogFilters = viewModel::applyCatalogFilters,
-                                onResetAllFilters = viewModel::resetAllCatalogFilters,
                                 onRetryLoad = viewModel::loadAll
                             )
                         }
@@ -1489,6 +1476,8 @@ fun T05RootScreen(
 
     if (showAccountSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val roleFullLabel = if (state.isOwner) "Pemilik Toko (OWNER)" else "Kasir"
+        val resolvedStoreName = state.storeName.ifBlank { stringResource(R.string.app_name) }
         ModalBottomSheet(
             onDismissRequest = { showAccountSheet = false },
             sheetState = sheetState,
@@ -1503,119 +1492,57 @@ fun T05RootScreen(
                     .testTag("t05_account_sheet"),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Informasi Akun",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Identitas pengguna, peran, toko, dan status lisensi aktif.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                T05SectionCard {
+                    AccountIdentityInfoRow(
+                        label = "Nama Pengguna",
+                        value = effectiveDisplayName,
+                        valueTestTag = "t05_account_sheet_name"
+                    )
+                    T05SubtleDivider()
+                    AccountIdentityInfoRow(
+                        label = "Peran Pengguna",
+                        value = roleFullLabel,
+                        valueTestTag = "t05_account_sheet_role"
+                    )
+                    T05SubtleDivider()
+                    AccountIdentityInfoRow(
+                        label = "Nama Toko",
+                        value = resolvedStoreName,
+                        valueTestTag = "t05_account_sheet_store"
+                    )
+                    T05SubtleDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = effectiveDisplayName,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${if (state.isOwner) "Pemilik Toko (OWNER)" else "Kasir"} • ${state.storeName.ifBlank { stringResource(R.string.app_name) }}",
+                            text = "Status Lisensi",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        T05StatusChip(
+                            text = licenseSummaryChipText(licenseSummary),
+                            severity = licenseSummarySeverity(licenseSummary),
+                            modifier = Modifier
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("t05_account_sheet_license_status")
+                        )
                     }
-                    T05StatusChip(
-                        text = licenseSummaryChipText(licenseSummary),
-                        severity = licenseSummarySeverity(licenseSummary)
-                    )
                 }
-
-                if (onSelectThemeMode != null) {
-                    T05SubtleDivider()
-                    Text(
-                        text = "Tema Aplikasi",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    T05ThemeSelectorRow(
-                        currentThemeMode = currentThemeMode,
-                        onSelectThemeMode = onSelectThemeMode
-                    )
-                }
-
-                T05SubtleDivider()
-
-                if (state.isOwner && userManagementViewModel != null) {
-                    T05AccountMenuRow(
-                        title = "Pengguna & Hak Akses",
-                        subtitle = "Kelola akun kasir, PIN individual, status aktif, dan izin",
-                        icon = Icons.Rounded.Person,
-                        onClick = {
-                            showAccountSheet = false
-                            openLainnyaSubScreen(LainnyaSubScreen.USERS)
-                        },
-                        modifier = Modifier.testTag("t05_sheet_users_button")
-                    )
-                }
-
-                T05AccountMenuRow(
-                    title = "Status Lisensi & Hak Akses",
-                    subtitle = "Lihat paket aktif, sisa masa berlaku, dan mode offline",
-                    icon = Icons.Rounded.Info,
-                    onClick = {
-                        showAccountSheet = false
-                        openLicenseAction()
-                    },
-                    modifier = Modifier.testTag("t05_sheet_license_button")
-                )
-
-                T05AccountMenuRow(
-                    title = "Aktivasi / Perpanjang QR",
-                    subtitle = "Buat permintaan QR atau revalidasi lisensi",
-                    icon = Icons.Rounded.Refresh,
-                    onClick = {
-                        showAccountSheet = false
-                        onOpenQrActivation?.invoke()
-                    },
-                    enabled = state.isOwner && onOpenQrActivation != null,
-                    lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                    onDisabledClick = {
-                        showAccountSheet = false
-                        showOwnerOnlyNotice("Aktivasi / Perpanjang QR")
-                    },
-                    modifier = Modifier.testTag("t05_sheet_qr_button")
-                )
-
-                T05AccountMenuRow(
-                    title = "Edit Profil Toko & Struk",
-                    subtitle = "Alamat toko, nama struk, dan nomor kontak",
-                    icon = Icons.Rounded.Edit,
-                    onClick = {
-                        showAccountSheet = false
-                        onOpenStoreProfile?.invoke()
-                    },
-                    enabled = state.isOwner && onOpenStoreProfile != null,
-                    lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                    onDisabledClick = {
-                        showAccountSheet = false
-                        showOwnerOnlyNotice("Edit Profil Toko & Struk")
-                    },
-                    modifier = Modifier.testTag("t05_sheet_profile_button")
-                )
-
-                T05SubtleDivider()
-
-                T05AccountMenuRow(
-                    title = "Keluar dari Sesi",
-                    subtitle = "Kunci workspace dan kembali ke layar masuk PIN",
-                    icon = Icons.AutoMirrored.Rounded.ExitToApp,
-                    destructive = true,
-                    onClick = {
-                        showAccountSheet = false
-                        if (onLogout != null) {
-                            showLogoutConfirm = true
-                        } else {
-                            onExitWorkspace()
-                        }
-                    },
-                    modifier = Modifier.testTag("t05_sheet_logout_button")
-                )
             }
         }
     }
@@ -1999,6 +1926,30 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
     LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
     LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
+}
+
+@Composable
+private fun AccountIdentityInfoRow(
+    label: String,
+    value: String,
+    valueTestTag: String
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag(valueTestTag)
+        )
+    }
 }
 
 private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
