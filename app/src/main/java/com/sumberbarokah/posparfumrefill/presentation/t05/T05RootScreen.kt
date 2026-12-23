@@ -295,11 +295,27 @@ fun T05RootScreen(
                 lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
                 lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY ||
                 lainnyaSubScreen == LainnyaSubScreen.REPORTS ||
-                lainnyaSubScreen == LainnyaSubScreen.BACKUP_RESTORE)
+                lainnyaSubScreen == LainnyaSubScreen.BACKUP_RESTORE ||
+                lainnyaSubScreen == LainnyaSubScreen.CENTRAL_CATALOG ||
+                lainnyaSubScreen == LainnyaSubScreen.CENTRAL_UNPRICED)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
             viewModel.selectTab(T05Tab.CATALOG)
         }
+    }
+
+    var previousLainnyaSubScreen by remember { mutableStateOf(lainnyaSubScreen) }
+    LaunchedEffect(destination, lainnyaSubScreen) {
+        val leftCentralFlow = (previousLainnyaSubScreen == LainnyaSubScreen.CENTRAL_CATALOG ||
+            previousLainnyaSubScreen == LainnyaSubScreen.CENTRAL_UNPRICED) &&
+            (destination != MainWorkspaceDestination.LAINNYA ||
+                (lainnyaSubScreen != LainnyaSubScreen.CENTRAL_CATALOG &&
+                    lainnyaSubScreen != LainnyaSubScreen.CENTRAL_UNPRICED))
+        if (leftCentralFlow) {
+            viewModel.loadAll()
+            t15ViewModel?.loadUnpricedItems()
+        }
+        previousLainnyaSubScreen = lainnyaSubScreen
     }
 
     LaunchedEffect(t07State?.cartLines, t08ViewModel) {
@@ -334,8 +350,11 @@ fun T05RootScreen(
             t06ViewModel?.closePurchaseDetail()
         } else {
             destination = target
-            if (target == MainWorkspaceDestination.BERANDA && state.selectedDetail != null) {
-                viewModel.closeProductDetail()
+            if (target == MainWorkspaceDestination.BERANDA) {
+                if (state.selectedDetail != null) {
+                    viewModel.closeProductDetail()
+                }
+                viewModel.loadAll()
             } else if (target == MainWorkspaceDestination.RIWAYAT) {
                 t11ViewModel?.loadTransactions()
             }
@@ -352,7 +371,9 @@ fun T05RootScreen(
                 target == LainnyaSubScreen.PURCHASES ||
                 target == LainnyaSubScreen.STOCK_INVENTORY ||
                 target == LainnyaSubScreen.REPORTS ||
-                target == LainnyaSubScreen.BACKUP_RESTORE)
+                target == LainnyaSubScreen.BACKUP_RESTORE ||
+                target == LainnyaSubScreen.CENTRAL_CATALOG ||
+                target == LainnyaSubScreen.CENTRAL_UNPRICED)
         ) {
             showOwnerOnlyNotice(
                 when (target) {
@@ -365,6 +386,8 @@ fun T05RootScreen(
                     LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
                     LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
                     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
+                    LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
+                    LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
                     LainnyaSubScreen.MENU,
                     LainnyaSubScreen.CATALOG,
                     LainnyaSubScreen.CASH_SESSION -> "Pengaturan Pemilik"
@@ -375,6 +398,10 @@ fun T05RootScreen(
         destination = MainWorkspaceDestination.LAINNYA
         lainnyaSubScreen = target
         when (target) {
+            LainnyaSubScreen.CATALOG -> {
+                viewModel.selectTab(T05Tab.CATALOG)
+                viewModel.loadAll()
+            }
             LainnyaSubScreen.USAGE_LIMITS -> t09ViewModel?.loadPendingApprovals()
             LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.loadAll()
             LainnyaSubScreen.DISCOUNTS -> t08ViewModel?.loadOwnerData()
@@ -753,7 +780,14 @@ fun T05RootScreen(
                                         isWide = true,
                                         t06State = if (state.isOwner) t06State else null,
                                         onSearchQueryChange = viewModel::updateSearchQuery,
-                                        onResetTypeFilter = { viewModel.selectProductTypeFilter(null) },
+                                        onSelectTypeFilter = viewModel::selectProductTypeFilter,
+                                        onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
+                                        onSelectGenderFilter = viewModel::selectGenderFilter,
+                                        onSelectFamilyFilter = viewModel::selectFamilyFilter,
+                                        onToggleIncludeInactive = viewModel::toggleIncludeInactive,
+                                        onSetSortOption = viewModel::setSortOption,
+                                        onApplyCatalogFilters = viewModel::applyCatalogFilters,
+                                        onResetAllFilters = viewModel::resetAllCatalogFilters,
                                         onOpenProductDetail = onSelectItem,
                                         onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
                                         onOpenUnpricedCatalog = {
@@ -884,7 +918,14 @@ fun T05RootScreen(
                                     isWide = false,
                                     t06State = if (state.isOwner) t06State else null,
                                     onSearchQueryChange = viewModel::updateSearchQuery,
-                                    onResetTypeFilter = { viewModel.selectProductTypeFilter(null) },
+                                    onSelectTypeFilter = viewModel::selectProductTypeFilter,
+                                    onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
+                                    onSelectGenderFilter = viewModel::selectGenderFilter,
+                                    onSelectFamilyFilter = viewModel::selectFamilyFilter,
+                                    onToggleIncludeInactive = viewModel::toggleIncludeInactive,
+                                    onSetSortOption = viewModel::setSortOption,
+                                    onApplyCatalogFilters = viewModel::applyCatalogFilters,
+                                    onResetAllFilters = viewModel::resetAllCatalogFilters,
                                     onOpenProductDetail = onSelectItem,
                                     onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
                                     onOpenUnpricedCatalog = {
@@ -957,6 +998,8 @@ fun T05RootScreen(
                                         } else {
                                             null
                                         },
+                                        activeCashierCount = userMgmtState?.cashiers?.count { it.user.isActive },
+                                        totalCashierCount = userMgmtState?.cashiers?.size,
                                         onOpenPurchases = if (t06ViewModel != null) {
                                             { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
                                         } else {
@@ -1054,6 +1097,8 @@ fun T05RootScreen(
                                                 onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
                                                 onSelectGenderFilter = viewModel::selectGenderFilter,
                                                 onSelectFamilyFilter = viewModel::selectFamilyFilter,
+                                                onSetSortOption = viewModel::setSortOption,
+                                                onApplyCatalogFilters = viewModel::applyCatalogFilters,
                                                 onResetAllFilters = viewModel::resetAllCatalogFilters,
                                                 onToggleIncludeInactive = viewModel::toggleIncludeInactive,
                                                 onOpenCreateCatalog = viewModel::openCreateCatalogForm,
@@ -1158,6 +1203,8 @@ fun T05RootScreen(
                                             onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
                                             onSelectGenderFilter = viewModel::selectGenderFilter,
                                             onSelectFamilyFilter = viewModel::selectFamilyFilter,
+                                            onSetSortOption = viewModel::setSortOption,
+                                            onApplyCatalogFilters = viewModel::applyCatalogFilters,
                                             onResetAllFilters = viewModel::resetAllCatalogFilters,
                                             onToggleIncludeInactive = viewModel::toggleIncludeInactive,
                                             onOpenCreateCatalog = viewModel::openCreateCatalogForm,
@@ -1531,6 +1578,19 @@ fun T05RootScreen(
                 }
 
                 T05SubtleDivider()
+
+                if (state.isOwner && userManagementViewModel != null) {
+                    T05AccountMenuRow(
+                        title = "Pengguna & Hak Akses",
+                        subtitle = "Kelola akun kasir, PIN individual, status aktif, dan izin",
+                        icon = Icons.Rounded.Person,
+                        onClick = {
+                            showAccountSheet = false
+                            openLainnyaSubScreen(LainnyaSubScreen.USERS)
+                        },
+                        modifier = Modifier.testTag("t05_sheet_users_button")
+                    )
+                }
 
                 T05AccountMenuRow(
                     title = "Status Lisensi & Hak Akses",

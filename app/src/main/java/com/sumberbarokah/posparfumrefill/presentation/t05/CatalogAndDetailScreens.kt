@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,11 +29,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -44,10 +41,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryBalanceSummary
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
@@ -85,6 +86,15 @@ internal fun CatalogScreen(
     onToggleUnpricedOnly: (Boolean) -> Unit,
     onSelectGenderFilter: (String?) -> Unit,
     onSelectFamilyFilter: (String?) -> Unit,
+    onSetSortOption: (CatalogSortOption) -> Unit,
+    onApplyCatalogFilters: (
+        productType: ProductType?,
+        unpricedOnly: Boolean,
+        gender: String?,
+        family: String?,
+        includeInactive: Boolean,
+        sortOption: CatalogSortOption
+    ) -> Unit,
     onResetAllFilters: () -> Unit,
     onToggleIncludeInactive: (Boolean) -> Unit,
     onOpenCreateCatalog: () -> Unit,
@@ -94,10 +104,8 @@ internal fun CatalogScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val hasActiveFilter = state.selectedTypeFilter != null ||
-        state.unpricedOnly ||
-        state.selectedGenderFilter != null ||
-        state.selectedFamilyFilter != null
+    var showFilterSheet by remember { mutableStateOf(false) }
+    val hasActiveFilter = state.hasActiveCatalogFilter
     val balancesByItemId = if (state.isOwner && t06State != null) {
         t06State.balances.associateBy { it.item.id }
     } else {
@@ -114,124 +122,27 @@ internal fun CatalogScreen(
             T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
         }
 
-        // Pencarian berdasarkan Brand, Nama Parfum, Gender, Keluarga Aroma, Notes, Musim, dan Waktu Pemakaian
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = { Text("Cari parfum, brand, gender, keluarga aroma, atau notes…") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = "Cari katalog",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            trailingIcon = {
-                if (state.searchQuery.isNotEmpty()) {
-                    IconButton(
-                        onClick = { onSearchQueryChange("") },
-                        modifier = Modifier.testTag("t05_search_clear_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Bersihkan pencarian"
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.large,
-            colors = posOutlinedTextFieldColors(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("t05_search_input")
+        // Kolom pencarian & tombol Filter dalam satu baris (marketplace-style)
+        UnifiedSearchFilterRow(
+            searchQuery = state.searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            activeFilterCount = state.activeCatalogFilterCount,
+            onOpenFilterSheet = { showFilterSheet = true },
+            searchInputTag = "t05_search_input",
+            searchClearTag = "t05_search_clear_button",
+            filterButtonTag = "t05_catalog_filter_button"
         )
 
-        // Baris filter jenis produk
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 2.dp)
-        ) {
-            item {
-                val selected = state.selectedTypeFilter == null && !state.unpricedOnly &&
-                    state.selectedGenderFilter == null && state.selectedFamilyFilter == null
-                FilterChip(
-                    selected = selected,
-                    onClick = onResetAllFilters,
-                    label = { Text("Semua") },
-                    colors = posFilterChipColors(),
-                    border = posFilterChipBorder(selected = selected),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("t05_filter_all")
-                )
-            }
-            item {
-                val label = if (state.unpricedActiveCatalogCount > 0) {
-                    "Harga Belum Diatur (${state.unpricedActiveCatalogCount})"
-                } else {
-                    "Harga Belum Diatur"
-                }
-                FilterChip(
-                    selected = state.unpricedOnly,
-                    onClick = { onToggleUnpricedOnly(!state.unpricedOnly) },
-                    label = { Text(label) },
-                    colors = posFilterChipColors(),
-                    border = posFilterChipBorder(selected = state.unpricedOnly),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("t05_filter_unpriced")
-                )
-            }
-            items(ProductType.entries) { type ->
-                val selected = state.selectedTypeFilter == type
-                FilterChip(
-                    selected = selected,
-                    onClick = { onSelectTypeFilter(if (selected) null else type) },
-                    label = { Text(productTypeLabel(type)) },
-                    colors = posFilterChipColors(),
-                    border = posFilterChipBorder(selected = selected),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("t05_filter_${type.name.lowercase()}")
-                )
-            }
-        }
-
-        // Baris filter atribut aroma nyata yang memang tersedia di katalog
-        if (state.availableGenders.isNotEmpty() || state.availableFragranceFamilies.isNotEmpty()) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 1.dp)
-            ) {
-                items(state.availableGenders, key = { "gender_$it" }) { gender ->
-                    val selected = state.selectedGenderFilter.equals(gender, ignoreCase = true)
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectGenderFilter(if (selected) null else gender) },
-                        label = { Text("Gender: $gender") },
-                        colors = posFilterChipColors(),
-                        border = posFilterChipBorder(selected = selected),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("t05_filter_gender_${gender.lowercase()}")
-                    )
-                }
-                items(state.availableFragranceFamilies, key = { "family_$it" }) { family ->
-                    val selected = state.selectedFamilyFilter.equals(family, ignoreCase = true)
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectFamilyFilter(if (selected) null else family) },
-                        label = { Text(family) },
-                        colors = posFilterChipColors(),
-                        border = posFilterChipBorder(selected = selected),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("t05_filter_family_${family.lowercase()}")
-                    )
-                }
-            }
-        }
+        ActiveCatalogFilterChipsRow(
+            state = state,
+            onClearType = { onSelectTypeFilter(null) },
+            onClearUnpriced = { onToggleUnpricedOnly(false) },
+            onClearGender = { onSelectGenderFilter(null) },
+            onClearFamily = { onSelectFamilyFilter(null) },
+            onClearIncludeInactive = { onToggleIncludeInactive(false) },
+            onClearSort = { onSetSortOption(CatalogSortOption.DEFAULT) },
+            onResetAllFilters = onResetAllFilters
+        )
 
         if (state.isOwner) {
             FlowRow(
@@ -269,23 +180,6 @@ internal fun CatalogScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Cuci Metanol")
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Switch(
-                        checked = state.includeInactive,
-                        onCheckedChange = onToggleIncludeInactive,
-                        modifier = Modifier.testTag("t05_include_inactive_switch")
-                    )
-                    Text(
-                        text = "Nonaktif",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
             }
         }
 
@@ -309,7 +203,8 @@ internal fun CatalogScreen(
                 Text(
                     text = "${state.catalogItems.size} item",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("t05_catalog_result_count")
                 )
             }
         }
@@ -409,6 +304,15 @@ internal fun CatalogScreen(
                 }
             }
         }
+    }
+
+    if (showFilterSheet) {
+        CatalogFilterBottomSheet(
+            state = state,
+            onApplyFilters = onApplyCatalogFilters,
+            onResetAllFilters = onResetAllFilters,
+            onDismiss = { showFilterSheet = false }
+        )
     }
 }
 

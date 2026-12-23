@@ -1,0 +1,514 @@
+{
+  "catalog_csv": "Katalog_Pusat.csv",
+  "catalog_record_count": 3000,
+  "catalog_column_count": 11,
+  "catalog_bom_present": false,
+  "empty_counts": {
+    "ID Parfum": 0,
+    "Brand": 0,
+    "Nama Parfum": 0,
+    "Gender": 0,
+    "Karakter / Keluarga Aroma": 12,
+    "Top Notes": 450,
+    "Middle Notes": 451,
+    "Base Notes": 449,
+    "Keseluruhan Notes": 2562,
+    "Rekomendasi Musim": 68,
+    "Waktu Pemakaian": 81
+  },
+  "whitespace_issues": 0,
+  "gender_distribution": {
+    "female": 1301,
+    "male": 855,
+    "unisex": 844
+  },
+  "notes_presence_matrix": {
+    "T=0,M=0,B=0,K=0": 10,
+    "T=0,M=0,B=0,K=1": 438,
+    "T=0,M=0,B=1,K=0": 1,
+    "T=0,M=1,B=1,K=0": 1,
+    "T=1,M=0,B=1,K=0": 2,
+    "T=1,M=1,B=0,K=0": 1,
+    "T=1,M=1,B=1,K=0": 2547
+  },
+  "duplicate_brand_name_groups": [
+    {
+      "brand": "al haramain perfumes",
+      "name": "maryam",
+      "codes": [
+        "PMTX000066",
+        "PMTX000067"
+      ]
+    },
+    {
+      "brand": "antonio banderas",
+      "name": "blue seduction",
+      "codes": [
+        "PMTX000100",
+        "PMTX000101"
+      ]
+    },
+    {
+      "brand": "antonio banderas",
+      "name": "urban seduction blue",
+      "codes": [
+        "PMTX000106",
+        "PMTX000107"
+      ]
+    },
+    {
+      "brand": "atkinsons",
+      "name": "oud save the queen",
+      "codes": [
+        "PMTX000182",
+        "PMTX000183"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "cherry blossom",
+      "codes": [
+        "PMTX000218",
+        "PMTX000219"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "japanese cherry blossom",
+      "codes": [
+        "PMTX000220",
+        "PMTX000221"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "warm vanilla sugar",
+      "codes": [
+        "PMTX000238",
+        "PMTX000239"
+      ]
+    },
+    {
+      "brand": "britney spears",
+      "name": "hidden fantasy body mist",
+      "codes": [
+        "PMTX000279",
+        "PMTX000280"
+      ]
+    },
+    {
+      "brand": "chanel",
+      "name": "chanel no 5 eau de toilette",
+      "codes": [
+        "PMTX000565",
+        "PMTX000566"
+      ]
+    },
+    {
+      "brand": "chanel",
+      "name": "chanel no 5 parfum",
+      "codes": [
+        "PMTX000571",
+        "PMTX000572"
+      ]
+    },
+    {
+      "brand": "clinique",
+      "name": "clinique happy limited edition 2022",
+      "codes": [
+        "PMTX000652",
+        "PMTX000653"
+      ]
+    },
+    {
+      "brand": "clive christian",
+      "name": "no. 1",
+      "codes": [
+        "PMTX000661",
+        "PMTX000662"
+      ]
+    },
+    {
+      "brand": "davidoff",
+      "name": "cool water",
+      "codes": [
+        "PMTX000750",
+        "PMTX000751"
+      ]
+    },
+    {
+      "brand": "giorgio armani",
+      "name": "acqua di gio",
+      "codes": [
+        "PMTX001017",
+        "PMTX001018"
+      ]
+    },
+    {
+      "brand": "giorgio armani",
+      "name": "armani code elixir",
+      "codes": [
+        "PMTX001035",
+        "PMTX001036"
+      ]
+    },
+    {
+      "brand": "guerlain",
+      "name": "samsara eau de parfum",
+      "codes": [
+        "PMTX001187",
+        "PMTX001188"
+      ]
+    },
+    {
+      "brand": "guerlain",
+      "name": "samsara eau de toilette",
+      "codes": [
+        "PMTX001189",
+        "PMTX001190"
+      ]
+    },
+    {
+      "brand": "jivago",
+      "name": "24k",
+      "codes": [
+        "PMTX001418",
+        "PMTX001419"
+      ]
+    },
+    {
+      "brand": "jo malone london",
+      "name": "velvet rose & oud cologne intense",
+      "codes": [
+        "PMTX001432",
+        "PMTX001433"
+      ]
+    },
+    {
+      "brand": "joseph jivago",
+      "name": "jivago by joseph jivago",
+      "codes": [
+        "PMTX001452",
+        "PMTX001453"
+      ]
+    },
+    {
+      "brand": "liz claiborne",
+      "name": "lucky you",
+      "codes": [
+        "PMTX001656",
+        "PMTX001657"
+      ]
+    },
+    {
+      "brand": "maison francis kurkdjian",
+      "name": "cologne pour le soir",
+      "codes": [
+        "PMTX001736",
+        "PMTX001737"
+      ]
+    },
+    {
+      "brand": "memo paris",
+      "name": "leather",
+      "codes": [
+        "PMTX001839",
+        "PMTX001840"
+      ]
+    },
+    {
+      "brand": "prada",
+      "name": "prada",
+      "codes": [
+        "PMTX002054",
+        "PMTX002055"
+      ]
+    },
+    {
+      "brand": "rasasi",
+      "name": "daarej pour homme",
+      "codes": [
+        "PMTX002194",
+        "PMTX002196"
+      ]
+    },
+    {
+      "brand": "swiss arabian",
+      "name": "jannet el naeem",
+      "codes": [
+        "PMTX002293",
+        "PMTX002294"
+      ]
+    },
+    {
+      "brand": "tom ford",
+      "name": "costa azzurra",
+      "codes": [
+        "PMTX002341",
+        "PMTX002342"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "coconut passion",
+      "codes": [
+        "PMTX002496",
+        "PMTX002497"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "dream angels heavenly enchanted",
+      "codes": [
+        "PMTX002503",
+        "PMTX002504"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "enchanted apple",
+      "codes": [
+        "PMTX002509",
+        "PMTX002510"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "fresh & clean",
+      "codes": [
+        "PMTX002512",
+        "PMTX002513"
+      ]
+    }
+  ],
+  "duplicate_brand_name_gender_groups": [
+    {
+      "brand": "al haramain perfumes",
+      "name": "maryam",
+      "gender": "female",
+      "codes": [
+        "PMTX000066",
+        "PMTX000067"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "cherry blossom",
+      "gender": "female",
+      "codes": [
+        "PMTX000218",
+        "PMTX000219"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "japanese cherry blossom",
+      "gender": "female",
+      "codes": [
+        "PMTX000220",
+        "PMTX000221"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "warm vanilla sugar",
+      "gender": "female",
+      "codes": [
+        "PMTX000238",
+        "PMTX000239"
+      ]
+    },
+    {
+      "brand": "chanel",
+      "name": "chanel no 5 eau de toilette",
+      "gender": "female",
+      "codes": [
+        "PMTX000565",
+        "PMTX000566"
+      ]
+    },
+    {
+      "brand": "chanel",
+      "name": "chanel no 5 parfum",
+      "gender": "female",
+      "codes": [
+        "PMTX000571",
+        "PMTX000572"
+      ]
+    },
+    {
+      "brand": "clinique",
+      "name": "clinique happy limited edition 2022",
+      "gender": "female",
+      "codes": [
+        "PMTX000652",
+        "PMTX000653"
+      ]
+    },
+    {
+      "brand": "guerlain",
+      "name": "samsara eau de parfum",
+      "gender": "female",
+      "codes": [
+        "PMTX001187",
+        "PMTX001188"
+      ]
+    },
+    {
+      "brand": "guerlain",
+      "name": "samsara eau de toilette",
+      "gender": "female",
+      "codes": [
+        "PMTX001189",
+        "PMTX001190"
+      ]
+    },
+    {
+      "brand": "jo malone london",
+      "name": "velvet rose & oud cologne intense",
+      "gender": "unisex",
+      "codes": [
+        "PMTX001432",
+        "PMTX001433"
+      ]
+    },
+    {
+      "brand": "maison francis kurkdjian",
+      "name": "cologne pour le soir",
+      "gender": "unisex",
+      "codes": [
+        "PMTX001736",
+        "PMTX001737"
+      ]
+    },
+    {
+      "brand": "memo paris",
+      "name": "leather",
+      "gender": "unisex",
+      "codes": [
+        "PMTX001839",
+        "PMTX001840"
+      ]
+    },
+    {
+      "brand": "prada",
+      "name": "prada",
+      "gender": "female",
+      "codes": [
+        "PMTX002054",
+        "PMTX002055"
+      ]
+    },
+    {
+      "brand": "rasasi",
+      "name": "daarej pour homme",
+      "gender": "male",
+      "codes": [
+        "PMTX002194",
+        "PMTX002196"
+      ]
+    },
+    {
+      "brand": "swiss arabian",
+      "name": "jannet el naeem",
+      "gender": "unisex",
+      "codes": [
+        "PMTX002293",
+        "PMTX002294"
+      ]
+    },
+    {
+      "brand": "tom ford",
+      "name": "costa azzurra",
+      "gender": "unisex",
+      "codes": [
+        "PMTX002341",
+        "PMTX002342"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "coconut passion",
+      "gender": "female",
+      "codes": [
+        "PMTX002496",
+        "PMTX002497"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "dream angels heavenly enchanted",
+      "gender": "female",
+      "codes": [
+        "PMTX002503",
+        "PMTX002504"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "enchanted apple",
+      "gender": "female",
+      "codes": [
+        "PMTX002509",
+        "PMTX002510"
+      ]
+    },
+    {
+      "brand": "victoria's secret",
+      "name": "fresh & clean",
+      "gender": "female",
+      "codes": [
+        "PMTX002512",
+        "PMTX002513"
+      ]
+    }
+  ],
+  "missing_all_notes_codes": [
+    "PMTX000081",
+    "PMTX000128",
+    "PMTX000609",
+    "PMTX000918",
+    "PMTX001035",
+    "PMTX001228",
+    "PMTX001823",
+    "PMTX002270",
+    "PMTX002517",
+    "PMTX002535"
+  ],
+  "missing_family_codes": [
+    "PMTX000081",
+    "PMTX000128",
+    "PMTX000609",
+    "PMTX000918",
+    "PMTX001008",
+    "PMTX001035",
+    "PMTX001228",
+    "PMTX001823",
+    "PMTX002270",
+    "PMTX002517",
+    "PMTX002535",
+    "PMTX002970"
+  ],
+  "kamus_aroma_csv": "Kamus_Aroma.csv",
+  "kamus_aroma_record_count": 1005,
+  "kamus_aroma_column_count": 5,
+  "kamus_aroma_bom_present": false,
+  "kamus_aroma_empty_padanan": 887,
+  "kamus_aroma_filled_padanan": 118,
+  "kamus_aroma_duplicate_terms": 0,
+  "kamus_aroma_status_counts": {
+    "Belum diterjemahkan / perlu tinjauan": 887,
+    "Terjemahan awal — perlu tinjauan": 118
+  },
+  "removed_manifest_codes": [],
+  "newly_assigned_codes": 0,
+  "preserved_existing_codes": 3000,
+  "errors": [],
+  "warnings": [
+    "20 duplicate (Brand, Nama, Gender) groups flagged for manual curation (not auto-merged).",
+    "10 records have no aroma notes in any notes column.",
+    "12 records have empty Karakter / Keluarga Aroma.",
+    "Kamus_Aroma has 887 untranslated entries (kept strictly separate as reference only)."
+  ],
+  "separated_sources_confirmed": true
+}

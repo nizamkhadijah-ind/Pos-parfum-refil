@@ -11,12 +11,14 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.CartLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CheckoutAttemptEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleTransactionEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.TenantCentralCatalogSelectionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDashboardSalesReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
@@ -440,5 +442,279 @@ class DashboardAndCatalogStandardTest {
         vm.updateSearchQuery("Malam")
         drainMain(vm) { it.catalogItems.size == 1 && it.catalogItems.first().productName == "Velvet Rose" }
         assertEquals("Velvet Rose", vm.uiState.value.catalogItems.first().productName)
+    }
+
+    @Test
+    fun unifiedSearchAndMultiFilter_preservesSearchQuerySortsAllModesAndIsolatesCentralCatalog() = runBlocking {
+        val deps = buildDeps()
+        val ownerSessionA = session(tenantA, ownerA, UserRole.OWNER)
+        val ownerSessionB = session(tenantB, ownerB, UserRole.OWNER)
+        val vm = T05ViewModel(deps, ownerSessionA, "Toko A", Dispatchers.Unconfined)
+        drainMain(vm)
+
+        // 1. Parfum Wanita Floral priced 6000
+        vm.openCreateCatalogForm()
+        vm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Amber Bloom",
+                brand = "Atelier Lux",
+                gender = "Wanita",
+                fragranceFamily = "Floral",
+                topNotes = "Pear, Mandarin",
+                middleNotes = "Tuberose",
+                baseNotes = "Benzoin",
+                overallNotes = "Sweet Floral Warm",
+                seasonRecommendation = "Musim Hujan",
+                timeOfDayRecommendation = "Malam",
+                aliasesText = "Ambra Bunga, Signature Pink",
+                initialSellPriceRaw = "6000"
+            )
+        }
+        vm.submitCatalogForm()
+        drainMain(vm) { !it.showCatalogForm && it.catalogItems.size == 1 }
+
+        // 2. Parfum Wanita Floral priced 3000
+        vm.openCreateCatalogForm()
+        vm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Jasmine Dew",
+                brand = "Atelier Lux",
+                gender = "Wanita",
+                fragranceFamily = "Floral",
+                topNotes = "Neroli",
+                middleNotes = "Jasmine Sambac",
+                baseNotes = "White Musk",
+                overallNotes = "Clean Floral",
+                seasonRecommendation = "Musim Panas",
+                timeOfDayRecommendation = "Pagi",
+                aliasesText = "Melati Segar",
+                initialSellPriceRaw = "3000"
+            )
+        }
+        vm.submitCatalogForm()
+        drainMain(vm) { !it.showCatalogForm && it.catalogItems.size == 2 }
+
+        // 3. Parfum Wanita Floral unpriced
+        vm.openCreateCatalogForm()
+        vm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Peony Noir",
+                brand = "Maison V",
+                gender = "Wanita",
+                fragranceFamily = "Floral",
+                topNotes = "Pink Pepper",
+                middleNotes = "Peony",
+                baseNotes = "Cashmeran",
+                overallNotes = "Powdery Floral",
+                seasonRecommendation = "Semua Musim",
+                timeOfDayRecommendation = "Sore",
+                aliasesText = "Peoni Gelap",
+                initialSellPriceRaw = ""
+            )
+        }
+        vm.submitCatalogForm()
+        drainMain(vm) { !it.showCatalogForm && it.catalogItems.size == 3 }
+
+        // 4. Botol 30ml (different ProductType)
+        vm.openCreateCatalogForm()
+        vm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.BOTTLE,
+                inventoryCategory = InventoryCategory.BOTTLE,
+                productName = "Botol Kaca 30ml",
+                brand = "Atelier Packaging",
+                initialSellPriceRaw = "15000"
+            )
+        }
+        vm.submitCatalogForm()
+        drainMain(vm) { !it.showCatalogForm && it.catalogItems.size == 4 }
+
+        // 5. Inactive Wanita Floral item
+        vm.openCreateCatalogForm()
+        vm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Zinnia Vintage",
+                brand = "Atelier Lux",
+                gender = "Wanita",
+                fragranceFamily = "Floral",
+                initialSellPriceRaw = "9000"
+            )
+        }
+        vm.submitCatalogForm()
+        drainMain(vm) { !it.showCatalogForm && it.catalogItems.size == 5 }
+        val zinniaId = vm.uiState.value.catalogItems.first { it.productName == "Zinnia Vintage" }.productId
+        vm.toggleProductActive(zinniaId, targetActive = false)
+        drainMain(vm) { it.catalogItems.none { item -> item.productName == "Zinnia Vintage" } }
+
+        // Unselected central catalog record and other-tenant product must never appear in store catalog
+        database.tenantCentralCatalogSelectionDao().upsert(
+            TenantCentralCatalogSelectionEntity(
+                tenantId = tenantA.value,
+                centralCatalogItemUuid = "central-unselected-uuid",
+                isSelected = 0,
+                selectedAt = now,
+                updatedAt = now
+            )
+        )
+        val vmB = T05ViewModel(deps, ownerSessionB, "Toko B", Dispatchers.Unconfined)
+        drainMain(vmB)
+        vmB.openCreateCatalogForm()
+        vmB.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Atelier Lux CrossTenant",
+                brand = "Atelier Lux",
+                initialSellPriceRaw = "8000"
+            )
+        }
+        vmB.submitCatalogForm()
+        drainMain(vmB) { !it.showCatalogForm && it.catalogItems.size == 1 }
+
+        // Full-text search across notes, brand, season, time of day, and aliases
+        vm.updateSearchQuery("Tuberose")
+        drainMain(vm) { it.catalogItems.size == 1 && it.catalogItems.first().productName == "Amber Bloom" }
+        assertEquals("Amber Bloom", vm.uiState.value.catalogItems.first().productName)
+
+        vm.updateSearchQuery("Signature Pink")
+        drainMain(vm) { it.catalogItems.size == 1 && it.catalogItems.first().productName == "Amber Bloom" }
+        assertEquals("Amber Bloom", vm.uiState.value.catalogItems.first().productName)
+
+        vm.updateSearchQuery("White Musk")
+        drainMain(vm) { it.catalogItems.size == 1 && it.catalogItems.first().productName == "Jasmine Dew" }
+        assertEquals("Jasmine Dew", vm.uiState.value.catalogItems.first().productName)
+
+        // Search by brand matches active Tenant A items only (excludes Tenant B & unselected central entries)
+        vm.updateSearchQuery("Atelier")
+        drainMain(vm) { it.catalogItems.size == 3 }
+        assertTrue(vm.uiState.value.catalogItems.none { it.productName == "Atelier Lux CrossTenant" })
+
+        // Apply multi-criteria filter + sort WITHOUT losing searchQuery
+        vm.applyCatalogFilters(
+            productType = ProductType.FRAGRANCE,
+            unpricedOnly = false,
+            gender = "Wanita",
+            family = "Floral",
+            includeInactive = true,
+            sortOption = CatalogSortOption.PRICE_DESC
+        )
+        drainMain(vm) {
+            it.sortOption == CatalogSortOption.PRICE_DESC &&
+                it.catalogItems.map { item -> item.productName } == listOf("Zinnia Vintage", "Amber Bloom", "Jasmine Dew")
+        }
+        assertEquals("Atelier", vm.uiState.value.searchQuery)
+        assertEquals(5, vm.uiState.value.activeCatalogFilterCount)
+
+        // Name Z-A & Name A-Z with empty search query verifies unpriced + priced sorting cleanly
+        vm.updateSearchQuery("")
+        drainMain(vm) { it.catalogItems.size == 4 }
+        vm.applyCatalogFilters(
+            productType = ProductType.FRAGRANCE,
+            unpricedOnly = false,
+            gender = "Wanita",
+            family = "Floral",
+            includeInactive = false,
+            sortOption = CatalogSortOption.PRICE_ASC
+        )
+        drainMain(vm) {
+            it.catalogItems.map { item -> item.productName } == listOf("Jasmine Dew", "Amber Bloom", "Peony Noir")
+        }
+
+        vm.setSortOption(CatalogSortOption.NAME_DESC)
+        drainMain(vm) {
+            it.catalogItems.map { item -> item.productName } == listOf("Peony Noir", "Jasmine Dew", "Amber Bloom")
+        }
+
+        vm.setSortOption(CatalogSortOption.NAME_ASC)
+        drainMain(vm) {
+            it.catalogItems.map { item -> item.productName } == listOf("Amber Bloom", "Jasmine Dew", "Peony Noir")
+        }
+
+        // Unpriced filter works accurately inside multi-filter state
+        vm.applyCatalogFilters(
+            productType = ProductType.FRAGRANCE,
+            unpricedOnly = true,
+            gender = "Wanita",
+            family = "Floral",
+            includeInactive = false,
+            sortOption = CatalogSortOption.DEFAULT
+        )
+        drainMain(vm) { it.catalogItems.size == 1 }
+        assertEquals("Peony Noir", vm.uiState.value.catalogItems.first().productName)
+
+        // Reset restores all active items without wiping an active searchQuery
+        vm.updateSearchQuery("Lux")
+        drainMain(vm) { it.catalogItems.isEmpty() }
+        vm.resetAllCatalogFilters()
+        drainMain(vm) { it.catalogItems.size == 2 }
+        assertEquals("Lux", vm.uiState.value.searchQuery)
+        assertFalse(vm.uiState.value.hasActiveCatalogFilter)
+        assertEquals(CatalogSortOption.DEFAULT, vm.uiState.value.sortOption)
+    }
+
+    @Test
+    fun cashierRole_cannotEnableIncludeInactiveAndSeesOnlyActiveStoreCatalog() {
+        val deps = buildDeps()
+        val ownerVm = T05ViewModel(deps, session(tenantA, ownerA, UserRole.OWNER), "Toko A", Dispatchers.Unconfined)
+        drainMain(ownerVm)
+
+        ownerVm.openCreateCatalogForm()
+        ownerVm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Active Scent",
+                initialSellPriceRaw = "4000"
+            )
+        }
+        ownerVm.submitCatalogForm()
+        drainMain(ownerVm) { !it.showCatalogForm && it.catalogItems.size == 1 }
+
+        ownerVm.openCreateCatalogForm()
+        ownerVm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Hidden Inactive Scent",
+                initialSellPriceRaw = "5000"
+            )
+        }
+        ownerVm.submitCatalogForm()
+        drainMain(ownerVm) { !it.showCatalogForm && it.catalogItems.size == 2 }
+
+        val inactiveId = ownerVm.uiState.value.catalogItems.first { it.productName == "Hidden Inactive Scent" }.productId
+        ownerVm.toggleProductActive(inactiveId, targetActive = false)
+        drainMain(ownerVm) { it.catalogItems.size == 1 }
+
+        val cashierVm = T05ViewModel(deps, session(tenantA, cashierA, UserRole.CASHIER), "Toko A", Dispatchers.Unconfined)
+        drainMain(cashierVm)
+
+        assertEquals(1, cashierVm.uiState.value.catalogItems.size)
+        assertEquals(1, cashierVm.uiState.value.queryMatchedCatalogItems.size)
+
+        cashierVm.toggleIncludeInactive(true)
+        drainMain(cashierVm)
+        assertFalse(cashierVm.uiState.value.effectiveIncludeInactive)
+        assertEquals(1, cashierVm.uiState.value.catalogItems.size)
+
+        cashierVm.applyCatalogFilters(
+            productType = null,
+            unpricedOnly = false,
+            gender = null,
+            family = null,
+            includeInactive = true,
+            sortOption = CatalogSortOption.NAME_ASC
+        )
+        drainMain(cashierVm) { it.sortOption == CatalogSortOption.NAME_ASC }
+        assertFalse(cashierVm.uiState.value.effectiveIncludeInactive)
+        assertTrue(cashierVm.uiState.value.catalogItems.none { !it.isActive })
     }
 }

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "catalog_version": "2026.12.22-dev.1",
+  "environment": "debug",
+  "record_count": 3000,
+  "column_count": 11,
+  "cipher": "AES/GCM/NoPadding",
+  "key_bits": 256,
+  "tag_bits": 128,
+  "iv_b64": "yzxGDwStHCmw2rne",
+  "aad": "2026.12.22-dev.1|debug|3000|c0426828a58b06b83c56619df7212515af7f98dc45ed0d55e12889fa99f48fe8",
+  "plaintext_sha256": "c0426828a58b06b83c56619df7212515af7f98dc45ed0d55e12889fa99f48fe8",
+  "ciphertext_sha256": "eb952652221582c30be66e411bef6891e619cb04e532b66325fb05408100b726",
+  "ciphertext_bytes": 1211784,
+  "generated_at": "2026-12-23T00:59:48.107938+00:00",
+  "kamus_aroma_record_count": 1005,
+  "kamus_aroma_column_count": 5,
+  "warnings_count": 4
+}

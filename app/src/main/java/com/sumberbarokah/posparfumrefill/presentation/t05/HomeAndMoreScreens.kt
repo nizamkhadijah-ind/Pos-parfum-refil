@@ -42,14 +42,16 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -64,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.domain.catalog.AromaSalesPerformance
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
+import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
@@ -72,7 +76,6 @@ import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryUiState
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
-import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
@@ -94,7 +97,21 @@ internal fun WorkspaceBerandaScreen(
     isWide: Boolean,
     t06State: T06InventoryUiState? = null,
     onSearchQueryChange: (String) -> Unit,
-    onResetTypeFilter: () -> Unit,
+    onSelectTypeFilter: (ProductType?) -> Unit,
+    onToggleUnpricedOnly: (Boolean) -> Unit,
+    onSelectGenderFilter: (String?) -> Unit,
+    onSelectFamilyFilter: (String?) -> Unit,
+    onToggleIncludeInactive: (Boolean) -> Unit,
+    onSetSortOption: (CatalogSortOption) -> Unit,
+    onApplyCatalogFilters: (
+        productType: ProductType?,
+        unpricedOnly: Boolean,
+        gender: String?,
+        family: String?,
+        includeInactive: Boolean,
+        sortOption: CatalogSortOption
+    ) -> Unit,
+    onResetAllFilters: () -> Unit,
     onOpenProductDetail: (CatalogSearchItem) -> Unit,
     onOpenCatalogInLainnya: () -> Unit,
     onOpenUnpricedCatalog: () -> Unit,
@@ -109,14 +126,21 @@ internal fun WorkspaceBerandaScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showFilterSheet by remember { mutableStateOf(false) }
     val activeRecipesCount = state.recipes.count { it.isActive }
     val salesSummary = state.dashboardSalesSummary
-    val activeCatalogCount = if (state.allActiveCatalogCount > 0 || state.selectedTypeFilter != null || state.unpricedOnly || state.selectedGenderFilter != null || state.selectedFamilyFilter != null) {
+    val activeCatalogCount = if (state.allActiveCatalogCount > 0 || state.hasActiveCatalogFilter) {
         state.allActiveCatalogCount
     } else {
         state.catalogItems.count { it.isActive }
     }
     val unpricedCount = state.unpricedActiveCatalogCount
+    val balancesByItemId = if (state.isOwner && t06State != null) {
+        t06State.balances.associateBy { it.item.id }
+    } else {
+        emptyMap()
+    }
+    val isSearchOrFilterActive = state.searchQuery.isNotBlank() || state.hasActiveCatalogFilter
 
     Column(
         modifier = modifier
@@ -136,37 +160,27 @@ internal fun WorkspaceBerandaScreen(
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
             }
 
-            // Prominent top search bar
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = onSearchQueryChange,
-                placeholder = { Text("Cari parfum, brand, gender, atau notes…") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Cari parfum atau aroma",
-                        tint = posBrandAccentColor()
-                    )
-                },
-                trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onSearchQueryChange("") },
-                            modifier = Modifier.testTag("t05_home_search_clear")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Bersihkan pencarian"
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                colors = posOutlinedTextFieldColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("t05_home_search_input")
+            // Kolom pencarian & tombol Filter dalam satu baris (terintegrasi dengan Katalog Toko)
+            UnifiedSearchFilterRow(
+                searchQuery = state.searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                activeFilterCount = state.activeCatalogFilterCount,
+                onOpenFilterSheet = { showFilterSheet = true },
+                searchInputTag = "t05_home_search_input",
+                searchClearTag = "t05_home_search_clear",
+                filterButtonTag = "t05_home_filter_button",
+                placeholder = "Cari parfum, brand, notes, musim…"
+            )
+
+            ActiveCatalogFilterChipsRow(
+                state = state,
+                onClearType = { onSelectTypeFilter(null) },
+                onClearUnpriced = { onToggleUnpricedOnly(false) },
+                onClearGender = { onSelectGenderFilter(null) },
+                onClearFamily = { onSelectFamilyFilter(null) },
+                onClearIncludeInactive = { onToggleIncludeInactive(false) },
+                onClearSort = { onSetSortOption(CatalogSortOption.DEFAULT) },
+                onResetAllFilters = onResetAllFilters
             )
 
             val warningNotice = when {
@@ -207,16 +221,17 @@ internal fun WorkspaceBerandaScreen(
                 }
             }
 
-            if (state.searchQuery.isNotBlank()) {
+            if (isSearchOrFilterActive) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Hasil Katalog (${state.catalogItems.size})",
+                        text = "Hasil Katalog Toko (${state.catalogItems.size})",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.testTag("t05_home_search_result_count")
                     )
                     TextButton(
                         onClick = onOpenCatalogInLainnya,
@@ -224,7 +239,7 @@ internal fun WorkspaceBerandaScreen(
                             .heightIn(min = 48.dp)
                             .testTag("t05_home_open_catalog_filter")
                     ) {
-                        Text("Filter Lengkap")
+                        Text("Buka Katalog")
                     }
                 }
 
@@ -240,10 +255,30 @@ internal fun WorkspaceBerandaScreen(
                         }
                     }
                     state.catalogItems.isEmpty() -> {
+                        val emptySubtitle = when {
+                            state.searchQuery.isNotBlank() && state.hasActiveCatalogFilter ->
+                                "Tidak ada item cocok dengan \"${state.searchQuery}\" dan kombinasi filter aktif. Pencarian tidak membuat aroma baru secara otomatis."
+                            state.searchQuery.isNotBlank() ->
+                                "Tidak ada item cocok dengan \"${state.searchQuery}\". Pencarian tidak membuat aroma baru secara otomatis."
+                            else ->
+                                "Tidak ada item yang memenuhi kombinasi filter aktif. Reset filter untuk melihat katalog toko."
+                        }
                         T05EmptyStateCard(
                             title = "Parfum Tidak Ditemukan",
-                            subtitle = "Tidak ada item cocok dengan \"${state.searchQuery}\". Pencarian tidak membuat aroma baru secara otomatis.",
-                            testTag = "t05_home_search_empty"
+                            subtitle = emptySubtitle,
+                            testTag = "t05_home_search_empty",
+                            action = if (state.hasActiveCatalogFilter) {
+                                {
+                                    TextButton(
+                                        onClick = onResetAllFilters,
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Reset Filter")
+                                    }
+                                }
+                            } else {
+                                null
+                            }
                         )
                     }
                     else -> {
@@ -252,6 +287,7 @@ internal fun WorkspaceBerandaScreen(
                                 CatalogItemCard(
                                     item = item,
                                     selected = state.selectedDetail?.product?.id == item.productId,
+                                    inventoryBalance = item.linkedInventoryItemId?.let { balancesByItemId[it] },
                                     onClick = { onOpenProductDetail(item) }
                                 )
                             }
@@ -557,7 +593,7 @@ internal fun WorkspaceBerandaScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 TextButton(
-                                    onClick = onResetTypeFilter,
+                                    onClick = onResetAllFilters,
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("t05_home_reset_type_filter")
@@ -699,6 +735,15 @@ internal fun WorkspaceBerandaScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+
+    if (showFilterSheet) {
+        CatalogFilterBottomSheet(
+            state = state,
+            onApplyFilters = onApplyCatalogFilters,
+            onResetAllFilters = onResetAllFilters,
+            onDismiss = { showFilterSheet = false }
+        )
     }
 }
 
@@ -1006,6 +1051,8 @@ internal fun WorkspaceLainnyaScreen(
     onOpenServicePricing: () -> Unit,
     onOpenLicenseStatus: () -> Unit,
     onOpenUsers: (() -> Unit)? = null,
+    activeCashierCount: Int? = null,
+    totalCashierCount: Int? = null,
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
     onOpenReports: (() -> Unit)? = null,
@@ -1055,6 +1102,31 @@ internal fun WorkspaceLainnyaScreen(
         ) {
             if (state.banner != null) {
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
+            }
+
+            if (state.isOwner) {
+                val cashierBadge = when {
+                    totalCashierCount != null && totalCashierCount > 0 ->
+                        "${activeCashierCount ?: 0}/$totalCashierCount aktif"
+                    else -> "Kelola Kasir"
+                }
+                T05SectionGroup(
+                    title = "Karyawan & Hak Akses",
+                    subtitle = "Tambah kasir dengan PIN individual, ubah nama, reset PIN, status aktif, dan izin khusus.",
+                    modifier = Modifier.testTag("t05_lainnya_users_group")
+                ) {
+                    T05ActionListRow(
+                        title = "Pengguna & Hak Akses",
+                        subtitle = "Kelola akun kasir, status aktif, reset PIN, dan izin individual",
+                        icon = Icons.Rounded.Person,
+                        onClick = { onOpenUsers?.invoke() },
+                        badgeText = cashierBadge,
+                        accentColor = posBrandAccentColor(),
+                        enabled = onOpenUsers != null,
+                        emphasized = true,
+                        modifier = Modifier.testTag("t05_lainnya_users")
+                    )
+                }
             }
 
             T05SectionGroup(
@@ -1294,17 +1366,19 @@ internal fun WorkspaceLainnyaScreen(
                             modifier = Modifier.testTag("t05_exit_workspace_button")
                         )
 
-                        T05SubtleDivider()
-                        T05AccountMenuRow(
-                            title = "Pengguna & Hak Akses",
-                            subtitle = "Kelola akun kasir, status aktif, reset PIN, dan izin individual",
-                            icon = Icons.Rounded.Person,
-                            onClick = { onOpenUsers?.invoke() },
-                            enabled = state.isOwner && onOpenUsers != null,
-                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Pengguna & Hak Akses") },
-                            modifier = Modifier.testTag("t05_lainnya_users")
-                        )
+                        if (!state.isOwner) {
+                            T05SubtleDivider()
+                            T05AccountMenuRow(
+                                title = "Pengguna & Hak Akses",
+                                subtitle = "Kelola akun kasir, status aktif, reset PIN, dan izin individual",
+                                icon = Icons.Rounded.Person,
+                                onClick = { onOwnerOnlyLockedClick("Pengguna & Hak Akses") },
+                                enabled = false,
+                                lockedLabel = "Khusus Pemilik",
+                                onDisabledClick = { onOwnerOnlyLockedClick("Pengguna & Hak Akses") },
+                                modifier = Modifier.testTag("t05_lainnya_users")
+                            )
+                        }
 
                         T05SubtleDivider()
                         T05AccountMenuRow(

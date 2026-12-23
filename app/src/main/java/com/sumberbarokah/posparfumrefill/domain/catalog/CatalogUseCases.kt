@@ -72,7 +72,7 @@ class SearchCatalogUseCase(
     }
 
     companion object {
-        const val MAX_PAGE_SIZE = 100
+        const val MAX_PAGE_SIZE = 2000
     }
 }
 

@@ -221,6 +221,14 @@ data class CatalogSearchFilter(
     val offset: Int = 0
 )
 
+enum class CatalogSortOption {
+    DEFAULT,
+    NAME_ASC,
+    NAME_DESC,
+    PRICE_ASC,
+    PRICE_DESC
+}
+
 data class LocalFragranceProfileInput(
     val localDisplayName: String? = null,
     val localAlias: String? = null,

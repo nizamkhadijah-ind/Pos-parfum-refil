@@ -5,10 +5,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchFilter
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemInput
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.LocalFragranceProfileInput
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
+import com.sumberbarokah.posparfumrefill.domain.catalog.SearchCatalogUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.UpdateLocalCatalogItemInput
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
@@ -75,9 +78,9 @@ class T05ViewModel(
                     session = currentSession,
                     filter = CatalogSearchFilter(
                         query = state.searchQuery,
-                        productTypes = state.selectedTypeFilter?.let { setOf(it) } ?: emptySet(),
-                        includeInactive = state.includeInactive,
-                        limit = 100
+                        productTypes = emptySet(),
+                        includeInactive = state.isOwner,
+                        limit = SearchCatalogUseCase.MAX_PAGE_SIZE
                     )
                 )
             }
@@ -88,7 +91,7 @@ class T05ViewModel(
                         query = "",
                         productTypes = emptySet(),
                         includeInactive = false,
-                        limit = 100
+                        limit = SearchCatalogUseCase.MAX_PAGE_SIZE
                     )
                 )
             }
@@ -166,6 +169,7 @@ class T05ViewModel(
 
                 prev.copy(
                     isLoading = false,
+                    queryMatchedCatalogItems = rawItems ?: prev.queryMatchedCatalogItems,
                     catalogItems = filteredItems,
                     catalogError = catalogError,
                     availableGenders = availableGenders,
@@ -212,13 +216,41 @@ class T05ViewModel(
         refreshCatalogOnly()
     }
 
+    fun setSortOption(sortOption: CatalogSortOption) {
+        _uiState.update { it.copy(sortOption = sortOption) }
+        refreshCatalogOnly()
+    }
+
+    fun applyCatalogFilters(
+        productType: ProductType?,
+        unpricedOnly: Boolean,
+        gender: String?,
+        family: String?,
+        includeInactive: Boolean,
+        sortOption: CatalogSortOption
+    ) {
+        _uiState.update { prev ->
+            prev.copy(
+                selectedTypeFilter = productType,
+                unpricedOnly = unpricedOnly,
+                selectedGenderFilter = gender,
+                selectedFamilyFilter = family,
+                includeInactive = if (prev.isOwner) includeInactive else false,
+                sortOption = sortOption
+            )
+        }
+        refreshCatalogOnly()
+    }
+
     fun resetAllCatalogFilters() {
         _uiState.update {
             it.copy(
                 selectedTypeFilter = null,
                 unpricedOnly = false,
                 selectedGenderFilter = null,
-                selectedFamilyFilter = null
+                selectedFamilyFilter = null,
+                includeInactive = false,
+                sortOption = CatalogSortOption.DEFAULT
             )
         }
         refreshCatalogOnly()
@@ -231,17 +263,19 @@ class T05ViewModel(
     }
 
     private fun applyClientFilters(
-        items: List<com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem>,
+        items: List<CatalogSearchItem>,
         state: T05UiState
-    ): List<com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem> {
-        return items.filter { item ->
-            val matchUnpriced = !state.unpricedOnly || item.activeSellPrice == null
-            val matchGender = state.selectedGenderFilter == null ||
-                item.gender?.trim()?.equals(state.selectedGenderFilter, ignoreCase = true) == true
-            val matchFamily = state.selectedFamilyFilter == null ||
-                item.fragranceFamily?.trim()?.equals(state.selectedFamilyFilter, ignoreCase = true) == true
-            matchUnpriced && matchGender && matchFamily
-        }
+    ): List<CatalogSearchItem> {
+        return filterAndSortCatalogItems(
+            items = items,
+            isOwner = state.isOwner,
+            selectedTypeFilter = state.selectedTypeFilter,
+            unpricedOnly = state.unpricedOnly,
+            selectedGenderFilter = state.selectedGenderFilter,
+            selectedFamilyFilter = state.selectedFamilyFilter,
+            includeInactive = state.includeInactive,
+            sortOption = state.sortOption
+        )
     }
 
     private fun refreshCatalogOnly() {
@@ -252,15 +286,16 @@ class T05ViewModel(
                     session = snapshot.session,
                     filter = CatalogSearchFilter(
                         query = snapshot.searchQuery,
-                        productTypes = snapshot.selectedTypeFilter?.let { setOf(it) } ?: emptySet(),
-                        includeInactive = snapshot.includeInactive,
-                        limit = 100
+                        productTypes = emptySet(),
+                        includeInactive = snapshot.isOwner,
+                        limit = SearchCatalogUseCase.MAX_PAGE_SIZE
                     )
                 )
             }
             _uiState.update { prev ->
                 when (res) {
                     is DomainResult.Success -> prev.copy(
+                        queryMatchedCatalogItems = res.data,
                         catalogItems = applyClientFilters(res.data, prev),
                         catalogError = null
                     )

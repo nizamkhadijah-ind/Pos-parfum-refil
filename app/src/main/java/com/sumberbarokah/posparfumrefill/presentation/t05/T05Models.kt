@@ -2,6 +2,7 @@ package com.sumberbarokah.posparfumrefill.presentation.t05
 
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardSalesSummary
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
@@ -217,6 +218,8 @@ data class T05UiState(
     val dashboardSalesSummary: DashboardSalesSummary? = null,
     val dashboardSalesError: String? = null,
     val includeInactive: Boolean = false,
+    val sortOption: CatalogSortOption = CatalogSortOption.DEFAULT,
+    val queryMatchedCatalogItems: List<CatalogSearchItem> = emptyList(),
     val catalogItems: List<CatalogSearchItem> = emptyList(),
     val catalogError: String? = null,
     val selectedDetail: CatalogItemDetail? = null,
@@ -240,4 +243,20 @@ data class T05UiState(
 
     val hasPremiumEntitlement: Boolean
         get() = session.hasEntitlement("CENTRAL_CATALOG")
+
+    val effectiveIncludeInactive: Boolean
+        get() = isOwner && includeInactive
+
+    val activeCatalogFilterCount: Int
+        get() = listOf(
+            selectedTypeFilter != null,
+            unpricedOnly,
+            selectedGenderFilter != null,
+            selectedFamilyFilter != null,
+            effectiveIncludeInactive,
+            sortOption != CatalogSortOption.DEFAULT
+        ).count { it }
+
+    val hasActiveCatalogFilter: Boolean
+        get() = activeCatalogFilterCount > 0
 }
