@@ -153,7 +153,7 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-137 / T06** — Koreksi multi-baris gagal di tengah proses melakukan rollback seluruh header, detail, ledger, nilai stok/HPP, dan audit finansial; tidak ada mutasi parsial.
 - [ ] **TC-138 / T06** — Koreksi yang ditolak tetap menyimpan status dan alasan, tetapi tidak menghasilkan pergerakan stok atau perubahan biaya.
 
-## 6. Cart, Layanan Cuci Metanol, Diskon, dan Checkout
+## 6. Cart, Cuci Botol Gratis (T07), Diskon, dan Checkout
 
 - [ ] **TC-042 / T07** — Satu botol refill menghasilkan satu cart line/sale line terpisah.
 - [ ] **TC-043 / T07** — PURE_SEED tidak meminta resep; BOTTLE/PERFUME_BAG/ACCESSORY memakai harga/unit.
@@ -372,7 +372,8 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 
 ## Addendum — Pengujian Revisi UI Beranda, Form Tambah Pesanan, dan Katalog Pusat
 
-- [ ] **Beranda:** Daftar katalog parfum, kolom cari katalog, dan chip filter tidak tampil di Beranda baik pada layar HP maupun tablet; `Ringkasan Penjualan`, `Operasional Katalog & Harga`, dan pintasan navigasi `Katalog Parfum` tetap berfungsi normal.
+- [ ] **Beranda:** Daftar katalog parfum, kolom cari katalog, chip filter, dan bagian `Operasional Katalog & Harga` (ringkasan katalog, harga belum diatur, resep, dan stok) tidak tampil di Beranda baik pada layar HP maupun tablet; `Ringkasan Penjualan`, peringatan lisensi, serta pintasan `Akses Cepat` (`Katalog Parfum` dan `Kelola Harga`) tetap tampil dan berfungsi normal.
+- [ ] **Transaksi & Layanan / Checkout:** Menu dan pengaturan berbayar `Layanan Cuci Botol Metanol` tidak lagi tampil pada kategori `Transaksi & Layanan`, halaman `Katalog`, maupun halaman transaksi/checkout baru; fitur `Cuci Botol Gratis` (T07), persediaan metanol operasional lain, dan data transaksi historis tetap berfungsi aman tanpa crash.
 - [ ] **Form Tambah Pesanan:** Saat dialog dibuka, daftar parfum tidak tampil dan petunjuk pencarian singkat tampil bersama kolom pencarian dan tombol **Filter**.
 - [ ] **Form Tambah Pesanan:** Hasil parfum toko (termasuk parfum lokal, nama lokal, brand, dan notes) tampil hanya setelah kata kunci pencarian diisi, dan dapat disaring menggunakan tombol **Filter** (`Urutkan`, `Jenis Produk`, `Gender`, `Keluarga Aroma`).
 - [ ] **Form Tambah Pesanan:** Pemilihan item, jenis penjualan (`REFILL`/`PURE_SEED`/satuan), input `ml`/`jumlah`, opsi cuci botol gratis, penambahan ke keranjang, dan checkout berjalan tanpa perubahan aturan bisnis.

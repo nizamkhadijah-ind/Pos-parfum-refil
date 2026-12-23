@@ -9,7 +9,6 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.ItemPricingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LocalFragranceProfileEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.ServicePricingEntity
 import com.sumberbarokah.posparfumrefill.domain.catalog.AliasNormalizer
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogRepository
@@ -22,7 +21,6 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.ProductAliasRecord
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductCatalogRecord
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
-import com.sumberbarokah.posparfumrefill.domain.model.Milliliter
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
@@ -31,7 +29,6 @@ import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.pricing.ItemPricingRecord
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.domain.pricing.PricingRepository
-import com.sumberbarokah.posparfumrefill.domain.pricing.ServicePricingRecord
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import java.util.UUID
@@ -531,48 +528,6 @@ class RoomCatalogPricingRepository(
             )
         }
     }
-
-    override suspend fun getActiveServicePricing(
-        tenantId: TenantId,
-        serviceCode: String
-    ): ServicePricingRecord? =
-        dao.getActiveServicePricing(tenantId.value, serviceCode)?.toDomain()
-
-    override suspend fun setServicePricingAtomic(
-        newServicePricing: ServicePricingRecord,
-        actorUserId: UserId,
-        reason: String
-    ): DomainResult<ServicePricingRecord> {
-        return try {
-            database.withTransaction {
-                dao.deactivateActiveServicePricings(
-                    tenantId = newServicePricing.tenantId.value,
-                    serviceCode = newServicePricing.serviceCode,
-                    effectiveUntil = newServicePricing.effectiveFromEpochMillis
-                )
-                dao.insertServicePricing(newServicePricing.toEntity())
-                AuditHashChain.append(
-                    dao = auditDao,
-                    tenantId = newServicePricing.tenantId.value,
-                    actorUserId = actorUserId.value,
-                    action = "SERVICE_PRICE_UPDATED",
-                    objectType = "service_pricing",
-                    objectId = newServicePricing.id,
-                    reason = reason,
-                    changeSummary = "code=${newServicePricing.serviceCode};price=${newServicePricing.sellPricePerUnit.amount};ml=${newServicePricing.methanolMlPerBottle.value}",
-                    occurredAt = newServicePricing.effectiveFromEpochMillis,
-                    idGenerator = idGenerator
-                )
-            }
-            DomainResult.Success(newServicePricing, operationId = newServicePricing.id)
-        } catch (_: SQLiteException) {
-            DomainResult.Failure(
-                code = ErrorCode.DATABASE_WRITE_FAILED,
-                safeMessage = "Gagal menyimpan konfigurasi layanan.",
-                retryable = true
-            )
-        }
-    }
 }
 
 internal fun ProductCatalogEntity.toDomain(): ProductCatalogRecord = ProductCatalogRecord(
@@ -703,28 +658,4 @@ internal fun ItemPricingRecord.toEntity(): ItemPricingEntity = ItemPricingEntity
     effectiveUntil = effectiveUntilEpochMillis,
     isActive = if (isActive) 1 else 0,
     createdAt = createdAtEpochMillis
-)
-
-internal fun ServicePricingEntity.toDomain(): ServicePricingRecord = ServicePricingRecord(
-    id = id,
-    tenantId = TenantId(tenantId),
-    serviceCode = serviceCode,
-    serviceName = serviceName,
-    sellPricePerUnit = Rupiah(sellPricePerUnit),
-    methanolMlPerBottle = Milliliter(methanolMlPerBottle),
-    effectiveFromEpochMillis = effectiveFrom,
-    effectiveUntilEpochMillis = effectiveUntil,
-    isActive = isActive == 1
-)
-
-internal fun ServicePricingRecord.toEntity(): ServicePricingEntity = ServicePricingEntity(
-    id = id,
-    tenantId = tenantId.value,
-    serviceCode = serviceCode,
-    serviceName = serviceName,
-    sellPricePerUnit = sellPricePerUnit.amount,
-    methanolMlPerBottle = methanolMlPerBottle.value,
-    effectiveFrom = effectiveFromEpochMillis,
-    effectiveUntil = effectiveUntilEpochMillis,
-    isActive = if (isActive) 1 else 0
 )

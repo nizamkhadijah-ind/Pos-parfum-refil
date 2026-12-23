@@ -114,10 +114,8 @@ import com.sumberbarokah.posparfumrefill.domain.license.CreateQrLicenseRequestUs
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseRepository
 import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry
 import com.sumberbarokah.posparfumrefill.domain.license.VerifyAndApplyQrResponseUseCase
-import com.sumberbarokah.posparfumrefill.domain.pricing.GetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.GetSellingPriceUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceUseCase
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CalculateRefillCompositionPreviewUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.GetRecipesUseCase
@@ -346,8 +344,6 @@ class T04AppContainer(context: Context) {
                 manageProductAliasesUseCase = ManageProductAliasesUseCase(catalogPricingRepo, clock),
                 setItemSellPriceUseCase = SetItemSellPriceUseCase(catalogPricingRepo, catalogPricingRepo, clock),
                 getSellingPriceUseCase = GetSellingPriceUseCase(catalogPricingRepo),
-                setMethanolWashServicePricingUseCase = SetMethanolWashServicePricingUseCase(catalogPricingRepo, clock),
-                getMethanolWashServicePricingUseCase = GetMethanolWashServicePricingUseCase(catalogPricingRepo),
                 createRecipeUseCase = CreateRecipeUseCase(catalogPricingRepo, recipeUsageRepo, clock),
                 updateRecipeUseCase = UpdateRecipeUseCase(catalogPricingRepo, recipeUsageRepo, clock),
                 setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeUsageRepo, clock),

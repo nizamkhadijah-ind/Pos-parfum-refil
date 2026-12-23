@@ -43,10 +43,8 @@ import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.domain.pricing.GetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.GetSellingPriceUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceUseCase
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CalculateRefillCompositionPreviewUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.GetRecipesUseCase
@@ -204,8 +202,6 @@ class LainnyaCategoryNavigationTest {
             manageProductAliasesUseCase = ManageProductAliasesUseCase(catalogRepo, clock),
             setItemSellPriceUseCase = SetItemSellPriceUseCase(catalogRepo, catalogRepo, clock),
             getSellingPriceUseCase = GetSellingPriceUseCase(catalogRepo),
-            setMethanolWashServicePricingUseCase = SetMethanolWashServicePricingUseCase(catalogRepo, clock),
-            getMethanolWashServicePricingUseCase = GetMethanolWashServicePricingUseCase(catalogRepo),
             createRecipeUseCase = CreateRecipeUseCase(catalogRepo, recipeRepo, clock),
             updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
             setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
@@ -289,7 +285,6 @@ class LainnyaCategoryNavigationTest {
             "t05_lainnya_recipes",
             "t05_lainnya_usage_limits",
             "t08_lainnya_discounts",
-            "t05_lainnya_service_pricing",
             "t07_lainnya_methanol_wash_config",
             "t10_lainnya_cash_session",
             "t05_lainnya_purchases",
@@ -335,7 +330,6 @@ class LainnyaCategoryNavigationTest {
                     onOpenCatalog = { clickedActions += "catalog" },
                     onOpenRecipes = { clickedActions += "recipes" },
                     onOpenUsageLimits = { clickedActions += "limits" },
-                    onOpenServicePricing = { clickedActions += "service_pricing" },
                     onOpenLicenseStatus = { clickedActions += "license" },
                     onOpenUsers = { clickedActions += "users" },
                     activeCashierCount = 1,
@@ -377,7 +371,6 @@ class LainnyaCategoryNavigationTest {
             ),
             LainnyaCategory.TRANSACTIONS_SERVICES to listOf(
                 "t08_lainnya_discounts",
-                "t05_lainnya_service_pricing",
                 "t07_lainnya_methanol_wash_config",
                 "t10_lainnya_cash_session"
             ),
@@ -406,6 +399,8 @@ class LainnyaCategoryNavigationTest {
             allTags.filterNot { it in expectedTags }.forEach { otherTag ->
                 composeRule.onAllNodesWithTag(otherTag).assertCountEquals(0)
             }
+            composeRule.onAllNodesWithTag("t05_lainnya_service_pricing").assertCountEquals(0)
+            composeRule.onAllNodesWithText("Layanan Cuci Botol Metanol").assertCountEquals(0)
             composeRule.onAllNodesWithTag("t05_account_logout_button").assertCountEquals(0)
         }
 
@@ -450,7 +445,6 @@ class LainnyaCategoryNavigationTest {
                     onOpenCatalog = { catalogOpened = true },
                     onOpenRecipes = {},
                     onOpenUsageLimits = {},
-                    onOpenServicePricing = {},
                     onOpenLicenseStatus = {},
                     onOpenUsers = { usersOpened = true },
                     onOpenPurchases = {},

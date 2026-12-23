@@ -105,7 +105,7 @@ Saat Task migrasi identitas dijalankan:
 - Tombol yang sedang memproses tidak boleh menerima submit ganda.
 - Form angka ml hanya menerima bilangan bulat; harga Rupiah integer.
 - Tampilkan rincian komponen yang ditagihkan dan gratis secara jelas tanpa membuka harga modal kepada CASHIER.
-- Layanan cuci botol metanol tampil per baris botol/refill; takaran dan harga layanan dibaca dari konfigurasi OWNER.
+- Opsi **Cuci Botol Gratis** (T07) tampil per baris botol/refill sesuai status aktif dan takaran tetap ml/botol dari `methanol_wash_config` OWNER, selalu gratis tanpa harga layanan.
 - Gunakan aksesibilitas, target sentuh minimal 48 dp, dan layout adaptif HP/tablet.
 - Jangan memasukkan data dummy ke database operasional atau menampilkan angka contoh sebagai data nyata.
 

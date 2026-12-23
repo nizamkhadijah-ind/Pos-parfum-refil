@@ -484,7 +484,6 @@ fun T05RootScreen(
             t08ViewModel != null && t08State?.showForm == true -> {
                 t08ViewModel.closeForm()
             }
-            state.servicePricingEditor != null -> viewModel.closeServicePricingEditor()
             state.usageLimitEditor != null -> viewModel.closeUsageLimitEditor()
             state.priceEditor != null -> viewModel.closePriceEditor()
             state.aliasEditor != null -> viewModel.closeAliasEditor()
@@ -796,16 +795,11 @@ fun T05RootScreen(
                                 state = state,
                                 licenseSummary = licenseSummary,
                                 isWide = isWide,
-                                t06State = if (state.isOwner) t06State else null,
                                 onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
                                 onOpenUnpricedCatalog = {
                                     viewModel.resetAllCatalogFilters()
                                     viewModel.toggleUnpricedFilter(true)
                                     openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
-                                },
-                                onOpenQuickCreateCatalog = {
-                                    openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
-                                    viewModel.openCreateCatalogForm()
                                 },
                                 onOpenRecipes = if (state.isOwner) {
                                     { openLainnyaSubScreen(LainnyaSubScreen.RECIPES) }
@@ -897,7 +891,6 @@ fun T05RootScreen(
                                             onOpenUsageLimits = {
                                                 openLainnyaSubScreen(LainnyaSubScreen.USAGE_LIMITS, preserveCategory = true)
                                             },
-                                            onOpenServicePricing = viewModel::openServicePricingEditor,
                                             onOpenLicenseStatus = openLicenseAction,
                                             onOpenUsers = if (userManagementViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.USERS, preserveCategory = true) }
@@ -1008,8 +1001,7 @@ fun T05RootScreen(
                                                 onResetAllFilters = viewModel::resetAllCatalogFilters,
                                                 onToggleIncludeInactive = viewModel::toggleIncludeInactive,
                                                 onOpenCreateCatalog = viewModel::openCreateCatalogForm,
-                                                onOpenServicePricing = viewModel::openServicePricingEditor,
-                                                onOpenProductDetail = { viewModel.openProductDetail(it.productId) },
+                                                   onOpenProductDetail = { viewModel.openProductDetail(it.productId) },
                                                 onRetryLoad = viewModel::loadAll,
                                                 onDismissBanner = viewModel::clearBanner,
                                                 modifier = Modifier.weight(0.50f)
@@ -1114,7 +1106,6 @@ fun T05RootScreen(
                                             onResetAllFilters = viewModel::resetAllCatalogFilters,
                                             onToggleIncludeInactive = viewModel::toggleIncludeInactive,
                                             onOpenCreateCatalog = viewModel::openCreateCatalogForm,
-                                            onOpenServicePricing = viewModel::openServicePricingEditor,
                                             onOpenProductDetail = { viewModel.openProductDetail(it.productId) },
                                             onRetryLoad = viewModel::loadAll,
                                             onDismissBanner = viewModel::clearBanner
@@ -1660,15 +1651,6 @@ fun T05RootScreen(
         )
     }
 
-    state.servicePricingEditor?.takeIf { state.isOwner }?.let { editor ->
-        ServicePricingEditorDialog(
-            editor = editor,
-            isSubmitting = state.isSubmitting,
-            onUpdate = viewModel::updateServicePricingEditor,
-            onSubmit = viewModel::submitServicePricingEditor,
-            onDismiss = viewModel::closeServicePricingEditor
-        )
-    }
 
     if (state.showRecipeForm && state.isOwner) {
         RecipeFormDialog(

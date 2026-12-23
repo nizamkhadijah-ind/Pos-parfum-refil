@@ -266,10 +266,10 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Test mencakup IN costed batch, FIFO lintas batch pembelian/penyesuaian, OUT FIFO, kategori/arah tidak valid, biaya nol/negatif, stok tidak cukup, idempotensi, rollback, tenant isolation, serta rekonsiliasi HPP sampai batch habis.
 - Metanol dan fixative dapat disimpan sebagai item inventori tersendiri.
 
-### T07 — Cart, Kalkulasi Refill, dan Layanan Cuci Botol Metanol
+### T07 — Cart, Kalkulasi Refill, dan Cuci Botol Gratis
 **Prasyarat:** T05–T06 LULUS.  
 **Target file:** `domain/cart/**`, `domain/calculation/**`, `domain/service/**`, `data/local/entity/Cart*`, `StockUsageApproval*`, repository/DAO, ViewModel dan Compose POS/keranjang.  
-**Target:** Lima jenis item, per botol refill, resep/volume, harga komponen, dan pilihan cuci botol metanol.  
+**Target:** Lima jenis item, per botol refill, resep/volume, harga komponen, dan pilihan cuci botol gratis (T07).  
 **Acceptance Criteria:**
 - Tipe item hanya REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY.
 - Satu botol refill direpresentasikan satu cart line.
@@ -535,8 +535,9 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Entri `Pengguna & Hak Akses` tampil tepat satu kali di kategori `Karyawan & Hak Akses`, dengan status aktif untuk `OWNER` dan terkunci (`Khusus Pemilik`) untuk `KASIR`.
 - Tema Light, Dark, dan System terpusat di kategori `Tampilan Aplikasi`.
 
-#### Revisi UI — Beranda, Form Tambah Pesanan, dan Katalog Pusat
-- **Beranda:** Menghilangkan daftar dan pencarian/filter katalog parfum dari Beranda sambil mempertahankan `Ringkasan Penjualan`, `Operasional Katalog & Harga`, peringatan lisensi, dan `Akses Cepat` (termasuk navigasi ke `Katalog Parfum` dan `Kelola Harga`).
+#### Revisi UI — Beranda, Form Tambah Pesanan, Katalog Pusat, dan Penghapusan Layanan Cuci Botol Metanol
+- **Beranda:** Menghilangkan daftar, pencarian/filter katalog parfum, dan seluruh bagian `Operasional Katalog & Harga` (ringkasan jumlah katalog, harga belum diatur, resep, dan stok) dari Beranda sambil mempertahankan `Ringkasan Penjualan`, peringatan lisensi, dan `Akses Cepat` (termasuk pintasan navigasi ke `Katalog Parfum` dan `Kelola Harga`).
+- **Penghapusan Layanan Cuci Botol Metanol:** Menghapus fitur berbayar `Layanan Cuci Botol Metanol` (`ServicePricing` / `ServicePricingEditorDialog` / pintasan menu di `Transaksi & Layanan` & `Katalog`) tanpa menghapus fitur **Cuci Botol Gratis (T07)**, persediaan metanol (`InventoryCategory.METANOL`), maupun struktur tabel historis `service_pricing` agar data transaksi lama tetap kompatibel.
 - **Form Tambah Pesanan (T07):** Mengubah `AddCartItemDialog` menjadi pola *search-first* tanpa menampilkan daftar parfum saat baru dibuka, menambah tombol **Filter** tersendiri dengan kriteria relevan (`Urutkan`, `Jenis Produk`, `Gender`, `Keluarga Aroma`), serta memastikan pencarian mencakup seluruh item toko aktif berharga termasuk parfum lokal tanpa mengubah perhitungan harga maupun checkout.
 - **Katalog Pusat (T15):** Menghilangkan baris/chip filter permanen dari layar utama Katalog Pusat dan memindahkan seluruh kriteria filter (`Status Pilihan`, `Gender`, `Waktu Pemakaian`, `Rekomendasi Musim`, `Keluarga Aroma`) ke `ModalBottomSheet` yang dibuka melalui tombol **Filter** berpasangan dengan kolom pencarian.
 

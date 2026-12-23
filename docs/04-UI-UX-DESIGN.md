@@ -544,7 +544,7 @@ Menampilkan **hanya** 7 kategori pengaturan dengan ikon, judul, deskripsi singka
 1. **Pengaturan Toko**: Profil Toko & Pengaturan Struk, Status Lisensi & Hak Akses, Aktivasi / Perpanjang QR, dan Backup & Restore Data.
 2. **Karyawan & Hak Akses**: satu entri **Pengguna & Hak Akses** untuk pengelolaan akun kasir, PIN individual, ubah nama, reset PIN, status aktif/nonaktif, dan izin individual.
 3. **Produk & Racikan**: Katalog & Harga Jual, Katalog Pusat Premium, Harga Belum Diatur, Resep Racikan, dan Batas Pemakaian Bahan Kasir.
-4. **Transaksi & Layanan**: Diskon Dasar (OWNER), Layanan Cuci Botol Metanol, Cuci Botol Gratis (T07), dan Sesi Kas Kasir (T10).
+4. **Transaksi & Layanan**: Diskon Dasar (OWNER), Cuci Botol Gratis (T07), dan Sesi Kas Kasir (T10). Layanan berbayar **Layanan Cuci Botol Metanol** dihapus dari menu ini maupun dari layar Katalog.
 5. **Pembelian & Persediaan**: Pembelian & Penerimaan Stok serta Stok, Batch & Penyesuaian.
 6. **Laporan**: Laporan Keuangan & Stok.
 7. **Tampilan Aplikasi**: pilihan tema Light, Dark, dan System.
@@ -559,8 +559,8 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
 ## Addendum — Penyederhanaan Beranda, Form Tambah Pesanan Search-First, dan Filter Modal Katalog Pusat
 
 - **Beranda (`WorkspaceBerandaScreen`):**
-  - Beranda tidak lagi menampilkan kotak pencarian katalog, chip filter katalog, ataupun daftar kartu item katalog parfum.
-  - Komponen ringkasan beranda nyata (`Ringkasan Penjualan`, `Operasional Katalog & Harga`, peringatan lisensi, dan `Akses Cepat` termasuk pintasan menuju `Katalog Parfum` dan `Kelola Harga`) tetap dipertahankan; fitur pengelolaan katalog lengkap tetap berada di menu `Katalog & Harga Jual`.
+  - Beranda tidak lagi menampilkan kotak pencarian katalog, chip filter katalog, daftar kartu item katalog parfum, maupun bagian **Operasional Katalog & Harga** (ringkasan jumlah katalog, harga belum diatur, resep, dan stok).
+  - Komponen Beranda nyata (**Ringkasan Penjualan**, peringatan lisensi, dan **Akses Cepat** termasuk pintasan menuju **Katalog Parfum** dan **Kelola Harga**) tetap dipertahankan dan berfungsi normal; fitur pengelolaan katalog lengkap tetap berada di menu `Katalog & Harga Jual`.
 - **Form Tambah Pesanan (`AddCartItemDialog`):**
   - Saat dialog tambah pesanan dibuka, daftar seluruh parfum tidak langsung ditampilkan. Dialog menampilkan area pencarian (`UnifiedSearchFilterRow` dengan tombol **Filter** tersendiri) serta petunjuk singkat agar pengguna mencari parfum terlebih dahulu.
   - Hasil pilihan item katalog toko (mencakup parfum lokal beserta profil aroma/alias dan katalog pusat aktif berharga) hanya ditampilkan setelah kata kunci pencarian diisi.

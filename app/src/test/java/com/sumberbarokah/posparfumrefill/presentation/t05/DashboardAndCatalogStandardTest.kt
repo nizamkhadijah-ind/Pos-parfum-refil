@@ -38,10 +38,8 @@ import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.domain.pricing.GetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.GetSellingPriceUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceUseCase
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CalculateRefillCompositionPreviewUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.GetRecipesUseCase
@@ -124,8 +122,6 @@ class DashboardAndCatalogStandardTest {
             manageProductAliasesUseCase = ManageProductAliasesUseCase(catalogRepo, clock),
             setItemSellPriceUseCase = SetItemSellPriceUseCase(catalogRepo, catalogRepo, clock),
             getSellingPriceUseCase = GetSellingPriceUseCase(catalogRepo),
-            setMethanolWashServicePricingUseCase = SetMethanolWashServicePricingUseCase(catalogRepo, clock),
-            getMethanolWashServicePricingUseCase = GetMethanolWashServicePricingUseCase(catalogRepo),
             createRecipeUseCase = CreateRecipeUseCase(catalogRepo, recipeRepo, clock),
             updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
             setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),

@@ -18,9 +18,7 @@ import com.sumberbarokah.posparfumrefill.domain.model.ProductId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
-import com.sumberbarokah.posparfumrefill.domain.pricing.ServicePricingRecord
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceInput
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingInput
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeInput
 import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
@@ -34,6 +32,7 @@ import com.sumberbarokah.posparfumrefill.domain.validation.DomainValidators
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +55,8 @@ class T05ViewModel(
     )
     val uiState: StateFlow<T05UiState> = _uiState.asStateFlow()
 
+    private var catalogRefreshJob: Job? = null
+
     init {
         loadAll()
     }
@@ -69,6 +70,7 @@ class T05ViewModel(
     }
 
     fun loadAll() {
+        catalogRefreshJob?.cancel()
         val currentSession = _uiState.value.session
         _uiState.update { it.copy(isLoading = true, catalogError = null) }
         viewModelScope.launch {
@@ -134,9 +136,6 @@ class T05ViewModel(
                     includeInactive = state.isOwner
                 )
             }
-            val servicePricingRes = withContext(ioDispatcher) {
-                deps.getMethanolWashServicePricingUseCase.execute(currentSession)
-            }
 
             _uiState.update { prev ->
                 val catalogError = (catalogRes as? DomainResult.Failure)?.safeMessage
@@ -161,7 +160,6 @@ class T05ViewModel(
                 val candidates = (recipeCandidatesRes as? DomainResult.Success)?.data ?: prev.recipeComponentCandidates
                 val mlItems = (mlItemsRes as? DomainResult.Success)?.data ?: prev.mlInventoryItems
                 val limits = (limitsRes as? DomainResult.Success)?.data ?: prev.usageLimits
-                val servicePrice = (servicePricingRes as? DomainResult.Success)?.data ?: prev.servicePricing
                 val activeRecipes = recipes.filter { it.isActive }
                 val defaultRecipeId = prev.refillPreview.selectedRecipeId
                     ?.takeIf { id -> activeRecipes.any { it.id == id } }
@@ -182,7 +180,6 @@ class T05ViewModel(
                     recipeComponentCandidates = candidates,
                     mlInventoryItems = mlItems,
                     usageLimits = limits,
-                    servicePricing = servicePrice,
                     refillPreview = prev.refillPreview.copy(selectedRecipeId = defaultRecipeId)
                 )
             }
@@ -279,8 +276,9 @@ class T05ViewModel(
     }
 
     private fun refreshCatalogOnly() {
+        catalogRefreshJob?.cancel()
         val snapshot = _uiState.value
-        viewModelScope.launch {
+        catalogRefreshJob = viewModelScope.launch {
             val res = withContext(ioDispatcher) {
                 deps.searchCatalogUseCase.execute(
                     session = snapshot.session,
@@ -851,86 +849,6 @@ class T05ViewModel(
                     }
                     editor.productId?.let { openProductDetail(it) }
                     loadAll()
-                }
-            }
-        }
-    }
-
-    fun openServicePricingEditor() {
-        if (!_uiState.value.isOwner) {
-            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengatur layanan cuci botol metanol.")
-            return
-        }
-        val current = _uiState.value.servicePricing
-        _uiState.update {
-            it.copy(
-                servicePricingEditor = ServicePricingEditorState(
-                    serviceName = current?.serviceName ?: ServicePricingRecord.DEFAULT_METHANOL_WASH_NAME,
-                    methanolMlPerBottleRaw = (current?.methanolMlPerBottle?.value ?: 5).toString(),
-                    sellPricePerBottleRaw = (current?.sellPricePerUnit?.amount ?: 0L).toString(),
-                    isActive = current?.isActive ?: true
-                )
-            )
-        }
-    }
-
-    fun updateServicePricingEditor(transform: (ServicePricingEditorState) -> ServicePricingEditorState) {
-        _uiState.update { prev ->
-            prev.copy(servicePricingEditor = prev.servicePricingEditor?.let(transform))
-        }
-    }
-
-    fun closeServicePricingEditor() = _uiState.update { it.copy(servicePricingEditor = null) }
-
-    fun submitServicePricingEditor() {
-        val state = _uiState.value
-        val editor = state.servicePricingEditor ?: return
-        if (state.isSubmitting) return
-
-        val mlRes = DomainValidators.validateVolumeMlInput(editor.methanolMlPerBottleRaw, requirePositive = false, "methanol_ml_per_bottle")
-        val priceRes = DomainValidators.validateRupiahInput(editor.sellPricePerBottleRaw, "sell_price_per_unit")
-        val errors = linkedMapOf<String, String>()
-        if (mlRes is DomainResult.Failure) errors["methanol_ml_per_bottle"] = mlRes.safeMessage
-        if (priceRes is DomainResult.Failure) errors["sell_price_per_unit"] = priceRes.safeMessage
-        if (errors.isNotEmpty()) {
-            _uiState.update { it.copy(servicePricingEditor = editor.copy(fieldErrors = errors)) }
-            return
-        }
-
-        val ml = (mlRes as DomainResult.Success).data.value
-        val price = (priceRes as DomainResult.Success).data.amount
-        _uiState.update { it.copy(isSubmitting = true, banner = null) }
-
-        viewModelScope.launch {
-            val result = withContext(ioDispatcher) {
-                deps.setMethanolWashServicePricingUseCase.execute(
-                    session = state.session,
-                    input = SetMethanolWashServicePricingInput(
-                        serviceName = editor.serviceName,
-                        sellPricePerBottleIdr = price,
-                        methanolMlPerBottle = ml,
-                        isActive = editor.isActive
-                    )
-                )
-            }
-            when (result) {
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
-                        )
-                    }
-                }
-                is DomainResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            servicePricing = result.data,
-                            servicePricingEditor = null,
-                            banner = T05Banner("Konfigurasi layanan cuci botol metanol tersimpan.", MessageSeverity.SUCCESS)
-                        )
-                    }
                 }
             }
         }

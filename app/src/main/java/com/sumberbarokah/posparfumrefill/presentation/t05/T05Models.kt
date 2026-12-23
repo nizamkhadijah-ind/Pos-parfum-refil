@@ -20,12 +20,9 @@ import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.domain.pricing.GetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.GetSellingPriceUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
-import com.sumberbarokah.posparfumrefill.domain.pricing.ServicePricingRecord
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceUseCase
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CalculateRefillCompositionPreviewUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.GetRecipesUseCase
@@ -51,8 +48,6 @@ data class T05Dependencies(
     val manageProductAliasesUseCase: ManageProductAliasesUseCase,
     val setItemSellPriceUseCase: SetItemSellPriceUseCase,
     val getSellingPriceUseCase: GetSellingPriceUseCase,
-    val setMethanolWashServicePricingUseCase: SetMethanolWashServicePricingUseCase,
-    val getMethanolWashServicePricingUseCase: GetMethanolWashServicePricingUseCase,
     val createRecipeUseCase: CreateRecipeUseCase,
     val updateRecipeUseCase: UpdateRecipeUseCase,
     val setRecipeActiveUseCase: SetRecipeActiveUseCase,
@@ -99,7 +94,7 @@ enum class LainnyaCategory(
     ),
     TRANSACTIONS_SERVICES(
         title = "Transaksi & Layanan",
-        description = "Diskon dasar, cuci botol metanol, cuci botol gratis, dan sesi kas kasir",
+        description = "Diskon dasar, cuci botol gratis, dan sesi kas kasir",
         testTag = "t05_lainnya_cat_transactions"
     ),
     PURCHASES_INVENTORY(
@@ -192,14 +187,6 @@ data class PriceEditorState(
     val fieldError: String? = null
 )
 
-data class ServicePricingEditorState(
-    val serviceName: String = ServicePricingRecord.DEFAULT_METHANOL_WASH_NAME,
-    val methanolMlPerBottleRaw: String = "0",
-    val sellPricePerBottleRaw: String = "0",
-    val isActive: Boolean = true,
-    val fieldErrors: Map<String, String> = emptyMap()
-)
-
 data class AliasEditorState(
     val productId: ProductId,
     val productTitle: String,
@@ -272,8 +259,6 @@ data class T05UiState(
     val catalogForm: CatalogItemFormState = CatalogItemFormState(),
     val aliasEditor: AliasEditorState? = null,
     val priceEditor: PriceEditorState? = null,
-    val servicePricing: ServicePricingRecord? = null,
-    val servicePricingEditor: ServicePricingEditorState? = null,
     val recipes: List<RefillRecipeRecord> = emptyList(),
     val recipeComponentCandidates: List<InventoryItemRecord> = emptyList(),
     val showRecipeForm: Boolean = false,

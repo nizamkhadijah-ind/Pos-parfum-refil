@@ -13,7 +13,6 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RecipeComponentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RefillRecipeEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.ServicePricingEntity
 
 @Dao
 interface T05CatalogRecipeDao {
@@ -218,36 +217,6 @@ interface T05CatalogRecipeDao {
 
     @Query("DELETE FROM item_pricing WHERE tenant_id = :tenantId AND (product_id = :productId OR inventory_item_id IN (SELECT id FROM inventory_item WHERE tenant_id = :tenantId AND product_id = :productId))")
     suspend fun deletePricingsForUnusedProduct(tenantId: String, productId: String): Int
-
-    // Service Pricing (cuci botol metanol)
-    @Query(
-        """
-        SELECT * FROM service_pricing
-        WHERE tenant_id = :tenantId AND service_code = :serviceCode AND is_active = 1
-        ORDER BY effective_from DESC
-        LIMIT 1
-        """
-    )
-    suspend fun getActiveServicePricing(
-        tenantId: String,
-        serviceCode: String
-    ): ServicePricingEntity?
-
-    @Query(
-        """
-        UPDATE service_pricing
-        SET is_active = 0, effective_until = :effectiveUntil
-        WHERE tenant_id = :tenantId AND service_code = :serviceCode AND is_active = 1
-        """
-    )
-    suspend fun deactivateActiveServicePricings(
-        tenantId: String,
-        serviceCode: String,
-        effectiveUntil: Long
-    ): Int
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertServicePricing(entity: ServicePricingEntity)
 
     // Recipes
     @Query(

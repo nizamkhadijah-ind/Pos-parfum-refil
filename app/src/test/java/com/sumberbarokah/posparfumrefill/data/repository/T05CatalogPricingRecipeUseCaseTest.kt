@@ -41,13 +41,10 @@ import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UnitType
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
-import com.sumberbarokah.posparfumrefill.domain.pricing.GetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.GetSellingPriceUseCase
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceInput
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceUseCase
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingInput
-import com.sumberbarokah.posparfumrefill.domain.pricing.SetMethanolWashServicePricingUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CalculateRefillCompositionPreviewUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeInput
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
@@ -102,8 +99,6 @@ class T05CatalogPricingRecipeUseCaseTest {
     private lateinit var getCatalogDetail: GetCatalogItemDetailUseCase
     private lateinit var setSellPrice: SetItemSellPriceUseCase
     private lateinit var getSellPrice: GetSellingPriceUseCase
-    private lateinit var setWashPrice: SetMethanolWashServicePricingUseCase
-    private lateinit var getWashPrice: GetMethanolWashServicePricingUseCase
     private lateinit var createRecipe: CreateRecipeUseCase
     private lateinit var updateRecipe: UpdateRecipeUseCase
     private lateinit var setRecipeActive: SetRecipeActiveUseCase
@@ -132,8 +127,6 @@ class T05CatalogPricingRecipeUseCaseTest {
         getCatalogDetail = GetCatalogItemDetailUseCase(catalogPricingRepo)
         setSellPrice = SetItemSellPriceUseCase(catalogPricingRepo, catalogPricingRepo, clock)
         getSellPrice = GetSellingPriceUseCase(catalogPricingRepo)
-        setWashPrice = SetMethanolWashServicePricingUseCase(catalogPricingRepo, clock)
-        getWashPrice = GetMethanolWashServicePricingUseCase(catalogPricingRepo)
         createRecipe = CreateRecipeUseCase(catalogPricingRepo, recipeUsageRepo, clock)
         updateRecipe = UpdateRecipeUseCase(catalogPricingRepo, recipeUsageRepo, clock)
         setRecipeActive = SetRecipeActiveUseCase(recipeUsageRepo, clock)
@@ -344,12 +337,6 @@ class T05CatalogPricingRecipeUseCaseTest {
         )
         assertEquals(ErrorCode.PERMISSION_DENIED, (priceAttempt as DomainResult.Failure).code)
 
-        val washAttempt = setWashPrice.execute(
-            cashier,
-            SetMethanolWashServicePricingInput(sellPricePerBottleIdr = 2_000L, methanolMlPerBottle = 5)
-        )
-        assertEquals(ErrorCode.PERMISSION_DENIED, (washAttempt as DomainResult.Failure).code)
-
         val limitAttempt = setUsageLimit.execute(
             cashier,
             SetCashierUsageLimitInput(seedRes.data.linkedInventoryItem!!.id, 30)
@@ -382,7 +369,7 @@ class T05CatalogPricingRecipeUseCaseTest {
     }
 
     @Test
-    fun tc026_tc027_seedPricingSeparateFromBatchCost_freeAndPaidMaterials_andMethanolWash() = runBlocking {
+    fun tc026_tc027_seedPricingSeparateFromBatchCost_freeAndPaidMaterials() = runBlocking {
         val owner = session()
 
         val seed = (createCatalog.execute(
@@ -447,20 +434,6 @@ class T05CatalogPricingRecipeUseCaseTest {
         val dpgPrice = (getSellPrice.forInventoryItem(owner, dpg.linkedInventoryItem!!.id) as DomainResult.Success).data!!
         assertFalse(dpgPrice.isFreeForCustomer)
         assertEquals(500L, dpgPrice.sellPrice.amount)
-
-        // Methanol wash service pricing is independent per bottle + fixed ml
-        val washSaved = setWashPrice.execute(
-            owner,
-            SetMethanolWashServicePricingInput(
-                sellPricePerBottleIdr = 3_000L,
-                methanolMlPerBottle = 5,
-                isActive = true
-            )
-        ) as DomainResult.Success
-        assertEquals(3_000L, washSaved.data.sellPricePerUnit.amount)
-        assertEquals(5, washSaved.data.methanolMlPerBottle.value)
-        val washFetched = (getWashPrice.execute(owner) as DomainResult.Success).data!!
-        assertEquals(3_000L, washFetched.sellPricePerUnit.amount)
     }
 
     @Test

@@ -200,7 +200,7 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 - Pencatatan aktivitas sensitif.
 
 #### F. Inventori Minimum untuk Operasional Transaksi (MVP Utama)
-- MVP Utama mencakup inventori minimum yang wajib agar transaksi refill, bibit murni, barang pendukung, dan layanan metanol dapat menghitung HPP serta mencegah stok negatif.
+- MVP Utama mencakup inventori minimum yang wajib agar transaksi refill, bibit murni, barang pendukung, dan cuci botol gratis (metanol) dapat menghitung HPP serta mencegah stok negatif.
 - Cakupan MVP Utama: master item inventori dasar; pencatatan pembelian multi-baris langsung oleh OWNER; penerimaan stok yang otomatis membentuk batch; biaya tambahan langsung; supplier/catatan opsional; ledger append-only; alokasi FIFO; perhitungan HPP; koreksi nota append-only; dan penyesuaian stok OWNER dengan alasan serta audit.
 - Seluruh stok yang dibutuhkan transaksi harus tersedia dan divalidasi secara atomik saat checkout. Tanpa pembelian, batch, ledger, dan FIFO minimum ini, transaksi yang mengonsumsi stok tidak boleh dianggap selesai.
 - Stock opname, pengeluaran stok non-penjualan yang memerlukan alur persetujuan, analisis stok lanjutan, rekomendasi pembelian ulang, dan laporan stok mendalam tetap MVP Lanjutan.
@@ -548,7 +548,8 @@ Demo gratis 14 hari dengan akses Premium dan penguncian fitur Premium setelah de
 
 ### Dashboard OWNER/KASIR
 - OWNER dan KASIR menggunakan satu dashboard/struktur Beranda yang sama. Komponen, angka, detail, dan tindakan mengikuti hak akses role; bukan dua desain terpisah.
-- Dashboard menjadi pusat ringkasan operasional: penjualan hari ini dan bulan berjalan, jumlah transaksi, performa aroma (terlaris dan paling sedikit terjual berdasarkan periode), volume bibit terjual per aroma, transaksi terakhir, peringatan stok, serta shortcut ke Transaksi, Laporan, Riwayat, Katalog, Pelanggan, dan Inventori.
+- Dashboard menjadi pusat ringkasan operasional: penjualan hari ini dan bulan berjalan, jumlah transaksi, performa aroma (terlaris dan paling sedikit terjual berdasarkan periode), volume bibit terjual per aroma, transaksi terakhir, serta `Akses Cepat` (termasuk pintasan **Katalog Parfum** dan **Kelola Harga**) menuju Transaksi, Laporan, Katalog, Pembelian, Stok & Batch, Resep, dan Sesi Kas. Bagian ringkasan **Operasional Katalog & Harga** (ringkasan jumlah katalog, harga belum diatur, resep aktif, dan stok pada Beranda) tidak ditampilkan di Beranda.
+- Layanan berbayar **Layanan Cuci Botol Metanol** (`service_pricing`) dihapus dari UI, konfigurasi menu `Transaksi & Layanan`, dan perhitungan tagihan transaksi baru; tabel lama tetap dipertahankan aman di skema database lokal untuk kompatibilitas histori. Fitur **Cuci Botol Gratis** (T07) dan persediaan bahan metanol tetap aktif dan berfungsi normal.
 - Informasi keuangan sensitif (HPP, modal, laba, nilai persediaan, pengeluaran dan laporan keuangan) hanya terlihat OWNER. KASIR hanya melihat ringkasan operasional yang diizinkan.
 - Semua angka dan peringkat berasal dari transaksi/ledger aktual. Tidak boleh ada angka dummy. Periode tanpa transaksi menampilkan empty state.
 - Shortcut hanya membuka modul tersedia dan diizinkan; modul belum tersedia tidak boleh membuka placeholder atau alur palsu.

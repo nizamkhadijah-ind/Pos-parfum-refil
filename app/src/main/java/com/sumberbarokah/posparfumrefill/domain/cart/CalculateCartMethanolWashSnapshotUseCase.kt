@@ -11,7 +11,7 @@ import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
  *
  * Sumber konfigurasi resmi:
  * - Tabel `methanol_wash_config` melalui [MethanolWashConfigRepository].
- * - Tidak menggunakan `PricingRepository` atau `ServicePricingRecord`.
+ * - Tidak menggunakan `PricingRepository`.
  *
  * Batasan T07:
  * - Tidak mengurangi stok.

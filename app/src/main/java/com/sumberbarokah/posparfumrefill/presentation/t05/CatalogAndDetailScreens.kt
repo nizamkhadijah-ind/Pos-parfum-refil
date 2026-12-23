@@ -98,7 +98,6 @@ internal fun CatalogScreen(
     onResetAllFilters: () -> Unit,
     onToggleIncludeInactive: (Boolean) -> Unit,
     onOpenCreateCatalog: () -> Unit,
-    onOpenServicePricing: () -> Unit,
     onOpenProductDetail: (CatalogSearchItem) -> Unit,
     onRetryLoad: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -166,20 +165,7 @@ internal fun CatalogScreen(
                     Text("Tambah Katalog")
                 }
 
-                OutlinedButton(
-                    onClick = onOpenServicePricing,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("t05_service_pricing_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Build,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Cuci Metanol")
-                }
+
             }
         }
 

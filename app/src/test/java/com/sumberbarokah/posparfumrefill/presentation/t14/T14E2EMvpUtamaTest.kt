@@ -112,7 +112,7 @@ import java.time.ZonedDateTime
 
 /**
  * Pengujian E2E MVP Utama + Presentation ViewModel T14 & T11 History Filters:
- * Registrasi tenant (Demo 14 hari) -> Setup Katalog/Harga/Resep/Cuci Metanol -> Pembelian Stok ->
+ * Registrasi tenant (Demo 14 hari) -> Setup Katalog/Harga/Resep/Cuci Botol Gratis -> Pembelian Stok ->
  * Pembuatan akun Kasir -> Login Kasir -> Buka Sesi Kas -> Keranjang + Diskon -> Checkout ->
  * Struk Digital (nol HPP/metanol) -> Cari/Filter Riwayat (T11RefundViewModel) -> Refund OWNER ->
  * Laporan Keuangan Dasar OWNER (T14ReportViewModel) & Penolakan CASHIER -> Tutup Sesi Kas ->

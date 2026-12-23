@@ -75,7 +75,6 @@ import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryUiState
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
@@ -99,10 +98,8 @@ internal fun WorkspaceBerandaScreen(
     state: T05UiState,
     licenseSummary: LicenseSummaryUi?,
     isWide: Boolean,
-    t06State: T06InventoryUiState? = null,
     onOpenCatalogInLainnya: () -> Unit,
     onOpenUnpricedCatalog: () -> Unit,
-    onOpenQuickCreateCatalog: () -> Unit,
     onOpenRecipes: (() -> Unit)? = null,
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
@@ -113,13 +110,7 @@ internal fun WorkspaceBerandaScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeRecipesCount = state.recipes.count { it.isActive }
     val salesSummary = state.dashboardSalesSummary
-    val activeCatalogCount = if (state.allActiveCatalogCount > 0 || state.hasActiveCatalogFilter) {
-        state.allActiveCatalogCount
-    } else {
-        state.catalogItems.count { it.isActive }
-    }
     val unpricedCount = state.unpricedActiveCatalogCount
 
     Column(
@@ -305,167 +296,7 @@ internal fun WorkspaceBerandaScreen(
                     }
                 }
 
-                // 2. Kesiapan Katalog, Harga & Stok (data nyata yang memang sudah tersedia)
-                T05SectionGroup(
-                    title = "Operasional Katalog & Harga",
-                    subtitle = "Informasi nyata dari katalog lokal dan inventori perangkat."
-                ) {
-                    if (state.isLoading && activeCatalogCount == 0 && state.catalogItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    } else if (activeCatalogCount == 0) {
-                        T05EmptyStateCard(
-                            title = "Katalog Aktif Masih Kosong",
-                            subtitle = if (state.isOwner) {
-                                "Tambahkan parfum, bibit, botol, atau bahan racikan lokal untuk mulai mengelola harga dan stok toko."
-                            } else {
-                                "Belum ada item katalog aktif. Hubungi Pemilik Toko untuk menambahkan katalog."
-                            },
-                            testTag = "t05_home_empty_catalog",
-                            action = if (state.isOwner) {
-                                {
-                                    Button(
-                                        onClick = onOpenQuickCreateCatalog,
-                                        colors = posPrimaryButtonColors(),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("t05_home_quick_add_catalog")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Tambah Parfum / Item")
-                                    }
-                                }
-                            } else null
-                        )
-                    } else {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    val successInk = posSuccessInkColor()
-                                    val warningInk = posWarningInkColor()
-                                    HomeFactualMetric(
-                                        label = "Katalog Aktif",
-                                        value = "$activeCatalogCount item",
-                                        highlightColor = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    HomeFactualMetric(
-                                        label = "Harga Belum Diatur",
-                                        value = "$unpricedCount item",
-                                        highlightColor = if (unpricedCount > 0) warningInk else successInk
-                                    )
-                                    HomeFactualMetric(
-                                        label = "Resep Aktif",
-                                        value = "$activeRecipesCount resep",
-                                        highlightColor = successInk
-                                    )
-                                }
 
-                                if (unpricedCount > 0) {
-                                    T05SubtleDivider()
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = if (state.isOwner) {
-                                                "$unpricedCount item belum memiliki harga jual per ml/pcs."
-                                            } else {
-                                                "$unpricedCount item belum memiliki harga jual dari Pemilik Toko."
-                                            },
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = posWarningInkColor(),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        TextButton(
-                                            onClick = onOpenUnpricedCatalog,
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("t05_home_open_unpriced_button")
-                                        ) {
-                                            Text("Lihat Item")
-                                        }
-                                    }
-                                }
-
-                                // Stok nyata hanya ditampilkan untuk OWNER ketika data modul T06 tersedia
-                                if (state.isOwner && t06State != null) {
-                                    val balances = t06State.balances.filter { it.item.isActive }
-                                    val outOfStockCount = balances.count { it.totalRemainingQuantity <= 0 }
-                                    val withStockCount = balances.count { it.totalRemainingQuantity > 0 }
-                                    T05SubtleDivider()
-                                    if (balances.isEmpty() || t06State.purchases.isEmpty() && balances.all { it.totalBatchCount == 0 }) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Stok fisik belum tercatat. Catat penerimaan melalui Pembelian & Stok.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            if (onOpenPurchases != null) {
-                                                TextButton(
-                                                    onClick = onOpenPurchases,
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("t05_home_open_purchase_empty")
-                                                ) {
-                                                    Text("Pembelian")
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            HomeFactualMetric(
-                                                label = "Item Berstok",
-                                                value = "$withStockCount item",
-                                                highlightColor = posSuccessInkColor()
-                                            )
-                                            HomeFactualMetric(
-                                                label = "Stok Kosong (0)",
-                                                value = "$outOfStockCount item",
-                                                highlightColor = if (outOfStockCount > 0) posWarningInkColor() else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                    }
-                }
 
                 // 3. Akses Cepat Operasional (hanya modul yang benar-benar ada)
                 T05SectionGroup(
@@ -1106,7 +937,6 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     onOpenCatalog: () -> Unit,
     onOpenRecipes: () -> Unit,
     onOpenUsageLimits: () -> Unit,
-    onOpenServicePricing: () -> Unit,
     onOpenLicenseStatus: () -> Unit,
     onOpenUsers: (() -> Unit)? = null,
     activeCashierCount: Int? = null,
@@ -1135,13 +965,6 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     val activeCatalogCount = if (state.allActiveCatalogCount > 0) state.allActiveCatalogCount else state.catalogItems.count { it.isActive }
     val activeRecipesCount = state.recipes.count { it.isActive }
     val activeLimitsCount = state.usageLimits.count { it.isActive }
-    val washPricing = state.servicePricing
-    val washSubtitle = if (washPricing != null) {
-        val statusText = if (washPricing.isActive) "Aktif" else "Nonaktif"
-        "${washPricing.methanolMlPerBottle.value} ml/botol • ${formatRupiahId(washPricing.sellPricePerUnit)}/botol ($statusText)"
-    } else {
-        "Atur takaran tetap metanol & harga cuci botol"
-    }
     val cashierBadge = when {
         totalCashierCount != null && totalCashierCount > 0 ->
             "${activeCashierCount ?: 0}/$totalCashierCount aktif"
@@ -1334,7 +1157,7 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Atur diskon dasar, layanan cuci botol metanol, cuci botol gratis, dan sesi kas kasir."
+                            "Atur diskon dasar, cuci botol gratis, dan sesi kas kasir."
                         } else {
                             "Kasir dapat mengelola Sesi Kas Kasir. Pengaturan tarif & diskon hanya tersedia untuk OWNER."
                         },
@@ -1354,18 +1177,6 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                                 modifier = Modifier.testTag("t08_lainnya_discounts")
                             )
                         }
-
-                        T05ActionListRow(
-                            title = "Layanan Cuci Botol Metanol",
-                            subtitle = washSubtitle,
-                            icon = Icons.Rounded.Build,
-                            onClick = onOpenServicePricing,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            enabled = state.isOwner,
-                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Layanan Cuci Metanol") },
-                            modifier = Modifier.testTag("t05_lainnya_service_pricing")
-                        )
 
                         if (onOpenMethanolWashConfig != null) {
                             T05ActionListRow(

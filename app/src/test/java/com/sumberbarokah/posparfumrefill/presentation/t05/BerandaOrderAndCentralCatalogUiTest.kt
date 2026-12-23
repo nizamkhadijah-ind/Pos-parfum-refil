@@ -77,17 +77,16 @@ class BerandaOrderAndCentralCatalogUiTest {
         tenantId = TenantId("tenant-ui-rev"),
         userId = UserId("owner-ui-rev"),
         role = UserRole.OWNER,
-        displayName = "Owner Uji",
         deviceId = DeviceId("dev-ui-rev"),
-        effectivePermissions = PermissionCatalog.ownerBaseline(),
-        entitlement = LicenseEntitlementSnapshot(
-            subscriptionStatus = SubscriptionStatus.ACTIVE,
+        licenseState = LicenseEntitlementSnapshot(
             planCode = PlanCode.PREMIUM,
-            enabledEntitlements = setOf("CENTRAL_CATALOG"),
-            lastVerifiedAtEpochMillis = 1_798_000_000_000L,
-            graceUntilEpochMillis = null,
-            clockAnomalyDetected = false
-        )
+            subscriptionStatus = SubscriptionStatus.ACTIVE,
+            activeEntitlements = setOf("CENTRAL_CATALOG"),
+            clockAnomaly = false,
+            verifiedAtEpochMillis = 1_798_000_000_000L
+        ),
+        effectivePermissions = PermissionCatalog.defaultPermissionsFor(UserRole.OWNER),
+        isAuthenticated = true
     )
 
     @Before
@@ -167,6 +166,7 @@ class BerandaOrderAndCentralCatalogUiTest {
 
         var isWide by mutableStateOf(false)
         var catalogOpenedCount = 0
+        var pricingOpenedCount = 0
 
         composeRule.setContent {
             PosParfumTheme {
@@ -175,31 +175,33 @@ class BerandaOrderAndCentralCatalogUiTest {
                     licenseSummary = licenseSummary,
                     isWide = isWide,
                     onOpenCatalogInLainnya = { catalogOpenedCount += 1 },
-                    onOpenUnpricedCatalog = {},
-                    onOpenQuickCreateCatalog = {},
+                    onOpenUnpricedCatalog = { pricingOpenedCount += 1 },
                     onDismissBanner = {}
                 )
             }
         }
 
-        // Phone checks: no catalog search/filter/listing on Beranda
+        // Phone checks: no catalog search/filter/listing or Operasional Katalog & Harga on Beranda
         composeRule.onNodeWithTag("t05_home_screen").assertIsDisplayed()
         composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t05_home_filter_button").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t05_home_search_result_count").assertCountEquals(0)
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
 
-        // Existing Beranda sections + Catalog navigation shortcut remain intact
+        // Existing Beranda sections + Catalog & Pricing navigation shortcuts remain intact
         composeRule.onNodeWithTag("t05_home_sales_section").assertIsDisplayed()
-        composeRule.onNodeWithText("Operasional Katalog & Harga").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_shortcut_catalog").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, catalogOpenedCount)
+        composeRule.onNodeWithTag("t05_home_shortcut_pricing").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, pricingOpenedCount)
 
         // Tablet checks
         composeRule.runOnIdle { isWide = true }
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_home_sales_section").assertIsDisplayed()
     }
 

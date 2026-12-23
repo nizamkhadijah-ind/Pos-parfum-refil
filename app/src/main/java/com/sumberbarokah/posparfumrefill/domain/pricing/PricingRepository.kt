@@ -29,15 +29,4 @@ interface PricingRepository {
         actorUserId: UserId,
         reason: String
     ): DomainResult<ItemPricingRecord>
-
-    suspend fun getActiveServicePricing(
-        tenantId: TenantId,
-        serviceCode: String = ServicePricingRecord.CODE_METHANOL_WASH
-    ): ServicePricingRecord?
-
-    suspend fun setServicePricingAtomic(
-        newServicePricing: ServicePricingRecord,
-        actorUserId: UserId,
-        reason: String
-    ): DomainResult<ServicePricingRecord>
 }
