@@ -113,9 +113,14 @@ data class ReceiptSnapshot(
     val printCount: Int = 0,
     val pdfExportCount: Int = 0
 ) {
+    val displayCustomerName: String?
+        get() = customerNameSnapshot?.trim()?.takeIf {
+            it.isNotEmpty() && !it.equals("Pelanggan Umum", ignoreCase = true)
+        }
+
     val hasCustomerSnapshot: Boolean
         get() = !customerMemberNumberSnapshot.isNullOrBlank() ||
-            !customerNameSnapshot.isNullOrBlank() ||
+            displayCustomerName != null ||
             !customerContactSnapshot.isNullOrBlank()
 
     val totalRefunded: Rupiah

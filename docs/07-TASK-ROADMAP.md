@@ -339,8 +339,9 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Prasyarat:** T09 LULUS. Integrasi master pelanggan/member nyata dilakukan setelah T16; T12 tetap dapat diuji memakai snapshot pelanggan opsional.  
 **Target file:** `domain/receipt/**`, `platform/printing/**`, `platform/export/**`, receipt UI, printer integration tests.  
 **Target:** Struk berbasis snapshot dan cetak/ekspor ulang.  
+**Status Verifikasi:** Alur otomatis JVM/Robolectric/Compose UI (`T09→T12`, `T11→T12`, snapshot immutability, formatting 58/80 mm, Sharesheet, SAF PDF cancel/error, Bluetooth SPP state/failure) **LULUS**. Uji perangkat fisik (printer thermal Bluetooth Classic SPP, output file PDF native Android, dan share WhatsApp nyata) masih wajib dilakukan sebelum rilis; `TC-072` menunggu T16.  
 **Acceptance Criteria:**
-- Struk memuat identitas toko, kasir, transaksi, item, komposisi refill, layanan cuci metanol, diskon, pembayaran, dan total sesuai PRD.
+- Struk memuat identitas toko, kasir, transaksi, item, komposisi refill, layanan Cuci Botol Gratis (T07), diskon, pembayaran, dan total sesuai PRD (tanpa HPP atau volume metanol internal; sentinel `"Pelanggan Umum"` tidak dicetak bila tanpa data pelanggan/member/kontak).
 - Struk dapat membaca dan menampilkan nomor member/nama jika snapshot pelanggan tersedia; T12 core diuji dengan snapshot fixture/opsional. Pengisian snapshot dari master pelanggan aktif diintegrasikan pada T16 dan diuji pada TC-072 setelah T16 LULUS.
 - Dapat dibuka ulang, dibagikan melalui WhatsApp/share sheet, diekspor PDF, dan dicetak Bluetooth.
 - Cetak/ekspor ulang diberi label SALINAN.

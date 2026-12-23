@@ -155,4 +155,83 @@ class ReceiptFormatterTest {
         val cleaned = ReceiptFormatter.sanitizeAscii("Parfum • Luxury — Café\nTest")
         assertEquals("Parfum - Luxury - Caf? Test", cleaned)
     }
+
+    @Test
+    fun walkInPelangganUmumSentinel_isOmittedFromReceiptOutput_whenNoMemberOrContact() {
+        val walkIn = sampleSnapshot(includeCustomer = false).copy(
+            customerMemberNumberSnapshot = null,
+            customerNameSnapshot = "Pelanggan Umum",
+            customerContactSnapshot = null
+        )
+        assertFalse(walkIn.hasCustomerSnapshot)
+        assertEquals(null, walkIn.displayCustomerName)
+
+        val share = ReceiptFormatter.buildShareText(walkIn, isCopy = false, zoneId = zoneUtc)
+        assertFalse(share.contains("Pelanggan Umum"))
+        assertFalse(share.contains("Pelanggan    :"))
+        assertFalse(share.contains(ReceiptConstants.PRIVACY_CONTACT_NOTE))
+
+        val thermal = ReceiptFormatter.buildThermalLines(walkIn, ReceiptPaperWidth.MM_58, isCopy = false, zoneId = zoneUtc)
+        assertFalse(thermal.any { it.text.contains("Pelanggan") })
+    }
+
+    @Test
+    fun longStoreHeaderComponentsDiscountAndPayment_wrapCleanlyWithin58mmAnd80mmWithoutDroppingData() {
+        val longSnap = sampleSnapshot(includeCustomer = true, includeRefund = true).copy(
+            storeNameSnapshot = "Rumah Parfum Refill Sumber Barokah Nusantara Jaya Abadi",
+            storeAddressSnapshot = "Jl. Raya Kebayoran Lama Nomor 123 Blok C4 Jakarta Selatan",
+            storePhoneSnapshot = "0812-3456-7890 / 0819-8765-4321",
+            discount = ReceiptDiscountSummary("Promo Spesial Member Loyalitas Akhir Tahun", Rupiah(10_000L)),
+            lines = listOf(
+                ReceiptItemLine(
+                    lineOrder = 0,
+                    itemType = SaleItemType.REFILL,
+                    itemNameSnapshot = "Royal Extrait Oud Saffron Super Intense 30ml",
+                    quantity = 1,
+                    unitType = UnitType.ML,
+                    unitPriceSnapshot = Rupiah(15_000L),
+                    subtotal = Rupiah(450_000L),
+                    discountAllocated = Rupiah(10_000L),
+                    netTotal = Rupiah(440_000L),
+                    components = listOf(
+                        ReceiptComponentLine("Bibit Oud Royal Prestige Import", 60, 18, Rupiah(15_000L), Rupiah(270_000L), 2),
+                        ReceiptComponentLine("Alkohol Absolute Cosmetic Grade", 40, 12, Rupiah(15_000L), Rupiah(180_000L), 2)
+                    ),
+                    services = listOf(
+                        ReceiptFreeServiceLine(
+                            serviceNameSnapshot = "Cuci botol gratis",
+                            customerDisplayLabel = ReceiptConstants.DEFAULT_FREE_WASH_LABEL,
+                            bottleCount = 1
+                        )
+                    )
+                )
+            ),
+            payments = listOf(
+                ReceiptPaymentLine(PaymentMethod.TRANSFER, Rupiah(440_000L), "BCA-REF-20261223-XYZ987654", PaymentStatus.RECORDED)
+            )
+        )
+
+        val share = ReceiptFormatter.buildShareText(longSnap, isCopy = false, zoneId = zoneUtc)
+        assertTrue(share.contains("Racikan v2"))
+        assertTrue(share.contains("18 ml (60%) (Rp 270.000)"))
+        assertTrue(share.contains("12 ml (40%) (Rp 180.000)"))
+
+        listOf(ReceiptPaperWidth.MM_58, ReceiptPaperWidth.MM_80).forEach { width ->
+            val lines = ReceiptFormatter.buildThermalLines(longSnap, width, isCopy = false, zoneId = zoneUtc)
+            assertTrue(
+                "Found line wider than ${width.maxCharsPerLine} on ${width.label}: " +
+                    lines.firstOrNull { it.text.length > width.maxCharsPerLine }?.text,
+                lines.all { it.text.length <= width.maxCharsPerLine }
+            )
+            val joined = lines.joinToString(" ") { it.text.trim() }
+            assertTrue(joined.contains("Sumber Barokah"))
+            assertTrue(joined.contains("v2"))
+            assertTrue(joined.contains("60%"))
+            assertTrue(joined.contains("Rp 270.000"))
+            assertTrue(joined.contains("40%"))
+            assertTrue(joined.contains("Rp 180.000"))
+            assertTrue(joined.contains("-Rp 10.000"))
+            assertTrue(joined.contains("Rp 440.000"))
+        }
+    }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
@@ -182,15 +183,20 @@ class BerandaOrderAndCentralCatalogUiTest {
 
         var isWide by mutableStateOf(false)
         var themeMode by mutableStateOf(com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode.LIGHT)
+        var currentState by mutableStateOf(t05State)
         var catalogOpenedCount = 0
         var pricingOpenedCount = 0
         var cartOpenedCount = 0
         var licenseOpenedCount = 0
+        var searchSubmittedCount = 0
+        var appliedFilterCount = 0
+        var resetFilterCount = 0
+        val recordedQueries = mutableListOf<String>()
 
         composeRule.setContent {
             PosParfumTheme(themeMode = themeMode) {
                 WorkspaceBerandaScreen(
-                    state = t05State,
+                    state = currentState,
                     licenseSummary = licenseSummary,
                     isWide = isWide,
                     userDisplayName = "Pemilik Jaya",
@@ -199,12 +205,39 @@ class BerandaOrderAndCentralCatalogUiTest {
                     onOpenUnpricedCatalog = { pricingOpenedCount += 1 },
                     onOpenCart = { cartOpenedCount += 1 },
                     onOpenLicenseStatus = { licenseOpenedCount += 1 },
+                    onSearchQueryChange = { query ->
+                        recordedQueries += query
+                        currentState = currentState.copy(searchQuery = query)
+                    },
+                    onSubmitSearch = { searchSubmittedCount += 1 },
+                    onApplyCatalogFilters = { type, unpriced, gender, family, includeInactive, sort ->
+                        appliedFilterCount += 1
+                        currentState = currentState.copy(
+                            selectedTypeFilter = type,
+                            unpricedOnly = unpriced,
+                            selectedGenderFilter = gender,
+                            selectedFamilyFilter = family,
+                            includeInactive = includeInactive,
+                            sortOption = sort
+                        )
+                    },
+                    onResetAllFilters = {
+                        resetFilterCount += 1
+                        currentState = currentState.copy(
+                            selectedTypeFilter = null,
+                            unpricedOnly = false,
+                            selectedGenderFilter = null,
+                            selectedFamilyFilter = null,
+                            includeInactive = false,
+                            sortOption = com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption.DEFAULT
+                        )
+                    },
                     onDismissBanner = {}
                 )
             }
         }
 
-        // Elegant Green Header, Greeting, Subscription Strip (NO large Store Card, NO search/filter)
+        // Elegant Green Header, Greeting, Subscription Strip, and restored Search Bar (NO large Store Card)
         composeRule.onNodeWithTag("t05_home_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_app_header").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_app_name").assertIsDisplayed()
@@ -216,11 +249,28 @@ class BerandaOrderAndCentralCatalogUiTest {
         composeRule.onNodeWithText("Premium").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_subscription_detail_button").performClick()
         assertEquals(1, licenseOpenedCount)
-        composeRule.onAllNodesWithTag("t05_home_search_bar").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("t05_home_filter_button").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("t05_filter_bottom_sheet").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t05_home_notification_badge", useUnmergedTree = true).assertCountEquals(0)
+
+        // Restored Search Bar interactions: query update, clear, IME Search submit, and Filter Bottom Sheet
+        composeRule.onNodeWithTag("t05_home_search_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_search_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_filter_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_search_input").performTextReplacement("Oud Wood")
+        composeRule.waitForIdle()
+        assertEquals("Oud Wood", recordedQueries.lastOrNull())
+        composeRule.onNodeWithTag("t05_home_search_input").performImeAction()
+        composeRule.waitForIdle()
+        assertEquals(1, searchSubmittedCount)
+        composeRule.onNodeWithTag("t05_home_search_clear").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals("", currentState.searchQuery)
+        composeRule.onNodeWithTag("t05_home_filter_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_filter_bottom_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_filter_apply_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, appliedFilterCount)
+        assertEquals(2, searchSubmittedCount)
 
         // Catalog list cards, permanent filter chips, & catalog operational summary must NOT be rendered inside Dashboard
         composeRule.onAllNodesWithTag("t05_active_filter_chips_row").assertCountEquals(0)
@@ -255,7 +305,7 @@ class BerandaOrderAndCentralCatalogUiTest {
             themeMode = com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode.DARK
         }
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("t05_home_search_bar").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_home_search_bar").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
         composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_home_sales_chart_card").performScrollTo().assertIsDisplayed()
@@ -317,18 +367,24 @@ class BerandaOrderAndCentralCatalogUiTest {
         val roleBadgeBounds = composeRule.onNodeWithTag("t05_header_role_badge").fetchSemanticsNode().boundsInRoot
         val notifButtonBounds = composeRule.onNodeWithTag("t05_home_notification_button").fetchSemanticsNode().boundsInRoot
         val subStripBounds = composeRule.onNodeWithTag("t05_home_subscription_strip").fetchSemanticsNode().boundsInRoot
+        val searchBarBounds = composeRule.onNodeWithTag("t05_home_search_bar").fetchSemanticsNode().boundsInRoot
         val statCardBounds = composeRule.onNodeWithTag("t05_home_today_sales_card").fetchSemanticsNode().boundsInRoot
         val chartBounds = composeRule.onNodeWithTag("t05_home_sales_chart_card").fetchSemanticsNode().boundsInRoot
 
         val headerHeightDp = headerBounds.height / density
         val toolbarHeightDp = identityBounds.height / density
         val subStripHeightDp = subStripBounds.height / density
+        val searchBarHeightDp = searchBarBounds.height / density
         val statCardHeightDp = statCardBounds.height / density
 
-        // Search & filter must be completely removed from Beranda
-        composeRule.onAllNodesWithTag("t05_home_search_bar").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("t05_home_filter_button").assertCountEquals(0)
+        // Search Bar must be displayed on Beranda with exact historical 52-56dp height
+        composeRule.onNodeWithTag("t05_home_search_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_search_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_filter_button").assertIsDisplayed()
+        assertTrue(
+            "Expected searchBarHeightDp in 52..56dp, got $searchBarHeightDp",
+            searchBarHeightDp in 52f..56f
+        )
 
         // Header app name must fit completely on 1 line without ellipsis or overlap at 360dp
         val appNameLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -343,9 +399,10 @@ class BerandaOrderAndCentralCatalogUiTest {
         assertTrue(appNameBounds.right <= roleBadgeBounds.left + 1f)
         assertTrue(roleBadgeBounds.right <= notifButtonBounds.left + 1f)
 
-        // Strict vertical ordering before scroll
+        // Strict vertical ordering before scroll: Header -> SubscriptionStrip -> SearchBar -> StatCards -> Chart
         assertTrue(headerBounds.bottom <= subStripBounds.top + 1f)
-        assertTrue(subStripBounds.bottom <= statCardBounds.top + 1f)
+        assertTrue(subStripBounds.bottom <= searchBarBounds.top + 1f)
+        assertTrue(searchBarBounds.bottom <= statCardBounds.top + 1f)
         assertTrue(statCardBounds.bottom <= chartBounds.top + 1f)
 
         // Horizontal stat card geometry: icon strictly left of text column across all 4 cards

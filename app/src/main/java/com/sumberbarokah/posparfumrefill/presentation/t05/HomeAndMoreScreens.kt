@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.AromaSalesPerformance
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
+import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
@@ -118,11 +120,23 @@ internal fun WorkspaceBerandaScreen(
     onOpenPendingApprovals: (() -> Unit)? = null,
     onOpenLicenseStatus: (() -> Unit)? = null,
     onOpenHistory: (() -> Unit)? = null,
+    onSearchQueryChange: (String) -> Unit = {},
+    onSubmitSearch: () -> Unit = {},
+    onApplyCatalogFilters: (
+        productType: ProductType?,
+        unpricedOnly: Boolean,
+        gender: String?,
+        family: String?,
+        includeInactive: Boolean,
+        sortOption: CatalogSortOption
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    onResetAllFilters: () -> Unit = {},
     onRetryLoad: () -> Unit = {}
 ) {
     val salesSummary = state.dashboardSalesSummary
     val unpricedCount = state.unpricedActiveCatalogCount
     var showNotificationsSheet by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
 
     val alerts = remember(licenseSummary, state.isOwner, pendingApprovalCount) {
         buildRealDashboardAlerts(
@@ -208,7 +222,16 @@ internal fun WorkspaceBerandaScreen(
                 }
             }
 
-            // 3. Empat Kartu Statistik Horizontal dalam Grid 2 Kolom (jarak horizontal & vertikal 12dp)
+            // 3. Search Bar & Filter Katalog
+            DashboardSearchBar(
+                query = state.searchQuery,
+                activeFilterCount = state.activeCatalogFilterCount,
+                onQueryChange = onSearchQueryChange,
+                onSubmit = onSubmitSearch,
+                onOpenFilter = { showFilterSheet = true }
+            )
+
+            // 4. Empat Kartu Statistik Horizontal dalam Grid 2 Kolom (jarak horizontal & vertikal 12dp)
             val todayTotal = salesSummary?.todaySalesTotalIdr ?: 0L
             val monthTotal = salesSummary?.monthSalesTotalIdr ?: 0L
             val todayTx = salesSummary?.todayTransactionCount ?: 0
@@ -524,6 +547,26 @@ internal fun WorkspaceBerandaScreen(
         DashboardNotificationsSheet(
             alerts = alerts,
             onDismiss = { showNotificationsSheet = false }
+        )
+    }
+
+    if (showFilterSheet) {
+        CatalogFilterBottomSheet(
+            state = state,
+            onApplyFilters = { productType, unpricedOnly, gender, family, includeInactive, sortOption ->
+                onApplyCatalogFilters(
+                    productType,
+                    unpricedOnly,
+                    gender,
+                    family,
+                    includeInactive,
+                    sortOption
+                )
+                showFilterSheet = false
+                onSubmitSearch()
+            },
+            onResetAllFilters = onResetAllFilters,
+            onDismiss = { showFilterSheet = false }
         )
     }
 }

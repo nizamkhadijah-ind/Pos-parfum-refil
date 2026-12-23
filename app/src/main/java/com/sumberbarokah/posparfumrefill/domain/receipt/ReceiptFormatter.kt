@@ -82,7 +82,7 @@ object ReceiptFormatter {
             snapshot.customerMemberNumberSnapshot?.takeIf { it.isNotBlank() }?.let {
                 sb.appendLine("No. Member   : $it")
             }
-            snapshot.customerNameSnapshot?.takeIf { it.isNotBlank() }?.let {
+            snapshot.displayCustomerName?.let {
                 sb.appendLine("Pelanggan    : $it")
             }
             snapshot.customerContactSnapshot?.takeIf { it.isNotBlank() }?.let {
@@ -96,7 +96,9 @@ object ReceiptFormatter {
             sb.appendLine("  ${line.quantity} $unitLabel x ${formatRupiah(line.unitPriceSnapshot)} = ${formatRupiah(line.subtotal)}")
             if (line.itemType == SaleItemType.REFILL && line.components.isNotEmpty()) {
                 val totalMl = line.components.sumOf { it.quantityMl }
-                sb.appendLine("  Komposisi (${totalMl} ml):")
+                val recipeVer = line.components.mapNotNull { it.recipeVersion }.distinct().singleOrNull()
+                val versionSuffix = if (recipeVer != null) ", Racikan v$recipeVer" else ""
+                sb.appendLine("  Komposisi ($totalMl ml$versionSuffix):")
                 line.components.forEach { comp ->
                     val billedPart = if (comp.billedAmount.amount > 0L) {
                         " (${formatRupiah(comp.billedAmount)})"
@@ -167,19 +169,25 @@ object ReceiptFormatter {
             lines += ThermalLine(sep)
         }
 
-        lines += ThermalLine(
-            text = sanitizeAscii(snapshot.storeNameSnapshot),
-            align = ThermalLineAlign.CENTER,
-            bold = true,
-            doubleHeight = true
-        )
+        wrapText(sanitizeAscii(snapshot.storeNameSnapshot), w).ifEmpty {
+            listOf(sanitizeAscii(snapshot.storeNameSnapshot).take(w))
+        }.forEach { storeLine ->
+            lines += ThermalLine(
+                text = storeLine,
+                align = ThermalLineAlign.CENTER,
+                bold = true,
+                doubleHeight = true
+            )
+        }
         snapshot.storeAddressSnapshot?.takeIf { it.isNotBlank() }?.let { addr ->
             wrapText(sanitizeAscii(addr), w).forEach {
                 lines += ThermalLine(it, align = ThermalLineAlign.CENTER)
             }
         }
         snapshot.storePhoneSnapshot?.takeIf { it.isNotBlank() }?.let { phone ->
-            lines += ThermalLine("Telp/WA: ${sanitizeAscii(phone)}", align = ThermalLineAlign.CENTER)
+            wrapText("Telp/WA: ${sanitizeAscii(phone)}", w).forEach {
+                lines += ThermalLine(it, align = ThermalLineAlign.CENTER)
+            }
         }
 
         lines += ThermalLine(sep)
@@ -191,7 +199,7 @@ object ReceiptFormatter {
             snapshot.customerMemberNumberSnapshot?.takeIf { it.isNotBlank() }?.let {
                 lines += ThermalLine(twoColumn("Member", sanitizeAscii(it), w))
             }
-            snapshot.customerNameSnapshot?.takeIf { it.isNotBlank() }?.let {
+            snapshot.displayCustomerName?.let {
                 lines += ThermalLine(twoColumn("Pelanggan", sanitizeAscii(it), w))
             }
         }
@@ -203,14 +211,42 @@ object ReceiptFormatter {
                 lines += ThermalLine(it, bold = true)
             }
             val qtyPrice = "${item.quantity} $unitLabel x ${formatRupiah(item.unitPriceSnapshot)}"
-            lines += ThermalLine(twoColumn(qtyPrice, formatRupiah(item.subtotal), w))
+            val itemSubtotalStr = formatRupiah(item.subtotal)
+            if (qtyPrice.length + itemSubtotalStr.length + 1 <= w) {
+                lines += ThermalLine(twoColumn(qtyPrice, itemSubtotalStr, w))
+            } else {
+                wrapText(qtyPrice, w).forEach { lines += ThermalLine(it) }
+                lines += ThermalLine(twoColumn("  Subtotal", itemSubtotalStr, w))
+            }
             if (item.itemType == SaleItemType.REFILL && item.components.isNotEmpty()) {
                 val totalMl = item.components.sumOf { it.quantityMl }
-                lines += ThermalLine("  Komposisi (${totalMl}ml):")
+                val recipeVer = item.components.mapNotNull { it.recipeVersion }.distinct().singleOrNull()
+                val compHeader = if (recipeVer != null) {
+                    "  Komposisi (${totalMl}ml, v$recipeVer):"
+                } else {
+                    "  Komposisi (${totalMl}ml):"
+                }
+                wrapText(compHeader, w).forEach { lines += ThermalLine(it) }
                 item.components.forEach { comp ->
-                    val left = "  - ${sanitizeAscii(comp.componentNameSnapshot)} ${comp.quantityMl}ml"
-                    val right = if (comp.billedAmount.amount > 0L) formatRupiah(comp.billedAmount) else "${comp.percentageSnapshot}%"
-                    lines += ThermalLine(twoColumn(left, right, w))
+                    val compName = sanitizeAscii(comp.componentNameSnapshot)
+                    val mlPct = "${comp.quantityMl}ml (${comp.percentageSnapshot}%)"
+                    if (comp.billedAmount.amount > 0L) {
+                        val left = "  - $compName $mlPct"
+                        val right = formatRupiah(comp.billedAmount)
+                        if (left.length + right.length + 1 <= w) {
+                            lines += ThermalLine(twoColumn(left, right, w))
+                        } else {
+                            wrapText(left, w).forEach { lines += ThermalLine(it) }
+                            lines += ThermalLine(twoColumn("    Tagihan", right, w))
+                        }
+                    } else {
+                        val left = "  - $compName"
+                        if (left.length + mlPct.length + 1 <= w) {
+                            lines += ThermalLine(twoColumn(left, mlPct, w))
+                        } else {
+                            wrapText("$left $mlPct", w).forEach { lines += ThermalLine(it) }
+                        }
+                    }
                 }
             }
             item.services.forEach { svc ->
@@ -225,14 +261,28 @@ object ReceiptFormatter {
         lines += ThermalLine(twoColumn("Subtotal", formatRupiah(snapshot.grossTotal), w))
         if (snapshot.discountTotal.amount > 0L) {
             val discName = snapshot.discount?.policyNameSnapshot?.let { sanitizeAscii(it) } ?: "Diskon"
-            lines += ThermalLine(twoColumn("Diskon ($discName)", "-${formatRupiah(snapshot.discountTotal)}", w))
+            val discLeft = "Diskon ($discName)"
+            val discRight = "-${formatRupiah(snapshot.discountTotal)}"
+            if (discLeft.length + discRight.length + 1 <= w) {
+                lines += ThermalLine(twoColumn(discLeft, discRight, w))
+            } else {
+                wrapText(discLeft, w).forEach { lines += ThermalLine(it) }
+                lines += ThermalLine(twoColumn("  Potongan", discRight, w))
+            }
         }
         lines += ThermalLine(twoColumn("TOTAL", formatRupiah(snapshot.grandTotal), w), bold = true)
         lines += ThermalLine(sep)
 
         snapshot.payments.forEach { pay ->
             val ref = pay.referenceNote?.takeIf { it.isNotBlank() }?.let { " (${sanitizeAscii(it)})" } ?: ""
-            lines += ThermalLine(twoColumn("${paymentMethodLabel(pay.method)}$ref", formatRupiah(pay.amount), w))
+            val payLeft = "${paymentMethodLabel(pay.method)}$ref"
+            val payRight = formatRupiah(pay.amount)
+            if (payLeft.length + payRight.length + 1 <= w) {
+                lines += ThermalLine(twoColumn(payLeft, payRight, w))
+            } else {
+                wrapText(payLeft, w).forEach { lines += ThermalLine(it) }
+                lines += ThermalLine(twoColumn("  Nominal", payRight, w))
+            }
         }
 
         if (snapshot.refunds.isNotEmpty()) {

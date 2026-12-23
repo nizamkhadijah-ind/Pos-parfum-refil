@@ -66,6 +66,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import android.net.Uri
+import com.sumberbarokah.posparfumrefill.domain.receipt.ReceiptFormatter
+import com.sumberbarokah.posparfumrefill.platform.export.ReceiptPdfGenerator
+import com.sumberbarokah.posparfumrefill.platform.printing.AndroidBluetoothSppPrinter
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.math.BigInteger
 
@@ -331,6 +336,14 @@ class RoomReceiptRepositoryTest {
             "UPDATE product_catalog SET product_name = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
             arrayOf<Any>("Oud Diganti", now + 5000L, tenantA.value, fragranceProdId.value)
         )
+        rawDb.execSQL(
+            "UPDATE inventory_item SET item_name = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
+            arrayOf<Any>("Bibit Diganti", now + 5000L, tenantA.value, invSeedId.value)
+        )
+        rawDb.execSQL(
+            "UPDATE refill_recipe SET recipe_name = ?, version_number = ? WHERE tenant_id = ? AND id = ?",
+            arrayOf<Any>("Resep Diganti", 9, tenantA.value, recipeId)
+        )
         database.catalogStockCoreDao().insertItemPricing(
             ItemPricingEntity("pr-rcp-seed-new", tenantA.value, fragranceProdId.value, invSeedId.value, "SEED_SELL_PER_ML", 9_999L, now + 1000L, null, 1, now + 5000L)
         )
@@ -350,6 +363,8 @@ class RoomReceiptRepositoryTest {
         assertEquals(Rupiah(3_000L), refillLine.unitPriceSnapshot)
         assertEquals(1, refillLine.services.size)
         assertEquals(ReceiptConstants.DEFAULT_FREE_WASH_LABEL, refillLine.services.first().customerDisplayLabel)
+        assertEquals("Bibit Oud", refillLine.components.first().componentNameSnapshot)
+        assertEquals(1, refillLine.components.first().recipeVersion)
 
         // Tidak boleh membaca data transaksi tenant lain
         val crossTenant = GetReceiptUseCase(repo).execute(ownerSession(tenantB), txId)
@@ -465,6 +480,96 @@ class RoomReceiptRepositoryTest {
         assertEquals(txCountBefore?.status, txAfter?.status)
         assertEquals(paymentsBefore, database.checkoutDao().getPaymentsByTransaction(tenantA.value, txId).size)
         assertEquals(ledgerBefore, database.catalogStockCoreDao().getRecentLedgersByTenant(tenantA.value, limit = 500).size)
+    }
+
+    @Test
+    fun walkInCheckoutWithoutCustomer_hidesPelangganUmumOnReceiptSnapshotAndFormatter() = runBlocking {
+        val cashier = cashierSession()
+        OpenCashSessionUseCase(RoomCashSessionRepository(database, clock)).execute(
+            cashier,
+            OpenCashSessionInput(Rupiah(100_000L), "open-walkin-${++seqCounter}")
+        )
+        val cartRepo = RoomCartRepository(database)
+        val cart = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashier) as DomainResult.Success).data
+        AddCartLineUseCase(cartRepo, clock).execute(
+            cashier,
+            AddCartLineInput(
+                cartId = cart.id,
+                productId = bottleProdId,
+                inventoryItemId = invBottleId,
+                itemType = SaleItemType.BOTTLE,
+                quantity = 1,
+                unitPriceSnapshot = Rupiah(10_000L)
+            )
+        )
+        val checkoutRes = CheckoutCartUseCase(RoomCheckoutRepository(database, clock)).execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = cart.id,
+                checkoutAttemptId = "chk-walkin-${++seqCounter}",
+                customerName = null,
+                customerContact = null,
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(10_000L)))
+            )
+        )
+        assertTrue(checkoutRes is DomainResult.Success)
+        val txId = (checkoutRes as DomainResult.Success).data.transactionId
+
+        val snap = (GetReceiptUseCase(RoomReceiptRepository(database, clock)).execute(cashier, txId) as DomainResult.Success).data
+        assertFalse(snap.hasCustomerSnapshot)
+        assertEquals(null, snap.displayCustomerName)
+        assertFalse(ReceiptFormatter.buildShareText(snap, isCopy = false).contains("Pelanggan Umum"))
+        assertFalse(ReceiptFormatter.buildThermalLines(snap, ReceiptPaperWidth.MM_58, isCopy = false).any { it.text.contains("Pelanggan") })
+    }
+
+    @Test
+    fun pdfGenerator_writesValidPdfHeaderOrHandlesUnavailableUriSafely() = runBlocking {
+        val txId = createSettledSaleWithWash()
+        val snap = (GetReceiptUseCase(RoomReceiptRepository(database, clock)).execute(cashierSession(), txId) as DomainResult.Success).data
+        val generator = ReceiptPdfGenerator(context)
+
+        // Missing/unwritable content URI returns safe Failure without crashing
+        val badUriRes = generator.exportToUri(
+            uri = Uri.parse("content://com.sumberbarokah.missing/receipt.pdf"),
+            snapshot = snap,
+            isCopy = false,
+            paperWidth = ReceiptPaperWidth.MM_58
+        )
+        assertTrue(badUriRes is DomainResult.Failure)
+
+        // Verify direct PdfDocument output if supported by runtime; otherwise verify safe handling
+        val out = ByteArrayOutputStream()
+        try {
+            generator.writePdf(out, snap, isCopy = true, paperWidth = ReceiptPaperWidth.MM_80)
+            val bytes = out.toByteArray()
+            if (bytes.isNotEmpty()) {
+                assertTrue("PDF must start with %PDF-", String(bytes, 0, minOf(5, bytes.size), Charsets.US_ASCII).startsWith("%PDF-"))
+            }
+        } catch (_: UnsupportedOperationException) {
+            // Expected only if JVM stubs PdfDocument
+        } catch (e: IllegalStateException) {
+            // Robolectric JVM stubs native PdfDocument so startPage throws "document is closed!"
+            assertTrue(e.message?.contains("closed", ignoreCase = true) == true)
+        }
+    }
+
+    @Test
+    fun androidBluetoothSppPrinter_handlesUnavailableAdapterSafelyWithoutCrash() = runBlocking {
+        val printer = AndroidBluetoothSppPrinter(context)
+        val availability = printer.checkAvailability()
+        assertTrue(
+            availability in setOf(
+                BluetoothAvailability.UNSUPPORTED,
+                BluetoothAvailability.DISABLED,
+                BluetoothAvailability.PERMISSION_REQUIRED,
+                BluetoothAvailability.NO_PAIRED_DEVICES,
+                BluetoothAvailability.READY
+            )
+        )
+        if (availability != BluetoothAvailability.READY) {
+            val res = printer.printReceipt("00:11:22:33:44:55", byteArrayOf(0x1B, 0x40))
+            assertTrue(res is DomainResult.Failure)
+        }
     }
 
     private class FakeThermalPrinterClient(

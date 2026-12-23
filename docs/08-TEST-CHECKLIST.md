@@ -197,11 +197,11 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-068 / T11** — Refund kumulatif tidak melebihi kuantitas item maupun pembayaran asal.
 - [ ] **TC-069 / T11** — Refund metode campuran/terpilih tercatat; total refund payment sama dengan refund total.
 - [ ] **TC-070 / T11** — Stok hanya kembali untuk barang yang diterima dan layak jual; bahan refill terpakai tidak otomatis kembali.
-- [ ] **TC-071 / T12** — Struk menampilkan snapshot toko, kasir, nomor transaksi, item, komposisi, diskon, pembayaran, total.
+- [x] **TC-071 / T12** — Struk menampilkan snapshot toko, kasir, nomor transaksi, item, komposisi (ml, %, versi), diskon, pembayaran, total, dan `Cuci botol gratis` tanpa HPP/volume metanol atau sentinel `"Pelanggan Umum"` _(lulus uji otomatis JVM/Robolectric/Compose UI)_.
 - [ ] **TC-072 / T16→T12** — Setelah T16 LULUS, transaksi pelanggan terdaftar menyimpan snapshot member number/nama dan struk menampilkannya; perubahan profil berikutnya tidak mengubah snapshot historis.
-- [ ] **TC-073 / T12** — Struk dapat dibagikan, diekspor PDF, dan dicetak Bluetooth.
-- [ ] **TC-074 / T12** — Cetak/ekspor ulang menampilkan SALINAN dan tidak membuat transaksi baru.
-- [ ] **TC-075 / T12** — Printer tidak tersedia/gagal; transaksi settled tetap utuh dan dapat dicetak ulang.
+- [ ] **TC-073 / T12** — Struk dapat dibagikan, diekspor PDF, dan dicetak Bluetooth _(alur Sharesheet, kontrak SAF PDF, dan ESC/POS lulus uji otomatis; uji aplikasi WhatsApp nyata, output PDF native Android, dan cetak Bluetooth fisik wajib di HP nyata)_.
+- [x] **TC-074 / T12** — Cetak/ekspor ulang menampilkan SALINAN dan tidak membuat transaksi baru _(lulus uji otomatis JVM/Robolectric/Compose UI)_.
+- [x] **TC-075 / T12** — Printer tidak tersedia/gagal; transaksi settled tetap utuh dan dapat dicetak ulang _(lulus uji otomatis JVM/Robolectric/Compose UI; uji putus koneksi printer fisik tetap wajib di HP nyata)_.
 
 ## 8. Backup, Restore, Laporan, dan Hardening
 
@@ -249,7 +249,7 @@ Dilakukan pada perangkat Android nyata, bukan emulator saja:
 - [ ] Login OWNER/CASHIER, lockout PIN, pengelolaan akun kasir (buat/edit/nonaktif/aktif/reset PIN/hak akses), dan pergantian kasir.
 - [ ] Transaksi refill dengan berbagai persentase resep, termasuk hasil pembulatan Largest Remainder.
 - [ ] Transaksi dengan bahan yang ditagihkan dan gratis.
-- [ ] Pilih cuci botol metanol untuk sebagian botol; pastikan hanya ada keterangan gratis pada pembayaran, tidak ada biaya tambahan, dan stok/HPP dikurangi saat checkout.
+- [ ] Pilih **Cuci Botol Gratis (T07)** untuk sebagian botol; pastikan hanya ada keterangan gratis pada pembayaran, tidak ada biaya tambahan, dan stok/HPP dikurangi saat checkout.
 - [ ] Uji fisik T07: OWNER mengaktifkan dan mengatur takaran; KASIR tidak dapat mengakses/mengubah pengaturan OWNER; pilihan cuci botol per baris default off dan tidak memengaruhi botol lain; label pembayaran hanya “Cuci botol gratis”.
 - [ ] Pembayaran tunai, transfer, QRIS, dan campuran.
 - [ ] Tutup paksa aplikasi/reboot ketika checkout berjalan; periksa rekonsiliasi.

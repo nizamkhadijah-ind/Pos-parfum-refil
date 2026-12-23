@@ -252,13 +252,18 @@ fun T05RootScreen(
                 putExtra(Intent.EXTRA_SUBJECT, "Struk $trxNo")
             }
         }
-        val chooser = Intent.createChooser(sendIntent, "Bagikan Struk")
-        val launched = try {
-            localContext.startActivity(chooser)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: Exception) {
+        val hasShareTarget = sendIntent.resolveActivity(localContext.packageManager) != null
+        val launched = if (hasShareTarget) {
+            try {
+                val chooser = Intent.createChooser(sendIntent, "Bagikan Struk")
+                localContext.startActivity(chooser)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: Exception) {
+                false
+            }
+        } else {
             false
         }
         t12ViewModel?.onShareIntentConsumed(launched)
@@ -464,14 +469,14 @@ fun T05RootScreen(
             t07ViewModel != null && t07State?.showAddItemDialog == true -> {
                 t07ViewModel.closeAddItemDialog()
             }
+            t12ViewModel != null && t12State?.isDialogOpen == true -> {
+                t12ViewModel.dismissDialog()
+            }
             t09ViewModel != null && t09State?.showCheckoutDialog == true -> {
                 t09ViewModel.dismissCheckoutDialog()
             }
             t10ViewModel != null && t10State?.hasOpenDialog == true -> {
                 t10ViewModel.closeTopDialog()
-            }
-            t12ViewModel != null && t12State?.isDialogOpen == true -> {
-                t12ViewModel.dismissDialog()
             }
             t13ViewModel != null && t13State?.hasOpenDialog == true -> {
                 t13ViewModel.closeTopDialog()
@@ -887,6 +892,10 @@ fun T05RootScreen(
                                 } else {
                                     null
                                 },
+                                onSearchQueryChange = viewModel::updateSearchQuery,
+                                onSubmitSearch = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
+                                onApplyCatalogFilters = viewModel::applyCatalogFilters,
+                                onResetAllFilters = viewModel::resetAllCatalogFilters,
                                 onRetryLoad = viewModel::loadAll
                             )
                         }

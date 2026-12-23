@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSummary
@@ -83,7 +84,8 @@ fun T09CheckoutDialog(
     val settled = state.lastSettledTransaction
 
     AlertDialog(
-        onDismissRequest = { if (!state.isSubmitting) onDismiss() },
+        onDismissRequest = { if (!state.isSubmitting && settled == null) onDismiss() },
+        properties = DialogProperties(dismissOnClickOutside = settled == null),
         containerColor = posElevatedSurfaceColor(),
         modifier = Modifier.testTag("t09_checkout_dialog"),
         title = {
@@ -555,11 +557,16 @@ private fun SettledTransactionReceiptBody(summary: SettledTransactionSummary) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = "Pelanggan: ${summary.customerNameSnapshot}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                val customCustomerName = summary.customerNameSnapshot
+                    .trim()
+                    .takeIf { it.isNotEmpty() && !it.equals("Pelanggan Umum", ignoreCase = true) }
+                if (customCustomerName != null) {
+                    Text(
+                        text = "Pelanggan: $customCustomerName",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 

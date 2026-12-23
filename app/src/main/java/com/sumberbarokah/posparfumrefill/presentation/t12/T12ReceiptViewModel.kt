@@ -158,7 +158,7 @@ class T12ReceiptViewModel(
             _uiState.update {
                 it.copy(
                     banner = T12Banner(
-                        "Izin Bluetooth ditolak. Transaksi tetap tersimpan aman dan struk tetap dapat dibagikan atau diekspor ke PDF.",
+                        "Izin Bluetooth ditolak. Jika dialog izin tidak muncul kembali, aktifkan izin Perangkat di Sekitar/Bluetooth melalui Pengaturan Aplikasi. Transaksi tetap tersimpan aman dan struk tetap dapat dibagikan atau diekspor ke PDF.",
                         MessageSeverity.WARNING
                     )
                 )

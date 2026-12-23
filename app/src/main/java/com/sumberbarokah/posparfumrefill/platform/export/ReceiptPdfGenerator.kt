@@ -78,7 +78,19 @@ class ReceiptPdfGenerator(
         val bigLineHeight = 19f
 
         val copyBannerExtra = if (isCopy) 26f else 0f
-        val privacyExtra = if (!snapshot.customerContactSnapshot.isNullOrBlank()) 32f else 0f
+        val privacyWrapped = if (!snapshot.customerContactSnapshot.isNullOrBlank()) {
+            ReceiptFormatter.wrapText(
+                ReceiptConstants.PRIVACY_CONTACT_NOTE,
+                if (paperWidth == ReceiptPaperWidth.MM_80) 64 else 46
+            )
+        } else {
+            emptyList()
+        }
+        val privacyExtra = if (privacyWrapped.isNotEmpty()) {
+            16f + (privacyWrapped.size * 11f)
+        } else {
+            0f
+        }
         val estimatedHeight = (
             topMargin + copyBannerExtra +
                 lines.sumOf { (if (it.doubleHeight) bigLineHeight else normalLineHeight).toDouble() }.toFloat() +
@@ -145,7 +157,7 @@ class ReceiptPdfGenerator(
                 y += step
             }
 
-            if (!snapshot.customerContactSnapshot.isNullOrBlank()) {
+            if (privacyWrapped.isNotEmpty()) {
                 val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.parseColor("#4B5563")
                     textSize = 7f
@@ -153,11 +165,7 @@ class ReceiptPdfGenerator(
                     textAlign = Paint.Align.CENTER
                 }
                 y += 10f
-                val wrapped = ReceiptFormatter.wrapText(
-                    ReceiptConstants.PRIVACY_CONTACT_NOTE,
-                    if (paperWidth == ReceiptPaperWidth.MM_80) 64 else 46
-                )
-                for (wLine in wrapped) {
+                for (wLine in privacyWrapped) {
                     canvas.drawText(wLine, pageWidth / 2f, y + 6f, notePaint)
                     y += 10f
                 }
