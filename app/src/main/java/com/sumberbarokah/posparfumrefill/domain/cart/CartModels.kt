@@ -22,7 +22,11 @@ data class CartCatalogOption(
     val brand: String?,
     val productType: ProductType,
     val unitType: UnitType,
-    val sellPrice: Rupiah
+    val sellPrice: Rupiah,
+    val localDisplayName: String? = null,
+    val gender: String? = null,
+    val fragranceFamily: String? = null,
+    val searchKeywords: String = ""
 ) {
     val allowedSaleItemTypes: List<SaleItemType>
         get() = when (productType) {

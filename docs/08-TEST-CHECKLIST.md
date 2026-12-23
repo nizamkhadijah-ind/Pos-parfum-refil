@@ -370,3 +370,11 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Kategori `Tampilan Aplikasi` dapat mengubah tema `Light`, `Dark`, dan `System` dan mempertahankan state pilihan tema.
 - [ ] Tata letak kategori dan halaman detail tetap rapi dan responsif pada ukuran layar HP maupun tablet tanpa clipping teks atau target sentuh di bawah 48 dp.
 
+## Addendum — Pengujian Revisi UI Beranda, Form Tambah Pesanan, dan Katalog Pusat
+
+- [ ] **Beranda:** Daftar katalog parfum, kolom cari katalog, dan chip filter tidak tampil di Beranda baik pada layar HP maupun tablet; `Ringkasan Penjualan`, `Operasional Katalog & Harga`, dan pintasan navigasi `Katalog Parfum` tetap berfungsi normal.
+- [ ] **Form Tambah Pesanan:** Saat dialog dibuka, daftar parfum tidak tampil dan petunjuk pencarian singkat tampil bersama kolom pencarian dan tombol **Filter**.
+- [ ] **Form Tambah Pesanan:** Hasil parfum toko (termasuk parfum lokal, nama lokal, brand, dan notes) tampil hanya setelah kata kunci pencarian diisi, dan dapat disaring menggunakan tombol **Filter** (`Urutkan`, `Jenis Produk`, `Gender`, `Keluarga Aroma`).
+- [ ] **Form Tambah Pesanan:** Pemilihan item, jenis penjualan (`REFILL`/`PURE_SEED`/satuan), input `ml`/`jumlah`, opsi cuci botol gratis, penambahan ke keranjang, dan checkout berjalan tanpa perubahan aturan bisnis.
+- [ ] **Katalog Pusat:** Tidak ada daftar, baris, atau chip filter permanen (`Semua`, `Dipilih Toko`, `Belum Dipilih`, gender, musim, waktu, keluarga aroma) pada layar utama; menekan tombol **Filter** membuka bottom sheet dengan seluruh kriteria filter tetap lengkap baik pada layar HP maupun tablet.
+

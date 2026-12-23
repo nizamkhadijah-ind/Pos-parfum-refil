@@ -792,215 +792,60 @@ fun T05RootScreen(
                 ) {
                     when (destination) {
                         MainWorkspaceDestination.BERANDA -> {
-                            val detail = state.selectedDetail
-                            val onSelectItem: (CatalogSearchItem) -> Unit = { item ->
-                                viewModel.openProductDetail(item.productId)
-                            }
-                            if (isWide) {
-                                Row(modifier = Modifier.fillMaxSize()) {
-                                    WorkspaceBerandaScreen(
-                                        state = state,
-                                        licenseSummary = licenseSummary,
-                                        isWide = true,
-                                        t06State = if (state.isOwner) t06State else null,
-                                        onSearchQueryChange = viewModel::updateSearchQuery,
-                                        onSelectTypeFilter = viewModel::selectProductTypeFilter,
-                                        onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
-                                        onSelectGenderFilter = viewModel::selectGenderFilter,
-                                        onSelectFamilyFilter = viewModel::selectFamilyFilter,
-                                        onToggleIncludeInactive = viewModel::toggleIncludeInactive,
-                                        onSetSortOption = viewModel::setSortOption,
-                                        onApplyCatalogFilters = viewModel::applyCatalogFilters,
-                                        onResetAllFilters = viewModel::resetAllCatalogFilters,
-                                        onOpenProductDetail = onSelectItem,
-                                        onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
-                                        onOpenUnpricedCatalog = {
-                                            viewModel.resetAllCatalogFilters()
-                                            viewModel.toggleUnpricedFilter(true)
-                                            openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
-                                        },
-                                        onOpenQuickCreateCatalog = {
-                                            openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
-                                            viewModel.openCreateCatalogForm()
-                                        },
-                                        onOpenRecipes = if (state.isOwner) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.RECIPES) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenReports = if (state.isOwner && t14ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.REPORTS) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenCart = if (t07ViewModel != null) {
-                                            { navigateBottom(MainWorkspaceDestination.TRANSAKSI) }
-                                        } else {
-                                            null
-                                        },
-                                        onOpenCashSession = if (t10ViewModel != null) {
-                                            { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION) }
-                                        } else {
-                                            null
-                                        },
-                                        cashSessionSubtitle = t10State?.let { cs ->
-                                            when {
-                                                cs.ownActiveSummary != null -> "Aktif • ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
-                                                cs.activeState?.lockingOpenSession != null -> "Terkunci (${cs.activeState!!.lockingOpenSession!!.cashierName})"
-                                                else -> "Belum ada sesi aktif"
-                                            }
-                                        },
-                                        onDismissBanner = viewModel::clearBanner,
-                                        modifier = Modifier.weight(if (detail != null) 0.50f else 1f)
-                                    )
-                                    if (detail != null) {
-                                        val detailBalance = if (state.isOwner) {
-                                            detail.linkedInventoryItem?.id?.let { itemId ->
-                                                t06State?.balances?.firstOrNull { it.item.id == itemId }
-                                            }
-                                        } else {
-                                            null
-                                        }
-                                        VerticalDivider(color = MaterialTheme.colorScheme.outline)
-                                        CatalogDetailPane(
-                                            detail = detail,
-                                            state = state,
-                                            inventoryBalance = detailBalance,
-                                            onBack = viewModel::closeProductDetail,
-                                            onOpenEdit = viewModel::openEditCatalogForm,
-                                            onOpenPriceEditor = viewModel::openPriceEditor,
-                                            onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
-                                                { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                            } else {
-                                                null
-                                            },
-                                            onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
-                                                { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
-                                            } else {
-                                                null
-                                            },
-                                            onToggleActive = {
-                                                viewModel.toggleProductActive(it.product.id, !it.product.isActive)
-                                            },
-                                            onAttemptDelete = { viewModel.attemptDeleteProduct(it.product.id) },
-                                            onSelectPreviewRecipe = viewModel::selectPreviewRecipe,
-                                            onSetPureSeedMode = viewModel::setPreviewPureSeedMode,
-                                            onUpdateCapacityMl = viewModel::updatePreviewCapacityMl,
-                                            onUpdateActualFillMl = viewModel::updatePreviewActualFillMl,
-                                            modifier = Modifier.weight(0.50f)
-                                        )
-                                    }
-                                }
-                            } else if (detail != null) {
-                                val detailBalance = if (state.isOwner) {
-                                    detail.linkedInventoryItem?.id?.let { itemId ->
-                                        t06State?.balances?.firstOrNull { it.item.id == itemId }
-                                    }
+                            WorkspaceBerandaScreen(
+                                state = state,
+                                licenseSummary = licenseSummary,
+                                isWide = isWide,
+                                t06State = if (state.isOwner) t06State else null,
+                                onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
+                                onOpenUnpricedCatalog = {
+                                    viewModel.resetAllCatalogFilters()
+                                    viewModel.toggleUnpricedFilter(true)
+                                    openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
+                                },
+                                onOpenQuickCreateCatalog = {
+                                    openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
+                                    viewModel.openCreateCatalogForm()
+                                },
+                                onOpenRecipes = if (state.isOwner) {
+                                    { openLainnyaSubScreen(LainnyaSubScreen.RECIPES) }
                                 } else {
                                     null
-                                }
-                                CatalogDetailPane(
-                                    detail = detail,
-                                    state = state,
-                                    inventoryBalance = detailBalance,
-                                    onBack = viewModel::closeProductDetail,
-                                    onOpenEdit = viewModel::openEditCatalogForm,
-                                    onOpenPriceEditor = viewModel::openPriceEditor,
-                                    onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
-                                        { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                    } else {
-                                        null
-                                    },
-                                    onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
-                                        { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
-                                    } else {
-                                        null
-                                    },
-                                    onToggleActive = {
-                                        viewModel.toggleProductActive(it.product.id, !it.product.isActive)
-                                    },
-                                    onAttemptDelete = { viewModel.attemptDeleteProduct(it.product.id) },
-                                    onSelectPreviewRecipe = viewModel::selectPreviewRecipe,
-                                    onSetPureSeedMode = viewModel::setPreviewPureSeedMode,
-                                    onUpdateCapacityMl = viewModel::updatePreviewCapacityMl,
-                                    onUpdateActualFillMl = viewModel::updatePreviewActualFillMl
-                                )
-                            } else {
-                                WorkspaceBerandaScreen(
-                                    state = state,
-                                    licenseSummary = licenseSummary,
-                                    isWide = false,
-                                    t06State = if (state.isOwner) t06State else null,
-                                    onSearchQueryChange = viewModel::updateSearchQuery,
-                                    onSelectTypeFilter = viewModel::selectProductTypeFilter,
-                                    onToggleUnpricedOnly = viewModel::toggleUnpricedFilter,
-                                    onSelectGenderFilter = viewModel::selectGenderFilter,
-                                    onSelectFamilyFilter = viewModel::selectFamilyFilter,
-                                    onToggleIncludeInactive = viewModel::toggleIncludeInactive,
-                                    onSetSortOption = viewModel::setSortOption,
-                                    onApplyCatalogFilters = viewModel::applyCatalogFilters,
-                                    onResetAllFilters = viewModel::resetAllCatalogFilters,
-                                    onOpenProductDetail = onSelectItem,
-                                    onOpenCatalogInLainnya = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
-                                    onOpenUnpricedCatalog = {
-                                        viewModel.resetAllCatalogFilters()
-                                        viewModel.toggleUnpricedFilter(true)
-                                        openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
-                                    },
-                                    onOpenQuickCreateCatalog = {
-                                        openLainnyaSubScreen(LainnyaSubScreen.CATALOG)
-                                        viewModel.openCreateCatalogForm()
-                                    },
-                                    onOpenRecipes = if (state.isOwner) {
-                                        { openLainnyaSubScreen(LainnyaSubScreen.RECIPES) }
-                                    } else {
-                                        null
-                                    },
-                                    onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
-                                        { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                    } else {
-                                        null
-                                    },
-                                    onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
-                                        { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
-                                    } else {
-                                        null
-                                    },
-                                    onOpenReports = if (state.isOwner && t14ViewModel != null) {
-                                        { openLainnyaSubScreen(LainnyaSubScreen.REPORTS) }
-                                    } else {
-                                        null
-                                    },
-                                    onOpenCart = if (t07ViewModel != null) {
-                                        { navigateBottom(MainWorkspaceDestination.TRANSAKSI) }
-                                    } else {
-                                        null
-                                    },
-                                    onOpenCashSession = if (t10ViewModel != null) {
-                                        { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION) }
-                                    } else {
-                                        null
-                                    },
-                                    cashSessionSubtitle = t10State?.let { cs ->
-                                        when {
-                                            cs.ownActiveSummary != null -> "Aktif • ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
-                                            cs.activeState?.lockingOpenSession != null -> "Terkunci (${cs.activeState!!.lockingOpenSession!!.cashierName})"
-                                            else -> "Belum ada sesi aktif"
-                                        }
-                                    },
-                                    onDismissBanner = viewModel::clearBanner
-                                )
-                            }
+                                },
+                                onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
+                                    { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
+                                } else {
+                                    null
+                                },
+                                onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
+                                    { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
+                                } else {
+                                    null
+                                },
+                                onOpenReports = if (state.isOwner && t14ViewModel != null) {
+                                    { openLainnyaSubScreen(LainnyaSubScreen.REPORTS) }
+                                } else {
+                                    null
+                                },
+                                onOpenCart = if (t07ViewModel != null) {
+                                    { navigateBottom(MainWorkspaceDestination.TRANSAKSI) }
+                                } else {
+                                    null
+                                },
+                                onOpenCashSession = if (t10ViewModel != null) {
+                                    { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION) }
+                                } else {
+                                    null
+                                },
+                                cashSessionSubtitle = t10State?.let { cs ->
+                                    when {
+                                        cs.ownActiveSummary != null -> "Aktif • ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
+                                        cs.activeState?.lockingOpenSession != null -> "Terkunci (${cs.activeState!!.lockingOpenSession!!.cashierName})"
+                                        else -> "Belum ada sesi aktif"
+                                    }
+                                },
+                                onDismissBanner = viewModel::clearBanner
+                            )
                         }
 
                         MainWorkspaceDestination.LAINNYA -> {
@@ -1469,7 +1314,8 @@ fun T05RootScreen(
                                                 openLainnyaSubScreen(LainnyaSubScreen.CENTRAL_UNPRICED, preserveCategory = true)
                                             },
                                             onOpenQrActivation = onOpenQrActivation,
-                                            onDismissBanner = t15ViewModel::clearBanner
+                                            onDismissBanner = t15ViewModel::clearBanner,
+                                            onApplyFilters = t15ViewModel::applyFilters
                                         )
                                     }
                                 }

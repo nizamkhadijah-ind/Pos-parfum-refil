@@ -52,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
+import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
+import com.sumberbarokah.posparfumrefill.domain.catalog.AliasNormalizer
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
@@ -743,5 +745,345 @@ private fun FilterSectionBlock(
             color = MaterialTheme.colorScheme.onSurface
         )
         content()
+    }
+}
+
+internal fun filterAndSortCartOptions(
+    options: List<CartCatalogOption>,
+    searchQuery: String,
+    selectedType: ProductType?,
+    selectedGender: String?,
+    selectedFamily: String?,
+    sortOption: CatalogSortOption
+): List<CartCatalogOption> {
+    val tokens = AliasNormalizer.normalize(searchQuery)
+        .split(' ')
+        .filter { it.isNotEmpty() }
+    val filtered = options.filter { opt ->
+        val matchType = selectedType == null || opt.productType == selectedType
+        val matchGender = selectedGender == null ||
+            opt.gender?.trim()?.equals(selectedGender, ignoreCase = true) == true
+        val matchFamily = selectedFamily == null ||
+            opt.fragranceFamily?.trim()?.equals(selectedFamily, ignoreCase = true) == true
+        val matchQuery = if (tokens.isEmpty()) {
+            true
+        } else {
+            val haystack = AliasNormalizer.normalize(
+                listOfNotNull(
+                    opt.productName,
+                    opt.localDisplayName,
+                    opt.brand,
+                    opt.gender,
+                    opt.fragranceFamily,
+                    opt.searchKeywords,
+                    productTypeLabel(opt.productType)
+                ).joinToString(" ")
+            )
+            tokens.all { token -> haystack.contains(token) }
+        }
+        matchType && matchGender && matchFamily && matchQuery
+    }
+    return when (sortOption) {
+        CatalogSortOption.DEFAULT -> filtered
+        CatalogSortOption.NAME_ASC -> filtered.sortedWith(
+            compareBy<CartCatalogOption> { it.productName.lowercase() }.thenBy { it.productId.value }
+        )
+        CatalogSortOption.NAME_DESC -> filtered.sortedWith(
+            compareByDescending<CartCatalogOption> { it.productName.lowercase() }.thenBy { it.productId.value }
+        )
+        CatalogSortOption.PRICE_ASC -> filtered.sortedWith(
+            compareBy<CartCatalogOption> { it.sellPrice.amount }.thenBy { it.productName.lowercase() }
+        )
+        CatalogSortOption.PRICE_DESC -> filtered.sortedWith(
+            compareByDescending<CartCatalogOption> { it.sellPrice.amount }.thenBy { it.productName.lowercase() }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun OrderCatalogFilterBottomSheet(
+    options: List<CartCatalogOption>,
+    searchQuery: String,
+    selectedType: ProductType?,
+    selectedGender: String?,
+    selectedFamily: String?,
+    sortOption: CatalogSortOption,
+    onApplyFilters: (
+        productType: ProductType?,
+        gender: String?,
+        family: String?,
+        sortOption: CatalogSortOption
+    ) -> Unit,
+    onResetAllFilters: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var draftType by remember { mutableStateOf(selectedType) }
+    var draftGender by remember { mutableStateOf(selectedGender) }
+    var draftFamily by remember { mutableStateOf(selectedFamily) }
+    var draftSort by remember { mutableStateOf(sortOption) }
+
+    val availableGenders = remember(options) {
+        options.mapNotNull { it.gender?.trim()?.takeIf(String::isNotEmpty) }
+            .distinct()
+            .sorted()
+    }
+    val availableFamilies = remember(options) {
+        options.mapNotNull { it.fragranceFamily?.trim()?.takeIf(String::isNotEmpty) }
+            .distinct()
+            .sorted()
+    }
+    val sellableTypes = remember {
+        ProductType.entries.filter { it != ProductType.MATERIAL }
+    }
+
+    val previewCount = remember(options, searchQuery, draftType, draftGender, draftFamily, draftSort) {
+        filterAndSortCartOptions(
+            options = options,
+            searchQuery = searchQuery,
+            selectedType = draftType,
+            selectedGender = draftGender,
+            selectedFamily = draftFamily,
+            sortOption = draftSort
+        ).size
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = posElevatedSurfaceColor()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .testTag("t07_add_filter_sheet")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Filter Pilihan Parfum",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    val queryInfo = if (searchQuery.isNotBlank()) {
+                        "Untuk pencarian \"${searchQuery.trim()}\""
+                    } else {
+                        "Berlaku setelah Anda memasukkan pencarian"
+                    }
+                    Text(
+                        text = queryInfo,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                T05StatusChip(
+                    text = "$previewCount hasil",
+                    severity = if (previewCount > 0) MessageSeverity.INFO else MessageSeverity.WARNING,
+                    modifier = Modifier.testTag("t07_filter_preview_count")
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("t07_filter_close_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Tutup panel filter"
+                    )
+                }
+            }
+
+            T05SubtleDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                FilterSectionBlock(title = "Urutkan") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CatalogSortOption.entries.forEach { option ->
+                            val selected = draftSort == option
+                            FilterChip(
+                                selected = selected,
+                                onClick = { draftSort = option },
+                                label = { Text(catalogSortOptionLabel(option)) },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = selected),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t07_sort_${option.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+
+                FilterSectionBlock(title = "Jenis Produk & Parfum") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val allTypesSelected = draftType == null
+                        FilterChip(
+                            selected = allTypesSelected,
+                            onClick = { draftType = null },
+                            label = { Text("Semua Jenis") },
+                            colors = posFilterChipColors(),
+                            border = posFilterChipBorder(selected = allTypesSelected),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("t07_filter_all")
+                        )
+                        sellableTypes.forEach { type ->
+                            val selected = draftType == type
+                            FilterChip(
+                                selected = selected,
+                                onClick = { draftType = if (selected) null else type },
+                                label = { Text(productTypeLabel(type)) },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = selected),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t07_filter_${type.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+
+                if (availableGenders.isNotEmpty()) {
+                    FilterSectionBlock(title = "Gender") {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val allGenders = draftGender == null
+                            FilterChip(
+                                selected = allGenders,
+                                onClick = { draftGender = null },
+                                label = { Text("Semua Gender") },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = allGenders),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t07_filter_gender_all")
+                            )
+                            availableGenders.forEach { gender ->
+                                val selected = draftGender.equals(gender, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { draftGender = if (selected) null else gender },
+                                    label = { Text(gender) },
+                                    colors = posFilterChipColors(),
+                                    border = posFilterChipBorder(selected = selected),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t07_filter_gender_${gender.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (availableFamilies.isNotEmpty()) {
+                    FilterSectionBlock(title = "Keluarga Aroma") {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val allFamilies = draftFamily == null
+                            FilterChip(
+                                selected = allFamilies,
+                                onClick = { draftFamily = null },
+                                label = { Text("Semua Aroma") },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = allFamilies),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t07_filter_family_all")
+                            )
+                            availableFamilies.forEach { family ->
+                                val selected = draftFamily.equals(family, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { draftFamily = if (selected) null else family },
+                                    label = { Text(family) },
+                                    colors = posFilterChipColors(),
+                                    border = posFilterChipBorder(selected = selected),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t07_filter_family_${family.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            T05SubtleDivider()
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        draftType = null
+                        draftGender = null
+                        draftFamily = null
+                        draftSort = CatalogSortOption.DEFAULT
+                        onResetAllFilters()
+                    },
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("t07_filter_reset_button")
+                ) {
+                    Text(
+                        text = "Reset",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        onApplyFilters(draftType, draftGender, draftFamily, draftSort)
+                        onDismiss()
+                    },
+                    colors = posPrimaryButtonColors(),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .heightIn(min = 48.dp)
+                        .testTag("t07_filter_apply_button")
+                ) {
+                    Text(
+                        text = "Terapkan ($previewCount)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }

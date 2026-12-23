@@ -535,3 +535,8 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Entri `Pengguna & Hak Akses` tampil tepat satu kali di kategori `Karyawan & Hak Akses`, dengan status aktif untuk `OWNER` dan terkunci (`Khusus Pemilik`) untuk `KASIR`.
 - Tema Light, Dark, dan System terpusat di kategori `Tampilan Aplikasi`.
 
+#### Revisi UI — Beranda, Form Tambah Pesanan, dan Katalog Pusat
+- **Beranda:** Menghilangkan daftar dan pencarian/filter katalog parfum dari Beranda sambil mempertahankan `Ringkasan Penjualan`, `Operasional Katalog & Harga`, peringatan lisensi, dan `Akses Cepat` (termasuk navigasi ke `Katalog Parfum` dan `Kelola Harga`).
+- **Form Tambah Pesanan (T07):** Mengubah `AddCartItemDialog` menjadi pola *search-first* tanpa menampilkan daftar parfum saat baru dibuka, menambah tombol **Filter** tersendiri dengan kriteria relevan (`Urutkan`, `Jenis Produk`, `Gender`, `Keluarga Aroma`), serta memastikan pencarian mencakup seluruh item toko aktif berharga termasuk parfum lokal tanpa mengubah perhitungan harga maupun checkout.
+- **Katalog Pusat (T15):** Menghilangkan baris/chip filter permanen dari layar utama Katalog Pusat dan memindahkan seluruh kriteria filter (`Status Pilihan`, `Gender`, `Waktu Pemakaian`, `Rekomendasi Musim`, `Keluarga Aroma`) ke `ModalBottomSheet` yang dibuka melalui tombol **Filter** berpasangan dengan kolom pencarian.
+

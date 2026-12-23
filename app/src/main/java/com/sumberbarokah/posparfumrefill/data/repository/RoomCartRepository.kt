@@ -96,7 +96,7 @@ class RoomCartRepository(
             filterByTypes = 0,
             productTypes = emptyList(),
             likePattern = "",
-            limit = 200,
+            limit = 10_000,
             offset = 0
         )
         if (products.isEmpty()) {
@@ -104,8 +104,15 @@ class RoomCartRepository(
         }
 
         val productIds = products.map { it.id }
-        val invByProduct = t05Dao.getInventoryItemsByProductIds(tenantId.value, productIds)
+        val invByProduct = productIds.chunked(500)
+            .flatMap { chunk -> t05Dao.getInventoryItemsByProductIds(tenantId.value, chunk) }
             .associateBy { it.productId }
+        val profilesByProduct = productIds.chunked(500)
+            .flatMap { chunk -> t05Dao.getFragranceProfilesForProducts(tenantId.value, chunk) }
+            .associateBy { it.productId }
+        val aliasesByProduct = productIds.chunked(500)
+            .flatMap { chunk -> t05Dao.getAliasesForProducts(tenantId.value, chunk) }
+            .groupBy { it.productId }
         val activePricings = t05Dao.getAllActivePricings(tenantId.value)
         val priceByProduct = activePricings
             .filter { it.productId != null }
@@ -154,6 +161,22 @@ class RoomCartRepository(
             }
             val unitType = invItem?.unitType?.let { runCatching { UnitType.valueOf(it) }.getOrNull() }
                 ?: type.defaultUnitType
+            val profile = profilesByProduct[product.id] ?: centralProfile
+            val aliases = aliasesByProduct[product.id].orEmpty().map { it.aliasText }
+            val searchKeywords = buildList {
+                profile?.localDisplayName?.let(::add)
+                profile?.localAlias?.let(::add)
+                profile?.gender?.let(::add)
+                profile?.fragranceFamily?.let(::add)
+                profile?.topNotes?.let(::add)
+                profile?.middleNotes?.let(::add)
+                profile?.baseNotes?.let(::add)
+                profile?.overallNotes?.let(::add)
+                profile?.seasonRecommendation?.let(::add)
+                profile?.timeOfDayRecommendation?.let(::add)
+                aliases.forEach(::add)
+            }.filter { it.isNotBlank() }.joinToString(" ")
+
             CartCatalogOption(
                 productId = ProductId(product.id),
                 inventoryItemId = invItem?.id?.let(::InventoryItemId),
@@ -161,7 +184,11 @@ class RoomCartRepository(
                 brand = product.brand,
                 productType = type,
                 unitType = unitType,
-                sellPrice = Rupiah(pricing.sellPrice)
+                sellPrice = Rupiah(pricing.sellPrice),
+                localDisplayName = profile?.localDisplayName,
+                gender = profile?.gender,
+                fragranceFamily = profile?.fragranceFamily,
+                searchKeywords = searchKeywords
             )
         }
         DomainResult.Success(options)

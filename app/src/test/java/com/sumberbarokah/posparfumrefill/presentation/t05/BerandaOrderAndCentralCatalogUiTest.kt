@@ -1,0 +1,516 @@
+package com.sumberbarokah.posparfumrefill.presentation.t05
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
+import com.sumberbarokah.posparfumrefill.data.local.entity.ItemPricingEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.LocalFragranceProfileEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCartRepository
+import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
+import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardSalesSummary
+import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.CentralCatalogAccessState
+import com.sumberbarokah.posparfumrefill.domain.centralcatalog.CentralCatalogDisplayItem
+import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
+import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
+import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
+import com.sumberbarokah.posparfumrefill.domain.model.ProductId
+import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
+import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
+import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
+import com.sumberbarokah.posparfumrefill.domain.model.TenantId
+import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
+import com.sumberbarokah.posparfumrefill.domain.model.UnitType
+import com.sumberbarokah.posparfumrefill.domain.model.UserId
+import com.sumberbarokah.posparfumrefill.domain.model.UserRole
+import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
+import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
+import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
+import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
+import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartScreen
+import com.sumberbarokah.posparfumrefill.presentation.t07.T07UiState
+import com.sumberbarokah.posparfumrefill.presentation.t15.T15CentralCatalogScreen
+import com.sumberbarokah.posparfumrefill.presentation.t15.T15UiState
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class BerandaOrderAndCentralCatalogUiTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var database: PosParfumDatabase
+
+    private val testSession = SessionContext(
+        tenantId = TenantId("tenant-ui-rev"),
+        userId = UserId("owner-ui-rev"),
+        role = UserRole.OWNER,
+        displayName = "Owner Uji",
+        deviceId = DeviceId("dev-ui-rev"),
+        effectivePermissions = PermissionCatalog.ownerBaseline(),
+        entitlement = LicenseEntitlementSnapshot(
+            subscriptionStatus = SubscriptionStatus.ACTIVE,
+            planCode = PlanCode.PREMIUM,
+            enabledEntitlements = setOf("CENTRAL_CATALOG"),
+            lastVerifiedAtEpochMillis = 1_798_000_000_000L,
+            graceUntilEpochMillis = null,
+            clockAnomalyDetected = false
+        )
+    )
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, PosParfumDatabase::class.java)
+            .addCallback(PosParfumDatabase.createIntegrityCallback())
+            .allowMainThreadQueries()
+            .build()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun beranda_hidesCatalogSearchFilterAndList_keepsSummaryAndCatalogNavigation_phoneAndTablet() {
+        val catalogItems = listOf(
+            CatalogSearchItem(
+                productId = ProductId("prod-1"),
+                productType = ProductType.FRAGRANCE,
+                productName = "Baccarat Rouge 540",
+                brand = "MFK",
+                localDisplayName = "Baccarat Merah Lokal",
+                fragranceFamily = "Amber Floral",
+                topNotes = "Saffron",
+                middleNotes = "Amberwood",
+                baseNotes = "Cedar",
+                overallNotes = "Sweet Amber",
+                aliases = emptyList(),
+                isActive = true,
+                linkedInventoryItemId = null,
+                linkedInventoryCategory = null,
+                unitType = UnitType.ML,
+                activeSellPrice = Rupiah(5_000),
+                activePriceType = PriceType.SEED_SELL_PER_ML,
+                gender = "Unisex"
+            )
+        )
+        val t05State = T05UiState(
+            session = testSession,
+            storeName = "Toko Parfum Jaya",
+            searchQuery = "Baccarat",
+            selectedTypeFilter = ProductType.FRAGRANCE,
+            catalogItems = catalogItems,
+            allActiveCatalogCount = 1,
+            unpricedActiveCatalogCount = 0,
+            dashboardSalesSummary = DashboardSalesSummary(
+                todaySalesTotalIdr = 150_000L,
+                monthSalesTotalIdr = 1_250_000L,
+                todayTransactionCount = 3,
+                monthTransactionCount = 24,
+                topSellingAroma = null,
+                leastSellingAroma = null,
+                aromaPerformanceList = emptyList(),
+                recentTransactions = emptyList()
+            )
+        )
+        val licenseSummary = LicenseSummaryUi(
+            status = SubscriptionStatus.ACTIVE,
+            planCode = PlanCode.PREMIUM,
+            isDemoActive = false,
+            isTransactionAllowed = true,
+            isNotYetActive = false,
+            recoveryMode = false,
+            clockAnomaly = false,
+            demoExpiresAtEpochMillis = null,
+            paidPeriodStartedAtEpochMillis = 1_797_000_000_000L,
+            paidPeriodExpiresAtEpochMillis = 1_800_000_000_000L,
+            graceExpiresAtEpochMillis = null,
+            lastVerifiedAtEpochMillis = 1_798_000_000_000L,
+            lastSequence = 1L,
+            remainingDays = 30L,
+            entitlements = setOf(LicenseEntitlement.CENTRAL_CATALOG)
+        )
+
+        var isWide by mutableStateOf(false)
+        var catalogOpenedCount = 0
+
+        composeRule.setContent {
+            PosParfumTheme {
+                WorkspaceBerandaScreen(
+                    state = t05State,
+                    licenseSummary = licenseSummary,
+                    isWide = isWide,
+                    onOpenCatalogInLainnya = { catalogOpenedCount += 1 },
+                    onOpenUnpricedCatalog = {},
+                    onOpenQuickCreateCatalog = {},
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        // Phone checks: no catalog search/filter/listing on Beranda
+        composeRule.onNodeWithTag("t05_home_screen").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_home_filter_button").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_home_search_result_count").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
+
+        // Existing Beranda sections + Catalog navigation shortcut remain intact
+        composeRule.onNodeWithTag("t05_home_sales_section").assertIsDisplayed()
+        composeRule.onNodeWithText("Operasional Katalog & Harga").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_shortcut_catalog").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, catalogOpenedCount)
+
+        // Tablet checks
+        composeRule.runOnIdle { isWide = true }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_home_sales_section").assertIsDisplayed()
+    }
+
+    @Test
+    fun orderFormDialog_hidesPerfumesUntilSearch_searchesLocalAndStoreWithFilter_preservesConfirmation() {
+        val localPerfume = CartCatalogOption(
+            productId = ProductId("loc-1"),
+            inventoryItemId = null,
+            productName = "Parfum Cendana Toko",
+            brand = "Rumah Aroma",
+            productType = ProductType.FRAGRANCE,
+            unitType = UnitType.ML,
+            sellPrice = Rupiah(4_000),
+            localDisplayName = "Cendana Keraton Lokal",
+            gender = "Pria",
+            fragranceFamily = "Woody",
+            searchKeywords = "Sandalwood Musk Hangat"
+        )
+        val centralPerfume = CartCatalogOption(
+            productId = ProductId("cen-1"),
+            inventoryItemId = null,
+            productName = "Parfum Mawar Elegan",
+            brand = "Maison",
+            productType = ProductType.FRAGRANCE,
+            unitType = UnitType.ML,
+            sellPrice = Rupiah(6_000),
+            localDisplayName = null,
+            gender = "Wanita",
+            fragranceFamily = "Floral",
+            searchKeywords = "Rose Bergamot"
+        )
+        val bottleOption = CartCatalogOption(
+            productId = ProductId("bot-1"),
+            inventoryItemId = null,
+            productName = "Botol Kaca 30ml",
+            brand = null,
+            productType = ProductType.BOTTLE,
+            unitType = UnitType.UNIT,
+            sellPrice = Rupiah(15_000)
+        )
+
+        var addedOption: CartCatalogOption? = null
+        var addedType: SaleItemType? = null
+        var addedQty: Int? = null
+        var addedFillMl: Int? = null
+        var addedWash: Boolean? = null
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T07CartScreen(
+                    state = T07UiState(
+                        session = testSession,
+                        cartId = "cart-1",
+                        catalogOptions = listOf(localPerfume, centralPerfume, bottleOption),
+                        isMethanolWashAvailable = true,
+                        showAddItemDialog = true
+                    ),
+                    isWide = false,
+                    onRefresh = {},
+                    onOpenAddItem = {},
+                    onCloseAddItem = {},
+                    onAddCatalogItem = { opt, type, qty, fillMl, wash ->
+                        addedOption = opt
+                        addedType = type
+                        addedQty = qty
+                        addedFillMl = fillMl
+                        addedWash = wash
+                    },
+                    onUpdateQuantity = { _, _ -> },
+                    onToggleWash = { _, _ -> },
+                    onRemoveLine = {},
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        // Initial open: list must NOT be displayed; prompt + search + Filter button are displayed
+        composeRule.onNodeWithTag("t07_add_search_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("t07_add_filter_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("t07_add_search_prompt").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t07_add_results_list").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Parfum Cendana Toko").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Parfum Mawar Elegan").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Botol Kaca 30ml").assertCountEquals(0)
+
+        // Open dedicated Filter button and apply Pria + Woody + Fragrance
+        composeRule.onNodeWithTag("t07_add_filter_button").performClick()
+        composeRule.onNodeWithTag("t07_add_filter_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("t07_filter_fragrance").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t07_filter_gender_pria").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t07_filter_family_woody").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t07_filter_apply_button").performClick()
+
+        // Results remain hidden while search query is empty
+        composeRule.onAllNodesWithTag("t07_add_results_list").assertCountEquals(0)
+        composeRule.onNodeWithTag("t07_add_search_prompt").assertIsDisplayed()
+
+        // Enter search query matching local display name / notes -> local perfume appears, floral perfume filtered out
+        composeRule.onNodeWithTag("t07_add_search_input").performTextReplacement("Keraton")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t07_add_results_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("t07_add_option_loc-1").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t07_add_option_cen-1").assertCountEquals(0)
+
+        // Select item & confirm: business logic & callback remain identical
+        composeRule.onNodeWithTag("t07_add_option_loc-1").performClick()
+        composeRule.onNodeWithTag("t07_add_selected_summary").assertIsDisplayed()
+        composeRule.onNodeWithTag("t07_add_dialog_confirm").performClick()
+
+        assertEquals(localPerfume.productId, addedOption?.productId)
+        assertEquals(SaleItemType.REFILL, addedType)
+        assertEquals(1, addedQty)
+        assertEquals(30, addedFillMl)
+        assertEquals(false, addedWash)
+    }
+
+    @Test
+    fun roomCartRepository_listCatalogOptions_includesLocalPerfumeMetadata() = runBlocking {
+        val tenantId = TenantId("tenant-repo")
+        val now = 1_798_000_000_000L
+        database.tenantCoreDao().insertTenant(
+            TenantEntity(
+                id = tenantId.value,
+                tenantCode = "TK-REPO",
+                storeName = "Toko Uji",
+                ownerName = "Pemilik Uji",
+                whatsapp = "0812",
+                status = TenantStatus.ACTIVE,
+                registeredAt = now,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        database.t05CatalogRecipeDao().insertProduct(
+            ProductCatalogEntity(
+                id = "local-fragrance-1",
+                tenantId = tenantId.value,
+                productType = ProductType.FRAGRANCE.name,
+                productName = "Melati Keraton",
+                brand = "Lokal Nusantara",
+                isActive = 1,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        database.t05CatalogRecipeDao().insertFragranceProfile(
+            LocalFragranceProfileEntity(
+                id = "prof-1",
+                tenantId = tenantId.value,
+                productId = "local-fragrance-1",
+                centralCatalogItemId = null,
+                localDisplayName = "Jasminum Lokal Spesial",
+                localAlias = "Melati Keraton",
+                releaseYear = null,
+                gender = "Wanita",
+                fragranceFamily = "Floral",
+                topNotes = "Green Tea",
+                middleNotes = "Jasmine",
+                baseNotes = "White Musk",
+                overallNotes = "Segar Lembut",
+                seasonRecommendation = "Panas",
+                timeOfDayRecommendation = "Siang",
+                isActive = 1
+            )
+        )
+        database.t05CatalogRecipeDao().insertProductAliases(
+            listOf(
+                ProductAliasEntity(
+                    id = "alias-1",
+                    tenantId = tenantId.value,
+                    productId = "local-fragrance-1",
+                    aliasText = "Putri Keraton",
+                    normalizedAlias = "putri keraton",
+                    createdAt = now
+                )
+            )
+        )
+        database.t05CatalogRecipeDao().insertItemPricing(
+            ItemPricingEntity(
+                id = "price-1",
+                tenantId = tenantId.value,
+                productId = "local-fragrance-1",
+                inventoryItemId = null,
+                priceType = PriceType.SEED_SELL_PER_ML.name,
+                sellPrice = 3_500L,
+                effectiveFrom = now,
+                effectiveUntil = null,
+                isActive = 1,
+                createdAt = now
+            )
+        )
+
+        val repo = RoomCartRepository(database)
+        val result = repo.listCatalogOptions(tenantId)
+        assertTrue(result is DomainResult.Success)
+        val options = (result as DomainResult.Success).data
+        assertEquals(1, options.size)
+        val item = options.first()
+        assertEquals("Melati Keraton", item.productName)
+        assertEquals("Jasminum Lokal Spesial", item.localDisplayName)
+        assertEquals("Wanita", item.gender)
+        assertEquals("Floral", item.fragranceFamily)
+        assertTrue(item.searchKeywords.contains("Jasmine"))
+        assertTrue(item.searchKeywords.contains("Putri Keraton"))
+    }
+
+    @Test
+    fun centralCatalogScreen_hidesPermanentFilterChips_opensAllCriteriaInFilterSheet_phoneAndTablet() {
+        val sampleItem = CentralCatalogDisplayItem(
+            uuidInternal = "uuid-1",
+            brand = "Dior",
+            name = "Dior Sauvage",
+            gender = "Pria",
+            fragranceFamily = "Woody",
+            topNotes = "Bergamot",
+            middleNotes = "Pepper",
+            baseNotes = "Ambroxan",
+            displayOverallNotes = "Fresh Spicy Woody",
+            seasonRecommendation = "Panas",
+            timeOfDayRecommendation = "Siang",
+            isSelectedByTenant = true,
+            linkedProductId = ProductId("p-1"),
+            activeSellPricePerMl = Rupiah(5_000)
+        )
+        val state = T15UiState(
+            accessState = CentralCatalogAccessState.Unlocked(
+                catalogVersion = "2026.01",
+                recordCount = 3000,
+                isSimulationBadgeVisible = false,
+                simulationBadgeText = null
+            ),
+            items = listOf(sampleItem),
+            totalMatching = 1,
+            totalCatalogRecords = 3000,
+            availableGenders = listOf("Pria", "Wanita"),
+            availableFamilies = listOf("Woody", "Floral"),
+            availableSeasons = listOf("Panas", "Hujan"),
+            availableTimes = listOf("Siang", "Malam")
+        )
+
+        var appliedStatus: Boolean? = null
+        var appliedGender: String? = null
+        var appliedFamily: String? = null
+        var appliedSeason: String? = null
+        var appliedTime: String? = null
+        var applyCallCount = 0
+        var isWide by mutableStateOf(false)
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T15CentralCatalogScreen(
+                    state = state,
+                    isWide = isWide,
+                    onRefresh = {},
+                    onSearchQueryChange = {},
+                    onSelectStatusFilter = {},
+                    onSelectGender = {},
+                    onSelectFamily = {},
+                    onSelectSeason = {},
+                    onSelectTime = {},
+                    onResetFilters = {},
+                    onLoadNextPage = {},
+                    onOpenDetail = {},
+                    onCloseDetail = {},
+                    onToggleSelection = { _, _ -> },
+                    onOpenUnpricedScreen = {},
+                    onOpenQrActivation = null,
+                    onDismissBanner = {},
+                    onApplyFilters = { s, g, f, se, t ->
+                        appliedStatus = s
+                        appliedGender = g
+                        appliedFamily = f
+                        appliedSeason = se
+                        appliedTime = t
+                        applyCallCount += 1
+                    }
+                )
+            }
+        }
+
+        // Permanent filter rows/chips must NOT be rendered on the main screen
+        composeRule.onNodeWithTag("t15_search_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_filter_button").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Dipilih Toko").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Belum Dipilih").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Semua").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Reset Filter").assertCountEquals(0)
+        composeRule.onNodeWithText("Dior Sauvage").assertIsDisplayed()
+
+        // Also check tablet width before opening filter sheet
+        composeRule.runOnIdle { isWide = true }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Dipilih Toko").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Belum Dipilih").assertCountEquals(0)
+
+        // Pressing Filter button opens ModalBottomSheet containing all criteria
+        composeRule.onNodeWithTag("t15_filter_button").performClick()
+        composeRule.onNodeWithTag("t15_filter_bottom_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_filter_status_selected").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_gender_pria").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_time_siang").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_season_panas").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_family_woody").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_apply_button").performClick()
+
+        assertEquals(1, applyCallCount)
+        assertEquals(true, appliedStatus)
+        assertEquals("Pria", appliedGender)
+        assertEquals("Woody", appliedFamily)
+        assertEquals("Panas", appliedSeason)
+        assertEquals("Siang", appliedTime)
+        assertNotNull(appliedGender)
+    }
+}

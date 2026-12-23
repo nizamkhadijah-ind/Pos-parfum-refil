@@ -556,3 +556,16 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
 - Membuka modul dari dalam kategori tetap menyimpan konteks kategori sehingga tombol Kembali dari sub-layar modul mengembalikan pengguna ke halaman detail kategori terkait, sedangkan mengetuk tab **Lainnya** pada bottom navigation/rail akan kembali ke Halaman Utama Lainnya.
 - Entri `Pengguna & Hak Akses` tidak diduplikasi. Aturan akses `OWNER` dan `KASIR` tetap dipertahankan: fitur khusus `OWNER` tetap terlihat bagi `KASIR` dengan status terkunci (`Khusus Pemilik`) dan tidak memberi akses baru ke fitur terlarang.
 
+## Addendum — Penyederhanaan Beranda, Form Tambah Pesanan Search-First, dan Filter Modal Katalog Pusat
+
+- **Beranda (`WorkspaceBerandaScreen`):**
+  - Beranda tidak lagi menampilkan kotak pencarian katalog, chip filter katalog, ataupun daftar kartu item katalog parfum.
+  - Komponen ringkasan beranda nyata (`Ringkasan Penjualan`, `Operasional Katalog & Harga`, peringatan lisensi, dan `Akses Cepat` termasuk pintasan menuju `Katalog Parfum` dan `Kelola Harga`) tetap dipertahankan; fitur pengelolaan katalog lengkap tetap berada di menu `Katalog & Harga Jual`.
+- **Form Tambah Pesanan (`AddCartItemDialog`):**
+  - Saat dialog tambah pesanan dibuka, daftar seluruh parfum tidak langsung ditampilkan. Dialog menampilkan area pencarian (`UnifiedSearchFilterRow` dengan tombol **Filter** tersendiri) serta petunjuk singkat agar pengguna mencari parfum terlebih dahulu.
+  - Hasil pilihan item katalog toko (mencakup parfum lokal beserta profil aroma/alias dan katalog pusat aktif berharga) hanya ditampilkan setelah kata kunci pencarian diisi.
+  - Tombol **Filter** membuka bottom sheet kriteria yang relevan untuk pemilihan pesanan (`Urutkan`, `Jenis Produk & Parfum`, `Gender`, `Keluarga Aroma`) tanpa mengubah alur pemilihan jenis penjualan, input `ml`/`jumlah`, opsi cuci botol gratis, perhitungan harga, maupun checkout.
+- **Katalog Pusat (`T15CentralCatalogScreen`):**
+  - Seluruh daftar, baris, dan chip filter permanen (`Semua`, `Dipilih Toko`, `Belum Dipilih`, gender, waktu pemakaian, musim, keluarga aroma) dihilangkan dari area utama layar Katalog Pusat.
+  - Area atas berfokus pada header informasi katalog dan baris pencarian berpasangan dengan tombol **Filter** (`UnifiedSearchFilterRow`). Seluruh kriteria filter Katalog Pusat tetap dipertahankan penuh di dalam modal bottom sheet (`CentralCatalogFilterBottomSheet`) yang hanya terbuka ketika tombol **Filter** ditekan.
+

@@ -66,7 +66,16 @@ data class T15UiState(
     val bulkPriceInput: String = "",
     val individualPriceInputs: Map<ProductId, String> = emptyMap(),
     val banner: T15Banner? = null
-)
+) {
+    val activeFilterCount: Int
+        get() = listOfNotNull(
+            selectedStatusFilter,
+            selectedGender,
+            selectedFamily,
+            selectedSeason,
+            selectedTime
+        ).size
+}
 
 class T15CentralCatalogViewModel(
     private val deps: T15Dependencies,
@@ -131,6 +140,25 @@ class T15CentralCatalogViewModel(
 
     fun selectStatusFilter(selectedOnly: Boolean?) {
         _uiState.update { it.copy(selectedStatusFilter = selectedOnly) }
+        launchReload()
+    }
+
+    fun applyFilters(
+        selectedStatusFilter: Boolean?,
+        selectedGender: String?,
+        selectedFamily: String?,
+        selectedSeason: String?,
+        selectedTime: String?
+    ) {
+        _uiState.update {
+            it.copy(
+                selectedStatusFilter = selectedStatusFilter,
+                selectedGender = selectedGender,
+                selectedFamily = selectedFamily,
+                selectedSeason = selectedSeason,
+                selectedTime = selectedTime
+            )
+        }
         launchReload()
     }
 

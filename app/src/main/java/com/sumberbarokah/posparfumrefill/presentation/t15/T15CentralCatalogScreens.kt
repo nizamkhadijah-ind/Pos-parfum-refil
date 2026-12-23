@@ -2,10 +2,11 @@ package com.sumberbarokah.posparfumrefill.presentation.t15
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -26,24 +28,30 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -56,7 +64,14 @@ import com.sumberbarokah.posparfumrefill.domain.centralcatalog.CentralCatalogDis
 import com.sumberbarokah.posparfumrefill.domain.centralcatalog.UnpricedCentralCatalogItem
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.t05.T05StatusChip
+import com.sumberbarokah.posparfumrefill.presentation.t05.T05SubtleDivider
+import com.sumberbarokah.posparfumrefill.presentation.t05.UnifiedSearchFilterRow
 import com.sumberbarokah.posparfumrefill.presentation.t05.formatRupiahId
+import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
@@ -83,8 +98,11 @@ fun T15CentralCatalogScreen(
     onOpenUnpricedScreen: () -> Unit,
     onOpenQrActivation: (() -> Unit)?,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onApplyFilters: ((Boolean?, String?, String?, String?, String?) -> Unit)? = null
 ) {
+    var showFilterSheet by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         onRefresh()
     }
@@ -213,114 +231,17 @@ fun T15CentralCatalogScreen(
                         }
                     }
 
-                    // Search field
-                    OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("t15_search_input"),
-                        placeholder = { Text("Cari nama, brand, karakter, notes, musim, waktu…") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Search, contentDescription = "Cari parfum")
-                        },
-                        trailingIcon = {
-                            if (state.searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { onSearchQueryChange("") },
-                                    modifier = Modifier.testTag("t15_clear_search")
-                                ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Hapus pencarian")
-                                }
-                            }
-                        },
-                        singleLine = true
+                    // Kolom pencarian berpasangan dengan tombol Filter (kriteria filter dibuka melalui modal sheet)
+                    UnifiedSearchFilterRow(
+                        searchQuery = state.searchQuery,
+                        onSearchQueryChange = onSearchQueryChange,
+                        activeFilterCount = state.activeFilterCount,
+                        onOpenFilterSheet = { showFilterSheet = true },
+                        searchInputTag = "t15_search_input",
+                        searchClearTag = "t15_clear_search",
+                        filterButtonTag = "t15_filter_button",
+                        placeholder = "Cari nama, brand, karakter, notes, musim, waktu…"
                     )
-
-                    // Filter chips row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilterChip(
-                            selected = state.selectedStatusFilter == null,
-                            onClick = { onSelectStatusFilter(null) },
-                            label = { Text("Semua") },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        FilterChip(
-                            selected = state.selectedStatusFilter == true,
-                            onClick = { onSelectStatusFilter(true) },
-                            label = { Text("Dipilih Toko") },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        FilterChip(
-                            selected = state.selectedStatusFilter == false,
-                            onClick = { onSelectStatusFilter(false) },
-                            label = { Text("Belum Dipilih") },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        state.availableGenders.forEach { g ->
-                            FilterChip(
-                                selected = state.selectedGender == g,
-                                onClick = { onSelectGender(g) },
-                                label = { Text(g.replaceFirstChar { it.uppercase() }) },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
-                        }
-                        if (state.selectedGender != null ||
-                            state.selectedFamily != null ||
-                            state.selectedSeason != null ||
-                            state.selectedTime != null ||
-                            state.selectedStatusFilter != null ||
-                            state.searchQuery.isNotBlank()
-                        ) {
-                            TextButton(
-                                onClick = onResetFilters,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Reset Filter")
-                            }
-                        }
-                    }
-
-                    // Secondary attribute chips (Family / Season / Time)
-                    if (state.availableSeasons.isNotEmpty() || state.availableTimes.isNotEmpty() || state.availableFamilies.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            state.availableTimes.forEach { t ->
-                                FilterChip(
-                                    selected = state.selectedTime == t,
-                                    onClick = { onSelectTime(t) },
-                                    label = { Text(t) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                            state.availableSeasons.take(10).forEach { s ->
-                                FilterChip(
-                                    selected = state.selectedSeason == s,
-                                    onClick = { onSelectSeason(s) },
-                                    label = { Text(s) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                            state.availableFamilies.take(12).forEach { f ->
-                                FilterChip(
-                                    selected = state.selectedFamily == f,
-                                    onClick = { onSelectFamily(f) },
-                                    label = { Text(f) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                        }
-                    }
 
                     // Counter row
                     Row(
@@ -408,6 +329,366 @@ fun T15CentralCatalogScreen(
             onDismiss = onCloseDetail,
             onToggle = { checked -> onToggleSelection(detail, checked) }
         )
+    }
+
+    if (showFilterSheet && state.accessState is CentralCatalogAccessState.Unlocked) {
+        CentralCatalogFilterBottomSheet(
+            state = state,
+            onApply = { status, gender, family, season, time ->
+                if (onApplyFilters != null) {
+                    onApplyFilters(status, gender, family, season, time)
+                } else {
+                    if (status != state.selectedStatusFilter) onSelectStatusFilter(status)
+                    if (gender != state.selectedGender) onSelectGender(gender)
+                    if (family != state.selectedFamily) onSelectFamily(family)
+                    if (season != state.selectedSeason) onSelectSeason(season)
+                    if (time != state.selectedTime) onSelectTime(time)
+                }
+            },
+            onReset = {
+                if (onApplyFilters != null) {
+                    onApplyFilters(null, null, null, null, null)
+                } else {
+                    onResetFilters()
+                }
+            },
+            onDismiss = { showFilterSheet = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun CentralCatalogFilterBottomSheet(
+    state: T15UiState,
+    onApply: (
+        selectedStatusFilter: Boolean?,
+        selectedGender: String?,
+        selectedFamily: String?,
+        selectedSeason: String?,
+        selectedTime: String?
+    ) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var draftStatus by remember { mutableStateOf(state.selectedStatusFilter) }
+    var draftGender by remember { mutableStateOf(state.selectedGender) }
+    var draftFamily by remember { mutableStateOf(state.selectedFamily) }
+    var draftSeason by remember { mutableStateOf(state.selectedSeason) }
+    var draftTime by remember { mutableStateOf(state.selectedTime) }
+
+    val draftActiveCount = listOfNotNull(
+        draftStatus,
+        draftGender,
+        draftFamily,
+        draftSeason,
+        draftTime
+    ).size
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = posElevatedSurfaceColor()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .testTag("t15_filter_bottom_sheet")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Filter Katalog Pusat",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (state.searchQuery.isNotBlank()) {
+                            "Untuk pencarian \"${state.searchQuery.trim()}\""
+                        } else {
+                            "Saring parfum dari katalog pusat"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                T05StatusChip(
+                    text = if (draftActiveCount > 0) "$draftActiveCount aktif" else "Semua",
+                    severity = if (draftActiveCount > 0) MessageSeverity.INFO else MessageSeverity.INFO,
+                    modifier = Modifier.testTag("t15_filter_active_badge")
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("t15_filter_close_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Tutup panel filter"
+                    )
+                }
+            }
+
+            T05SubtleDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                T15FilterSection(title = "Status Pilihan Toko") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = draftStatus == null,
+                            onClick = { draftStatus = null },
+                            label = { Text("Semua") },
+                            colors = posFilterChipColors(),
+                            border = posFilterChipBorder(selected = draftStatus == null),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("t15_filter_status_all")
+                        )
+                        FilterChip(
+                            selected = draftStatus == true,
+                            onClick = { draftStatus = if (draftStatus == true) null else true },
+                            label = { Text("Dipilih Toko") },
+                            colors = posFilterChipColors(),
+                            border = posFilterChipBorder(selected = draftStatus == true),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("t15_filter_status_selected")
+                        )
+                        FilterChip(
+                            selected = draftStatus == false,
+                            onClick = { draftStatus = if (draftStatus == false) null else false },
+                            label = { Text("Belum Dipilih") },
+                            colors = posFilterChipColors(),
+                            border = posFilterChipBorder(selected = draftStatus == false),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("t15_filter_status_unselected")
+                        )
+                    }
+                }
+
+                if (state.availableGenders.isNotEmpty()) {
+                    T15FilterSection(title = "Gender") {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = draftGender == null,
+                                onClick = { draftGender = null },
+                                label = { Text("Semua Gender") },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = draftGender == null),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t15_filter_gender_all")
+                            )
+                            state.availableGenders.forEach { g ->
+                                val selected = draftGender == g
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { draftGender = if (selected) null else g },
+                                    label = { Text(g.replaceFirstChar { it.uppercase() }) },
+                                    colors = posFilterChipColors(),
+                                    border = posFilterChipBorder(selected = selected),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t15_filter_gender_${g.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (state.availableTimes.isNotEmpty()) {
+                    T15FilterSection(title = "Waktu Pemakaian") {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = draftTime == null,
+                                onClick = { draftTime = null },
+                                label = { Text("Semua Waktu") },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = draftTime == null),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t15_filter_time_all")
+                            )
+                            state.availableTimes.forEach { t ->
+                                val selected = draftTime == t
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { draftTime = if (selected) null else t },
+                                    label = { Text(t) },
+                                    colors = posFilterChipColors(),
+                                    border = posFilterChipBorder(selected = selected),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t15_filter_time_${t.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (state.availableSeasons.isNotEmpty()) {
+                    T15FilterSection(title = "Rekomendasi Musim") {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = draftSeason == null,
+                                onClick = { draftSeason = null },
+                                label = { Text("Semua Musim") },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = draftSeason == null),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t15_filter_season_all")
+                            )
+                            state.availableSeasons.forEach { s ->
+                                val selected = draftSeason == s
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { draftSeason = if (selected) null else s },
+                                    label = { Text(s) },
+                                    colors = posFilterChipColors(),
+                                    border = posFilterChipBorder(selected = selected),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t15_filter_season_${s.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (state.availableFamilies.isNotEmpty()) {
+                    T15FilterSection(title = "Keluarga Aroma") {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = draftFamily == null,
+                                onClick = { draftFamily = null },
+                                label = { Text("Semua Aroma") },
+                                colors = posFilterChipColors(),
+                                border = posFilterChipBorder(selected = draftFamily == null),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t15_filter_family_all")
+                            )
+                            state.availableFamilies.forEach { f ->
+                                val selected = draftFamily == f
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { draftFamily = if (selected) null else f },
+                                    label = { Text(f) },
+                                    colors = posFilterChipColors(),
+                                    border = posFilterChipBorder(selected = selected),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t15_filter_family_${f.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            T05SubtleDivider()
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        draftStatus = null
+                        draftGender = null
+                        draftFamily = null
+                        draftSeason = null
+                        draftTime = null
+                        onReset()
+                    },
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("t15_filter_reset_button")
+                ) {
+                    Text(
+                        text = "Reset",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        onApply(draftStatus, draftGender, draftFamily, draftSeason, draftTime)
+                        onDismiss()
+                    },
+                    colors = posPrimaryButtonColors(),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .heightIn(min = 48.dp)
+                        .testTag("t15_filter_apply_button")
+                ) {
+                    Text(
+                        text = if (draftActiveCount > 0) "Terapkan ($draftActiveCount)" else "Terapkan",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun T15FilterSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        content()
     }
 }
 

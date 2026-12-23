@@ -100,23 +100,6 @@ internal fun WorkspaceBerandaScreen(
     licenseSummary: LicenseSummaryUi?,
     isWide: Boolean,
     t06State: T06InventoryUiState? = null,
-    onSearchQueryChange: (String) -> Unit,
-    onSelectTypeFilter: (ProductType?) -> Unit,
-    onToggleUnpricedOnly: (Boolean) -> Unit,
-    onSelectGenderFilter: (String?) -> Unit,
-    onSelectFamilyFilter: (String?) -> Unit,
-    onToggleIncludeInactive: (Boolean) -> Unit,
-    onSetSortOption: (CatalogSortOption) -> Unit,
-    onApplyCatalogFilters: (
-        productType: ProductType?,
-        unpricedOnly: Boolean,
-        gender: String?,
-        family: String?,
-        includeInactive: Boolean,
-        sortOption: CatalogSortOption
-    ) -> Unit,
-    onResetAllFilters: () -> Unit,
-    onOpenProductDetail: (CatalogSearchItem) -> Unit,
     onOpenCatalogInLainnya: () -> Unit,
     onOpenUnpricedCatalog: () -> Unit,
     onOpenQuickCreateCatalog: () -> Unit,
@@ -130,7 +113,6 @@ internal fun WorkspaceBerandaScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showFilterSheet by remember { mutableStateOf(false) }
     val activeRecipesCount = state.recipes.count { it.isActive }
     val salesSummary = state.dashboardSalesSummary
     val activeCatalogCount = if (state.allActiveCatalogCount > 0 || state.hasActiveCatalogFilter) {
@@ -139,12 +121,6 @@ internal fun WorkspaceBerandaScreen(
         state.catalogItems.count { it.isActive }
     }
     val unpricedCount = state.unpricedActiveCatalogCount
-    val balancesByItemId = if (state.isOwner && t06State != null) {
-        t06State.balances.associateBy { it.item.id }
-    } else {
-        emptyMap()
-    }
-    val isSearchOrFilterActive = state.searchQuery.isNotBlank() || state.hasActiveCatalogFilter
 
     Column(
         modifier = modifier
@@ -163,29 +139,6 @@ internal fun WorkspaceBerandaScreen(
             if (state.banner != null) {
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
             }
-
-            // Kolom pencarian & tombol Filter dalam satu baris (terintegrasi dengan Katalog Toko)
-            UnifiedSearchFilterRow(
-                searchQuery = state.searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                activeFilterCount = state.activeCatalogFilterCount,
-                onOpenFilterSheet = { showFilterSheet = true },
-                searchInputTag = "t05_home_search_input",
-                searchClearTag = "t05_home_search_clear",
-                filterButtonTag = "t05_home_filter_button",
-                placeholder = "Cari parfum, brand, notes, musim…"
-            )
-
-            ActiveCatalogFilterChipsRow(
-                state = state,
-                onClearType = { onSelectTypeFilter(null) },
-                onClearUnpriced = { onToggleUnpricedOnly(false) },
-                onClearGender = { onSelectGenderFilter(null) },
-                onClearFamily = { onSelectFamilyFilter(null) },
-                onClearIncludeInactive = { onToggleIncludeInactive(false) },
-                onClearSort = { onSetSortOption(CatalogSortOption.DEFAULT) },
-                onResetAllFilters = onResetAllFilters
-            )
 
             val warningNotice = when {
                 licenseSummary?.clockAnomaly == true ->
@@ -225,86 +178,12 @@ internal fun WorkspaceBerandaScreen(
                 }
             }
 
-            if (isSearchOrFilterActive) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Hasil Katalog Toko (${state.catalogItems.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.testTag("t05_home_search_result_count")
-                    )
-                    TextButton(
-                        onClick = onOpenCatalogInLainnya,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("t05_home_open_catalog_filter")
-                    ) {
-                        Text("Buka Katalog")
-                    }
-                }
-
-                when {
-                    state.isLoading && state.catalogItems.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                    state.catalogItems.isEmpty() -> {
-                        val emptySubtitle = when {
-                            state.searchQuery.isNotBlank() && state.hasActiveCatalogFilter ->
-                                "Tidak ada item cocok dengan \"${state.searchQuery}\" dan kombinasi filter aktif. Pencarian tidak membuat aroma baru secara otomatis."
-                            state.searchQuery.isNotBlank() ->
-                                "Tidak ada item cocok dengan \"${state.searchQuery}\". Pencarian tidak membuat aroma baru secara otomatis."
-                            else ->
-                                "Tidak ada item yang memenuhi kombinasi filter aktif. Reset filter untuk melihat katalog toko."
-                        }
-                        T05EmptyStateCard(
-                            title = "Parfum Tidak Ditemukan",
-                            subtitle = emptySubtitle,
-                            testTag = "t05_home_search_empty",
-                            action = if (state.hasActiveCatalogFilter) {
-                                {
-                                    TextButton(
-                                        onClick = onResetAllFilters,
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) {
-                                        Text("Reset Filter")
-                                    }
-                                }
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                    else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.catalogItems.forEach { item ->
-                                CatalogItemCard(
-                                    item = item,
-                                    selected = state.selectedDetail?.product?.id == item.productId,
-                                    inventoryBalance = item.linkedInventoryItemId?.let { balancesByItemId[it] },
-                                    onClick = { onOpenProductDetail(item) }
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                // 1. Ringkasan Penjualan (sama struktur untuk semua pengguna, data nyata dari DB)
-                T05SectionGroup(
-                    title = "Ringkasan Penjualan",
-                    subtitle = "Data aktual transaksi selesai dari penyimpanan lokal toko.",
-                    modifier = Modifier.testTag("t05_home_sales_section")
-                ) {
+            // 1. Ringkasan Penjualan (sama struktur untuk semua pengguna, data nyata dari DB)
+            T05SectionGroup(
+                title = "Ringkasan Penjualan",
+                subtitle = "Data aktual transaksi selesai dari penyimpanan lokal toko.",
+                modifier = Modifier.testTag("t05_home_sales_section")
+            ) {
                     when {
                         state.dashboardSalesError != null -> {
                             T05EmptyStateCard(
@@ -440,7 +319,7 @@ internal fun WorkspaceBerandaScreen(
                         ) {
                             CircularProgressIndicator()
                         }
-                    } else if (activeCatalogCount == 0 && state.selectedTypeFilter == null) {
+                    } else if (activeCatalogCount == 0) {
                         T05EmptyStateCard(
                             title = "Katalog Aktif Masih Kosong",
                             subtitle = if (state.isOwner) {
@@ -585,27 +464,6 @@ internal fun WorkspaceBerandaScreen(
                             }
                         }
 
-                        if (state.selectedTypeFilter != null) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Filter katalog aktif: ${productTypeLabel(state.selectedTypeFilter)}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                TextButton(
-                                    onClick = onResetAllFilters,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("t05_home_reset_type_filter")
-                                ) {
-                                    Text("Reset Filter")
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -735,19 +593,9 @@ internal fun WorkspaceBerandaScreen(
                         }
                     }
                 }
-            }
 
             Spacer(modifier = Modifier.height(8.dp))
         }
-    }
-
-    if (showFilterSheet) {
-        CatalogFilterBottomSheet(
-            state = state,
-            onApplyFilters = onApplyCatalogFilters,
-            onResetAllFilters = onResetAllFilters,
-            onDismiss = { showFilterSheet = false }
-        )
     }
 }
 
