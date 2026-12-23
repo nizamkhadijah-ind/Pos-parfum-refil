@@ -62,11 +62,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.AromaSalesPerformance
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
@@ -75,8 +77,18 @@ import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosCardMainRadius
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatCustomerContainer
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatCustomerTint
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatSalesContainer
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatSalesTint
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatStockContainer
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatStockTint
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatTxContainer
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosStatTxTint
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
+import com.sumberbarokah.posparfumrefill.presentation.theme.posBorderSubtleColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
@@ -108,23 +120,70 @@ internal fun WorkspaceBerandaScreen(
     onOpenCashSession: (() -> Unit)? = null,
     cashSessionSubtitle: String? = null,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    userDisplayName: String = "",
+    pendingApprovalCount: Int = 0,
+    onOpenAccountSheet: (() -> Unit)? = null,
+    onOpenPendingApprovals: (() -> Unit)? = null,
+    onOpenLicenseStatus: (() -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
+    onSearchQueryChange: (String) -> Unit = {},
+    onSubmitSearch: () -> Unit = onOpenCatalogInLainnya,
+    onApplyCatalogFilters: (
+        productType: ProductType?,
+        unpricedOnly: Boolean,
+        gender: String?,
+        family: String?,
+        includeInactive: Boolean,
+        sortOption: CatalogSortOption
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    onResetAllFilters: () -> Unit = {},
+    onRetryLoad: () -> Unit = {}
 ) {
     val salesSummary = state.dashboardSalesSummary
     val unpricedCount = state.unpricedActiveCatalogCount
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var showNotificationsSheet by remember { mutableStateOf(false) }
+
+    val alerts = remember(licenseSummary, state.isOwner, pendingApprovalCount) {
+        buildRealDashboardAlerts(
+            licenseSummary = licenseSummary,
+            isOwner = state.isOwner,
+            pendingApprovalCount = pendingApprovalCount,
+            onOpenPendingApprovals = onOpenPendingApprovals,
+            onOpenLicenseStatus = onOpenLicenseStatus
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("t05_home_screen"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // A, B, C, D: Elegant Green AppHeader + Greeting + StoreIdentityCard + Search Bar
+        AppHeader(
+            storeName = state.storeName,
+            userDisplayName = userDisplayName,
+            isOwner = state.isOwner,
+            licenseSummary = licenseSummary,
+            unreadAlertCount = alerts.size,
+            searchQuery = state.searchQuery,
+            activeFilterCount = state.activeCatalogFilterCount,
+            isWide = isWide,
+            onSearchQueryChange = onSearchQueryChange,
+            onSearchSubmit = onSubmitSearch,
+            onOpenFilterSheet = { showFilterSheet = true },
+            onOpenNotifications = { showNotificationsSheet = true },
+            onOpenAccountSheet = { onOpenAccountSheet?.invoke() }
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = if (isWide) 880.dp else 600.dp),
+                .widthIn(max = if (isWide) 880.dp else 600.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.banner != null) {
@@ -169,132 +228,171 @@ internal fun WorkspaceBerandaScreen(
                 }
             }
 
-            // 1. Ringkasan Penjualan (sama struktur untuk semua pengguna, data nyata dari DB)
+            // 1. Statistik Ringkasan Toko (2x2 Grid, data nyata dari DB)
+            val todayTotal = salesSummary?.todaySalesTotalIdr ?: 0L
+            val monthTotal = salesSummary?.monthSalesTotalIdr ?: 0L
+            val todayTx = salesSummary?.todayTransactionCount ?: 0
+            val monthTx = salesSummary?.monthTransactionCount ?: 0
+            val stockCounts = salesSummary?.stockStatusCounts
+
             T05SectionGroup(
                 title = "Ringkasan Penjualan",
-                subtitle = "Data aktual transaksi selesai dari penyimpanan lokal toko.",
+                subtitle = "Data aktual transaksi selesai dan status persediaan toko.",
                 modifier = Modifier.testTag("t05_home_sales_section")
             ) {
-                    when {
-                        state.dashboardSalesError != null -> {
-                            T05EmptyStateCard(
-                                title = "Ringkasan Penjualan Belum Dapat Dimuat",
-                                subtitle = state.dashboardSalesError,
-                                testTag = "t05_home_sales_error"
-                            )
-                        }
-                        state.isLoading && salesSummary == null -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 20.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
-                        }
-                        else -> {
-                            val todayTotal = salesSummary?.todaySalesTotalIdr ?: 0L
-                            val monthTotal = salesSummary?.monthSalesTotalIdr ?: 0L
-                            val todayTx = salesSummary?.todayTransactionCount ?: 0
-                            val monthTx = salesSummary?.monthTransactionCount ?: 0
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        DashboardStatisticCard(
+                            label = "Penjualan Hari Ini",
+                            value = if (todayTx > 0) formatRupiahId(Rupiah(todayTotal)) else "Rp 0",
+                            supporting = "$todayTx transaksi hari ini",
+                            iconPainter = painterResource(id = R.drawable.ic_wallet_sales),
+                            lightIconContainer = PosStatSalesContainer,
+                            lightIconTint = PosStatSalesTint,
+                            valueColor = if (todayTx > 0) posSuccessInkColor() else MaterialTheme.colorScheme.onSurface,
+                            onClick = onOpenHistory,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("t05_home_today_sales_card")
+                        )
+                        DashboardStatisticCard(
+                            label = "Transaksi",
+                            value = "$todayTx transaksi",
+                            supporting = "Bulan ini: $monthTx transaksi",
+                            iconPainter = painterResource(id = R.drawable.ic_receipt_outline),
+                            lightIconContainer = PosStatTxContainer,
+                            lightIconTint = PosStatTxTint,
+                            onClick = onOpenHistory,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("t05_home_transactions_card")
+                        )
+                    }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                DashboardMetricCard(
-                                    label = "Hari Ini",
-                                    value = if (todayTx > 0) formatRupiahId(Rupiah(todayTotal)) else "Belum ada",
-                                    supporting = if (todayTx > 0) "$todayTx transaksi" else "0 transaksi",
-                                    highlightColor = if (todayTx > 0) posSuccessInkColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("t05_home_today_sales_card")
-                                )
-                                DashboardMetricCard(
-                                    label = "Bulan Ini",
-                                    value = if (monthTx > 0) formatRupiahId(Rupiah(monthTotal)) else "Belum ada",
-                                    supporting = if (monthTx > 0) "$monthTx transaksi" else "0 transaksi",
-                                    highlightColor = if (monthTx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("t05_home_month_sales_card")
-                                )
-                            }
-
-                            if (salesSummary == null || !salesSummary.hasSalesThisMonth) {
-                                T05EmptyStateCard(
-                                    title = "Belum Ada Transaksi Penjualan",
-                                    subtitle = "Ringkasan omzet, aroma paling laris, aroma paling sedikit terjual, dan transaksi terakhir akan muncul otomatis setelah transaksi selesai tercatat.",
-                                    testTag = "t05_home_sales_empty"
-                                )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        DashboardStatisticCard(
+                            label = "Omzet Bulan Ini",
+                            value = if (monthTx > 0) formatRupiahId(Rupiah(monthTotal)) else "Rp 0",
+                            supporting = "$monthTx transaksi bulan ini",
+                            iconPainter = painterResource(id = R.drawable.ic_wallet_sales),
+                            lightIconContainer = PosStatCustomerContainer,
+                            lightIconTint = PosStatCustomerTint,
+                            valueColor = if (monthTx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            onClick = onOpenReports ?: onOpenHistory,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("t05_home_month_sales_card")
+                        )
+                        DashboardStatisticCard(
+                            label = if (stockCounts != null) "Stok Habis" else "Katalog Aktif",
+                            value = stockCounts?.let { "${it.outOfStockItemCount} item" }
+                                ?: "${state.allActiveCatalogCount} item",
+                            supporting = when {
+                                stockCounts == null -> if (unpricedCount > 0) "$unpricedCount belum bertarif" else "Semua harga siap"
+                                stockCounts.activeItemCount == 0 -> "Belum ada bahan aktif"
+                                stockCounts.outOfStockItemCount == 0 -> "Semua (${stockCounts.activeItemCount}) tersedia"
+                                else -> "dari ${stockCounts.activeItemCount} bahan aktif"
+                            },
+                            iconPainter = painterResource(id = R.drawable.ic_inventory_box),
+                            lightIconContainer = PosStatStockContainer,
+                            lightIconTint = PosStatStockTint,
+                            valueColor = if ((stockCounts?.outOfStockItemCount ?: 0) > 0) {
+                                posWarningInkColor()
                             } else {
-                                // Performa aroma nyata dari transaksi bulan ini
-                                AromaHighlightsCard(
-                                    topAroma = salesSummary.topSellingAroma,
-                                    leastAroma = salesSummary.leastSellingAroma,
-                                    performanceList = salesSummary.aromaPerformanceList
-                                )
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            onClick = onOpenStockInventory ?: onOpenCatalogInLainnya,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("t05_home_stock_card")
+                        )
+                    }
+                }
+            }
 
-                                if (salesSummary.recentTransactions.isNotEmpty()) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("t05_home_recent_transactions"),
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = "Transaksi Terakhir",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            salesSummary.recentTransactions.forEachIndexed { idx, tx ->
-                                                if (idx > 0) T05SubtleDivider()
-                                                val timeLabel = Instant.ofEpochMilli(tx.settledAtEpochMillis)
-                                                    .atZone(ZoneId.systemDefault())
-                                                    .format(DASHBOARD_TIME_FORMAT)
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            text = tx.transactionNumber,
-                                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                                            color = MaterialTheme.colorScheme.onSurface,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        Text(
-                                                            text = timeLabel,
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text = formatRupiahId(Rupiah(tx.grandTotalIdr)),
-                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = posSuccessInkColor()
-                                                    )
-                                                }
-                                            }
-                                        }
+            // 2. Grafik Penjualan 7 Hari Terakhir
+            SalesChartCard(
+                summary = salesSummary,
+                isLoading = state.isLoading,
+                errorMessage = state.dashboardSalesError,
+                onRetry = onRetryLoad
+            )
+
+            // 3. Tombol Utama (+ Tambah Pesanan) tepat di bawah grafik
+            PrimaryActionButton(
+                text = "Tambah Pesanan",
+                enabled = onOpenCart != null,
+                onClick = { onOpenCart?.invoke() }
+            )
+
+            if (salesSummary != null && salesSummary.hasSalesThisMonth) {
+                AromaHighlightsCard(
+                    topAroma = salesSummary.topSellingAroma,
+                    leastAroma = salesSummary.leastSellingAroma,
+                    performanceList = salesSummary.aromaPerformanceList
+                )
+
+                if (salesSummary.recentTransactions.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t05_home_recent_transactions"),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(PosCardMainRadius),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, posBorderSubtleColor())
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Transaksi Terakhir",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            salesSummary.recentTransactions.forEachIndexed { idx, tx ->
+                                if (idx > 0) T05SubtleDivider()
+                                val timeLabel = Instant.ofEpochMilli(tx.settledAtEpochMillis)
+                                    .atZone(ZoneId.systemDefault())
+                                    .format(DASHBOARD_TIME_FORMAT)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tx.transactionNumber,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = timeLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
+                                    Text(
+                                        text = formatRupiahId(Rupiah(tx.grandTotalIdr)),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = posSuccessInkColor()
+                                    )
                                 }
                             }
                         }
                     }
                 }
+            }
 
 
 
@@ -428,46 +526,35 @@ internal fun WorkspaceBerandaScreen(
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
-}
 
-@Composable
-private fun DashboardMetricCard(
-    label: String,
-    value: String,
-    supporting: String,
-    highlightColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = highlightColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    if (showFilterSheet) {
+        CatalogFilterBottomSheet(
+            state = state,
+            onApplyFilters = { productType, unpricedOnly, gender, family, includeInactive, sortOption ->
+                onApplyCatalogFilters(
+                    productType,
+                    unpricedOnly,
+                    gender,
+                    family,
+                    includeInactive,
+                    sortOption
+                )
+                showFilterSheet = false
+                onSubmitSearch()
+            },
+            onResetAllFilters = {
+                onResetAllFilters()
+                showFilterSheet = false
+            },
+            onDismiss = { showFilterSheet = false }
+        )
+    }
+
+    if (showNotificationsSheet) {
+        DashboardNotificationsSheet(
+            alerts = alerts,
+            onDismiss = { showNotificationsSheet = false }
+        )
     }
 }
 
@@ -1271,18 +1358,18 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                 LainnyaCategory.APPEARANCE -> {
                     T05SectionGroup(
                         title = category.title,
-                        subtitle = "Pilih tema Light (Imperial Jade), Dark (Classic Jade), atau System perangkat.",
+                        subtitle = "Pilih tema Light (Elegant Green), Dark (Elegant Green), atau System perangkat.",
                         modifier = Modifier.testTag("t05_lainnya_theme_group")
                     ) {
                         val themeOptions = listOf(
                             Triple(
                                 PosThemeMode.LIGHT,
-                                "Tema Light" to "Tampilan terang Imperial Jade untuk pencahayaan cerah",
+                                "Tema Light" to "Tampilan terang Elegant Green untuk pencahayaan cerah",
                                 "t05_theme_light"
                             ),
                             Triple(
                                 PosThemeMode.DARK,
-                                "Tema Dark" to "Tampilan gelap Classic Jade yang nyaman di ruang redup",
+                                "Tema Dark" to "Tampilan gelap Elegant Green yang nyaman di ruang redup",
                                 "t05_theme_dark"
                             ),
                             Triple(

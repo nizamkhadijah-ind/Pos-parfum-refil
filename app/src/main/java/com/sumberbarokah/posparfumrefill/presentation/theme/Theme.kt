@@ -27,46 +27,44 @@ enum class PosThemeMode {
 val LocalPosDarkTheme = staticCompositionLocalOf { false }
 
 val LightPosColorScheme = lightColorScheme(
-    primary = PosPrimaryAction,
-    onPrimary = PosPrimaryActionText,
-    primaryContainer = PosSelectedNavLight,
-    onPrimaryContainer = PosSelectionText,
-    secondary = PosSelectionAccent,
-    onSecondary = PosSelectionText,
-    secondaryContainer = PosSelectedNavLight,
-    onSecondaryContainer = PosSelectionText,
-    tertiary = PosHeaderJadeLight,
-    onTertiary = PosHeaderMenuContent,
-    background = PosBackgroundLight,
-    onBackground = PosTextPrimaryLight,
-    surface = PosSurfaceLight,
-    onSurface = PosTextPrimaryLight,
-    surfaceVariant = PosSelectedNavLight,
-    onSurfaceVariant = PosTextSecondaryLight,
-    surfaceContainerLowest = PosElevatedSurfaceLight,
-    surfaceContainerLow = PosBackgroundLight,
-    surfaceContainer = PosHeaderJadeLight,
-    surfaceContainerHigh = PosElevatedSurfaceLight,
-    surfaceContainerHighest = PosBorderLight,
-    outline = PosBorderLight,
-    outlineVariant = PosBorderLight,
+    primary = PosPrimary,
+    onPrimary = PosTextOnPrimary,
+    primaryContainer = PosPrimaryLight,
+    onPrimaryContainer = PosTextPrimary,
+    secondary = PosAccentLight,
+    onSecondary = PosTextPrimary,
+    secondaryContainer = PosPrimarySoft,
+    onSecondaryContainer = PosTextPrimary,
+    tertiary = PosPrimaryDark,
+    onTertiary = PosTextOnPrimary,
+    background = PosAppBackground,
+    onBackground = PosTextPrimary,
+    surface = PosSurface,
+    onSurface = PosTextPrimary,
+    surfaceVariant = PosSurfaceSoft,
+    onSurfaceVariant = PosTextSecondary,
+    surfaceContainerLowest = PosSurface,
+    surfaceContainerLow = PosAppBackground,
+    surfaceContainer = PosPrimaryDeep,
+    surfaceContainerHigh = PosSurface,
+    surfaceContainerHighest = PosBorderSubtle,
+    outline = PosBorderSubtle,
+    outlineVariant = PosChartGridLine,
     error = PosError,
     onError = Color.White
 )
 
 val DarkPosColorScheme = darkColorScheme(
-    // Selection accent (#A8E6CF) ensures high readability for interactive text, icons, and focus borders on dark surfaces.
-    // Primary filled buttons explicitly use PosPrimaryAction (#047857) with white text (5.48:1) via posPrimaryButtonColors().
-    primary = PosSelectionAccent,
-    onPrimary = PosSelectionText,
+    primary = PosAccentLight,
+    onPrimary = PosTextPrimary,
     primaryContainer = PosSelectedNavDark,
     onPrimaryContainer = PosTextPrimaryDark,
-    secondary = PosPrimaryAction,
-    onSecondary = PosPrimaryActionText,
+    secondary = PosPrimary,
+    onSecondary = PosTextOnPrimary,
     secondaryContainer = PosSelectedNavDark,
     onSecondaryContainer = PosTextPrimaryDark,
-    tertiary = PosHeaderJadeDark,
-    onTertiary = PosHeaderMenuContent,
+    tertiary = PosPrimaryDark,
+    onTertiary = PosTextOnPrimary,
     background = PosBackgroundDark,
     onBackground = PosTextPrimaryDark,
     surface = PosSurfaceDark,
@@ -75,7 +73,7 @@ val DarkPosColorScheme = darkColorScheme(
     onSurfaceVariant = PosTextSecondaryDark,
     surfaceContainerLowest = PosBackgroundDark,
     surfaceContainerLow = PosSurfaceDark,
-    surfaceContainer = PosHeaderJadeDark,
+    surfaceContainer = PosPrimaryDeep,
     surfaceContainerHigh = PosElevatedSurfaceDark,
     surfaceContainerHighest = PosBorderDark,
     outline = PosBorderDark,
@@ -85,41 +83,70 @@ val DarkPosColorScheme = darkColorScheme(
 )
 
 @Composable
-fun posShellChromeColor(): Color =
-    if (LocalPosDarkTheme.current) PosHeaderJadeDark else PosHeaderJadeLight
+fun posShellChromeColor(): Color = PosPrimaryDeep
 
 @Composable
-fun posShellContentColor(): Color = PosHeaderMenuContent
+fun posShellContentColor(): Color = PosTextOnPrimary
 
 @Composable
 fun posShellDisabledContentColor(): Color = PosHeaderMenuDisabled
 
 @Composable
-fun posShellSelectedIndicatorColor(): Color = PosSelectionText
+fun posShellSelectedIndicatorColor(): Color = PosPrimaryDark
 
 @Composable
 fun posElevatedSurfaceColor(): Color =
-    if (LocalPosDarkTheme.current) PosElevatedSurfaceDark else PosElevatedSurfaceLight
+    if (LocalPosDarkTheme.current) PosElevatedSurfaceDark else PosSurface
+
+@Composable
+fun posSurfaceSoftColor(): Color =
+    if (LocalPosDarkTheme.current) PosSurfaceDark else PosSurfaceSoft
+
+@Composable
+fun posBorderSubtleColor(): Color =
+    if (LocalPosDarkTheme.current) PosBorderDark else PosBorderSubtle
+
+@Composable
+fun posChartGridLineColor(): Color =
+    if (LocalPosDarkTheme.current) PosBorderDark.copy(alpha = 0.72f) else PosChartGridLine
+
+@Composable
+fun posChartBarColor(): Color =
+    if (LocalPosDarkTheme.current) PosAccentGreen else PosStatSalesTint
+
+@Composable
+fun posChartBarHighlightColor(): Color =
+    if (LocalPosDarkTheme.current) PosAccentLight else PosPrimary
 
 @Composable
 fun posActiveMenuColor(): Color =
-    if (LocalPosDarkTheme.current) PosSelectedNavDark else PosSelectedNavLight
+    if (LocalPosDarkTheme.current) PosSelectedNavDark else PosPrimaryLight
 
 @Composable
 fun posBrandAccentColor(): Color =
-    if (LocalPosDarkTheme.current) PosSelectionAccent else PosPrimaryAction
+    if (LocalPosDarkTheme.current) PosAccentLight else PosPrimary
 
 @Composable
-fun posBrandIdentityColor(): Color = PosSelectionText
+fun posBrandIdentityColor(): Color = PosPrimaryDark
 
 @Composable
 fun posSelectedNavContentColor(): Color =
-    if (LocalPosDarkTheme.current) PosTextPrimaryDark else PosSelectionText
+    if (LocalPosDarkTheme.current) PosTextPrimaryDark else PosTextPrimary
+
+@Composable
+fun posStatIconColors(
+    lightContainer: Color,
+    lightTint: Color
+): Pair<Color, Color> = if (LocalPosDarkTheme.current) {
+    lightTint.copy(alpha = 0.20f) to lerp(lightTint, Color.White, 0.35f)
+} else {
+    lightContainer to lightTint
+}
 
 @Composable
 fun posPrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
-    containerColor = PosPrimaryAction,
-    contentColor = PosPrimaryActionText,
+    containerColor = PosPrimary,
+    contentColor = PosTextOnPrimary,
     disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
 )
@@ -128,11 +155,11 @@ fun posPrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
 fun posFilterChipColors(): SelectableChipColors {
     val isDark = LocalPosDarkTheme.current
     return FilterChipDefaults.filterChipColors(
-        containerColor = if (isDark) PosSurfaceDark else PosElevatedSurfaceLight,
+        containerColor = if (isDark) PosSurfaceDark else PosSurface,
         labelColor = MaterialTheme.colorScheme.onSurface,
-        selectedContainerColor = if (isDark) PosSelectedNavDark else PosSelectedNavLight,
-        selectedLabelColor = if (isDark) PosTextPrimaryDark else PosSelectionText,
-        selectedLeadingIconColor = if (isDark) PosSelectionAccent else PosSelectionText,
+        selectedContainerColor = if (isDark) PosSelectedNavDark else PosPrimaryLight,
+        selectedLabelColor = if (isDark) PosTextPrimaryDark else PosTextPrimary,
+        selectedLeadingIconColor = if (isDark) PosAccentLight else PosPrimary,
         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     )
@@ -145,7 +172,7 @@ fun posFilterChipBorder(
 ): BorderStroke = FilterChipDefaults.filterChipBorder(
     enabled = enabled,
     selected = selected,
-    selectedBorderColor = if (LocalPosDarkTheme.current) PosSelectionAccent else PosPrimaryAction,
+    selectedBorderColor = if (LocalPosDarkTheme.current) PosAccentLight else PosPrimary,
     selectedBorderWidth = 1.5.dp,
     borderColor = MaterialTheme.colorScheme.outline,
     disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
@@ -154,7 +181,7 @@ fun posFilterChipBorder(
 @Composable
 fun posOutlinedTextFieldColors(): TextFieldColors {
     val isDark = LocalPosDarkTheme.current
-    val inputBg = if (isDark) PosSurfaceDark else PosElevatedSurfaceLight
+    val inputBg = if (isDark) PosSurfaceDark else PosSurface
     val accent = posBrandAccentColor()
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = inputBg,
@@ -169,11 +196,11 @@ fun posOutlinedTextFieldColors(): TextFieldColors {
 
 @Composable
 fun posInfoSoftContainerColor(): Color =
-    if (LocalPosDarkTheme.current) PosSelectedNavDark else PosSelectedNavLight
+    if (LocalPosDarkTheme.current) PosSelectedNavDark else PosPrimarySoft
 
 @Composable
 fun posInfoBorderColor(): Color =
-    if (LocalPosDarkTheme.current) PosSelectionAccent.copy(alpha = 0.55f) else PosBorderLight
+    if (LocalPosDarkTheme.current) PosAccentLight.copy(alpha = 0.55f) else PosBorderSubtle
 
 @Composable
 fun posSuccessInkColor(): Color =
@@ -184,7 +211,7 @@ fun posWarningInkColor(): Color =
     if (LocalPosDarkTheme.current) {
         lerp(PosWarning, Color.White, 0.32f)
     } else {
-        lerp(PosWarning, Color.Black, 0.22f)
+        lerp(PosWarning, Color.Black, 0.28f)
     }
 
 @Composable

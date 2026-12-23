@@ -4,10 +4,11 @@ import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardRawSaleLine
 import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardRawTransaction
 import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardSalesReadRepository
+import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryStockStatusCounts
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 
 /**
- * Implementasi read-only ringkasan penjualan Beranda dari tabel `sale_transaction` & `sale_line`.
+ * Implementasi read-only ringkasan penjualan & status jumlah stok Beranda.
  * Tidak mengubah skema database dan tidak mengembalikan data harga modal/HPP.
  */
 class RoomDashboardSalesReadRepository(
@@ -15,6 +16,7 @@ class RoomDashboardSalesReadRepository(
 ) : DashboardSalesReadRepository {
 
     private val salesDao get() = database.salesCoreDao()
+    private val stockDao get() = database.catalogStockCoreDao()
 
     override suspend fun getSettledSalesSince(
         tenantId: TenantId,
@@ -50,5 +52,25 @@ class RoomDashboardSalesReadRepository(
         }
 
         return transactions to lines
+    }
+
+    override suspend fun getInventoryStockStatusCounts(
+        tenantId: TenantId
+    ): InventoryStockStatusCounts {
+        val activeItems = stockDao.getAllInventoryItemsByTenant(tenantId.value)
+            .filter { it.isActive == 1 }
+        if (activeItems.isEmpty()) {
+            return InventoryStockStatusCounts(activeItemCount = 0, outOfStockItemCount = 0)
+        }
+        val remainingByItemId = stockDao.getAllInventoryBatchesByTenant(tenantId.value)
+            .groupBy { it.inventoryItemId }
+            .mapValues { (_, batches) -> batches.sumOf { it.remainingQuantity } }
+        val outOfStockCount = activeItems.count { item ->
+            (remainingByItemId[item.id] ?: 0) <= 0
+        }
+        return InventoryStockStatusCounts(
+            activeItemCount = activeItems.size,
+            outOfStockItemCount = outOfStockCount
+        )
     }
 }

@@ -713,4 +713,49 @@ class DashboardAndCatalogStandardTest {
         assertFalse(cashierVm.uiState.value.effectiveIncludeInactive)
         assertTrue(cashierVm.uiState.value.catalogItems.none { !it.isActive })
     }
+
+    @Test
+    fun dashboardSummary_populatesSevenDayChartAndRealBaselineTrendAndStockCounts() = runBlocking {
+        val deps = buildDeps()
+        val ownerSessionA = session(tenantA, ownerA, UserRole.OWNER)
+        val vm = T05ViewModel(deps, ownerSessionA, "Toko A", Dispatchers.Unconfined)
+        drainMain(vm)
+
+        // Create 2 catalog/inventory items (initially 0 batches => both out of stock)
+        vm.openCreateCatalogForm()
+        vm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Bibit Oud",
+                initialSellPriceRaw = "5000"
+            )
+        }
+        vm.submitCatalogForm()
+        drainMain(vm) { !it.showCatalogForm && it.catalogItems.size == 1 }
+        val oudId = vm.uiState.value.catalogItems.first().productId.value
+
+        val twoDaysAgo = nowZoned.minusDays(2).withHour(11).toInstant().toEpochMilli()
+        val eightDaysAgo = nowZoned.minusDays(8).withHour(11).toInstant().toEpochMilli()
+
+        // Without prior-7-day baseline: trend must be null (no fake percentage)
+        insertSettledSale(tenantA, cashierA, "tx-today", "INV-D0", oudId, "Bibit Oud", 20, 5000L, now)
+        insertSettledSale(tenantA, cashierA, "tx-d2", "INV-D2", oudId, "Bibit Oud", 10, 5000L, twoDaysAgo)
+
+        val noBaselineResult = deps.getDashboardSalesSummaryUseCase!!.execute(ownerSessionA) as DomainResult.Success
+        val noBaseline = noBaselineResult.data
+        assertEquals(7, noBaseline.dailySalesLast7Days.size)
+        assertTrue(noBaseline.dailySalesLast7Days.last().isToday)
+        assertEquals(100_000L, noBaseline.dailySalesLast7Days.last().totalSalesIdr)
+        assertEquals(50_000L, noBaseline.dailySalesLast7Days[4].totalSalesIdr)
+        assertNull(noBaseline.sevenDayTrendPercent)
+        assertNotNull(noBaseline.stockStatusCounts)
+        assertEquals(1, noBaseline.stockStatusCounts!!.activeItemCount)
+        assertEquals(1, noBaseline.stockStatusCounts!!.outOfStockItemCount)
+
+        // With prior-7-day baseline of 100_000 vs current 7 days 150_000 => +50%
+        insertSettledSale(tenantA, cashierA, "tx-prev", "INV-P8", oudId, "Bibit Oud", 20, 5000L, eightDaysAgo)
+        val withBaselineResult = deps.getDashboardSalesSummaryUseCase.execute(ownerSessionA) as DomainResult.Success
+        assertEquals(50, withBaselineResult.data.sevenDayTrendPercent)
+    }
 }

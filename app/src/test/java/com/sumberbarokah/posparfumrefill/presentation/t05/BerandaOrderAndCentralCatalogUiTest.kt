@@ -104,7 +104,7 @@ class BerandaOrderAndCentralCatalogUiTest {
     }
 
     @Test
-    fun beranda_hidesCatalogSearchFilterAndList_keepsSummaryAndCatalogNavigation_phoneAndTablet() {
+    fun beranda_elegantGreenDashboard_showsHeaderStatsChartSearchTriggerAndHidesCatalogList_phoneAndTablet() {
         val catalogItems = listOf(
             CatalogSearchItem(
                 productId = ProductId("prod-1"),
@@ -127,6 +127,16 @@ class BerandaOrderAndCentralCatalogUiTest {
                 gender = "Unisex"
             )
         )
+        val dailyPoints = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min").mapIndexed { idx, label ->
+            com.sumberbarokah.posparfumrefill.domain.catalog.DailySalesPoint(
+                dateEpochDay = 20_400L + idx,
+                dayShortLabel = label,
+                dateLabel = "${14 + idx} Des 2026",
+                totalSalesIdr = if (idx == 6) 150_000L else (idx + 1) * 25_000L,
+                transactionCount = idx + 1,
+                isToday = idx == 6
+            )
+        }
         val t05State = T05UiState(
             session = testSession,
             storeName = "Toko Parfum Jaya",
@@ -143,7 +153,13 @@ class BerandaOrderAndCentralCatalogUiTest {
                 topSellingAroma = null,
                 leastSellingAroma = null,
                 aromaPerformanceList = emptyList(),
-                recentTransactions = emptyList()
+                recentTransactions = emptyList(),
+                dailySalesLast7Days = dailyPoints,
+                sevenDayTrendPercent = 18,
+                stockStatusCounts = com.sumberbarokah.posparfumrefill.domain.catalog.InventoryStockStatusCounts(
+                    activeItemCount = 8,
+                    outOfStockItemCount = 1
+                )
             )
         )
         val licenseSummary = LicenseSummaryUi(
@@ -165,44 +181,141 @@ class BerandaOrderAndCentralCatalogUiTest {
         )
 
         var isWide by mutableStateOf(false)
+        var themeMode by mutableStateOf(com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode.LIGHT)
         var catalogOpenedCount = 0
         var pricingOpenedCount = 0
+        var cartOpenedCount = 0
+        var filterAppliedCount = 0
+        var searchSubmitCount = 0
 
         composeRule.setContent {
-            PosParfumTheme {
+            PosParfumTheme(themeMode = themeMode) {
                 WorkspaceBerandaScreen(
                     state = t05State,
                     licenseSummary = licenseSummary,
                     isWide = isWide,
+                    userDisplayName = "Pemilik Jaya",
+                    pendingApprovalCount = 0,
                     onOpenCatalogInLainnya = { catalogOpenedCount += 1 },
                     onOpenUnpricedCatalog = { pricingOpenedCount += 1 },
+                    onOpenCart = { cartOpenedCount += 1 },
+                    onApplyCatalogFilters = { _, _, _, _, _, _ -> filterAppliedCount += 1 },
+                    onSubmitSearch = { searchSubmitCount += 1 },
                     onDismissBanner = {}
                 )
             }
         }
 
-        // Phone checks: no catalog search/filter/listing or Operasional Katalog & Harga on Beranda
+        // Elegant Green Header, Greeting, Store Card, Search Bar (filter only on press)
         composeRule.onNodeWithTag("t05_home_screen").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("t05_home_filter_button").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("t05_home_search_result_count").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_home_app_header").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_greeting_name").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_store_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_search_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_filter_button").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t05_home_notification_badge", useUnmergedTree = true).assertCountEquals(0)
+
+        // Catalog list cards & permanent filter chips must NOT be rendered inside Dashboard
+        composeRule.onAllNodesWithTag("t05_active_filter_chips_row").assertCountEquals(0)
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
         composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
 
-        // Existing Beranda sections + Catalog & Pricing navigation shortcuts remain intact
-        composeRule.onNodeWithTag("t05_home_sales_section").assertIsDisplayed()
+        // 4 Stat Cards + 7-Day Sales Chart + Primary CTA "+ Tambah Pesanan"
+        composeRule.onNodeWithTag("t05_home_today_sales_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_transactions_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_month_sales_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_stock_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_sales_chart_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_chart_trend_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_chart_canvas").performClick()
+        composeRule.onNodeWithTag("t05_home_chart_tooltip").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_add_order_button").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, cartOpenedCount)
+
+        // Existing Catalog & Pricing shortcuts remain functional
         composeRule.onNodeWithTag("t05_home_shortcut_catalog").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, catalogOpenedCount)
         composeRule.onNodeWithTag("t05_home_shortcut_pricing").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, pricingOpenedCount)
 
-        // Tablet checks
-        composeRule.runOnIdle { isWide = true }
+        // Filter button opens ModalBottomSheet and Apply routes to Catalog search flow
+        composeRule.onNodeWithTag("t05_home_filter_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t05_filter_bottom_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_filter_apply_button").performClick()
+        assertEquals(1, filterAppliedCount)
+        assertEquals(1, searchSubmitCount)
+
+        // Tablet & Dark Mode verification
+        composeRule.runOnIdle {
+            isWide = true
+            themeMode = com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode.DARK
+        }
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("t05_home_search_input").assertCountEquals(0)
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
         composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
-        composeRule.onNodeWithTag("t05_home_sales_section").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_sales_chart_card").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun beranda_salesChartAndNotifications_renderEmptyErrorLoadingAndRealBadgeStates() {
+        var isLoading by mutableStateOf(true)
+        var salesError by mutableStateOf<String?>(null)
+        var summary by mutableStateOf<DashboardSalesSummary?>(null)
+        var pendingApprovals by mutableStateOf(2)
+        var retryCount = 0
+
+        composeRule.setContent {
+            PosParfumTheme {
+                WorkspaceBerandaScreen(
+                    state = T05UiState(
+                        session = testSession,
+                        storeName = "Toko Parfum Jaya",
+                        isLoading = isLoading,
+                        dashboardSalesError = salesError,
+                        dashboardSalesSummary = summary
+                    ),
+                    licenseSummary = null,
+                    isWide = false,
+                    userDisplayName = "Pemilik Jaya",
+                    pendingApprovalCount = pendingApprovals,
+                    onOpenCatalogInLainnya = {},
+                    onOpenUnpricedCatalog = {},
+                    onRetryLoad = { retryCount += 1 },
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        // Loading skeleton + real notification badge (> 0 pending approvals)
+        composeRule.onNodeWithTag("t05_home_notification_badge", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_chart_loading").performScrollTo().assertIsDisplayed()
+
+        // Error state + Retry button
+        composeRule.runOnIdle {
+            isLoading = false
+            salesError = "Koneksi database lokal terganggu"
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_home_chart_error").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_chart_retry_button").performClick()
+        assertEquals(1, retryCount)
+
+        // Empty state (no transactions recorded -> no fake trend badge, honest empty text)
+        composeRule.runOnIdle {
+            salesError = null
+            pendingApprovals = 0
+            summary = DashboardSalesSummary()
+        }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("t05_home_notification_badge", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_home_chart_trend_badge").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_home_chart_empty").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Belum ada data penjualan").assertIsDisplayed()
+
+        // Tapping notification bell shows honest empty sheet when no alerts exist
+        composeRule.onNodeWithTag("t05_home_notification_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t05_home_notifications_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_notifications_empty").assertIsDisplayed()
     }
 
     @Test

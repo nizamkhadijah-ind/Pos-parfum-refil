@@ -2,42 +2,72 @@ package com.sumberbarokah.posparfumrefill.presentation.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Single source of truth for Classic Jade (Dark) & Imperial Jade (Light) tokens
-// (docs/04-UI-UX-DESIGN.md Sections 2.1, 2.6, 2.7)
+// Single source of truth for the Elegant Green Design System
+// Identity: Emerald primary, warm off-white app canvas, deep forest header/nav, bright positive accents.
 
-// Header, TopAppBar, Bottom Navigation, and NavigationRail (Jade brand identity)
-val PosHeaderJadeDark = Color(0xFF00A86B)      // Classic Jade (Dark header/menu)
-val PosHeaderJadeLight = Color(0xFF00A878)     // Imperial Jade (Light header/menu)
-val PosHeaderMenuContent = Color(0xFFFFFFFF)   // All header/menu text & icons
-val PosHeaderMenuDisabled = Color(0xFFD7E9E1)  // Disabled header/menu text & icons
+// A. Brand & Identity
+val PosPrimary = Color(0xFF0B5E3B)             // Primary brand & main CTA
+val PosPrimaryDark = Color(0xFF084B32)         // Header dark emerald
+val PosPrimaryDeep = Color(0xFF063B2B)         // Bottom navigation & header gradient end
+val PosPrimaryLight = Color(0xFFE4F3EA)        // Selected item background
+val PosPrimarySoft = Color(0xFFF0F7F2)         // Soft green accent area
+val PosAccentGreen = Color(0xFF22C55E)         // Bright CTA / active status indicator
+val PosAccentLight = Color(0xFF86E5AA)         // Secondary positive accent
 
-// Buttons & interactive highlights
-val PosPrimaryAction = Color(0xFF047857)       // Primary button background
-val PosPrimaryActionText = Color(0xFFFFFFFF)   // Primary button text/icon
-val PosSelectionAccent = Color(0xFFA8E6CF)     // Highlight accent & dark-mode interactive accent
-val PosSelectionText = Color(0xFF123D2D)       // High-contrast ink on light Jade highlights
+// B. Backgrounds & Surfaces (Light)
+val PosAppBackground = Color(0xFFF5F6F2)       // Warm off-white main canvas
+val PosSurface = Color(0xFFFFFFFF)             // Cards and primary panels
+val PosSurfaceSoft = Color(0xFFF8FAF8)         // Secondary subtle surface
+val PosSurfaceSelected = Color(0xFFEAF5EE)     // Selected surface highlight
+val PosBorderSubtle = Color(0xFFE7ECE8)        // Card & divider hairline border
+val PosChartGridLine = Color(0xFFE9EEEA)       // Minimalist chart horizontal gridlines
 
-// Selected content surfaces
-val PosSelectedNavLight = Color(0xFFD9EADF)
-val PosSelectedNavDark = Color(0xFF285344)
+// C. Text
+val PosTextPrimary = Color(0xFF17251D)         // Titles and primary body ink
+val PosTextSecondary = Color(0xFF68766D)       // Supporting captions
+val PosTextMuted = Color(0xFF98A39B)           // Placeholders and muted hints
+val PosTextOnPrimary = Color(0xFFFFFFFF)       // Text/icons on dark green surfaces
 
-// Light content area
-val PosBackgroundLight = Color(0xFFF3F7F1)
-val PosSurfaceLight = Color(0xFFE1EEE5)
-val PosElevatedSurfaceLight = Color(0xFFFFFFFF)
-val PosTextPrimaryLight = Color(0xFF252525)
-val PosTextSecondaryLight = Color(0xFF666666)
-val PosBorderLight = Color(0xFFC4D9CA)
+// D. Semantic Status
+val PosSuccess = Color(0xFF16A34A)
+val PosWarning = Color(0xFFF59E0B)
+val PosError = Color(0xFFDC2626)
+val PosInfo = Color(0xFF2563EB)
 
-// Dark content area
-val PosBackgroundDark = Color(0xFF102A24)
-val PosSurfaceDark = Color(0xFF193A30)
-val PosElevatedSurfaceDark = Color(0xFF285344)
-val PosTextPrimaryDark = Color(0xFFF5F5F5)
-val PosTextSecondaryDark = Color(0xFFC4D0CA)
-val PosBorderDark = Color(0xFF386B57)
+// E. Dashboard Statistic Card Icon & Chart Tokens
+val PosStatSalesContainer = Color(0xFFDDF5E7)
+val PosStatSalesTint = Color(0xFF0B9B59)
+val PosStatTxContainer = Color(0xFFE1F0FA)
+val PosStatTxTint = Color(0xFF2385CE)
+val PosStatCustomerContainer = Color(0xFFFFF0DA)
+val PosStatCustomerTint = Color(0xFFE99527)
+val PosStatStockContainer = Color(0xFFF0E7FC)
+val PosStatStockTint = Color(0xFF8854C7)
 
-// Semantic status tokens (preserved distinct from brand)
-val PosSuccess = Color(0xFF16865B)
-val PosWarning = Color(0xFFB7791F)
-val PosError = Color(0xFFC93636)
+// F. Dark Mode Elegant Green Surfaces
+val PosBackgroundDark = Color(0xFF0D1B15)
+val PosSurfaceDark = Color(0xFF14281F)
+val PosElevatedSurfaceDark = Color(0xFF1B3328)
+val PosTextPrimaryDark = Color(0xFFF1F5F2)
+val PosTextSecondaryDark = Color(0xFFB5C4BA)
+val PosBorderDark = Color(0xFF29493A)
+val PosSelectedNavDark = Color(0xFF1F3D2F)
+
+// Backward-compatible semantic aliases shared across existing workspace modules
+val PosHeaderJadeDark = PosPrimaryDeep
+val PosHeaderJadeLight = PosPrimaryDark
+val PosHeaderMenuContent = PosTextOnPrimary
+val PosHeaderMenuDisabled = Color(0xFFD7E9E1)
+
+val PosPrimaryAction = PosPrimary
+val PosPrimaryActionText = PosTextOnPrimary
+val PosSelectionAccent = PosAccentLight
+val PosSelectionText = PosTextPrimary
+
+val PosSelectedNavLight = PosSurfaceSelected
+val PosBackgroundLight = PosAppBackground
+val PosSurfaceLight = PosSurface
+val PosElevatedSurfaceLight = PosSurface
+val PosTextPrimaryLight = PosTextPrimary
+val PosTextSecondaryLight = PosTextSecondary
+val PosBorderLight = PosBorderSubtle

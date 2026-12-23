@@ -9,14 +9,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -132,6 +137,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentGreen
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectionAccent
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
@@ -539,29 +545,36 @@ fun T05RootScreen(
             selectedIconColor = shellContentColor,
             selectedTextColor = shellContentColor,
             indicatorColor = shellSelectedIndicatorColor,
-            unselectedIconColor = shellContentColor,
-            unselectedTextColor = shellContentColor,
-            disabledIconColor = shellDisabledContentColor,
-            disabledTextColor = shellDisabledContentColor
+            unselectedIconColor = shellContentColor.copy(alpha = 0.72f),
+            unselectedTextColor = shellContentColor.copy(alpha = 0.72f),
+            disabledIconColor = shellDisabledContentColor.copy(alpha = 0.45f),
+            disabledTextColor = shellDisabledContentColor.copy(alpha = 0.45f)
         )
 
         val navRailColors = NavigationRailItemDefaults.colors(
             selectedIconColor = shellContentColor,
             selectedTextColor = shellContentColor,
             indicatorColor = shellSelectedIndicatorColor,
-            unselectedIconColor = shellContentColor,
-            unselectedTextColor = shellContentColor,
-            disabledIconColor = shellDisabledContentColor,
-            disabledTextColor = shellDisabledContentColor
+            unselectedIconColor = shellContentColor.copy(alpha = 0.72f),
+            unselectedTextColor = shellContentColor.copy(alpha = 0.72f),
+            disabledIconColor = shellDisabledContentColor.copy(alpha = 0.45f),
+            disabledTextColor = shellDisabledContentColor.copy(alpha = 0.45f)
         )
+
+        val isBerandaDashboard = destination == MainWorkspaceDestination.BERANDA && !isPhoneDetailView
+        val scaffoldInsets = if (isBerandaDashboard) {
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        } else {
+            WindowInsets.safeDrawing
+        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
+            contentWindowInsets = scaffoldInsets,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
-                if (!isPhoneDetailView) {
+                if (!isPhoneDetailView && !isBerandaDashboard) {
                     Surface(
                         color = shellChromeColor,
                         tonalElevation = 0.dp,
@@ -694,7 +707,7 @@ fun T05RootScreen(
                                                     .width(34.dp)
                                                     .height(3.dp)
                                                     .clip(CircleShape)
-                                                    .background(PosSelectionAccent)
+                                                    .background(PosAccentGreen)
                                             )
                                         }
                                     }
@@ -716,7 +729,8 @@ fun T05RootScreen(
                                         icon = {
                                             Icon(
                                                 imageVector = mainDestinationIcon(dest, selected),
-                                                contentDescription = mainDestinationContentDescription(dest, itemEnabled)
+                                                contentDescription = mainDestinationContentDescription(dest, itemEnabled),
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         },
                                         label = {
@@ -748,7 +762,9 @@ fun T05RootScreen(
                     NavigationRail(
                         containerColor = shellChromeColor,
                         windowInsets = WindowInsets(0),
-                        modifier = Modifier.fillMaxHeight()
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .then(if (isBerandaDashboard) Modifier.statusBarsPadding() else Modifier)
                     ) {
                         Spacer(modifier = Modifier.height(8.dp))
                         MainWorkspaceDestination.entries.forEach { dest ->
@@ -763,7 +779,8 @@ fun T05RootScreen(
                                 icon = {
                                     Icon(
                                         imageVector = mainDestinationIcon(dest, selected),
-                                        contentDescription = mainDestinationContentDescription(dest, itemEnabled)
+                                        contentDescription = mainDestinationContentDescription(dest, itemEnabled),
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 },
                                 label = {
@@ -838,7 +855,26 @@ fun T05RootScreen(
                                         else -> "Belum ada sesi aktif"
                                     }
                                 },
-                                onDismissBanner = viewModel::clearBanner
+                                onDismissBanner = viewModel::clearBanner,
+                                userDisplayName = effectiveDisplayName,
+                                pendingApprovalCount = if (state.isOwner) t09State?.pendingApprovals?.size ?: 0 else 0,
+                                onOpenAccountSheet = { showAccountSheet = true },
+                                onOpenPendingApprovals = if (state.isOwner) {
+                                    { openLainnyaSubScreen(LainnyaSubScreen.USAGE_LIMITS) }
+                                } else {
+                                    null
+                                },
+                                onOpenLicenseStatus = openLicenseAction,
+                                onOpenHistory = if (t11ViewModel != null) {
+                                    { navigateBottom(MainWorkspaceDestination.RIWAYAT) }
+                                } else {
+                                    null
+                                },
+                                onSearchQueryChange = viewModel::updateSearchQuery,
+                                onSubmitSearch = { openLainnyaSubScreen(LainnyaSubScreen.CATALOG) },
+                                onApplyCatalogFilters = viewModel::applyCatalogFilters,
+                                onResetAllFilters = viewModel::resetAllCatalogFilters,
+                                onRetryLoad = viewModel::loadAll
                             )
                         }
 
@@ -1911,11 +1947,11 @@ private fun mainDestinationIcon(
     destination: MainWorkspaceDestination,
     selected: Boolean
 ): ImageVector = when (destination) {
-    MainWorkspaceDestination.BERANDA -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
-    MainWorkspaceDestination.TRANSAKSI -> if (selected) Icons.Rounded.ShoppingCart else Icons.Outlined.ShoppingCart
-    MainWorkspaceDestination.RIWAYAT -> if (selected) Icons.Rounded.DateRange else Icons.Outlined.DateRange
-    MainWorkspaceDestination.PELANGGAN -> if (selected) Icons.Rounded.Person else Icons.Outlined.Person
-    MainWorkspaceDestination.LAINNYA -> Icons.Rounded.Menu
+    MainWorkspaceDestination.BERANDA -> Icons.Outlined.Home
+    MainWorkspaceDestination.TRANSAKSI -> Icons.Outlined.ShoppingCart
+    MainWorkspaceDestination.RIWAYAT -> Icons.Outlined.DateRange
+    MainWorkspaceDestination.PELANGGAN -> Icons.Outlined.Person
+    MainWorkspaceDestination.LAINNYA -> Icons.Outlined.Menu
 }
 
 private fun lainnyaSubScreenTitle(
