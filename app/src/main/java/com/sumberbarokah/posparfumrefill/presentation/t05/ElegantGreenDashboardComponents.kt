@@ -175,34 +175,35 @@ internal fun AppHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+            .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
             .background(headerBrush)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp)
             .testTag("t05_home_app_header"),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = maxContentWidth),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .widthIn(max = maxContentWidth)
         ) {
-            // A. Header Identitas: App emblem + Brand name + Notification + Store/Profile
+            // A. Header Identitas: tinggi 52–56dp, logo ringkas, nama 19–21sp, badge 12–13sp
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp, max = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color.White.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -210,30 +211,31 @@ internal fun AppHeader(
                             painter = painterResource(id = R.drawable.ic_launcher_emerald_1797781090080),
                             contentDescription = "Logo Pos Parfum Refill",
                             modifier = Modifier
-                                .size(28.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(6.dp))
                         )
                     }
-                    Column(
+                    Row(
                         modifier = Modifier.weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = PosTextOnPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            T05RoleBadge(
-                                isOwner = isOwner,
-                                modifier = Modifier.testTag("t05_header_role_badge")
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 19.5.sp,
+                                lineHeight = 24.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = PosTextOnPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        T05RoleBadge(
+                            isOwner = isOwner,
+                            modifier = Modifier.testTag("t05_header_role_badge")
+                        )
                     }
                 }
 
@@ -282,19 +284,30 @@ internal fun AppHeader(
                 }
             }
 
-            // C. Greeting
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // C. Greeting: sapaan 15–16sp, nama pengguna 18–20sp
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 Text(
                     text = "Assalamu'alaikum, Selamat Datang",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PosTextOnPrimary.copy(alpha = 0.84f)
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp
+                    ),
+                    color = PosTextOnPrimary.copy(alpha = 0.86f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = userDisplayName.ifBlank { if (isOwner) "Pemilik Toko" else "Kasir" },
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 23.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = PosTextOnPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -302,14 +315,18 @@ internal fun AppHeader(
                 )
             }
 
-            // B. Kartu Identitas Toko
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // B. Kartu Identitas Toko: tinggi 76–84dp, ikon toko 42–44dp
             StoreIdentityCard(
                 storeName = storeName.ifBlank { stringResource(R.string.app_name) },
                 licenseSummary = licenseSummary,
                 onClick = onOpenAccountSheet
             )
 
-            // D. Search Bar Dashboard (mencari ke modul katalog tanpa daftar item permanen di Beranda)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // D. Search Bar Dashboard: 52–56dp
             DashboardSearchBar(
                 searchQuery = searchQuery,
                 activeFilterCount = activeFilterCount,
@@ -340,7 +357,7 @@ internal fun StoreIdentityCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 76.dp, max = 84.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("t05_home_store_card"),
         shape = RoundedCornerShape(PosCardMainRadius),
@@ -350,13 +367,13 @@ internal fun StoreIdentityCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(42.dp)
                     .clip(RoundedCornerShape(PosIconContainerRadius))
                     .background(PosAccentLight.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
@@ -365,17 +382,21 @@ internal fun StoreIdentityCard(
                     painter = painterResource(id = R.drawable.ic_storefront_outline),
                     contentDescription = null,
                     tint = PosTextOnPrimary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = storeName,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = PosTextOnPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -393,8 +414,11 @@ internal fun StoreIdentityCard(
                     )
                     Text(
                         text = "$statusText • Offline Lokal",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PosTextOnPrimary.copy(alpha = 0.88f),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp
+                        ),
+                        color = PosTextOnPrimary.copy(alpha = 0.90f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -427,7 +451,7 @@ internal fun DashboardSearchBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 52.dp, max = 56.dp)
             .testTag("t05_home_search_bar"),
         shape = RoundedCornerShape(PosSearchBarRadius),
         color = MaterialTheme.colorScheme.surface,
@@ -472,7 +496,7 @@ internal fun DashboardSearchBar(
                     keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp)
+                        .padding(vertical = 12.dp)
                         .testTag("t05_home_search_input")
                 )
             }
@@ -538,9 +562,9 @@ internal fun DashboardStatisticCard(
         Modifier
     }
     val valueFontSize = when {
-        value.length >= 14 -> 17.sp
-        value.length >= 12 -> 19.sp
-        else -> 21.sp
+        value.length >= 14 -> 18.sp
+        value.length >= 12 -> 20.sp
+        else -> 22.sp
     }
 
     Surface(
@@ -553,14 +577,14 @@ internal fun DashboardStatisticCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(PosIconContainerRadius))
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -568,14 +592,14 @@ internal fun DashboardStatisticCard(
                         painter = iconPainter,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.5.sp,
+                        fontSize = 14.sp,
                         lineHeight = 18.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
@@ -585,9 +609,9 @@ internal fun DashboardStatisticCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.titleLarge.copy(
@@ -605,7 +629,7 @@ internal fun DashboardStatisticCard(
                 Text(
                     text = supporting,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         lineHeight = 16.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

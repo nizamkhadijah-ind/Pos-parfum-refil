@@ -187,8 +187,8 @@ internal fun WorkspaceBerandaScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = if (isWide) 880.dp else 600.dp)
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (state.banner != null) {
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
@@ -247,8 +247,8 @@ internal fun WorkspaceBerandaScreen(
                 Text(
                     text = "Ringkasan Penjualan",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 19.sp,
-                        lineHeight = 24.sp,
+                        fontSize = 20.sp,
+                        lineHeight = 25.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.onBackground
@@ -264,9 +264,9 @@ internal fun WorkspaceBerandaScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

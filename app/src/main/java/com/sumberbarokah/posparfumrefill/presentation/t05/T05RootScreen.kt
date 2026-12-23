@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -49,10 +51,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -82,9 +80,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
@@ -542,16 +542,6 @@ fun T05RootScreen(
             controller.isAppearanceLightNavigationBars = !useLightStatusIcons
         }
 
-        val navBarColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = PosAccentLight,
-            selectedTextColor = shellContentColor,
-            indicatorColor = shellSelectedIndicatorColor,
-            unselectedIconColor = shellContentColor.copy(alpha = 0.72f),
-            unselectedTextColor = shellContentColor.copy(alpha = 0.72f),
-            disabledIconColor = shellDisabledContentColor.copy(alpha = 0.45f),
-            disabledTextColor = shellDisabledContentColor.copy(alpha = 0.45f)
-        )
-
         val navRailColors = NavigationRailItemDefaults.colors(
             selectedIconColor = PosAccentLight,
             selectedTextColor = shellContentColor,
@@ -691,62 +681,95 @@ fun T05RootScreen(
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                        ) {
                             HorizontalDivider(thickness = 1.dp, color = navDividerColor)
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                MainWorkspaceDestination.entries.forEach { dest ->
-                                    val selected = destination == dest
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(3.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (selected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(34.dp)
-                                                    .height(3.dp)
-                                                    .clip(CircleShape)
-                                                    .background(PosAccentGreen)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            NavigationBar(
-                                containerColor = shellChromeColor,
-                                tonalElevation = 0.dp,
-                                windowInsets = NavigationBarDefaults.windowInsets
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(62.dp)
+                                    .selectableGroup()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 MainWorkspaceDestination.entries.forEach { dest ->
                                     val selected = destination == dest
                                     val itemEnabled = isBottomDestinationEnabled(dest)
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        enabled = itemEnabled,
-                                        onClick = { navigateBottom(dest) },
-                                        colors = navBarColors,
-                                        icon = {
-                                            Icon(
-                                                imageVector = mainDestinationIcon(dest, selected),
-                                                contentDescription = mainDestinationContentDescription(dest, itemEnabled),
-                                                modifier = Modifier.size(22.dp)
+                                    val iconTint = when {
+                                        !itemEnabled -> shellDisabledContentColor.copy(alpha = 0.45f)
+                                        selected -> PosAccentLight
+                                        else -> shellContentColor.copy(alpha = 0.72f)
+                                    }
+                                    val labelColor = when {
+                                        !itemEnabled -> shellDisabledContentColor.copy(alpha = 0.45f)
+                                        selected -> shellContentColor
+                                        else -> shellContentColor.copy(alpha = 0.72f)
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .selectable(
+                                                selected = selected,
+                                                enabled = itemEnabled,
+                                                role = Role.Tab,
+                                                onClick = { navigateBottom(dest) }
                                             )
-                                        },
-                                        label = {
+                                            .testTag("t05_nav_${dest.name.lowercase()}"),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(32.dp)
+                                                .height(2.5.dp)
+                                                .clip(CircleShape)
+                                                .background(if (selected) PosAccentGreen else Color.Transparent)
+                                        )
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(vertical = 3.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (selected) shellSelectedIndicatorColor else Color.Transparent
+                                                    )
+                                                    .padding(horizontal = 12.dp, vertical = 3.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = mainDestinationIcon(dest, selected),
+                                                    contentDescription = mainDestinationContentDescription(
+                                                        dest,
+                                                        itemEnabled
+                                                    ),
+                                                    tint = iconTint,
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = mainDestinationLabel(dest),
                                                 style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 11.sp,
+                                                    lineHeight = 14.sp,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                                 ),
+                                                color = labelColor,
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                        },
-                                        modifier = Modifier.testTag("t05_nav_${dest.name.lowercase()}")
-                                    )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -788,6 +811,8 @@ fun T05RootScreen(
                                     Text(
                                         text = mainDestinationLabel(dest),
                                         style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                         ),
                                         maxLines = 1,
