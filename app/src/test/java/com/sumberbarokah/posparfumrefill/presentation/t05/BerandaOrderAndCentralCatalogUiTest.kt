@@ -188,6 +188,8 @@ class BerandaOrderAndCentralCatalogUiTest {
         var filterAppliedCount = 0
         var searchSubmitCount = 0
 
+        var licenseOpenedCount = 0
+
         composeRule.setContent {
             PosParfumTheme(themeMode = themeMode) {
                 WorkspaceBerandaScreen(
@@ -199,6 +201,7 @@ class BerandaOrderAndCentralCatalogUiTest {
                     onOpenCatalogInLainnya = { catalogOpenedCount += 1 },
                     onOpenUnpricedCatalog = { pricingOpenedCount += 1 },
                     onOpenCart = { cartOpenedCount += 1 },
+                    onOpenLicenseStatus = { licenseOpenedCount += 1 },
                     onApplyCatalogFilters = { _, _, _, _, _, _ -> filterAppliedCount += 1 },
                     onSubmitSearch = { searchSubmitCount += 1 },
                     onDismissBanner = {}
@@ -206,11 +209,16 @@ class BerandaOrderAndCentralCatalogUiTest {
             }
         }
 
-        // Elegant Green Header, Greeting, Store Card, Search Bar (filter only on press)
+        // Elegant Green Header, Greeting, Subscription Strip (NO large Store Card), Search Bar
         composeRule.onNodeWithTag("t05_home_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_app_header").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_greeting_name").assertIsDisplayed()
-        composeRule.onNodeWithTag("t05_home_store_card").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t05_home_store_card").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_home_subscription_strip").assertIsDisplayed()
+        composeRule.onNodeWithText("30 hari tersisa").assertIsDisplayed()
+        composeRule.onNodeWithText("Premium").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_home_subscription_detail_button").performClick()
+        assertEquals(1, licenseOpenedCount)
         composeRule.onNodeWithTag("t05_home_search_input").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_filter_button").assertIsDisplayed()
         composeRule.onAllNodesWithTag("t05_home_notification_badge", useUnmergedTree = true).assertCountEquals(0)
@@ -220,7 +228,7 @@ class BerandaOrderAndCentralCatalogUiTest {
         composeRule.onAllNodesWithText("Baccarat Rouge 540").assertCountEquals(0)
         composeRule.onAllNodesWithText("Operasional Katalog & Harga").assertCountEquals(0)
 
-        // 4 Stat Cards + 7-Day Sales Chart + Primary CTA "+ Tambah Pesanan"
+        // 4 Stat Cards + 7-Day Sales Chart + Primary CTA "Tambah Pesanan"
         composeRule.onNodeWithTag("t05_home_today_sales_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Penjualan Hari Ini").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_transactions_card").performScrollTo().assertIsDisplayed()
@@ -293,6 +301,7 @@ class BerandaOrderAndCentralCatalogUiTest {
                     pendingApprovalCount = 0,
                     onOpenCatalogInLainnya = {},
                     onOpenUnpricedCatalog = {},
+                    onOpenCart = {},
                     onDismissBanner = {}
                 )
             }
@@ -300,32 +309,51 @@ class BerandaOrderAndCentralCatalogUiTest {
         composeRule.waitForIdle()
         val density = composeRule.density.density
         val headerBounds = composeRule.onNodeWithTag("t05_home_app_header").fetchSemanticsNode().boundsInRoot
-        val backdropBounds = composeRule.onNodeWithTag("t05_home_header_backdrop").fetchSemanticsNode().boundsInRoot
         val identityBounds = composeRule.onNodeWithTag("t05_home_identity_row").fetchSemanticsNode().boundsInRoot
-        val greetingAreaBounds = composeRule.onNodeWithTag("t05_home_greeting_area").fetchSemanticsNode().boundsInRoot
-        val storeCardBounds = composeRule.onNodeWithTag("t05_home_store_card").fetchSemanticsNode().boundsInRoot
+        val subStripBounds = composeRule.onNodeWithTag("t05_home_subscription_strip").fetchSemanticsNode().boundsInRoot
         val searchBarBounds = composeRule.onNodeWithTag("t05_home_search_bar").fetchSemanticsNode().boundsInRoot
+        val statCardBounds = composeRule.onNodeWithTag("t05_home_today_sales_card").fetchSemanticsNode().boundsInRoot
+        val chartBounds = composeRule.onNodeWithTag("t05_home_sales_chart_card").fetchSemanticsNode().boundsInRoot
 
         val headerHeightDp = headerBounds.height / density
-        val backdropHeightDp = backdropBounds.height / density
-        val identityHeightDp = identityBounds.height / density
-        val greetingHeightDp = greetingAreaBounds.height / density
-        val storeCardHeightDp = storeCardBounds.height / density
+        val toolbarHeightDp = identityBounds.height / density
+        val subStripHeightDp = subStripBounds.height / density
         val searchBarHeightDp = searchBarBounds.height / density
+        val statCardHeightDp = statCardBounds.height / density
+
+        // Strict vertical ordering before scroll
+        assertTrue(headerBounds.bottom <= subStripBounds.top + 1f)
+        assertTrue(subStripBounds.bottom <= searchBarBounds.top + 1f)
+        assertTrue(searchBarBounds.bottom <= statCardBounds.top + 1f)
+        assertTrue(statCardBounds.bottom <= chartBounds.top + 1f)
+
+        composeRule.onNodeWithTag("t05_home_add_order_button").performScrollTo().assertIsDisplayed()
+        val ctaBoundsAfterScroll = composeRule.onNodeWithTag("t05_home_add_order_button").fetchSemanticsNode().boundsInRoot
+        val chartBoundsAfterScroll = composeRule.onNodeWithTag("t05_home_sales_chart_card").fetchSemanticsNode().boundsInRoot
+        val ctaHeightDp = ctaBoundsAfterScroll.height / density
         println(
-            "HEADER_MEASUREMENTS: density=$density header=${headerHeightDp}dp " +
-                "backdrop=${backdropHeightDp}dp identity=${identityHeightDp}dp " +
-                "greeting=${greetingHeightDp}dp storeCard=${storeCardHeightDp}dp " +
-                "searchBar=${searchBarHeightDp}dp"
+            "SIMULASI2_MEASUREMENTS: density=$density header=${headerHeightDp}dp " +
+                "toolbar=${toolbarHeightDp}dp subStrip=${subStripHeightDp}dp " +
+                "searchBar=${searchBarHeightDp}dp statCard=${statCardHeightDp}dp " +
+                "cta=${ctaHeightDp}dp"
         )
-        assertTrue(identityHeightDp in 52f..56f)
-        assertTrue(greetingHeightDp in 40f..48f)
-        assertTrue(storeCardHeightDp <= 84f)
-        assertTrue(storeCardHeightDp < 76f)
-        assertTrue(searchBarHeightDp in 52f..56f)
-        assertTrue(backdropHeightDp <= 205f)
+
+        composeRule.onAllNodesWithTag("t05_home_store_card").assertCountEquals(0)
+        assertTrue(toolbarHeightDp in 55f..57f)
+        assertTrue(headerHeightDp in 118f..135f)
+        assertTrue(subStripHeightDp in 64f..66f)
+        assertTrue(searchBarHeightDp in 55f..57f)
+        assertTrue(statCardHeightDp >= 116f)
+        assertTrue(ctaHeightDp >= 54f)
+        assertTrue(chartBoundsAfterScroll.bottom <= ctaBoundsAfterScroll.top + 1f)
+
+        composeRule.onNodeWithTag("t05_home_app_header").performScrollTo()
         composeRule.onNodeWithText("Assalamu'alaikum,").assertIsDisplayed()
         composeRule.onNodeWithText("Ali").assertIsDisplayed()
+        composeRule.onNodeWithText("Status Langganan").assertIsDisplayed()
+        composeRule.onNodeWithText("14 hari tersisa").assertIsDisplayed()
+        composeRule.onNodeWithText("Demo").assertIsDisplayed()
+        composeRule.onNodeWithText("Detail").assertIsDisplayed()
     }
 
     @Test

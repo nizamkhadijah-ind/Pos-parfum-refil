@@ -115,19 +115,22 @@ internal fun SalesChartCard(
                     Text(
                         text = "Penjualan 7 Hari Terakhir",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            lineHeight = 23.sp,
+                            fontSize = 19.sp,
+                            lineHeight = 24.sp,
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (hasSales) {
-                            "Total 7 hari: ${formatRupiahId(Rupiah(total7DaysIdr))}"
+                            "Total 7 hari: ${formatRupiahId(Rupiah(total7DaysIdr))} • Mode Offline"
                         } else {
-                            "Ringkasan omzet harian dari transaksi selesai"
+                            "Ringkasan transaksi lokal (offline)"
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -354,7 +357,7 @@ private fun SevenDayRoundedBarChart(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(172.dp),
+                .height(180.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             Column(
@@ -365,19 +368,28 @@ private fun SevenDayRoundedBarChart(
             ) {
                 Text(
                     text = formatCompactRupiah(maxSales),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp
+                    ),
                     color = mutedAxisColor,
                     maxLines = 1
                 )
                 Text(
                     text = formatCompactRupiah(maxSales / 2L),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp
+                    ),
                     color = mutedAxisColor,
                     maxLines = 1
                 )
                 Text(
                     text = "Rp 0",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp
+                    ),
                     color = mutedAxisColor,
                     maxLines = 1
                 )
@@ -418,8 +430,10 @@ private fun SevenDayRoundedBarChart(
 
                 val count = points.size
                 val slotW = canvasW / count.toFloat()
-                val barWidth = (slotW * 0.48f).coerceIn(14.dp.toPx(), 28.dp.toPx())
-                val topRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
+                val minBarPx = minOf(22.dp.toPx(), slotW * 0.72f)
+                val maxBarPx = 28.dp.toPx().coerceAtLeast(minBarPx)
+                val barWidth = (slotW * 0.72f).coerceIn(minBarPx, maxBarPx)
+                val topRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
 
                 points.forEachIndexed { idx, point ->
                     val centerX = slotW * idx + slotW * 0.5f
@@ -482,6 +496,8 @@ private fun SevenDayRoundedBarChart(
                     Text(
                         text = point.dayShortLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
                             fontWeight = if (isEmphasized) FontWeight.Bold else FontWeight.Medium
                         ),
                         color = if (isEmphasized) MaterialTheme.colorScheme.primary else mutedAxisColor,

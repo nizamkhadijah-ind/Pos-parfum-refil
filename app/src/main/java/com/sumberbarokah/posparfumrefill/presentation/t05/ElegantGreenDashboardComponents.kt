@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,28 +62,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sumberbarokah.posparfumrefill.R
+import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.theme.LocalPosDarkTheme
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentGreen
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosAccentLight
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosCardMainRadius
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosCardStatRadius
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosCtaRadius
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
-import com.sumberbarokah.posparfumrefill.presentation.theme.PosIconContainerRadius
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryDeep
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosPrimaryLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSearchBarRadius
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSelectedNavDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextOnPrimary
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosTextSecondary
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBorderSubtleColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posStatIconColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
 internal data class DashboardAlertItem(
@@ -152,17 +155,10 @@ internal fun buildRealDashboardAlerts(
 
 @Composable
 internal fun AppHeader(
-    storeName: String,
     userDisplayName: String,
     isOwner: Boolean,
-    licenseSummary: LicenseSummaryUi?,
     unreadAlertCount: Int,
-    searchQuery: String,
-    activeFilterCount: Int,
     isWide: Boolean,
-    onSearchQueryChange: (String) -> Unit,
-    onSearchSubmit: () -> Unit,
-    onOpenFilterSheet: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenAccountSheet: () -> Unit,
     modifier: Modifier = Modifier
@@ -175,31 +171,23 @@ internal fun AppHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("t05_home_app_header"),
+            .testTag("t05_home_app_header")
+            .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+            .background(headerBrush)
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
         contentAlignment = Alignment.TopCenter
     ) {
-        // Backdrop hijau gelap berakhir di tengah Search Bar (split-edge) agar tinggi area hijau berkurang nyata
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(bottom = 26.dp)
-                .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
-                .background(headerBrush)
-                .testTag("t05_home_header_backdrop")
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = maxContentWidth)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp)
         ) {
-            // A. Baris Identitas Aplikasi: tinggi 52–56dp, logo 36–40dp, nama 19–20sp, badge 12–13sp, ikon 22–24dp
+            // Toolbar: tinggi 56dp, logo 40x40dp, nama 21sp, badge 12sp, notifikasi 24dp, profil 26dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp, max = 56.dp)
+                    .height(56.dp)
                     .testTag("t05_home_identity_row"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -211,8 +199,8 @@ internal fun AppHeader(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(11.dp))
                             .background(Color.White.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -220,8 +208,8 @@ internal fun AppHeader(
                             painter = painterResource(id = R.drawable.ic_launcher_emerald_1797781090080),
                             contentDescription = "Logo Pos Parfum Refill",
                             modifier = Modifier
-                                .size(26.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
                         )
                     }
                     Row(
@@ -232,8 +220,8 @@ internal fun AppHeader(
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 19.5.sp,
-                                lineHeight = 24.sp,
+                                fontSize = 21.sp,
+                                lineHeight = 25.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = PosTextOnPrimary,
@@ -265,7 +253,7 @@ internal fun AppHeader(
                                     "Notifikasi"
                                 },
                                 tint = PosTextOnPrimary,
-                                modifier = Modifier.size(23.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                             if (unreadAlertCount > 0) {
                                 Box(
@@ -287,27 +275,27 @@ internal fun AppHeader(
                             imageVector = Icons.Outlined.AccountCircle,
                             contentDescription = "Menu akun, profil toko, dan lisensi",
                             tint = PosTextOnPrimary,
-                            modifier = Modifier.size(23.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // C. Area Sapaan: 40–48dp ("Assalamu'alaikum," 14–15sp + nama 18–20sp, jarak 2dp)
+            // Sapaan: baris pertama 15sp, jarak 4dp, nama pengguna dinamis 23sp
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 40.dp, max = 48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("t05_home_greeting_area"),
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
             ) {
                 Text(
                     text = "Assalamu'alaikum,",
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 16.sp
+                        fontSize = 15.sp,
+                        lineHeight = 18.sp
                     ),
                     color = PosTextOnPrimary.copy(alpha = 0.86f),
                     maxLines = 1,
@@ -316,8 +304,8 @@ internal fun AppHeader(
                 Text(
                     text = userDisplayName.ifBlank { if (isOwner) "Pemilik Toko" else "Kasir" },
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontSize = 18.5.sp,
-                        lineHeight = 22.sp,
+                        fontSize = 23.sp,
+                        lineHeight = 27.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = PosTextOnPrimary,
@@ -326,124 +314,169 @@ internal fun AppHeader(
                     modifier = Modifier.testTag("t05_home_greeting_name")
                 )
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // B. Kartu Identitas Toko: ringkas <= 84dp (target ~62dp), ikon 40dp, padding horizontal 12dp
-            StoreIdentityCard(
-                storeName = storeName.ifBlank { stringResource(R.string.app_name) },
-                licenseSummary = licenseSummary,
-                onClick = onOpenAccountSheet
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // D. Search Bar Dashboard: 52–56dp, menjembatani tepi bawah header hijau dan konten
-            DashboardSearchBar(
-                searchQuery = searchQuery,
-                activeFilterCount = activeFilterCount,
-                onSearchQueryChange = onSearchQueryChange,
-                onSearchSubmit = onSearchSubmit,
-                onOpenFilterSheet = onOpenFilterSheet
-            )
         }
     }
 }
 
 @Composable
-internal fun StoreIdentityCard(
-    storeName: String,
+internal fun SubscriptionStatusStrip(
     licenseSummary: LicenseSummaryUi?,
-    onClick: () -> Unit,
+    isWide: Boolean,
+    onOpenDetail: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalPosDarkTheme.current
+    val maxContentWidth = if (isWide) 880.dp else 600.dp
     val severity = licenseSummarySeverity(licenseSummary)
-    val indicatorColor = when (severity) {
-        MessageSeverity.SUCCESS -> PosAccentGreen
-        MessageSeverity.INFO -> PosAccentLight
-        MessageSeverity.WARNING -> PosWarning
-        MessageSeverity.ERROR -> PosError
-    }
-    val statusText = licenseSummaryChipText(licenseSummary)
 
-    Surface(
+    val remainingText = when {
+        licenseSummary == null -> "Offline Lokal"
+        licenseSummary.clockAnomaly -> "Periksa Waktu"
+        licenseSummary.isNotYetActive -> "Belum Aktif"
+        licenseSummary.status == SubscriptionStatus.EXPIRED -> "Kedaluwarsa"
+        licenseSummary.status == SubscriptionStatus.RECOVERY_MODE -> "Recovery Mode"
+        licenseSummary.remainingDays != null -> {
+            if (licenseSummary.remainingDays <= 0L) "Berakhir hari ini" else "${licenseSummary.remainingDays} hari tersisa"
+        }
+        licenseSummary.status == SubscriptionStatus.GRACE_PERIOD -> "Masa Tenggang"
+        else -> "Aktif"
+    }
+
+    val statusBadgeText = when {
+        licenseSummary == null -> "Lokal"
+        licenseSummary.clockAnomaly -> "Waktu"
+        licenseSummary.isNotYetActive -> "Menunggu"
+        licenseSummary.status == SubscriptionStatus.DEMO -> "Demo"
+        licenseSummary.status == SubscriptionStatus.ACTIVE -> when (licenseSummary.planCode) {
+            PlanCode.PREMIUM -> "Premium"
+            PlanCode.BIASA -> "Aktif"
+        }
+        licenseSummary.status == SubscriptionStatus.GRACE_PERIOD -> "Tenggang"
+        licenseSummary.status == SubscriptionStatus.RECOVERY_MODE -> "Recovery"
+        licenseSummary.status == SubscriptionStatus.EXPIRED -> "Habis"
+        else -> "Lokal"
+    }
+
+    val badgeBg = when (severity) {
+        MessageSeverity.SUCCESS -> if (isDark) PosSelectedNavDark else PosPrimaryLight
+        MessageSeverity.INFO -> posInfoSoftContainerColor()
+        MessageSeverity.WARNING -> PosWarning.copy(alpha = if (isDark) 0.22f else 0.14f)
+        MessageSeverity.ERROR -> PosError.copy(alpha = if (isDark) 0.24f else 0.12f)
+    }
+    val badgeInk = when (severity) {
+        MessageSeverity.SUCCESS -> posSuccessInkColor()
+        MessageSeverity.INFO -> posBrandAccentColor()
+        MessageSeverity.WARNING -> posWarningInkColor()
+        MessageSeverity.ERROR -> posErrorInkColor()
+    }
+    val clockTint = when (severity) {
+        MessageSeverity.WARNING -> posWarningInkColor()
+        MessageSeverity.ERROR -> posErrorInkColor()
+        MessageSeverity.SUCCESS, MessageSeverity.INFO -> posBrandAccentColor()
+    }
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp, max = 84.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .testTag("t05_home_store_card"),
-        shape = RoundedCornerShape(PosCardMainRadius),
-        color = Color(0xFF146846).copy(alpha = 0.56f),
-        border = BorderStroke(1.dp, PosAccentLight.copy(alpha = 0.28f))
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("t05_home_subscription_strip"),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .widthIn(max = maxContentWidth)
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(PosAccentLight.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_storefront_outline),
-                    contentDescription = null,
-                    tint = PosTextOnPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            Icon(
+                painter = painterResource(id = R.drawable.ic_clock_status),
+                contentDescription = "Status masa aktif langganan",
+                tint = clockTint,
+                modifier = Modifier.size(32.dp)
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = storeName,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold
+                    text = "Status Langganan",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp
                     ),
-                    color = PosTextOnPrimary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("t05_header_store_name")
+                    overflow = TextOverflow.Ellipsis
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(indicatorColor)
-                    )
                     Text(
-                        text = "$statusText • Offline Lokal",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.5.sp,
-                            lineHeight = 16.sp
+                        text = remainingText,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
                         ),
-                        color = PosTextOnPrimary.copy(alpha = 0.90f),
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = badgeBg,
+                        modifier = Modifier.testTag("t05_home_subscription_badge")
+                    ) {
+                        Text(
+                            text = statusBadgeText,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = badgeInk,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
 
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Buka identitas toko dan lisensi",
-                tint = PosTextOnPrimary.copy(alpha = 0.86f),
-                modifier = Modifier.size(20.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onOpenDetail)
+                    .padding(horizontal = 8.dp)
+                    .testTag("t05_home_subscription_detail_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Detail",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = posBrandAccentColor()
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Lihat detail langganan",
+                    tint = posBrandAccentColor(),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
+        HorizontalDivider(thickness = 1.dp, color = posBorderSubtleColor())
     }
 }
 
@@ -463,27 +496,27 @@ internal fun DashboardSearchBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp, max = 56.dp)
+            .heightIn(min = 56.dp, max = 56.dp)
             .testTag("t05_home_search_bar"),
         shape = RoundedCornerShape(PosSearchBarRadius),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = if (isDark) 0.dp else 3.dp,
+        shadowElevation = if (isDark) 0.dp else 1.5.dp,
         border = BorderStroke(1.dp, posBorderSubtleColor())
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp),
+                .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = "Cari parfum atau aroma",
                 tint = accentColor,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(24.dp)
             )
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             Box(
                 modifier = Modifier.weight(1f),
@@ -492,7 +525,10 @@ internal fun DashboardSearchBar(
                 if (searchQuery.isEmpty()) {
                     Text(
                         text = "Cari parfum atau aroma...",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp
+                        ),
                         color = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else PosTextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -502,7 +538,11 @@ internal fun DashboardSearchBar(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                        color = textColor
+                    ),
                     cursorBrush = SolidColor(accentColor),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
@@ -522,7 +562,7 @@ internal fun DashboardSearchBar(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Bersihkan pencarian",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -536,7 +576,7 @@ internal fun DashboardSearchBar(
                         painter = painterResource(id = R.drawable.ic_filter_sliders),
                         contentDescription = "Filter pencarian parfum",
                         tint = if (activeFilterCount > 0) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                     if (activeFilterCount > 0) {
                         Box(
@@ -568,15 +608,15 @@ internal fun DashboardStatisticCard(
     val (iconBg, iconTint) = posStatIconColors(lightIconContainer, lightIconTint)
     val clickModifier = if (onClick != null) {
         Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 116.dp)
             .clickable(role = Role.Button, onClick = onClick)
     } else {
-        Modifier
+        Modifier.heightIn(min = 116.dp)
     }
     val valueFontSize = when {
-        value.length >= 14 -> 18.sp
-        value.length >= 12 -> 20.sp
-        else -> 22.sp
+        value.length >= 14 -> 17.sp
+        value.length >= 12 -> 19.sp
+        else -> 23.sp
     }
 
     Surface(
@@ -589,14 +629,14 @@ internal fun DashboardStatisticCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -604,16 +644,16 @@ internal fun DashboardStatisticCard(
                         painter = iconPainter,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(26.dp)
                     )
                 }
 
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.Medium
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -621,14 +661,14 @@ internal fun DashboardStatisticCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = valueFontSize,
-                        lineHeight = 26.sp,
+                        lineHeight = 27.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.2).sp,
                         fontFeatureSettings = "tnum"
@@ -641,8 +681,8 @@ internal fun DashboardStatisticCard(
                 Text(
                     text = supporting,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.5.sp,
-                        lineHeight = 16.sp
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -667,7 +707,7 @@ internal fun PrimaryActionButton(
         colors = posPrimaryButtonColors(),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 54.dp)
             .semantics {
                 if (!enabled) disabled()
             }
@@ -676,12 +716,16 @@ internal fun PrimaryActionButton(
         Icon(
             imageVector = Icons.Rounded.Add,
             contentDescription = null,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(24.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 17.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         )
     }
 }

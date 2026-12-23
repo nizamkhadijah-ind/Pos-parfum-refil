@@ -112,11 +112,11 @@ fun posChartGridLineColor(): Color =
 
 @Composable
 fun posChartBarColor(): Color =
-    if (LocalPosDarkTheme.current) PosAccentGreen else PosPrimary
+    if (LocalPosDarkTheme.current) PosAccentGreen else PosStatSalesTint
 
 @Composable
 fun posChartBarHighlightColor(): Color =
-    if (LocalPosDarkTheme.current) PosAccentLight else PosStatSalesTint
+    if (LocalPosDarkTheme.current) PosAccentLight else PosPrimary
 
 @Composable
 fun posActiveMenuColor(): Color =

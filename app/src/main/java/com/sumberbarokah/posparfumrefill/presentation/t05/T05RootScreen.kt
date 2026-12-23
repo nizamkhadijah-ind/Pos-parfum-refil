@@ -690,7 +690,7 @@ fun T05RootScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(62.dp)
+                                    .height(64.dp)
                                     .selectableGroup()
                                     .padding(horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -732,7 +732,7 @@ fun T05RootScreen(
                                         Column(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .padding(vertical = 3.dp),
+                                                .padding(vertical = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
@@ -742,7 +742,7 @@ fun T05RootScreen(
                                                     .background(
                                                         if (selected) shellSelectedIndicatorColor else Color.Transparent
                                                     )
-                                                    .padding(horizontal = 12.dp, vertical = 3.dp),
+                                                    .padding(horizontal = 12.dp, vertical = 2.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
@@ -752,7 +752,7 @@ fun T05RootScreen(
                                                         itemEnabled
                                                     ),
                                                     tint = iconTint,
-                                                    modifier = Modifier.size(21.dp)
+                                                    modifier = Modifier.size(24.dp)
                                                 )
                                             }
                                             Spacer(modifier = Modifier.height(2.dp))

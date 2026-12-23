@@ -166,29 +166,31 @@ internal fun WorkspaceBerandaScreen(
             .testTag("t05_home_screen"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // A, B, C, D: Elegant Green AppHeader + Greeting + StoreIdentityCard + Search Bar
+        // 1. Header Hijau (toolbar + sapaan)
         AppHeader(
-            storeName = state.storeName,
             userDisplayName = userDisplayName,
             isOwner = state.isOwner,
-            licenseSummary = licenseSummary,
             unreadAlertCount = alerts.size,
-            searchQuery = state.searchQuery,
-            activeFilterCount = state.activeCatalogFilterCount,
             isWide = isWide,
-            onSearchQueryChange = onSearchQueryChange,
-            onSearchSubmit = onSubmitSearch,
-            onOpenFilterSheet = { showFilterSheet = true },
             onOpenNotifications = { showNotificationsSheet = true },
             onOpenAccountSheet = { onOpenAccountSheet?.invoke() }
+        )
+
+        // 2. Status Langganan Horizontal (64dp)
+        SubscriptionStatusStrip(
+            licenseSummary = licenseSummary,
+            isWide = isWide,
+            onOpenDetail = {
+                (onOpenLicenseStatus ?: onOpenAccountSheet)?.invoke()
+            }
         )
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = if (isWide) 880.dp else 600.dp)
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.banner != null) {
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
@@ -232,7 +234,16 @@ internal fun WorkspaceBerandaScreen(
                 }
             }
 
-            // 1. Statistik Ringkasan Toko (2x2 Grid, data nyata dari DB)
+            // 3. Search Bar dan Tombol Filter (56dp)
+            DashboardSearchBar(
+                searchQuery = state.searchQuery,
+                activeFilterCount = state.activeCatalogFilterCount,
+                onSearchQueryChange = onSearchQueryChange,
+                onSearchSubmit = onSubmitSearch,
+                onOpenFilterSheet = { showFilterSheet = true }
+            )
+
+            // 4. Empat Kartu Statistik dalam Grid 2 Kolom (jarak horizontal & vertikal 12dp)
             val todayTotal = salesSummary?.todaySalesTotalIdr ?: 0L
             val monthTotal = salesSummary?.monthSalesTotalIdr ?: 0L
             val todayTx = salesSummary?.todayTransactionCount ?: 0
@@ -242,111 +253,88 @@ internal fun WorkspaceBerandaScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("t05_home_sales_section")
+                    .testTag("t05_home_sales_section"),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Ringkasan Penjualan",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
-                        lineHeight = 25.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Pantau performa transaksi & stok toko",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    DashboardStatisticCard(
+                        label = "Penjualan Hari Ini",
+                        value = if (todayTx > 0) formatRupiahId(Rupiah(todayTotal)) else "Rp 0",
+                        supporting = "$todayTx transaksi hari ini",
+                        iconPainter = painterResource(id = R.drawable.ic_wallet_sales),
+                        lightIconContainer = PosStatSalesContainer,
+                        lightIconTint = PosStatSalesTint,
+                        valueColor = if (todayTx > 0) posSuccessInkColor() else MaterialTheme.colorScheme.onSurface,
+                        onClick = onOpenHistory,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        DashboardStatisticCard(
-                            label = "Penjualan Hari Ini",
-                            value = if (todayTx > 0) formatRupiahId(Rupiah(todayTotal)) else "Rp 0",
-                            supporting = "$todayTx transaksi hari ini",
-                            iconPainter = painterResource(id = R.drawable.ic_wallet_sales),
-                            lightIconContainer = PosStatSalesContainer,
-                            lightIconTint = PosStatSalesTint,
-                            valueColor = if (todayTx > 0) posSuccessInkColor() else MaterialTheme.colorScheme.onSurface,
-                            onClick = onOpenHistory,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .testTag("t05_home_today_sales_card")
-                        )
-                        DashboardStatisticCard(
-                            label = "Transaksi",
-                            value = "$todayTx transaksi",
-                            supporting = "Bulan ini: $monthTx transaksi",
-                            iconPainter = painterResource(id = R.drawable.ic_receipt_outline),
-                            lightIconContainer = PosStatTxContainer,
-                            lightIconTint = PosStatTxTint,
-                            onClick = onOpenHistory,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .testTag("t05_home_transactions_card")
-                        )
-                    }
-
-                    Row(
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("t05_home_today_sales_card")
+                    )
+                    DashboardStatisticCard(
+                        label = "Transaksi",
+                        value = "$todayTx transaksi",
+                        supporting = "Bulan ini: $monthTx transaksi",
+                        iconPainter = painterResource(id = R.drawable.ic_receipt_outline),
+                        lightIconContainer = PosStatTxContainer,
+                        lightIconTint = PosStatTxTint,
+                        onClick = onOpenHistory,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        DashboardStatisticCard(
-                            label = "Omzet Bulan Ini",
-                            value = if (monthTx > 0) formatRupiahId(Rupiah(monthTotal)) else "Rp 0",
-                            supporting = "$monthTx transaksi bulan ini",
-                            iconPainter = painterResource(id = R.drawable.ic_wallet_sales),
-                            lightIconContainer = PosStatCustomerContainer,
-                            lightIconTint = PosStatCustomerTint,
-                            valueColor = if (monthTx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            onClick = onOpenReports ?: onOpenHistory,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .testTag("t05_home_month_sales_card")
-                        )
-                        DashboardStatisticCard(
-                            label = if (stockCounts != null) "Stok Habis" else "Katalog Aktif",
-                            value = stockCounts?.let { "${it.outOfStockItemCount} item" }
-                                ?: "${state.allActiveCatalogCount} item",
-                            supporting = when {
-                                stockCounts == null -> if (unpricedCount > 0) "$unpricedCount belum bertarif" else "Semua harga siap"
-                                stockCounts.activeItemCount == 0 -> "Belum ada bahan aktif"
-                                stockCounts.outOfStockItemCount == 0 -> "Semua (${stockCounts.activeItemCount}) tersedia"
-                                else -> "dari ${stockCounts.activeItemCount} bahan aktif"
-                            },
-                            iconPainter = painterResource(id = R.drawable.ic_inventory_box),
-                            lightIconContainer = PosStatStockContainer,
-                            lightIconTint = PosStatStockTint,
-                            valueColor = if ((stockCounts?.outOfStockItemCount ?: 0) > 0) {
-                                posWarningInkColor()
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            onClick = onOpenStockInventory ?: onOpenCatalogInLainnya,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .testTag("t05_home_stock_card")
-                        )
-                    }
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("t05_home_transactions_card")
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    DashboardStatisticCard(
+                        label = "Omzet Bulan Ini",
+                        value = if (monthTx > 0) formatRupiahId(Rupiah(monthTotal)) else "Rp 0",
+                        supporting = "$monthTx transaksi bulan ini",
+                        iconPainter = painterResource(id = R.drawable.ic_wallet_sales),
+                        lightIconContainer = PosStatCustomerContainer,
+                        lightIconTint = PosStatCustomerTint,
+                        valueColor = if (monthTx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        onClick = onOpenReports ?: onOpenHistory,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("t05_home_month_sales_card")
+                    )
+                    DashboardStatisticCard(
+                        label = if (stockCounts != null) "Stok Habis" else "Katalog Aktif",
+                        value = stockCounts?.let { "${it.outOfStockItemCount} item" }
+                            ?: "${state.allActiveCatalogCount} item",
+                        supporting = when {
+                            stockCounts == null -> if (unpricedCount > 0) "$unpricedCount belum bertarif" else "Semua harga siap"
+                            stockCounts.activeItemCount == 0 -> "Belum ada bahan aktif"
+                            stockCounts.outOfStockItemCount == 0 -> "Semua (${stockCounts.activeItemCount}) tersedia"
+                            else -> "dari ${stockCounts.activeItemCount} bahan aktif"
+                        },
+                        iconPainter = painterResource(id = R.drawable.ic_inventory_box),
+                        lightIconContainer = PosStatStockContainer,
+                        lightIconTint = PosStatStockTint,
+                        valueColor = if ((stockCounts?.outOfStockItemCount ?: 0) > 0) {
+                            posWarningInkColor()
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        onClick = onOpenStockInventory ?: onOpenCatalogInLainnya,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("t05_home_stock_card")
+                    )
                 }
             }
 
