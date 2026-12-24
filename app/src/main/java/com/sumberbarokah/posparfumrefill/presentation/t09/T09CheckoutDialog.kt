@@ -48,6 +48,8 @@ import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANO
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerPhoneNormalizer
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentMethod
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
@@ -79,7 +81,10 @@ fun T09CheckoutDialog(
     onSubmitCheckout: () -> Unit,
     onRequestUsageApproval: (UsageApprovalCandidateUi) -> Unit,
     onDismiss: () -> Unit,
-    onOpenReceipt: ((String) -> Unit)? = null
+    onOpenReceipt: ((String) -> Unit)? = null,
+    onSearchCustomers: ((String) -> Unit)? = null,
+    onSelectRegisteredCustomer: ((CustomerProfileRecord) -> Unit)? = null,
+    onClearRegisteredCustomer: (() -> Unit)? = null
 ) {
     val settled = state.lastSettledTransaction
 
@@ -118,7 +123,10 @@ fun T09CheckoutDialog(
                     onUpdatePaymentAmount = onUpdatePaymentAmount,
                     onUpdatePaymentReferenceNote = onUpdatePaymentReferenceNote,
                     onFillRemaining = onFillRemaining,
-                    onRequestUsageApproval = onRequestUsageApproval
+                    onRequestUsageApproval = onRequestUsageApproval,
+                    onSearchCustomers = onSearchCustomers,
+                    onSelectRegisteredCustomer = onSelectRegisteredCustomer,
+                    onClearRegisteredCustomer = onClearRegisteredCustomer
                 )
             }
         },
@@ -193,7 +201,10 @@ private fun CheckoutPaymentFormBody(
     onUpdatePaymentAmount: (String, String) -> Unit,
     onUpdatePaymentReferenceNote: (String, String) -> Unit,
     onFillRemaining: (String) -> Unit,
-    onRequestUsageApproval: (UsageApprovalCandidateUi) -> Unit
+    onRequestUsageApproval: (UsageApprovalCandidateUi) -> Unit,
+    onSearchCustomers: ((String) -> Unit)? = null,
+    onSelectRegisteredCustomer: ((CustomerProfileRecord) -> Unit)? = null,
+    onClearRegisteredCustomer: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -271,23 +282,132 @@ private fun CheckoutPaymentFormBody(
             }
         }
 
+        // Pilihan Pelanggan Terdaftar (T16) — opsional; default tetap Pelanggan Umum
+        if (onSearchCustomers != null && onSelectRegisteredCustomer != null && onClearRegisteredCustomer != null) {
+            val selectedMember = state.selectedCustomer
+            if (selectedMember != null) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("t09_selected_customer_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Member: ${selectedMember.memberNumber}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = selectedMember.name,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(
+                            onClick = onClearRegisteredCustomer,
+                            enabled = !state.isSubmitting,
+                            modifier = Modifier.testTag("t09_clear_selected_customer_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Ganti ke Pelanggan Umum"
+                            )
+                        }
+                    }
+                }
+            } else {
+                OutlinedTextField(
+                    value = state.customerSearchQuery,
+                    onValueChange = onSearchCustomers,
+                    label = { Text("Cari Member CST / Nama / WA (Opsional)") },
+                    singleLine = true,
+                    enabled = !state.isSubmitting,
+                    colors = posOutlinedTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("t09_customer_search_input")
+                )
+                if (state.customerSearchResults.isNotEmpty()) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.testTag("t09_customer_search_results")
+                    ) {
+                        state.customerSearchResults.take(5).forEach { candidate ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                onClick = { onSelectRegisteredCustomer(candidate) },
+                                enabled = !state.isSubmitting,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t09_pick_customer_${candidate.memberNumber}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${candidate.memberNumber} • ${candidate.name}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        candidate.normalizedPhone?.let { phone ->
+                                            Text(
+                                                text = CustomerPhoneNormalizer.formatForDisplay(phone),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "Pilih",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Data Pelanggan Opsional (snapshot)
-        OutlinedTextField(
-            value = state.customerName,
-            onValueChange = onUpdateCustomerName,
-            label = { Text("Nama Pelanggan (Opsional)") },
-            placeholder = { Text("Default: Pelanggan Umum") },
-            singleLine = true,
-            enabled = !state.isSubmitting,
-            colors = posOutlinedTextFieldColors(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("t09_customer_name_input")
-        )
+        if (state.selectedCustomer == null) {
+            OutlinedTextField(
+                value = state.customerName,
+                onValueChange = onUpdateCustomerName,
+                label = { Text("Nama Pelanggan (Opsional)") },
+                placeholder = { Text("Default: Pelanggan Umum") },
+                singleLine = true,
+                enabled = !state.isSubmitting,
+                colors = posOutlinedTextFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("t09_customer_name_input")
+            )
+        }
         OutlinedTextField(
             value = state.customerContact,
             onValueChange = onUpdateCustomerContact,
-            label = { Text("Kontak / No. HP (Opsional)") },
+            label = { Text("Kontak Struk / No. HP (Opsional)") },
             singleLine = true,
             enabled = !state.isSubmitting,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -557,6 +677,15 @@ private fun SettledTransactionReceiptBody(summary: SettledTransactionSummary) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                val memberSnap = summary.customerMemberNumberSnapshot?.trim()?.takeIf { it.isNotEmpty() }
+                if (memberSnap != null) {
+                    Text(
+                        text = "No. Member: $memberSnap",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("t09_settled_member_number")
+                    )
+                }
                 val customCustomerName = summary.customerNameSnapshot
                     .trim()
                     .takeIf { it.isNotEmpty() && !it.equals("Pelanggan Umum", ignoreCase = true) }

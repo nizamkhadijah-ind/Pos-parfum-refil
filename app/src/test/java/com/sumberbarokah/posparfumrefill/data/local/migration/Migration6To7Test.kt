@@ -71,7 +71,10 @@ class Migration6To7Test {
 
         try {
             val writable = migratedDb.openHelper.writableDatabase
-            assertEquals("7", metadataValue(writable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
+            assertEquals(
+                DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(),
+                metadataValue(writable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            )
             assertEquals("READY", metadataValue(writable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE))
 
             // Existing rows preserved

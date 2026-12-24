@@ -118,6 +118,11 @@ import com.sumberbarokah.posparfumrefill.presentation.t14.T14ReportViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t15.T15CentralCatalogScreen
 import com.sumberbarokah.posparfumrefill.presentation.t15.T15CentralCatalogViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t15.T15UnpricedCentralCatalogScreen
+import com.sumberbarokah.posparfumrefill.presentation.t16.CustomerFormDialog
+import com.sumberbarokah.posparfumrefill.presentation.t16.CustomerStatusConfirmDialog
+import com.sumberbarokah.posparfumrefill.presentation.t16.LinkAnonymousTransactionDialog
+import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerScreen
+import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerViewModel
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -166,7 +171,8 @@ fun T05RootScreen(
     t12ViewModel: T12ReceiptViewModel? = null,
     t13ViewModel: T13BackupViewModel? = null,
     t14ViewModel: T14ReportViewModel? = null,
-    t15ViewModel: T15CentralCatalogViewModel? = null
+    t15ViewModel: T15CentralCatalogViewModel? = null,
+    t16ViewModel: T16CustomerViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -180,6 +186,7 @@ fun T05RootScreen(
     val t13State = t13ViewModel?.uiState?.collectAsState()?.value
     val t14State = t14ViewModel?.uiState?.collectAsState()?.value
     val t15State = t15ViewModel?.uiState?.collectAsState()?.value
+    val t16State = t16ViewModel?.uiState?.collectAsState()?.value
 
     val localContext = LocalContext.current
     val pdfCreateLauncher = rememberLauncherForActivityResult(
@@ -350,7 +357,8 @@ fun T05RootScreen(
         dest == MainWorkspaceDestination.BERANDA ||
             dest == MainWorkspaceDestination.LAINNYA ||
             (dest == MainWorkspaceDestination.TRANSAKSI && t07ViewModel != null) ||
-            (dest == MainWorkspaceDestination.RIWAYAT && t11ViewModel != null)
+            (dest == MainWorkspaceDestination.RIWAYAT && t11ViewModel != null) ||
+            (dest == MainWorkspaceDestination.PELANGGAN && t16ViewModel != null)
 
     fun navigateBottom(target: MainWorkspaceDestination) {
         if (!isBottomDestinationEnabled(target)) return
@@ -378,6 +386,8 @@ fun T05RootScreen(
                 t09ViewModel?.refreshOpenAttemptForCart(t07State?.cartId)
             } else if (target == MainWorkspaceDestination.RIWAYAT) {
                 t11ViewModel?.loadTransactions()
+            } else if (target == MainWorkspaceDestination.PELANGGAN) {
+                t16ViewModel?.loadCustomers()
             }
         }
     }
@@ -534,6 +544,9 @@ fun T05RootScreen(
             t13ViewModel != null && t13State?.hasOpenDialog == true -> {
                 t13ViewModel.closeTopDialog()
             }
+            t16ViewModel != null && t16State?.hasOpenDialog == true -> {
+                t16ViewModel.closeTopDialog()
+            }
             t11ViewModel != null && t11State?.hasOpenDialog == true -> {
                 t11ViewModel.dismissRefundDialog()
             }
@@ -546,6 +559,9 @@ fun T05RootScreen(
             state.showRecipeForm -> viewModel.closeRecipeForm()
             state.showCatalogForm -> viewModel.closeCatalogForm()
             state.selectedDetail != null -> viewModel.closeProductDetail()
+            destination == MainWorkspaceDestination.PELANGGAN && t16State?.selectedDetail != null -> {
+                t16ViewModel?.closeCustomerDetail()
+            }
             destination == MainWorkspaceDestination.RIWAYAT && t11State?.selectedDetail != null -> {
                 t11ViewModel?.closeTransactionDetail()
             }
@@ -1560,8 +1576,27 @@ fun T05RootScreen(
                             }
                         }
 
-                        // PELANGGAN is disabled until its module is built (TC-UI-03)
-                        MainWorkspaceDestination.PELANGGAN -> Unit
+                        MainWorkspaceDestination.PELANGGAN -> {
+                            if (t16ViewModel != null && t16State != null) {
+                                T16CustomerScreen(
+                                    state = t16State,
+                                    isWide = isWide,
+                                    onSearchChange = t16ViewModel::updateSearchQuery,
+                                    onSelectFilter = t16ViewModel::selectStatusFilter,
+                                    onRefresh = t16ViewModel::loadCustomers,
+                                    onOpenCreate = t16ViewModel::openCreateForm,
+                                    onSelectCustomer = t16ViewModel::openCustomerDetail,
+                                    onCloseDetail = t16ViewModel::closeCustomerDetail,
+                                    onOpenEdit = t16ViewModel::openEditForm,
+                                    onRequestSetActive = t16ViewModel::requestSetCustomerActive,
+                                    onOpenLinkAnonymous = t16ViewModel::openLinkAnonymousDialog,
+                                    onOpenReceipt = t12ViewModel?.let { vm ->
+                                        { txId -> vm.openReceipt(txId, openedFromHistory = true) }
+                                    },
+                                    onDismissBanner = t16ViewModel::clearBanner
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1870,7 +1905,10 @@ fun T05RootScreen(
                     t09ViewModel.dismissCheckoutDialog()
                     vm.openReceipt(txId, openedFromHistory = false)
                 }
-            }
+            },
+            onSearchCustomers = t09ViewModel::updateCustomerSearchQuery,
+            onSelectRegisteredCustomer = t09ViewModel::selectRegisteredCustomer,
+            onClearRegisteredCustomer = t09ViewModel::clearRegisteredCustomer
         )
     }
 
@@ -1988,6 +2026,47 @@ fun T05RootScreen(
             RestoreReportDialog(
                 report = report,
                 onDismiss = t13ViewModel::dismissRestoreReport
+            )
+        }
+    }
+
+    if (t16ViewModel != null && t16State != null && state.isOwner) {
+        t16State.formDialog?.let { form ->
+            CustomerFormDialog(
+                form = form,
+                isSubmitting = t16State.isSubmitting,
+                onNameChange = t16ViewModel::updateFormName,
+                onPhoneChange = t16ViewModel::updateFormPhone,
+                onAddressChange = t16ViewModel::updateFormAddress,
+                onConsentChange = t16ViewModel::updateFormMarketingConsent,
+                onSubmit = t16ViewModel::submitCustomerForm,
+                onDismiss = t16ViewModel::closeFormDialog
+            )
+        }
+        t16State.statusConfirmDialog?.let { confirm ->
+            CustomerStatusConfirmDialog(
+                state = confirm,
+                isSubmitting = t16State.isSubmitting,
+                onReasonChange = t16ViewModel::updateStatusReason,
+                onConfirm = t16ViewModel::confirmSetCustomerActive,
+                onDismiss = t16ViewModel::dismissStatusConfirmDialog
+            )
+        }
+        t16State.linkAnonymousDialog?.let { linkDialog ->
+            LinkAnonymousTransactionDialog(
+                state = linkDialog,
+                isSubmitting = t16State.isSubmitting,
+                onSearchChange = t16ViewModel::updateLinkSearchQuery,
+                onSelectTransaction = t16ViewModel::selectUnlinkedTransaction,
+                onReasonChange = t16ViewModel::updateLinkReason,
+                onSubmit = {
+                    t16ViewModel.submitLinkAnonymousTransaction(
+                        onLinked = {
+                            t11ViewModel?.loadTransactions(forceRefresh = true)
+                        }
+                    )
+                },
+                onDismiss = t16ViewModel::dismissLinkAnonymousDialog
             )
         }
     }

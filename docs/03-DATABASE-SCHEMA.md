@@ -235,9 +235,14 @@
 
 ## 9. Pelanggan, Loyalitas, Audit, dan Metadata
 
-### 9.1 customer_profile (MVP Lanjutan)
-- `id`, `tenant_id`; `member_number` TEXT UNIQUE; `name` TEXT; `phone` TEXT NULL; `address` TEXT NULL; `whatsapp_marketing_consent` INTEGER DEFAULT 0; `is_active`; `merged_into_customer_id` NULL; `created_at`; `updated_at`.
-- Member number otomatis; konfigurasi prefix/nomor awal/jumlah digit berada di metadata. Nomor terbit immutable dan tidak dipakai ulang. Kontak transaksi berbeda dari consent pemasaran. Transaksi dapat tetap tanpa profil pelanggan.
+### 9.1 customer_profile (MVP Lanjutan — aktif mulai schema v8 / T16)
+- `id` TEXT PRIMARY KEY, `tenant_id` TEXT NOT NULL, `member_number` TEXT NOT NULL, `name` TEXT NOT NULL, `phone` TEXT NULL (tersimpan ternormalisasi), `address` TEXT NULL, `whatsapp_marketing_consent` INTEGER NOT NULL DEFAULT 0, `is_active` INTEGER NOT NULL DEFAULT 1, `merged_into_customer_id` TEXT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL.
+- FK: `(tenant_id) REFERENCES tenant(id) ON DELETE RESTRICT`.
+- Constraint keunikan per tenant: `UNIQUE(tenant_id, id)`, `UNIQUE(tenant_id, member_number)`, dan partial unique index `UNIQUE(tenant_id, phone) WHERE phone IS NOT NULL`.
+- Nomor member dibuat otomatis dengan prefix tetap `CST` menggunakan counter urutan persisten per tenant di `app_metadata` (`customer_member_seq:<tenant_id>`) di dalam transaksi database (bukan `COUNT(*)`). Tidak ada konfigurasi prefix/nomor awal/jumlah digit.
+- Nomor terbit immutable (dijaga trigger `BEFORE UPDATE`), tidak boleh dihapus permanen (dijaga trigger `BEFORE DELETE`), dan tidak pernah dipakai ulang meskipun profil dinonaktifkan.
+- `whatsapp_marketing_consent` default `0` (`false`) dan terpisah dari kolom `phone` maupun `sale_transaction.customer_contact_snapshot`.
+- Transaksi dapat tetap tanpa profil pelanggan (`sale_transaction.customer_id IS NULL`). Pengaitan transaksi Pelanggan Umum oleh OWNER hanya memperbarui `sale_transaction.customer_id` tanpa mengubah snapshot historis yang sudah tersimpan.
 
 ### 9.2 customer_fragrance_preference (MVP Lanjutan)
 - `id`, `tenant_id`; `customer_id`; `product_id` NULL; `preference_text` NULL; `preference_type`; `created_at`.
@@ -260,7 +265,7 @@
 
 ### 9.7 app_metadata
 - `key` TEXT PRIMARY KEY; `value` TEXT/BLOB sesuai kebutuhan; `updated_at`.
-- Metadata lokal nonrahasia: schema_version, migration_state, member_number_config, installation_identity, license_last_verified, clock_anomaly, backup/restore metadata. Tidak menyimpan private key, PIN, credential secret, atau recovery key.
+- Metadata lokal nonrahasia: schema_version, migration_state, `customer_member_seq:<tenant_id>` (urutan monotonik nomor member tetap `CST`), installation_identity, license_last_verified, clock_anomaly, backup/restore metadata. Tidak menyimpan konfigurasi format member, private key, PIN, credential secret, atau recovery key.
 
 ## 10. Relasi Utama
 
@@ -302,7 +307,7 @@
 - local_fragrance_profile(tenant_id, product_id); UNIQUE partial local_fragrance_profile(tenant_id, central_catalog_item_id) WHERE central_catalog_item_id IS NOT NULL; tenant_central_catalog_selection(tenant_id, central_catalog_item_uuid); tenant_central_catalog_selection(tenant_id, is_selected).
 - inventory_item(tenant_id, inventory_category); inventory_batch(tenant_id, inventory_item_id, received_at); inventory_ledger(tenant_id, inventory_item_id, occurred_at).
 - sale_transaction(tenant_id, settled_at); discount_application(tenant_id, transaction_id); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
-- cash_session(tenant_id, cashier_user_id, status); audit_log(tenant_id, occurred_at); customer_profile(tenant_id, phone).
+- cash_session(tenant_id, cashier_user_id, status); audit_log(tenant_id, occurred_at); UNIQUE partial customer_profile(tenant_id, phone) WHERE phone IS NOT NULL.
 
 ## 13. Keamanan, Migrasi, Backup, dan Restore
 

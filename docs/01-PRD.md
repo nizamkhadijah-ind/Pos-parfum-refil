@@ -259,10 +259,13 @@ Fokus pada fondasi tenant, langganan, akses, penyimpanan lokal, dan transaksi.
 **Presisi biaya modal dan HPP:** Harga pembelian, harga jual, nilai transaksi, diskon, pembayaran, dan nilai laporan ditampilkan/disimpan sebagai nilai Rupiah bulat sesuai aturan pembulatan yang berlaku. Namun, biaya modal per ml atau per unit harus mempertahankan presisi internal yang memadai dan tidak dibulatkan menjadi Rupiah bulat pada setiap tahap perhitungan. HPP dihitung berdasarkan kuantitas aktual yang keluar dari setiap batch dengan metode FIFO (batch tertua yang masih memiliki saldo digunakan lebih dahulu). Biaya per ml/per unit tiap batch berasal dari total biaya perolehan batch, termasuk alokasi biaya tambahan langsung, dibagi kuantitas batch. Perhitungan internal mempertahankan presisi agar pembulatan berulang tidak menimbulkan bias. Ketika seluruh kuantitas suatu batch telah habis dialokasikan, sistem wajib memastikan akumulasi HPP yang dibebankan dari batch tersebut tepat sama dengan total biaya perolehan batch; selisih pembulatan yang tersisa diselesaikan pada alokasi terakhir batch. Nilai HPP pada transaksi dan laporan disajikan dalam Rupiah bulat, dengan aturan pembulatan konsisten. Metode dan presisi teknis penyimpanan ditetapkan pada desain database, tanpa mengubah prinsip bisnis ini.
 
 #### D. Manajemen Pelanggan
-- Data pelanggan dan riwayat pembelian.
+- Data pelanggan dan riwayat pembelian (T16 mencakup profil dasar dan nomor member; preferensi aroma, segmen, penggabungan profil, dan impor/ekspor CSV/XLSX berada pada T19).
 - Fondasi loyalitas berbasis member/pelanggan masing-masing toko.
+- Format nomor member menggunakan prefix tetap `CST` yang dibuat otomatis, unik per tenant, immutable, dan tidak pernah digunakan ulang (termasuk setelah profil dinonaktifkan). OWNER tidak dapat mengubah prefix, nomor awal, maupun jumlah digit.
+- Nama pelanggan wajib; nomor WhatsApp dan alamat bersifat opsional. Nomor WhatsApp dinormalisasi sebelum pemeriksaan duplikasi; duplikasi nomor WhatsApp dalam tenant yang sama wajib ditolak tanpa override OWNER.
+- Persetujuan pemasaran WhatsApp (`whatsapp_marketing_consent`) default `false` dan terpisah dari nomor kontak maupun kontak transaksi.
 - Transaksi yang awalnya dicatat sebagai Pelanggan Umum dapat kemudian dihubungkan ke profil pelanggan oleh OWNER melalui tindakan khusus yang tercatat dalam audit log.
-- Pengaitan tersebut tidak membuat transaksi baru dan tidak boleh mengubah/menghilangkan detail transaksi, pembayaran, stok, promosi, maupun histori asal.
+- Pengaitan tersebut tidak membuat transaksi baru dan tidak boleh mengubah/menghilangkan detail transaksi, snapshot historis, pembayaran, stok, promosi, maupun histori asal.
 
 #### E. Multi-Perangkat
 - Beberapa perangkat untuk satu toko.
@@ -467,10 +470,11 @@ Aturan integritas:
 
 ### 8.9 Menghubungkan Transaksi ke Pelanggan
 1. Transaksi dapat dibuat tanpa memilih profil pelanggan (Pelanggan Umum); nama pelanggan dan nomor telepon/WhatsApp bersifat opsional dan bukan syarat transaksi.
-2. Jika nomor telepon/WhatsApp diisi, sistem memvalidasi formatnya dan dapat menggunakannya untuk berbagi struk serta kebutuhan CRM.
-3. OWNER dapat melengkapi data pelanggan kemudian tanpa mengubah detail historis transaksi, atau memilih transaksi historis Pelanggan Umum dan menghubungkannya ke profil pelanggan yang benar.
-4. Sistem mencatat pelaku dan waktu pelengkapan/pengaitan dalam audit log.
-5. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
+2. Jika nomor telepon/WhatsApp diisi, sistem menormalisasi dan memvalidasi formatnya serta dapat menggunakannya untuk berbagi struk. Pemberian nomor kontak tidak mengaktifkan consent pemasaran WhatsApp.
+3. Transaksi baru untuk pelanggan terdaftar menyimpan snapshot `customer_id`, nomor member (`CST...`), dan nama pelanggan sehingga perubahan profil berikutnya tidak mengubah histori/struk lama.
+4. OWNER dapat memilih transaksi historis Pelanggan Umum dan menghubungkannya ke profil pelanggan yang benar hanya dengan memperbarui relasi `customer_id`, tanpa mengubah detail transaksi maupun snapshot historis yang sudah tersimpan.
+5. Sistem mencatat pelaku dan waktu pengaitan dalam audit log.
+6. Transaksi yang sama tetap dipertahankan; tidak dibuat ulang dan seluruh detail historisnya tidak berubah.
 
 ### 8.10 Demo/Langganan Berakhir
 1. Sistem mendeteksi berakhirnya demo/langganan berdasarkan status dan waktu tervalidasi.

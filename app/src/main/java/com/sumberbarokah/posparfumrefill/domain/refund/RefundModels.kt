@@ -101,6 +101,8 @@ data class SaleTransactionListItem(
     val status: SaleTransactionStatus,
     val cashierNameSnapshot: String,
     val customerNameSnapshot: String?,
+    val customerId: String? = null,
+    val customerMemberNumberSnapshot: String? = null,
     val grossTotal: Rupiah,
     val discountTotal: Rupiah,
     val grandTotal: Rupiah,

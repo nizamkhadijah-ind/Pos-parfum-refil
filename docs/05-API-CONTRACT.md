@@ -165,14 +165,22 @@ Error tambahan:
 - `INVALID_PIN`: PIN tidak memenuhi kebijakan.
 - `OWNER_AUTH_REQUIRED`: autentikasi OWNER untuk aksi sensitif tidak valid.
 
-### 4.6 Pelanggan dan Member (MVP Lanjutan)
-**Use cases:** `CreateCustomer`, `UpdateCustomer`, `SearchCustomer`, `DeactivateCustomer`, `MergeCustomers`, `LinkAnonymousTransaction`.
+### 4.6 Pelanggan dan Member (MVP Lanjutan — T16)
+**Use cases (T16):** `CreateCustomer`, `UpdateCustomer`, `SearchCustomer`, `SetCustomerActive` (aktivasi/nonaktif), `LinkAnonymousTransaction`, `ListUnlinkedTransactions`. (`MergeCustomers`, preferensi aroma, segmen, dan impor/ekspor berada pada **T19**.)
 
-- Nomor member dibuat generator lokal dari konfigurasi OWNER; nomor terbit immutable dan tidak digunakan ulang.
+- Nomor member dibuat generator lokal atomik berbasis urutan persisten per tenant (`app_metadata`) dengan prefix tetap **`CST`** (bukan `COUNT(*)`); tidak ada konfigurasi prefix/nomor awal/jumlah digit. Nomor terbit immutable dan tidak pernah digunakan ulang.
+- Nama pelanggan wajib; WhatsApp dan alamat opsional. Nomor WhatsApp dinormalisasi sebelum pemeriksaan keunikan; duplikasi nomor WhatsApp dalam tenant yang sama ditolak dengan `DUPLICATE_CUSTOMER_PHONE` tanpa override OWNER.
 - Kontak transaksi (`sale_transaction.customer_contact_snapshot`) berbeda dari kontak profil dan consent pemasaran.
-- `whatsapp_marketing_consent` default false; memberikan nomor telepon tidak mengaktifkan consent.
-- Merge dan pengaitan transaksi anonim hanya OWNER, wajib alasan/audit, dan tidak mengubah snapshot transaksi, pembayaran, stok, atau struk.
-- Preferensi/segmen pelanggan disimpan pada tabel relasi terpisah dan tenant-scoped.
+- `whatsapp_marketing_consent` default `false`; mengisi nomor telepon tidak mengaktifkan consent.
+- Tambah, ubah, aktivasi/nonaktif profil, dan pengaitan transaksi Pelanggan Umum hanya OWNER (`MANAGE_CUSTOMERS` / `LINK_ANONYMOUS_TRANSACTION`), wajib tercatat di `audit_log`. Pengaitan hanya memperbarui `sale_transaction.customer_id` tanpa mengubah detail transaksi maupun snapshot historis.
+- Transaksi baru pelanggan terdaftar wajib mengisi `customer_id`, `customer_member_number_snapshot`, dan `customer_name_snapshot` dari data authoritative database.
+- Preferensi/segmen pelanggan disimpan pada tabel relasi terpisah di T19.
+
+Error tambahan T16:
+- `DUPLICATE_CUSTOMER_PHONE`: nomor WhatsApp (setelah normalisasi) sudah digunakan profil pelanggan lain pada tenant aktif.
+- `CUSTOMER_NOT_FOUND`: profil pelanggan tidak ditemukan pada tenant aktif.
+- `CUSTOMER_INACTIVE`: profil pelanggan nonaktif tidak dapat dipakai untuk transaksi baru.
+- `TRANSACTION_ALREADY_LINKED`: transaksi sudah terhubung ke profil pelanggan lain.
 
 ### 4.7 Promosi dan Loyalitas (MVP Lanjutan)
 **Use cases:** `CreatePromotionRule`, `EvaluatePromotion`, `ApplyPromotion`, `EarnLoyaltyPoints`, `RedeemReward`, `ReverseLoyaltyForRefund`.
@@ -417,6 +425,10 @@ Format byte/canonical serialization, algoritme signature, dan final key rotation
 | QR_SIGNATURE_INVALID | Signature tidak valid | Tidak |
 | QR_BINDING_MISMATCH | Product/tenant/device tidak cocok | Tidak |
 | PRINTER_UNAVAILABLE | Printer gagal/tidak tersedia | Cetak ulang terpisah; transaksi tetap sukses |
+| DUPLICATE_CUSTOMER_PHONE | Nomor WhatsApp (ternormalisasi) sudah dipakai pelanggan lain di tenant aktif | Setelah nomor diperbaiki / pilih profil existing |
+| CUSTOMER_NOT_FOUND | Profil pelanggan tidak ditemukan di tenant aktif | Tidak |
+| CUSTOMER_INACTIVE | Profil pelanggan nonaktif untuk transaksi baru | Aktifkan kembali atau pilih profil aktif |
+| TRANSACTION_ALREADY_LINKED | Transaksi sudah terhubung ke profil pelanggan | Tidak |
 | UNKNOWN_ERROR | Kegagalan tak terklasifikasi | Berdasarkan hasil rekonsiliasi |
 
 Jangan tampilkan detail teknis internal kepada pengguna. Log teknis harus menghapus credential, PIN, private key, token, dan payload rahasia.

@@ -60,6 +60,7 @@ data class CheckoutCartInput(
     val cartId: String,
     val checkoutAttemptId: String,
     val selectedDiscountPolicyId: String? = null,
+    val customerId: String? = null,
     val customerName: String? = null,
     val customerContact: String? = null,
     val payments: List<PaymentLineInput>
@@ -140,6 +141,8 @@ data class SettledTransactionSummary(
     val transactionNumber: String,
     val cartId: String,
     val checkoutAttemptId: String,
+    val customerId: String? = null,
+    val customerMemberNumberSnapshot: String? = null,
     val customerNameSnapshot: String,
     val customerContactSnapshot: String?,
     val cashierUserId: UserId,

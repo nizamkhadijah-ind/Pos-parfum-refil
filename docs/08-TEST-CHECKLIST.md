@@ -222,10 +222,10 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-087 / T15** — Asset katalog pusat memuat tepat 3.000 record dengan 11 kolom PRD; `ID Parfum` berformat PMTX + enam digit; field opsional kosong tidak menggagalkan pembacaan.
 - [ ] **TC-088 / T15** — Seluruh katalog tertanam offline; hanya UUID pilihan tenant yang disimpan, tanpa download/cache record per tenant.
 - [ ] **TC-089 / T15** — Update katalog pusat tidak menimpa kustomisasi lokal toko.
-- [ ] **TC-090 / T16** — Nomor member otomatis mengikuti prefix/start/digit dan tidak pernah digunakan ulang.
+- [ ] **TC-090 / T16** — Nomor member otomatis menggunakan prefix tetap `CST`, aman terhadap transaksi bersamaan dan kegagalan penyimpanan (bukan `COUNT(*)`), immutable, dan tidak pernah digunakan ulang.
 - [ ] **TC-091 / T16** — Consent WhatsApp marketing default false; kontak transaksi tidak mengaktifkan consent.
-- [ ] **TC-092 / T16** — Pencarian pelanggan dan duplikasi WhatsApp mengikuti aturan normalisasi.
-- [ ] **TC-093 / T16** — Pengaitan transaksi Pelanggan Umum oleh OWNER tidak mengubah snapshot transaksi/struk.
+- [ ] **TC-092 / T16** — Pencarian pelanggan berjalan normal dan duplikasi WhatsApp (setelah normalisasi) ditolak pada tenant yang sama tanpa override OWNER.
+- [ ] **TC-093 / T16** — Pengaitan transaksi Pelanggan Umum oleh OWNER tercatat audit log dan hanya memperbarui `customer_id` tanpa mengubah detail atau snapshot transaksi/struk.
 - [ ] **TC-094 / T17** — Promosi otomatis memilih benefit terbaik/default non-stacking dan menyimpan snapshot.
 - [ ] **TC-095 / T17** — Poin dihitung setelah diskon; transaksi yang sama tidak memberi reward ganda.
 - [ ] **TC-096 / T17** — Refund/pembatalan membuat reversal poin/kunjungan sesuai aturan; ledger tidak dihapus.

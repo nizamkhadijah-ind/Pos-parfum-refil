@@ -26,7 +26,8 @@ object CheckoutPayloadHasher {
         selectedDiscountPolicyId: String?,
         customerName: String,
         customerContact: String?,
-        payments: List<ValidatedPaymentLine>
+        payments: List<ValidatedPaymentLine>,
+        customerId: String? = null
     ): String {
         val sb = StringBuilder()
         appendField(sb, "t09-v1")
@@ -36,6 +37,11 @@ object CheckoutPayloadHasher {
         appendOptionalField(sb, selectedDiscountPolicyId?.trim()?.takeIf { it.isNotEmpty() })
         appendField(sb, customerName)
         appendOptionalField(sb, customerContact)
+        // Preserve backward-compatible t09-v1 hash when no registered customer is selected
+        if (!customerId.isNullOrBlank()) {
+            appendField(sb, "customer_id")
+            appendField(sb, customerId.trim())
+        }
 
         appendField(sb, orderedCartLines.size.toString())
         for (line in orderedCartLines) {

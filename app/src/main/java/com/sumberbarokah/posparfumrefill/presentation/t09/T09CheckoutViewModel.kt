@@ -8,6 +8,8 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutReconciliationOutcome
 import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalInput
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerStatusFilter
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
@@ -161,6 +163,10 @@ class T09CheckoutViewModel(
                 cartId = cartId,
                 showCheckoutDialog = true,
                 activeAttemptId = idGenerator(),
+                selectedCustomer = null,
+                customerSearchQuery = "",
+                customerSearchResults = emptyList(),
+                isSearchingCustomers = false,
                 customerName = "",
                 customerContact = "",
                 paymentRows = listOf(
@@ -211,6 +217,53 @@ class T09CheckoutViewModel(
     fun updateCustomerContact(value: String) {
         rotateAttemptIfNeeded()
         _uiState.update { it.copy(customerContact = value.take(40), errorMessage = null) }
+    }
+
+    fun updateCustomerSearchQuery(query: String) {
+        val clean = query.take(60)
+        _uiState.update { it.copy(customerSearchQuery = clean) }
+        val useCase = deps.searchCustomersUseCase ?: return
+        if (clean.trim().isEmpty()) {
+            _uiState.update { it.copy(customerSearchResults = emptyList(), isSearchingCustomers = false) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSearchingCustomers = true) }
+            when (val res = useCase.execute(session, query = clean, statusFilter = CustomerStatusFilter.ACTIVE_ONLY, limit = 10)) {
+                is DomainResult.Success -> _uiState.update {
+                    it.copy(isSearchingCustomers = false, customerSearchResults = res.data)
+                }
+                is DomainResult.Failure -> _uiState.update {
+                    it.copy(isSearchingCustomers = false, customerSearchResults = emptyList())
+                }
+            }
+        }
+    }
+
+    fun selectRegisteredCustomer(customer: CustomerProfileRecord) {
+        rotateAttemptIfNeeded()
+        _uiState.update {
+            it.copy(
+                selectedCustomer = customer,
+                customerSearchQuery = "",
+                customerSearchResults = emptyList(),
+                customerName = customer.name,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun clearRegisteredCustomer() {
+        rotateAttemptIfNeeded()
+        _uiState.update {
+            it.copy(
+                selectedCustomer = null,
+                customerSearchQuery = "",
+                customerSearchResults = emptyList(),
+                customerName = "",
+                errorMessage = null
+            )
+        }
     }
 
     fun addPaymentRow() {
@@ -334,7 +387,8 @@ class T09CheckoutViewModel(
                     cartId = cartId,
                     checkoutAttemptId = attemptId,
                     selectedDiscountPolicyId = current.selectedDiscountPolicyId,
-                    customerName = current.customerName,
+                    customerId = current.selectedCustomer?.id,
+                    customerName = current.selectedCustomer?.name ?: current.customerName,
                     customerContact = current.customerContact,
                     payments = paymentInputs
                 )

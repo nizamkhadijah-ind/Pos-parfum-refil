@@ -387,11 +387,11 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Tampilkan status entitlement Premium dan status pilihan tenant; jangan tampilkan kontrol/progres download.
 - Empty/error state membedakan tidak ditemukan dan entitlement tidak aktif; dataset sudah tertanam sehingga tidak ada status belum diunduh.
 
-### 4.15 Pelanggan dan Member (MVP Lanjutan)
-- Daftar dan pencarian member berdasarkan nomor, nama, dan WhatsApp; hasil menampilkan status aktif/nonaktif.
-- Form profil memuat nomor member otomatis, nama, kontak opsional, preferensi, segmen, dan consent pemasaran WhatsApp terpisah (default tidak dicentang).
-- Tampilkan riwayat transaksi, preferensi, program/loyalitas, dan audit perubahan sesuai hak akses.
-- Penggabungan profil dan pengaitan transaksi anonim hanya OWNER dengan alasan/konfirmasi; histori tidak ditulis ulang.
+### 4.15 Pelanggan dan Member (MVP Lanjutan — T16)
+- Daftar dan pencarian member berdasarkan nomor member (`CST...`), nama, dan WhatsApp (dinormalisasi); hasil menampilkan status aktif/nonaktif.
+- Form profil memuat nomor member otomatis & read-only berformat tetap `CST` (tanpa pengaturan prefix/nomor awal/jumlah digit), nama wajib, WhatsApp opsional (tolak duplikasi dalam tenant tanpa override), alamat opsional, dan consent pemasaran WhatsApp terpisah (default tidak dicentang).
+- Tampilkan riwayat transaksi yang terkait sesuai hak akses. Preferensi aroma, segmen pelanggan, penggabungan profil (merge), dan impor/ekspor CSV/XLSX merupakan bagian T19 dan tidak ditampilkan pada T16.
+- Tambah/ubah/nonaktifkan profil dan pengaitan transaksi Pelanggan Umum ke profil hanya OWNER dengan konfirmasi dan audit log; histori transaksi dan snapshot lama tidak ditulis ulang. KASIR dapat mencari/melihat daftar aktif untuk kebutuhan transaksi POS (T09).
 
 ### 4.16 Promosi dan Loyalitas (MVP Lanjutan)
 - OWNER mengelola periode, sasaran produk/aroma, syarat minimum, kuota, benefit, prioritas, dan kebijakan kombinasi.

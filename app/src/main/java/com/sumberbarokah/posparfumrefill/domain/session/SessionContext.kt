@@ -40,6 +40,7 @@ object PermissionPolicy {
         "MANAGE_BACKUP_RESTORE",
         "EXPORT_CUSTOMERS",
         "MERGE_CUSTOMERS",
+        "MANAGE_CUSTOMERS",
         "LINK_ANONYMOUS_TRANSACTION",
         "MANAGE_LICENSE"
     )

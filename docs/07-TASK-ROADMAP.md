@@ -395,14 +395,16 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Prasyarat:** T14 LULUS.  
 **Target file:** `domain/customer/**`, `data/local/entity/Customer*`, DAO/repository, customer UI, tests.  
 **Acceptance Criteria:**
-- Nomor member otomatis; prefix/start/digit dapat diatur OWNER untuk nomor baru.
-- Nomor terbit immutable dan tidak digunakan ulang.
-- Nama wajib saat profil dibuat; kontak sesuai field PRD, opsional bila diizinkan.
-- Consent pemasaran WhatsApp default false dan terpisah dari kontak transaksi.
-- Deteksi duplikasi WhatsApp, pencarian, aktivasi/nonaktif sesuai hak.
-- Transaksi Pelanggan Umum dapat dihubungkan oleh OWNER tanpa mengubah transaksi historis.
-- Setelah T16, profil pelanggan terdaftar mengisi snapshot member number/nama pada transaksi baru dan struk; histori transaksi lama tidak diubah. Integrasi struk diverifikasi pada TC-072.
-- Penggabungan/deletion mengikuti aturan retensi PRD dan tahap roadmap yang disetujui.
+- Nomor member otomatis menggunakan prefix tetap **`CST`** (mis. `CST000001`); format tidak dapat diubah OWNER (tanpa pengaturan prefix, nomor awal, atau jumlah digit).
+- Generator nomor memakai urutan persisten per tenant yang aman terhadap transaksi bersamaan dan kegagalan penyimpanan (bukan `COUNT(*)`).
+- Nomor terbit unik per tenant, immutable, dan tidak pernah digunakan ulang.
+- Nama wajib saat profil dibuat; nomor WhatsApp dan alamat opsional sesuai PRD.
+- Consent pemasaran WhatsApp default `false` dan terpisah dari nomor kontak profil maupun kontak transaksi.
+- Nomor WhatsApp dinormalisasi sebelum pemeriksaan duplikasi; duplikasi pada tenant yang sama ditolak tanpa override OWNER.
+- Pencarian, tambah/ubah, dan aktivasi/nonaktif profil sesuai hak akses (OWNER mengelola; KASIR hanya membaca/memilih profil aktif untuk POS).
+- Transaksi Pelanggan Umum tetap diperbolehkan dan dapat dihubungkan ke profil oleh OWNER dengan audit log, hanya memperbarui `customer_id` tanpa mengubah detail transaksi maupun snapshot historis.
+- Setelah T16, profil pelanggan terdaftar mengisi snapshot `customer_id`, `customer_member_number_snapshot`, dan `customer_name_snapshot` pada transaksi baru dan struk (T12); histori transaksi lama tidak diubah (`TC-072`).
+- Preferensi aroma, segmen, penggabungan profil (merge), dan impor/ekspor CSV/XLSX berada pada T19 (bukan T16).
 
 ### T17 — Promotion Engine dan Loyalty
 **Prasyarat:** T16 LULUS; T08 LULUS.  

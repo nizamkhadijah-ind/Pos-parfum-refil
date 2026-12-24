@@ -112,6 +112,8 @@ class RoomTransactionHistoryRepository(
                             status = SaleTransactionStatus.fromRaw(tx.status) ?: SaleTransactionStatus.SETTLED,
                             cashierNameSnapshot = tx.cashierNameSnapshot,
                             customerNameSnapshot = tx.customerNameSnapshot,
+                            customerId = tx.customerId,
+                            customerMemberNumberSnapshot = tx.customerMemberNumberSnapshot,
                             grossTotal = Rupiah(tx.grossTotal),
                             discountTotal = Rupiah(tx.discountTotal),
                             grandTotal = Rupiah(tx.grandTotal),

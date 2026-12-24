@@ -7,6 +7,7 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomCartRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCashSessionRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCheckoutRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCustomerRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDashboardSalesReadRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomDiscountRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomInstallationStore
@@ -70,6 +71,14 @@ import com.sumberbarokah.posparfumrefill.presentation.t12.T12Dependencies
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBasicReportRepository
 import com.sumberbarokah.posparfumrefill.domain.report.GetBasicFinancialReportUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t14.T14Dependencies
+import com.sumberbarokah.posparfumrefill.domain.customer.CreateCustomerUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.GetCustomerDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.LinkAnonymousTransactionUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.ListUnlinkedTransactionsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.SetCustomerActiveUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.UpdateCustomerUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t16.T16Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
 import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
@@ -533,6 +542,11 @@ class T04AppContainer(context: Context) {
             clockProvider = clock,
             monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
         )
+        val customerRepo = RoomCustomerRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
+        )
 
         return DomainResult.Success(
             T09Dependencies(
@@ -542,7 +556,8 @@ class T04AppContainer(context: Context) {
                 requestStockUsageApprovalUseCase = RequestStockUsageApprovalUseCase(checkoutRepo),
                 decideStockUsageApprovalUseCase = DecideStockUsageApprovalUseCase(checkoutRepo),
                 listPendingStockUsageApprovalsUseCase = ListPendingStockUsageApprovalsUseCase(checkoutRepo),
-                clockProvider = clock
+                clockProvider = clock,
+                searchCustomersUseCase = SearchCustomersUseCase(customerRepo)
             )
         )
     }
@@ -825,6 +840,29 @@ class T04AppContainer(context: Context) {
                     clockProvider = clock
                 ),
                 centralCatalogRepository = centralCatalogRepo
+            )
+        )
+    }
+
+    fun openT16Dependencies(): DomainResult<T16Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val customerRepo = RoomCustomerRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
+        )
+        return DomainResult.Success(
+            T16Dependencies(
+                searchCustomersUseCase = SearchCustomersUseCase(customerRepo),
+                getCustomerDetailUseCase = GetCustomerDetailUseCase(customerRepo),
+                createCustomerUseCase = CreateCustomerUseCase(customerRepo),
+                updateCustomerUseCase = UpdateCustomerUseCase(customerRepo),
+                setCustomerActiveUseCase = SetCustomerActiveUseCase(customerRepo),
+                listUnlinkedTransactionsUseCase = ListUnlinkedTransactionsUseCase(customerRepo),
+                linkAnonymousTransactionUseCase = LinkAnonymousTransactionUseCase(customerRepo)
             )
         )
     }

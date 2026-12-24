@@ -509,6 +509,54 @@ object DatabaseIntegritySql {
         "CREATE UNIQUE INDEX IF NOT EXISTS `index_local_fragrance_profile_tenant_id_central_catalog_item_id` " +
             "ON `local_fragrance_profile` (`tenant_id`, `central_catalog_item_id`)"
 
+    val V8_CUSTOMER_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_profile_check_insert
+        BEFORE INSERT ON customer_profile
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.name_empty')
+            WHERE LENGTH(TRIM(NEW.name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.member_number_format')
+            WHERE LENGTH(TRIM(NEW.member_number)) < 4 OR NEW.member_number NOT LIKE 'CST%';
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.phone_blank')
+            WHERE NEW.phone IS NOT NULL AND LENGTH(TRIM(NEW.phone)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.whatsapp_marketing_consent')
+            WHERE NEW.whatsapp_marketing_consent NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.is_active')
+            WHERE NEW.is_active NOT IN (0, 1);
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_profile_check_update
+        BEFORE UPDATE ON customer_profile
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_profile.member_number')
+            WHERE NEW.member_number != OLD.member_number;
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_profile.tenant_id')
+            WHERE NEW.tenant_id != OLD.tenant_id;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.name_empty')
+            WHERE LENGTH(TRIM(NEW.name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.phone_blank')
+            WHERE NEW.phone IS NOT NULL AND LENGTH(TRIM(NEW.phone)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.whatsapp_marketing_consent')
+            WHERE NEW.whatsapp_marketing_consent NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_profile.is_active')
+            WHERE NEW.is_active NOT IN (0, 1);
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_profile_no_delete
+        BEFORE DELETE ON customer_profile
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: customer_profile');
+        END
+        """.trimIndent()
+    )
+
+    const val V8_CUSTOMER_PHONE_UNIQUE_INDEX_SQL: String =
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_profile_tenant_id_phone` " +
+            "ON `customer_profile` (`tenant_id`, `phone`) WHERE `phone` IS NOT NULL"
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
@@ -516,7 +564,8 @@ object DatabaseIntegritySql {
             V4_STOCK_ADJUSTMENT_TRIGGERS +
             V5_METHANOL_WASH_CONFIG_TRIGGERS +
             V6_CART_LINE_WASH_TRIGGERS +
-            V7_CENTRAL_CATALOG_TRIGGERS
+            V7_CENTRAL_CATALOG_TRIGGERS +
+            V8_CUSTOMER_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -567,11 +616,22 @@ object DatabaseIntegritySql {
         db.execSQL(V7_LOCAL_PROFILE_CENTRAL_UNIQUE_INDEX_SQL)
     }
 
+    fun installV8TriggersAndIndices(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS trg_customer_profile_check_insert")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_customer_profile_check_update")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_customer_profile_no_delete")
+        V8_CUSTOMER_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+        db.execSQL(V8_CUSTOMER_PHONE_UNIQUE_INDEX_SQL)
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
         }
         db.execSQL(V7_LOCAL_PROFILE_CENTRAL_UNIQUE_INDEX_SQL)
+        db.execSQL(V8_CUSTOMER_PHONE_UNIQUE_INDEX_SQL)
     }
 
     fun seedSchemaMetadata(db: SupportSQLiteDatabase, schemaVersion: Int, migrationState: String) {
@@ -598,7 +658,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_4 = 4
     const val SCHEMA_VERSION_5 = 5
     const val SCHEMA_VERSION_6 = 6
-    const val CURRENT_SCHEMA_VERSION = 7
+    const val SCHEMA_VERSION_7 = 7
+    const val CURRENT_SCHEMA_VERSION = 8
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -1109,7 +1170,7 @@ object DatabaseMigrations {
      *   pada `local_fragrance_profile` secara non-destruktif.
      * - Tidak menyalin atau menghapus data transaksi, katalog lokal, resep, maupun stok historis.
      */
-    val MIGRATION_6_7: Migration = object : Migration(SCHEMA_VERSION_6, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_6_7: Migration = object : Migration(SCHEMA_VERSION_6, SCHEMA_VERSION_7) {
         override fun migrate(db: SupportSQLiteDatabase) {
             val duplicateCount = db.query(
                 """
@@ -1130,7 +1191,7 @@ object DatabaseMigrations {
                 )
             }
 
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_7, MIGRATION_STATE_MIGRATING)
 
             db.execSQL(
                 """
@@ -1163,6 +1224,67 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_7, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 7 -> 8 (T16 Profil Pelanggan dan Member):
+     * - Menambahkan tabel `customer_profile` sesuai docs/03-DATABASE-SCHEMA.md §9.1.
+     * - Memasang index `UNIQUE(tenant_id, id)`, `UNIQUE(tenant_id, member_number)`,
+     *   index `(tenant_id, name)`, dan partial unique index `(tenant_id, phone) WHERE phone IS NOT NULL`.
+     * - Memasang trigger CHECK, immutability `member_number`/`tenant_id`, dan larangan DELETE permanen.
+     * - Tidak mengubah atau menghapus transaksi, pembayaran, stok, katalog, maupun snapshot historis.
+     */
+    val MIGRATION_7_8: Migration = object : Migration(SCHEMA_VERSION_7, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `customer_profile` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `member_number` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `phone` TEXT,
+                    `address` TEXT,
+                    `whatsapp_marketing_consent` INTEGER NOT NULL DEFAULT 0,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `merged_into_customer_id` TEXT,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_profile_tenant_id_id` " +
+                    "ON `customer_profile` (`tenant_id`, `id`)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_profile_tenant_id_member_number` " +
+                    "ON `customer_profile` (`tenant_id`, `member_number`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_customer_profile_tenant_id_name` " +
+                    "ON `customer_profile` (`tenant_id`, `name`)"
+            )
+
+            DatabaseIntegritySql.installV8TriggersAndIndices(db)
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_7_8_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
@@ -1173,6 +1295,7 @@ object DatabaseMigrations {
         MIGRATION_3_4,
         MIGRATION_4_5,
         MIGRATION_5_6,
-        MIGRATION_6_7
+        MIGRATION_6_7,
+        MIGRATION_7_8
     )
 }

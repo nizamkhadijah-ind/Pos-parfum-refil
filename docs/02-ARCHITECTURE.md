@@ -1527,30 +1527,25 @@ Bagian ini menetapkan arsitektur pelanggan POS Parfum. Implementasi dilakukan be
 
 ### 32.1 Identitas dan nomor pelanggan
 - Setiap profil pelanggan memiliki `customer_id` internal yang stabil dan menjadi identitas relasional permanen untuk transaksi, pembayaran terkait, histori, preferensi, formula, serta program pelanggan.
-- Nomor pelanggan adalah identifier tampilan yang dibuat otomatis oleh sistem dan wajib unik dalam tenant.
-- OWNER dapat mengatur format penomoran global untuk nomor baru: prefix/kode, nomor awal/urutan awal, dan jumlah digit.
-- Tidak tersedia input nomor bebas atau custom per pelanggan. CASHIER dan OWNER tidak mengisi nomor pelanggan satu per satu.
-- Perubahan konfigurasi format hanya memengaruhi pelanggan yang dibuat setelah perubahan. Nomor yang sudah diterbitkan tidak diubah atau diterbitkan ulang.
-- Generator nomor harus aman terhadap pembuatan bersamaan, retry, dan crash; keunikan dijamin constraint database, bukan hanya pemeriksaan UI atau penghitung di memori.
-- Jika konfigurasi baru berpotensi menghasilkan nomor yang sudah pernah dipakai, sistem harus menolak konfigurasi atau melanjutkan urutan secara aman; nomor lama tidak boleh diduplikasi.
-- Perubahan konfigurasi penomoran dilakukan OWNER dan dicatat dalam audit log.
+- Nomor pelanggan (`member_number`) adalah identifier tampilan yang dibuat otomatis oleh sistem dengan prefix tetap **`CST`** (mis. `CST000001`) dan wajib unik dalam tenant (`UNIQUE(tenant_id, member_number)`).
+- Format **`CST`** bersifat tetap dan tidak dapat diubah OWNER. Tidak tersedia pengaturan prefix, nomor awal, maupun jumlah digit, serta tidak tersedia input nomor bebas atau custom per pelanggan.
+- Nomor yang sudah diterbitkan bersifat immutable dan tidak pernah digunakan ulang, termasuk setelah profil dinonaktifkan.
+- Generator nomor wajib memakai urutan persisten atomik di dalam transaksi database (bukan `COUNT(*)`), sehingga aman terhadap pembuatan bersamaan, kegagalan penyimpanan (rollback), dan crash; keunikan dijamin oleh constraint database.
 
 ### 32.2 Registrasi dan deteksi duplikasi
-- Nama pelanggan wajib; nomor WhatsApp opsional.
+- Nama pelanggan wajib; nomor WhatsApp dan alamat opsional.
 - Pelanggan dapat bertransaksi sebagai Pelanggan Umum tanpa membuat profil.
-- Registrasi pelanggan baru dapat dilakukan dari menu pelanggan maupun langsung dari alur transaksi (quick registration) pada MVP Utama.
-- Setelah registrasi berhasil, profil langsung tersedia untuk dipilih pada transaksi yang sedang berjalan.
-- Jika WhatsApp yang dimasukkan sudah terdaftar, sistem memberi peringatan dan menawarkan penggunaan profil yang sudah ada; sistem tidak membuat profil kedua secara diam-diam.
+- Nomor WhatsApp dinormalisasi sebelum pemeriksaan duplikasi sehingga variasi format nomor yang sama tidak dapat lolos.
+- Jika nomor WhatsApp yang sudah dinormalisasi telah digunakan oleh profil pelanggan lain pada tenant yang sama, sistem **wajib menolak** penyimpanan tanpa opsi override OWNER.
 - Nama yang sama saja tidak cukup untuk menyimpulkan dua profil adalah orang yang sama. Sistem tidak boleh menggabungkan profil otomatis hanya berdasarkan nama atau nomor WhatsApp.
-- Pendaftaran cepat tidak boleh memaksa pelanggan memberikan WhatsApp atau menyetujui pemasaran.
+- Consent pemasaran WhatsApp (`whatsapp_marketing_consent`) default `false`, terpisah dari nomor kontak profil maupun kontak transaksi, dan tidak boleh otomatis aktif saat nomor WhatsApp diisi.
 
 ### 32.3 Profil dan hak pengelolaan
-- Profil dasar mencakup nomor pelanggan, nama, WhatsApp opsional, tanggal bergabung, dan status aktif/nonaktif.
-- OWNER dan CASHIER dapat mengubah nama serta WhatsApp pelanggan untuk mendukung pelayanan; seluruh perubahan mencatat nilai sebelum/sesudah, aktor, dan waktu.
-- Catatan bebas pelanggan dipisahkan dari preferensi aroma terstruktur. Catatan bebas dapat menyimpan informasi pelayanan, tetapi tidak menjadi sumber mesin rekomendasi atau dasar asumsi otomatis.
-- Fondasi domain disiapkan untuk catatan, preferensi, favorit, riwayat pembelian, dan formula racikan pelanggan tanpa harus mengimplementasikan semua UI/fitur tersebut pada MVP Utama.
-- Preferensi tidak boleh disimpulkan sebagai fakta hanya dari satu pembelian. Riwayat pembelian dan preferensi eksplisit adalah dua jenis data yang berbeda.
-- Data WhatsApp dan informasi pribadi hanya ditampilkan kepada peran yang memerlukannya untuk pelayanan. Ekspor seluruh data pelanggan hanya boleh dilakukan OWNER.
+- Profil dasar T16 mencakup `customer_id`, nomor member `CST...`, nama, WhatsApp opsional (tersimpan ternormalisasi), alamat opsional, consent pemasaran WhatsApp, tanggal bergabung, dan status aktif/nonaktif.
+- Pengelolaan profil (tambah, ubah, aktivasi/nonaktif) dan pengaitan transaksi Pelanggan Umum ke profil hanya dilakukan OWNER dan wajib tercatat dalam `audit_log`. KASIR hanya dapat mencari dan memilih profil aktif untuk transaksi POS baru.
+- Pengaitan transaksi Pelanggan Umum hanya memperbarui `sale_transaction.customer_id` tanpa mengubah detail transaksi maupun snapshot historis (`customer_member_number_snapshot`, `customer_name_snapshot`, `customer_contact_snapshot`, item, pembayaran, diskon, stok, refund).
+- Data preferensi aroma, segmen, penggabungan profil, serta impor/ekspor CSV/XLSX berada pada tahap T19 (bukan bagian T16).
+- Data WhatsApp dan informasi pribadi hanya ditampilkan kepada peran yang memerlukannya untuk pelayanan. Ekspor seluruh data pelanggan hanya boleh dilakukan OWNER (T19).
 
 ### 32.4 Preferensi aroma dan formula pelanggan
 - MVP Lanjutan dapat menyediakan preferensi aroma terstruktur, termasuk keluarga/karakter aroma, intensitas, konteks penggunaan, aroma yang disukai, dan aroma yang dihindari.

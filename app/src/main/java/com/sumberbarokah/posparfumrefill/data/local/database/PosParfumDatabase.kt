@@ -10,6 +10,7 @@ import com.sumberbarokah.posparfumrefill.data.local.dao.CartDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CashSessionDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CatalogStockCoreDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CheckoutDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.CustomerDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.DiscountDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.MethanolWashConfigDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.OnboardingLicenseDao
@@ -27,6 +28,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.CashMovementEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CashSessionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CheckoutAttemptEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerProfileEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DeviceBindingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountApplicationEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountPolicyEntity
@@ -125,7 +127,9 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         RefundPaymentEntity::class,
         // Audit & Metadata (2)
         AuditLogEntity::class,
-        AppMetadataEntity::class
+        AppMetadataEntity::class,
+        // Customer Profile (1 - T16 / schema v8)
+        CustomerProfileEntity::class
     ],
     version = DatabaseMigrations.CURRENT_SCHEMA_VERSION,
     exportSchema = true
@@ -145,6 +149,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun cashSessionDao(): CashSessionDao
     abstract fun refundDao(): RefundDao
     abstract fun tenantCentralCatalogSelectionDao(): TenantCentralCatalogSelectionDao
+    abstract fun customerDao(): CustomerDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

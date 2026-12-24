@@ -10,6 +10,8 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.ReconcileCheckoutAttemp
 import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
+import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
@@ -24,7 +26,8 @@ data class T09Dependencies(
     val requestStockUsageApprovalUseCase: RequestStockUsageApprovalUseCase,
     val decideStockUsageApprovalUseCase: DecideStockUsageApprovalUseCase,
     val listPendingStockUsageApprovalsUseCase: ListPendingStockUsageApprovalsUseCase,
-    val clockProvider: ClockProvider
+    val clockProvider: ClockProvider,
+    val searchCustomersUseCase: SearchCustomersUseCase? = null
 )
 
 data class T09Banner(
@@ -58,6 +61,10 @@ data class T09CheckoutUiState(
     val cartId: String? = null,
     val showCheckoutDialog: Boolean = false,
     val activeAttemptId: String? = null,
+    val selectedCustomer: CustomerProfileRecord? = null,
+    val customerSearchQuery: String = "",
+    val customerSearchResults: List<CustomerProfileRecord> = emptyList(),
+    val isSearchingCustomers: Boolean = false,
     val customerName: String = "",
     val customerContact: String = "",
     val paymentRows: List<PaymentDraftRow> = emptyList(),

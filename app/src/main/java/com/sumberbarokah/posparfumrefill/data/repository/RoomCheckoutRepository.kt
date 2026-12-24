@@ -668,6 +668,8 @@ class RoomCheckoutRepository(
             val payloadHash: String,
             val cart: CartEntity,
             val cartLines: List<CartLineEntity>,
+            val customerId: String?,
+            val customerMemberNumberSnapshot: String?,
             val customerName: String,
             val customerContact: String?,
             val validatedPayments: List<ValidatedPaymentLine>,
@@ -762,7 +764,35 @@ class RoomCheckoutRepository(
             )
         val cartLines = checkoutDao.getCartLines(tenantId, cart.id)
 
-        val normalizedCustomerName = CheckoutPayloadHasher.normalizeCustomerName(input.customerName)
+        val requestedCustomerId = input.customerId?.trim()?.takeIf { it.isNotEmpty() }
+        val resolvedCustomer = if (requestedCustomerId != null) {
+            val found = database.customerDao().getById(tenantId, requestedCustomerId)
+                ?: return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.CUSTOMER_NOT_FOUND,
+                        safeMessage = "Profil pelanggan yang dipilih tidak ditemukan pada toko aktif.",
+                        retryable = false
+                    )
+                )
+            if (found.isActive != 1) {
+                return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.CUSTOMER_INACTIVE,
+                        safeMessage = "Profil pelanggan \"${found.name}\" sedang nonaktif dan tidak dapat dipakai untuk transaksi baru.",
+                        retryable = false
+                    )
+                )
+            }
+            found
+        } else {
+            null
+        }
+
+        val normalizedCustomerName = if (resolvedCustomer != null) {
+            resolvedCustomer.name
+        } else {
+            CheckoutPayloadHasher.normalizeCustomerName(input.customerName)
+        }
         val normalizedCustomerContact = CheckoutPayloadHasher.normalizeCustomerContact(input.customerContact)
 
         // Pre-normalize payment lines (also checked against exact grandTotal later)
@@ -780,7 +810,8 @@ class RoomCheckoutRepository(
             selectedDiscountPolicyId = input.selectedDiscountPolicyId,
             customerName = normalizedCustomerName,
             customerContact = normalizedCustomerContact,
-            payments = normalizedPaymentInputs
+            payments = normalizedPaymentInputs,
+            customerId = resolvedCustomer?.id
         )
 
         // 2. Idempotency check by (tenant_id, idempotency_key)
@@ -1514,6 +1545,8 @@ class RoomCheckoutRepository(
             payloadHash = payloadHash,
             cart = cart,
             cartLines = cartLines,
+            customerId = resolvedCustomer?.id,
+            customerMemberNumberSnapshot = resolvedCustomer?.memberNumber,
             customerName = normalizedCustomerName,
             customerContact = normalizedCustomerContact,
             validatedPayments = validatedPayments,
@@ -1578,8 +1611,8 @@ class RoomCheckoutRepository(
                 transactionNumber = trxNumber,
                 cartId = ready.cart.id,
                 checkoutAttemptId = attempt.id,
-                customerId = null,
-                customerMemberNumberSnapshot = null,
+                customerId = ready.customerId,
+                customerMemberNumberSnapshot = ready.customerMemberNumberSnapshot,
                 customerNameSnapshot = ready.customerName,
                 customerContactSnapshot = ready.customerContact,
                 cashierUserId = actor.id,
@@ -1943,6 +1976,8 @@ class RoomCheckoutRepository(
                     transactionNumber = trxNumber,
                     cartId = ready.cart.id,
                     checkoutAttemptId = attempt.id,
+                    customerId = ready.customerId,
+                    customerMemberNumberSnapshot = ready.customerMemberNumberSnapshot,
                     customerNameSnapshot = ready.customerName,
                     customerContactSnapshot = ready.customerContact,
                     cashierUserId = session.userId,
@@ -2260,6 +2295,8 @@ class RoomCheckoutRepository(
             transactionNumber = tx.transactionNumber,
             cartId = tx.cartId,
             checkoutAttemptId = tx.checkoutAttemptId,
+            customerId = tx.customerId,
+            customerMemberNumberSnapshot = tx.customerMemberNumberSnapshot,
             customerNameSnapshot = tx.customerNameSnapshot ?: "Pelanggan Umum",
             customerContactSnapshot = tx.customerContactSnapshot,
             cashierUserId = UserId(tx.cashierUserId),
