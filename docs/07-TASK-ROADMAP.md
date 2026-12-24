@@ -49,7 +49,7 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | T13–T14 | `app_metadata`, `audit_log`, dan seluruh tabel operasional yang termasuk backup |
 | T15 | Asset `central_catalog_item` (read-only) + Room `tenant_central_catalog_selection` |
 | T16 | `customer_profile` |
-| T17 | `promotion_rule`, `promotion_application`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit` |
+| T17 | `promotion_rule`, `promotion_application`, `loyalty_point_ledger`, `loyalty_visit`, `loyalty_reward_ledger`; `customer_segment`/`customer_segment_member` hanya jika rule benar-benar membutuhkan segmentasi yang sudah ada |
 | T18 | `stock_opname`, `stock_opname_line`, `non_sale_stock_out`, `stock_adjustment`, `inventory_ledger` |
 | T19 | `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `customer_profile` |
 | T20–T23 | Tidak menambah tabel MVP Utama; tabel tambahan hanya setelah desain dan perubahan PRD disetujui. |
@@ -73,7 +73,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 | T13–T14 | `app_metadata.key` (value `schema_version`/`migration_state`), `app_metadata.value`, `audit_log.actor_user_id`, `audit_log.action`, `audit_log.entry_hash` |
 | T15 | Asset: `central_catalog_item.id`, `central_catalog_item.central_catalog_code`, `central_catalog_item.perfume_name`, `central_catalog_item.top_notes`, `central_catalog_item.overall_notes`; Room: `tenant_central_catalog_selection.tenant_id`, `central_catalog_item_uuid`, `is_selected`, `selected_at`, `updated_at` |
 | T16 | `customer_profile.member_number`, `customer_profile.name`, `customer_profile.whatsapp_marketing_consent` |
-| T17 | `promotion_rule.promotion_type`, `promotion_application.actual_discount`, `loyalty_point_ledger.points_delta`, `loyalty_visit.transaction_id` |
+| T17 | `promotion_rule.promotion_type`, `promotion_application.actual_discount`, `loyalty_point_ledger.points_delta`, `loyalty_visit.transaction_id`, `loyalty_visit.visit_status`, `loyalty_reward_ledger.reward_type`, `loyalty_reward_ledger.movement_type`, `loyalty_reward_ledger.quantity_delta`, `loyalty_reward_ledger.idempotency_key` |
 | T18 | `stock_opname.started_at`, `stock_opname_line.system_quantity_snapshot`, `stock_opname_line.physical_quantity`, `stock_opname_line.variance`, `non_sale_stock_out.reason_category` |
 | T19 | `customer_fragrance_preference.customer_id`, `customer_segment.segment_name`, `customer_segment_member.customer_id` |
 
@@ -407,16 +407,20 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Preferensi aroma, segmen, penggabungan profil (merge), dan impor/ekspor CSV/XLSX berada pada T19 (bukan T16).
 
 ### T17 — Promotion Engine dan Loyalty
-**Prasyarat:** T16 LULUS; T08 LULUS.  
-**Target file:** `domain/promotion/**`, `domain/loyalty/**`, `data/local/entity/Promotion*`, `Loyalty*`, UI OWNER/customer, tests.  
+**Prasyarat:** T16 LULUS; T08 LULUS; kontrak refund T11 tersedia.  
+**Target file:** `domain/promotion/**`, `domain/loyalty/**`, `data/local/entity/Promotion*`, `Loyalty*`, DAO/repository/migration terkait, use case checkout/refund yang diperlukan, UI OWNER/customer dan ringkasan KASIR, tests.  
 **Acceptance Criteria:**
 - Mendukung diskon nominal/persen, produk/aroma sasaran, gratis refill/parfum, bonus aroma, hadiah minimum pembelian, bundling, poin/reward.
-- Default tidak ditumpuk; pilih benefit terbaik kecuali OWNER menetapkan prioritas/kombinasi.
-- KASIR tidak memilih/mengubah promosi manual.
-- Snapshot syarat, benefit, hasil aktual tersimpan.
-- Poin dihitung setelah diskon; satu transaksi qualifying = satu kunjungan.
-- Idempotensi mencegah reward ganda; refund/cancel membuat reversal sesuai aturan.
-- Tidak ada saldo poin yang berubah tanpa ledger.
+- Default tidak ditumpuk; pilih benefit terbaik kecuali OWNER menetapkan prioritas/kombinasi. KASIR tidak memilih/mengubah promosi manual.
+- Snapshot syarat, benefit, dan hasil aktual tersimpan pada transaksi; perubahan rule tidak mengubah histori.
+- Poin dihitung dari nilai bersih setelah diskon dan seluruh perolehan/pengurangan/koreksi memakai `loyalty_point_ledger`.
+- BISI: setiap 10 transaksi refill qualifying dari member menghasilkan 1 reward refill gratis; transaksi settled dengan beberapa item/botol tetap dihitung satu kunjungan.
+- Pelanggan Umum dan transaksi tanpa item REFILL qualifying tidak menambah progres BISI.
+- Satu siklus 10 kunjungan hanya menghasilkan satu reward; perolehan dan penukaran idempotent.
+- Refund penuh membalik kunjungan; refund parsial tidak otomatis membalik kunjungan. Perubahan hak reward setelah refund dicatat melalui `loyalty_reward_ledger`, bukan menghapus histori.
+- Role OWNER/KASIR dan tenant isolation ditegakkan di domain; mutasi saldo poin/reward tidak boleh dilakukan langsung.
+- Migrasi Room eksplisit, tidak destructive; data T08/T11/T16 tetap utuh.
+- Unit/integration tests mencakup benefit terbaik, non-stacking, snapshot, poin setelah diskon, BISI 10:1, refund/reversal, idempotensi, dan otorisasi.
 
 ### T18 — Stock Opname dan Non-Sale Stock Out
 **Prasyarat:** T14 LULUS.  
