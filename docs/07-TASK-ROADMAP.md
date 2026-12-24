@@ -414,13 +414,13 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Default tidak ditumpuk; pilih benefit terbaik kecuali OWNER menetapkan prioritas/kombinasi. KASIR tidak memilih/mengubah promosi manual.
 - Snapshot syarat, benefit, dan hasil aktual tersimpan pada transaksi; perubahan rule tidak mengubah histori.
 - Poin dihitung dari nilai bersih setelah diskon dan seluruh perolehan/pengurangan/koreksi memakai `loyalty_point_ledger`.
-- BISI: setiap 10 transaksi refill qualifying dari member menghasilkan 1 reward refill gratis; transaksi settled dengan beberapa item/botol tetap dihitung satu kunjungan.
+- BISI: setiap 10 transaksi refill qualifying dari member menghasilkan 1 reward refill gratis; transaksi settled dengan beberapa item/botol tetap dihitung satu kunjungan. OWNER mengatur `bisi_max_free_refill_ml` (bilangan bulat positif) pada Pengaturan Loyalitas; NULL/tidak valid memblokir penukaran. Volume gratis per penukaran dibatasi nilai tersebut, disimpan sebagai snapshot, dan kelebihannya harus menjadi refill berbayar terpisah. Perubahan batas tidak mengubah histori.
 - Pelanggan Umum dan transaksi tanpa item REFILL qualifying tidak menambah progres BISI.
 - Satu siklus 10 kunjungan hanya menghasilkan satu reward; perolehan dan penukaran idempotent.
 - Refund penuh membalik kunjungan; refund parsial tidak otomatis membalik kunjungan. Perubahan hak reward setelah refund dicatat melalui `loyalty_reward_ledger`, bukan menghapus histori.
 - Role OWNER/KASIR dan tenant isolation ditegakkan di domain; mutasi saldo poin/reward tidak boleh dilakukan langsung.
 - Migrasi Room eksplisit, tidak destructive; data T08/T11/T16 tetap utuh.
-- Unit/integration tests mencakup benefit terbaik, non-stacking, snapshot, poin setelah diskon, BISI 10:1, refund/reversal, idempotensi, dan otorisasi.
+- Unit/integration tests mencakup benefit terbaik, non-stacking, snapshot, poin setelah diskon, BISI 10:1, batas volume BISI yang dikonfigurasi OWNER (belum diatur/invalid/tepat batas/melebihi batas/perubahan konfigurasi), refund/reversal, idempotensi, dan otorisasi.
 - Checklist wajib: TC-094, TC-095, TC-096, dan TC-108 sampai TC-112 pada `docs/08-TEST-CHECKLIST.md`.
 
 ### T18 — Stock Opname dan Non-Sale Stock Out
