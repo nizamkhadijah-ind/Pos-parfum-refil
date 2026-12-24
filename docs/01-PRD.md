@@ -298,6 +298,16 @@ Konfigurasi promosi:
 - Sistem menerapkan promosi secara otomatis berdasarkan konfigurasi; KASIR tidak memilih atau mengubah promosi secara manual.
 - Setiap transaksi menyimpan snapshot promosi, syarat yang terpenuhi, manfaat yang diberikan, dan nilai diskon/hadiah. Perubahan konfigurasi promosi tidak mengubah transaksi historis.
 
+Aturan program BISI (loyalitas kunjungan refill):
+- Program BISI berlaku per tenant dan per profil member pelanggan; transaksi Pelanggan Umum tanpa customer_profile tidak menambah progres.
+- Setiap 10 transaksi refill yang memenuhi syarat menghasilkan hak reward 1 kali refill gratis. Satu transaksi settled yang memenuhi syarat dihitung sebagai tepat satu kunjungan, terlepas dari jumlah item, botol, atau kuantitas refill pada transaksi tersebut.
+- Transaksi harus lunas/settled dan memuat minimal satu item refill yang memenuhi syarat. Transaksi batal atau belum settled tidak dihitung. Item non-refill saja tidak menambah progres.
+- Progres kunjungan dan reward harus terhubung ke customer_profile serta tenant aktif. Pemberian reward untuk siklus yang sama hanya boleh terjadi satu kali.
+- Reward yang diperoleh dicatat terpisah dari poin dan tidak dapat diuangkan. Penukaran reward dicatat sebagai pergerakan ledger; retry tidak boleh menggandakan penukaran.
+- Refund penuh membalik kontribusi kunjungan transaksi asal. Refund parsial tidak otomatis membalik satu kunjungan. Pembatalan sebelum settled tidak pernah menghasilkan kunjungan/reward.
+- Jika koreksi refund membuat jumlah kunjungan aktif tidak lagi memenuhi ambang reward, sistem mencatat reversal reward. Jika reward sudah ditukar, catat saldo penyesuaian negatif; jangan menghapus histori perolehan maupun penukaran.
+- Riwayat kunjungan, perolehan reward, penukaran, dan reversal bersifat append-only/auditable. Perubahan konfigurasi program tidak mengubah transaksi atau histori lama.
+
 Aturan poin loyalitas:
 - OWNER menentukan rasio perolehan poin, misalnya 1 poin untuk setiap Rp10.000 nilai transaksi bersih yang memenuhi syarat. Nilai contoh bukan nilai baku sistem.
 - Poin dihitung dari nilai setelah diskon, bukan subtotal sebelum diskon.
