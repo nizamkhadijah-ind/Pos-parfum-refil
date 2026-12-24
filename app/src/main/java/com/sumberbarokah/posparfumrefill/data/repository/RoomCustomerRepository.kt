@@ -85,28 +85,26 @@ class RoomCustomerRepository(
             val inactiveOnly = if (effectiveFilter == CustomerStatusFilter.INACTIVE_ONLY) 1 else 0
             val safeLimit = limit.coerceIn(1, 500)
 
+            val queryTrimmed = query.trim()
+            val hasQuery = if (queryTrimmed.isEmpty()) 0 else 1
+            val textPattern = if (hasQuery == 1) toContainsLikePattern(queryTrimmed.lowercase()) else ""
+            val rawPhonePattern = if (hasQuery == 1) toContainsLikePattern(queryTrimmed) else ""
+            val phoneQuery = if (hasQuery == 1) CustomerPhoneNormalizer.normalizeForSearch(queryTrimmed) else null
+            val hasNormalizedPhone = if (phoneQuery != null) 1 else 0
+            val normalizedPhonePattern = if (phoneQuery != null) toContainsLikePattern(phoneQuery) else ""
+
             val rows = customerDao.listCustomers(
                 tenantId = session.tenantId.value,
                 activeOnly = activeOnly,
                 inactiveOnly = inactiveOnly,
+                hasQuery = hasQuery,
+                textPattern = textPattern,
+                rawPhonePattern = rawPhonePattern,
+                hasNormalizedPhone = hasNormalizedPhone,
+                normalizedPhonePattern = normalizedPhonePattern,
                 limit = safeLimit
             )
-            val queryTrimmed = query.trim()
-            val filtered = if (queryTrimmed.isEmpty()) {
-                rows
-            } else {
-                val lower = queryTrimmed.lowercase()
-                val phoneQuery = CustomerPhoneNormalizer.normalizeForSearch(queryTrimmed)
-                rows.filter { entity ->
-                    entity.memberNumber.lowercase().contains(lower) ||
-                        entity.name.lowercase().contains(lower) ||
-                        (entity.phone != null && (
-                            entity.phone.contains(queryTrimmed) ||
-                                (phoneQuery != null && entity.phone.contains(phoneQuery))
-                            ))
-                }
-            }
-            DomainResult.Success(filtered.map { it.toDomainRecord() })
+            DomainResult.Success(rows.map { it.toDomainRecord() })
         }
     } catch (ce: CancellationException) {
         throw ce
@@ -504,18 +502,16 @@ class RoomCustomerRepository(
             guard
         } else {
             val safeLimit = limit.coerceIn(1, 200)
-            val rows = customerDao.getUnlinkedTransactions(session.tenantId.value, safeLimit)
-            val queryNorm = query.trim().lowercase()
-            val filtered = if (queryNorm.isEmpty()) {
-                rows
-            } else {
-                rows.filter { tx ->
-                    tx.transactionNumber.lowercase().contains(queryNorm) ||
-                        (tx.customerNameSnapshot?.lowercase()?.contains(queryNorm) == true) ||
-                        (tx.customerContactSnapshot?.lowercase()?.contains(queryNorm) == true)
-                }
-            }
-            DomainResult.Success(filtered.map { it.toCustomerTransactionSummary() })
+            val queryTrimmed = query.trim()
+            val hasQuery = if (queryTrimmed.isEmpty()) 0 else 1
+            val textPattern = if (hasQuery == 1) toContainsLikePattern(queryTrimmed.lowercase()) else ""
+            val rows = customerDao.getUnlinkedTransactions(
+                tenantId = session.tenantId.value,
+                hasQuery = hasQuery,
+                textPattern = textPattern,
+                limit = safeLimit
+            )
+            DomainResult.Success(rows.map { it.toCustomerTransactionSummary() })
         }
     } catch (ce: CancellationException) {
         throw ce
@@ -720,6 +716,14 @@ class RoomCustomerRepository(
             createdAtEpochMillis = createdAt,
             updatedAtEpochMillis = updatedAt
         )
+
+    private fun toContainsLikePattern(raw: String): String {
+        val escaped = raw
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        return "%$escaped%"
+    }
 
     private fun SaleTransactionEntity.toCustomerTransactionSummary(): CustomerTransactionSummary =
         CustomerTransactionSummary(

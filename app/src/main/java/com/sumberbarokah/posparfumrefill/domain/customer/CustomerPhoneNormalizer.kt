@@ -99,10 +99,15 @@ object CustomerPhoneNormalizer {
             it.isDigit() || it == '+' || it == ' ' || it == '-' || it == '.' || it == '(' || it == ')'
         }
         if (!isPhoneLike) return null
-        val digits = trimmed.filter { it.isDigit() }
+        val rawDigits = trimmed.filter { it.isDigit() }
+        val digits = if (!trimmed.startsWith('+') && rawDigits.startsWith("00") && rawDigits.length > 4) {
+            rawDigits.substring(2)
+        } else {
+            rawDigits
+        }
         return when {
-            digits.startsWith("0") && digits.length >= 2 -> "62" + digits.substring(1)
             digits.startsWith("620") && digits.length >= 4 -> "62" + digits.substring(3)
+            digits.startsWith("0") && digits.length >= 2 -> "62" + digits.substring(1)
             else -> digits
         }.takeIf { it.isNotEmpty() }
     }

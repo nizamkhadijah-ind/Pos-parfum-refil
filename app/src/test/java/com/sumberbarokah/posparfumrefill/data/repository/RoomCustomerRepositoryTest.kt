@@ -362,6 +362,175 @@ class RoomCustomerRepositoryTest {
         assertTrue(thermalText.contains("CST000001"))
     }
 
+    @Test
+    fun searchCustomers_findsOldProfilesBeyond10And500Limits_withTenantIsolationAndStatusFilter() = runBlocking {
+        val ownerA = ownerSession(tenantA, ownerA, deviceA)
+        val cashierA = cashierSession(tenantA, cashierA, deviceA)
+        val ownerB = ownerSession(tenantB, ownerB, deviceB)
+
+        // Seed 525 customers directly via SQL for fast deterministic regression testing beyond 10 and 500
+        val db = database.openHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            for (i in 1..525) {
+                val memberNo = "CST" + i.toString().padStart(6, '0')
+                val id = "bulk-c-$i"
+                val name = when (i) {
+                    1 -> "Pelanggan Lama VIP 50%"
+                    2 -> "Pelanggan Nonaktif Lama"
+                    else -> "Member Biasa $i"
+                }
+                val phone = when (i) {
+                    1 -> "6281299000001"
+                    2 -> "6281299000002"
+                    else -> null
+                }
+                val isActive = if (i == 2) 0 else 1
+                db.execSQL(
+                    "INSERT INTO customer_profile (id, tenant_id, member_number, name, phone, address, whatsapp_marketing_consent, is_active, merged_into_customer_id, created_at, updated_at) " +
+                        "VALUES (?, ?, ?, ?, ?, NULL, 0, ?, NULL, ?, ?)",
+                    arrayOf<Any?>(id, tenantA.value, memberNo, name, phone, isActive, now + i, now + i)
+                )
+            }
+            // Same member number, name, and phone in tenant B MUST never leak into tenant A search
+            db.execSQL(
+                "INSERT INTO customer_profile (id, tenant_id, member_number, name, phone, address, whatsapp_marketing_consent, is_active, merged_into_customer_id, created_at, updated_at) " +
+                    "VALUES ('bulk-b-1', ?, 'CST000001', 'Pelanggan Lama VIP 50%', '6281299000001', NULL, 0, 1, NULL, ?, ?)",
+                arrayOf<Any?>(tenantB.value, now, now)
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+
+        // 1. Checkout T09 limit = 10 finds oldest active customer CST000001 (beyond 10 and 500 newest rows)
+        val byMemberLimit10 = (customerRepo.searchCustomers(cashierA, query = "cst000001", statusFilter = CustomerStatusFilter.ACTIVE_ONLY, limit = 10) as DomainResult.Success).data
+        assertEquals(listOf("bulk-c-1"), byMemberLimit10.map { it.id })
+
+        // 2. Search beyond 500 by name and normalized phone variations
+        val byName = (customerRepo.searchCustomers(ownerA, query = "vip 50%", statusFilter = CustomerStatusFilter.ALL, limit = 200) as DomainResult.Success).data
+        assertEquals(listOf("bulk-c-1"), byName.map { it.id })
+
+        val byPhoneLocal = (customerRepo.searchCustomers(cashierA, query = "0812-9900-0001", statusFilter = CustomerStatusFilter.ACTIVE_ONLY, limit = 10) as DomainResult.Success).data
+        assertEquals(listOf("bulk-c-1"), byPhoneLocal.map { it.id })
+
+        val byPhoneIntl = (customerRepo.searchCustomers(cashierA, query = "0062 812 9900 0001", statusFilter = CustomerStatusFilter.ACTIVE_ONLY, limit = 10) as DomainResult.Success).data
+        assertEquals(listOf("bulk-c-1"), byPhoneIntl.map { it.id })
+
+        // 3. Wildcard '%' is escaped (must NOT match unrelated 'Member Biasa ...')
+        val wildcardOnly = (customerRepo.searchCustomers(ownerA, query = "%", statusFilter = CustomerStatusFilter.ALL, limit = 500) as DomainResult.Success).data
+        assertEquals(listOf("bulk-c-1"), wildcardOnly.map { it.id })
+
+        // 4. Status filter accuracy + cashier forced active-only
+        val inactiveOwner = (customerRepo.searchCustomers(ownerA, query = "Nonaktif Lama", statusFilter = CustomerStatusFilter.INACTIVE_ONLY, limit = 10) as DomainResult.Success).data
+        assertEquals(listOf("bulk-c-2"), inactiveOwner.map { it.id })
+
+        val inactiveCashier = (customerRepo.searchCustomers(cashierA, query = "Nonaktif Lama", statusFilter = CustomerStatusFilter.ALL, limit = 10) as DomainResult.Success).data
+        assertTrue(inactiveCashier.isEmpty())
+
+        val allOrdered = (customerRepo.searchCustomers(ownerA, query = "", statusFilter = CustomerStatusFilter.ALL, limit = 500) as DomainResult.Success).data
+        assertEquals(500, allOrdered.size)
+        assertEquals("CST000525", allOrdered.first().memberNumber)
+
+        // 5. Tenant B isolation check
+        val tenantBRes = (customerRepo.searchCustomers(ownerB, query = "CST000001", statusFilter = CustomerStatusFilter.ALL, limit = 10) as DomainResult.Success).data
+        assertEquals(listOf("bulk-b-1"), tenantBRes.map { it.id })
+    }
+
+    @Test
+    fun listUnlinkedTransactions_findsOldAnonymousTransactionsBeyond200Limit_andIsolatesTenantAndLinked() = runBlocking {
+        val ownerA = ownerSession(tenantA, ownerA, deviceA)
+        val ownerB = ownerSession(tenantB, ownerB, deviceB)
+
+        val linkedCustomer = (customerRepo.createCustomer(ownerA, CreateCustomerInput(name = "Sudah Member", phone = "081277770001")) as DomainResult.Success).data
+        val db = database.openHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            for (i in 1..225) {
+                val cartId = "bulk-cart-$i"
+                val attemptId = "bulk-att-$i"
+                val txId = "bulk-tx-$i"
+                val txNumber = "TRX-BULK-" + i.toString().padStart(6, '0')
+                val custId: String? = if (i == 2) linkedCustomer.id else null
+                val nameSnap = when (i) {
+                    1 -> "Tamu Lama Khusus"
+                    2 -> "Tamu Lama Terkait"
+                    else -> "Pelanggan Umum $i"
+                }
+                val contactSnap = when (i) {
+                    1 -> "0813-8888-0001"
+                    2 -> "0813-8888-0002"
+                    else -> null
+                }
+                db.execSQL(
+                    "INSERT INTO cart (id, tenant_id, cashier_user_id, status, created_at, updated_at) VALUES (?, ?, ?, 'COMPLETED', ?, ?)",
+                    arrayOf<Any?>(cartId, tenantA.value, ownerA.userId.value, now + i, now + i)
+                )
+                db.execSQL(
+                    "INSERT INTO checkout_attempt (id, tenant_id, cart_id, idempotency_key, payload_hash, status, result_transaction_id, error_code, created_at, updated_at) VALUES (?, ?, ?, ?, 'hash', 'SUCCEEDED', ?, NULL, ?, ?)",
+                    arrayOf<Any?>(attemptId, tenantA.value, cartId, "idem-$txId", txId, now + i, now + i)
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO sale_transaction (
+                        id, tenant_id, transaction_number, cart_id, checkout_attempt_id,
+                        customer_id, customer_member_number_snapshot, customer_name_snapshot, customer_contact_snapshot,
+                        cashier_user_id, cashier_name_snapshot, store_name_snapshot, store_address_snapshot, store_phone_snapshot,
+                        status, gross_total, discount_total, grand_total, settled_at, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 'Owner A', 'Parfum Jaya', NULL, NULL, 'SETTLED', 25000, 0, 25000, ?, ?)
+                    """.trimIndent(),
+                    arrayOf<Any?>(txId, tenantA.value, txNumber, cartId, attemptId, custId, nameSnap, contactSnap, ownerA.userId.value, now + i, now + i)
+                )
+            }
+            // Matching unlinked transaction in tenant B MUST never leak into tenant A
+            db.execSQL(
+                "INSERT INTO cart (id, tenant_id, cashier_user_id, status, created_at, updated_at) VALUES ('bulk-cart-b1', ?, ?, 'COMPLETED', ?, ?)",
+                arrayOf<Any?>(tenantB.value, ownerB.userId.value, now, now)
+            )
+            db.execSQL(
+                "INSERT INTO checkout_attempt (id, tenant_id, cart_id, idempotency_key, payload_hash, status, result_transaction_id, error_code, created_at, updated_at) VALUES ('bulk-att-b1', ?, 'bulk-cart-b1', 'idem-b1', 'hash', 'SUCCEEDED', 'bulk-tx-b1', NULL, ?, ?)",
+                arrayOf<Any?>(tenantB.value, now, now)
+            )
+            db.execSQL(
+                """
+                INSERT INTO sale_transaction (
+                    id, tenant_id, transaction_number, cart_id, checkout_attempt_id,
+                    customer_id, customer_member_number_snapshot, customer_name_snapshot, customer_contact_snapshot,
+                    cashier_user_id, cashier_name_snapshot, store_name_snapshot, store_address_snapshot, store_phone_snapshot,
+                    status, gross_total, discount_total, grand_total, settled_at, created_at
+                ) VALUES ('bulk-tx-b1', ?, 'TRX-BULK-000001', 'bulk-cart-b1', 'bulk-att-b1', NULL, NULL, 'Tamu Lama Khusus', '0813-8888-0001', ?, 'Owner B', 'Parfum B', NULL, NULL, 'SETTLED', 25000, 0, 25000, ?, ?)
+                """.trimIndent(),
+                arrayOf<Any?>(tenantB.value, ownerB.userId.value, now, now)
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+
+        // Oldest unlinked transaction (beyond 200 newest) found by transaction_number, name, and contact
+        val byNumber = (customerRepo.listUnlinkedTransactions(ownerA, query = "trx-bulk-000001", limit = 100) as DomainResult.Success).data
+        assertEquals(listOf("bulk-tx-1"), byNumber.map { it.transactionId })
+
+        val byName = (customerRepo.listUnlinkedTransactions(ownerA, query = "lama khusus", limit = 100) as DomainResult.Success).data
+        assertEquals(listOf("bulk-tx-1"), byName.map { it.transactionId })
+
+        val byContact = (customerRepo.listUnlinkedTransactions(ownerA, query = "0813-8888-0001", limit = 100) as DomainResult.Success).data
+        assertEquals(listOf("bulk-tx-1"), byContact.map { it.transactionId })
+
+        // Linked transaction (customer_id IS NOT NULL) MUST NOT be returned
+        val linkedSearch = (customerRepo.listUnlinkedTransactions(ownerA, query = "Tamu Lama Terkait", limit = 200) as DomainResult.Success).data
+        assertTrue(linkedSearch.isEmpty())
+
+        // Tenant B isolation check
+        val tenantBSearch = (customerRepo.listUnlinkedTransactions(ownerB, query = "TRX-BULK-000001", limit = 100) as DomainResult.Success).data
+        assertEquals(listOf("bulk-tx-b1"), tenantBSearch.map { it.transactionId })
+
+        // Empty query respects LIMIT and newest-first ordering
+        val capped = (customerRepo.listUnlinkedTransactions(ownerA, query = "", limit = 200) as DomainResult.Success).data
+        assertEquals(200, capped.size)
+        assertEquals("TRX-BULK-000225", capped.first().transactionNumber)
+    }
+
     private suspend fun seedBaseData() {
         val db = database
         db.tenantCoreDao().insertTenant(

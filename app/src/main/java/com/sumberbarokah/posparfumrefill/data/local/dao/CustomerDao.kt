@@ -50,6 +50,17 @@ interface CustomerDao {
         WHERE tenant_id = :tenantId
           AND (:activeOnly = 0 OR is_active = 1)
           AND (:inactiveOnly = 0 OR is_active = 0)
+          AND (
+              :hasQuery = 0
+              OR LOWER(member_number) LIKE :textPattern ESCAPE '\'
+              OR LOWER(name) LIKE :textPattern ESCAPE '\'
+              OR (
+                  phone IS NOT NULL AND (
+                      phone LIKE :rawPhonePattern ESCAPE '\'
+                      OR (:hasNormalizedPhone = 1 AND phone LIKE :normalizedPhonePattern ESCAPE '\')
+                  )
+              )
+          )
         ORDER BY is_active DESC, member_number DESC
         LIMIT :limit
         """
@@ -58,6 +69,11 @@ interface CustomerDao {
         tenantId: String,
         activeOnly: Int,
         inactiveOnly: Int,
+        hasQuery: Int,
+        textPattern: String,
+        rawPhonePattern: String,
+        hasNormalizedPhone: Int,
+        normalizedPhonePattern: String,
         limit: Int
     ): List<CustomerProfileEntity>
 
@@ -86,13 +102,22 @@ interface CustomerDao {
     @Query(
         """
         SELECT * FROM sale_transaction
-        WHERE tenant_id = :tenantId AND customer_id IS NULL
+        WHERE tenant_id = :tenantId
+          AND customer_id IS NULL
+          AND (
+              :hasQuery = 0
+              OR LOWER(transaction_number) LIKE :textPattern ESCAPE '\'
+              OR (customer_name_snapshot IS NOT NULL AND LOWER(customer_name_snapshot) LIKE :textPattern ESCAPE '\')
+              OR (customer_contact_snapshot IS NOT NULL AND LOWER(customer_contact_snapshot) LIKE :textPattern ESCAPE '\')
+          )
         ORDER BY settled_at DESC, created_at DESC
         LIMIT :limit
         """
     )
     suspend fun getUnlinkedTransactions(
         tenantId: String,
+        hasQuery: Int,
+        textPattern: String,
         limit: Int = 100
     ): List<SaleTransactionEntity>
 
