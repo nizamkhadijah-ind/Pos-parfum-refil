@@ -255,6 +255,8 @@
 - `id`, `tenant_id`; `customer_id`; `transaction_id` NULL; `movement_type` TEXT CHECK EARN/REDEEM/REFUND_REVERSAL/MANUAL_ADJUSTMENT/EXPIRY; `points_delta` INTEGER; `reason`; `actor_user_id`; `occurred_at`; `idempotency_key`.
 - Satu transaksi memenuhi syarat menghasilkan satu kontribusi kunjungan, bukan per botol. Poin dihitung setelah diskon. Refund mengoreksi poin proporsional; histori tidak dihapus. Saldo hanya berubah melalui ledger.
 
+- `bisi_max_free_refill_ml` di `loyalty_config` wajib diisi OWNER dengan bilangan bulat positif sebelum reward BISI dapat ditukar; NULL berarti belum dikonfigurasi dan penukaran ditolak. Nilai adalah batas maksimal volume refill gratis per satu penukaran, bukan batas volume transaksi biasa. Simpan snapshot batas dan volume aktual pada transaksi/penukaran agar perubahan konfigurasi tidak mengubah histori. Volume di atas batas tidak boleh digratiskan; kelebihannya harus menjadi refill berbayar terpisah sesuai harga toko.
+
 ### 9.5 loyalty_visit (MVP Lanjutan — T17)
 - `id`, `tenant_id`; `customer_id`; `transaction_id`; `visit_status` TEXT CHECK QUALIFIED/REVERSED; `qualifying_refill_line_count` INTEGER; `created_at`; `reversed_at` NULL; `reversal_reason` NULL.
 - UNIQUE tenant + transaction. Satu transaksi settled dengan minimal satu sale_line REFILL yang memenuhi syarat = tepat satu kunjungan; banyak item/botol dalam transaksi yang sama tetap satu kunjungan.
