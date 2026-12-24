@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionType
 import com.sumberbarokah.posparfumrefill.domain.promotion.StackingPolicy
 
@@ -33,7 +34,8 @@ fun PromotionFormDialog(
     isSubmitting: Boolean,
     onUpdate: ((PromotionFormDialogState) -> PromotionFormDialogState) -> Unit,
     onSubmit: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    catalogOptions: List<CatalogSearchItem> = emptyList()
 ) {
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
@@ -96,6 +98,12 @@ fun PromotionFormDialog(
                     }
                 }
 
+                Text(
+                    text = "Wajib isi manfaat nyata (diskon Rp/%, ml gratis, produk bonus berstok, atau bonus poin).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 OutlinedTextField(
                     value = state.fixedAmountRaw,
                     onValueChange = { v -> onUpdate { it.copy(fixedAmountRaw = v.filter(Char::isDigit)) } },
@@ -125,6 +133,75 @@ fun PromotionFormDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = state.bonusProductId,
+                    onValueChange = { v -> onUpdate { it.copy(bonusProductId = v) } },
+                    label = { Text("ID Produk Bonus Stok (opsional, untuk bonus/hadiah)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("t17_promo_bonus_product_input")
+                )
+                if (catalogOptions.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        catalogOptions.take(12).forEach { opt ->
+                            FilterChip(
+                                selected = state.bonusProductId == opt.productId.value,
+                                onClick = {
+                                    onUpdate {
+                                        val nextId = if (it.bonusProductId == opt.productId.value) "" else opt.productId.value
+                                        it.copy(
+                                            bonusProductId = nextId,
+                                            bonusLabel = if (it.bonusLabel.isBlank() && nextId.isNotEmpty()) "Bonus ${opt.productName}" else it.bonusLabel
+                                        )
+                                    }
+                                },
+                                label = { Text("${opt.productName} (${opt.unitType.name.lowercase()})") },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = state.bonusQuantityMlRaw,
+                        onValueChange = { v -> onUpdate { it.copy(bonusQuantityMlRaw = v.filter(Char::isDigit)) } },
+                        label = { Text("Bonus/Gratis (ml)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("t17_promo_bonus_ml_input")
+                    )
+                    OutlinedTextField(
+                        value = state.bonusQuantityUnitsRaw,
+                        onValueChange = { v -> onUpdate { it.copy(bonusQuantityUnitsRaw = v.filter(Char::isDigit)) } },
+                        label = { Text("Bonus Unit") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("t17_promo_bonus_units_input")
+                    )
+                }
+
+                OutlinedTextField(
+                    value = state.rewardPointsBonusRaw,
+                    onValueChange = { v -> onUpdate { it.copy(rewardPointsBonusRaw = v.filter(Char::isDigit)) } },
+                    label = { Text("Bonus Poin Loyalitas (member)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("t17_promo_bonus_points_input")
                 )
 
                 OutlinedTextField(

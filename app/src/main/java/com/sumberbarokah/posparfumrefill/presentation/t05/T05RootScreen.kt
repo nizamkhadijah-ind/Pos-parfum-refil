@@ -125,7 +125,6 @@ import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerScreen
 import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t17.ManualPointAdjustDialog
 import com.sumberbarokah.posparfumrefill.presentation.t17.PromotionFormDialog
-import com.sumberbarokah.posparfumrefill.presentation.t17.RedeemBisiDialog
 import com.sumberbarokah.posparfumrefill.presentation.t17.RedeemPointsDialog
 import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyScreen
 import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyViewModel
@@ -1657,15 +1656,7 @@ fun T05RootScreen(
                                             }
                                         }
                                     } else null,
-                                    onOpenRedeemBisi = if (t17ViewModel != null && state.isOwner) {
-                                        {
-                                            val profile = t16State.selectedDetail?.profile
-                                            val bal = t17State?.customerLoyaltySummary?.bisiRewardBalance ?: 0L
-                                            if (profile != null) {
-                                                t17ViewModel.openRedeemBisiDialog(profile.id, profile.name, bal)
-                                            }
-                                        }
-                                    } else null,
+                                    onOpenRedeemBisi = null,
                                     onDismissBanner = t16ViewModel::clearBanner
                                 )
                             }
@@ -1981,7 +1972,9 @@ fun T05RootScreen(
             },
             onSearchCustomers = t09ViewModel::updateCustomerSearchQuery,
             onSelectRegisteredCustomer = t09ViewModel::selectRegisteredCustomer,
-            onClearRegisteredCustomer = t09ViewModel::clearRegisteredCustomer
+            onClearRegisteredCustomer = t09ViewModel::clearRegisteredCustomer,
+            onToggleRedeemBisi = t09ViewModel::setRedeemBisiReward,
+            onSelectBisiCartLine = t09ViewModel::selectBisiCartLine
         )
     }
 
@@ -2150,7 +2143,8 @@ fun T05RootScreen(
                 isSubmitting = t17State.isSubmitting,
                 onUpdate = t17ViewModel::updatePromotionForm,
                 onSubmit = t17ViewModel::submitPromotionForm,
-                onDismiss = t17ViewModel::dismissPromotionDialog
+                onDismiss = t17ViewModel::dismissPromotionDialog,
+                catalogOptions = t17State.catalogOptions
             )
         }
         t17State.adjustPointsDialog?.let { dlg ->
@@ -2169,15 +2163,6 @@ fun T05RootScreen(
                 onUpdate = t17ViewModel::updateRedeemPointsDialog,
                 onSubmit = t17ViewModel::submitRedeemPoints,
                 onDismiss = t17ViewModel::dismissRedeemPointsDialog
-            )
-        }
-        t17State.redeemBisiDialog?.let { dlg ->
-            RedeemBisiDialog(
-                state = dlg,
-                isSubmitting = t17State.isSubmitting,
-                onUpdate = t17ViewModel::updateRedeemBisiDialog,
-                onSubmit = t17ViewModel::submitRedeemBisi,
-                onDismiss = t17ViewModel::dismissRedeemBisiDialog
             )
         }
     }

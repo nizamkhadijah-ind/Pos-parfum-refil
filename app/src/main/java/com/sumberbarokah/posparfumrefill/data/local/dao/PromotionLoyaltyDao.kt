@@ -313,4 +313,19 @@ interface PromotionLoyaltyDao {
         customerId: String,
         programCode: String = "BISI"
     ): LoyaltyRewardLedgerEntity?
+
+    @Query(
+        """
+        SELECT * FROM loyalty_reward_ledger
+        WHERE tenant_id = :tenantId
+          AND source_transaction_id = :transactionId
+          AND reward_type = 'REDEEM'
+        ORDER BY occurred_at DESC, rowid DESC
+        LIMIT 1
+        """
+    )
+    suspend fun getRedeemedRewardByTransaction(
+        tenantId: String,
+        transactionId: String
+    ): LoyaltyRewardLedgerEntity?
 }

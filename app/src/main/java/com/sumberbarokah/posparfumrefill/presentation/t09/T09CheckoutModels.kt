@@ -12,10 +12,16 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSumma
 import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
+import com.sumberbarokah.posparfumrefill.domain.discount.ListDiscountPoliciesUseCase
+import com.sumberbarokah.posparfumrefill.domain.loyalty.BisiRefillAllocation
+import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentMethod
+import com.sumberbarokah.posparfumrefill.domain.promotion.AppliedPromotionEvaluation
+import com.sumberbarokah.posparfumrefill.domain.promotion.GrantedBonusItemSpec
+import com.sumberbarokah.posparfumrefill.domain.promotion.PreviewCheckoutBenefitsUseCase
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 
@@ -27,7 +33,9 @@ data class T09Dependencies(
     val decideStockUsageApprovalUseCase: DecideStockUsageApprovalUseCase,
     val listPendingStockUsageApprovalsUseCase: ListPendingStockUsageApprovalsUseCase,
     val clockProvider: ClockProvider,
-    val searchCustomersUseCase: SearchCustomersUseCase? = null
+    val searchCustomersUseCase: SearchCustomersUseCase? = null,
+    val previewCheckoutBenefitsUseCase: PreviewCheckoutBenefitsUseCase? = null,
+    val listDiscountPoliciesUseCase: ListDiscountPoliciesUseCase? = null
 )
 
 data class T09Banner(
@@ -52,6 +60,13 @@ data class UsageApprovalCandidateUi(
     val requestedMl: Int
 )
 
+data class BisiRefillLineOptionUi(
+    val cartLineId: String,
+    val productName: String,
+    val fillMl: Int,
+    val unitPricePerMlRupiah: Long
+)
+
 /**
  * UI state checkout T09.
  * Keamanan tampilan: tidak memuat volume metanol (ml), unit_cost_scaled, atau HPP untuk kasir/pelanggan.
@@ -74,6 +89,19 @@ data class T09CheckoutUiState(
     val selectedDiscountPolicyId: String? = null,
     val hasFreeWashSelected: Boolean = false,
     val grandTotal: Rupiah = Rupiah.ZERO,
+    val appliedPromotions: List<AppliedPromotionEvaluation> = emptyList(),
+    val bonusItemsPreview: List<GrantedBonusItemSpec> = emptyList(),
+    val bonusPointsPreview: Long = 0L,
+    val bisiEnabled: Boolean = true,
+    val bisiMaxFreeRefillMl: Int? = null,
+    val bisiRewardLabel: String = LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL,
+    val customerBisiRewardBalance: Long = 0L,
+    val customerPointBalance: Long = 0L,
+    val bisiEligibleRefillLines: List<BisiRefillLineOptionUi> = emptyList(),
+    val redeemBisiReward: Boolean = false,
+    val selectedBisiCartLineId: String? = null,
+    val bisiAllocationPreview: BisiRefillAllocation? = null,
+    val isLoadingBenefitsPreview: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val canRequestUsageApproval: Boolean = false,

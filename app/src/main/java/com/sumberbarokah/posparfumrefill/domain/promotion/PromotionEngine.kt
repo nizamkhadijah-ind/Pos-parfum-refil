@@ -65,7 +65,7 @@ object PromotionEngine {
             if (rule.stackingPolicy == StackingPolicy.STACKABLE) {
                 eligibleStackable += rule
             } else {
-                val evaluated = evaluateSingleRule(rule, cartLines, grossTotal)
+                val evaluated = evaluateSingleRule(rule, cartLines, grossTotal, customerId)
                 if (evaluated != null) {
                     eligibleNonStackable += evaluated
                 }
@@ -130,7 +130,7 @@ object PromotionEngine {
                 val remainingLine = (line.lineSubtotalRupiah - alreadyDiscounted).coerceAtLeast(0L)
                 line.copy(lineSubtotalRupiah = remainingLine)
             }
-            val eval = evaluateSingleRule(stackRule, remainingLines, remainingGross) ?: continue
+            val eval = evaluateSingleRule(stackRule, remainingLines, remainingGross, customerId) ?: continue
             appliedPromotions += eval
             for ((lineId, allocAmount) in eval.lineAllocations) {
                 if (allocAmount > 0L) {
@@ -141,11 +141,17 @@ object PromotionEngine {
         }
 
         val totalDiscount = (grossTotal - remainingGross).coerceIn(0L, grossTotal)
+        val grantedBonusItems = appliedPromotions.mapNotNull { it.grantedBonusItem }
+        val totalBonusPoints = appliedPromotions.fold(0L) { acc, eval ->
+            safeAdd(acc, eval.rewardPointsBonus.coerceAtLeast(0L))
+        }
         return PromotionSelectionResult(
             useSelectedT08Discount = useT08,
             appliedPromotions = appliedPromotions,
             totalDiscountRupiah = totalDiscount,
-            lineAllocations = combinedAllocations
+            lineAllocations = combinedAllocations,
+            grantedBonusItems = grantedBonusItems,
+            totalBonusPoints = totalBonusPoints
         )
     }
 
@@ -177,7 +183,7 @@ object PromotionEngine {
 
         val totalRefillMl = cartLines
             .filter { it.itemType == SaleItemType.REFILL }
-            .sumOf { it.quantity.coerceAtLeast(0) }
+            .sumOf { (it.actualFillMl ?: 0).coerceAtLeast(0) }
         if (totalRefillMl < cond.minRefillMl.coerceAtLeast(0)) return false
 
         val cartProductIds = cartLines.map { it.productId }.toSet()
@@ -194,7 +200,8 @@ object PromotionEngine {
     private fun evaluateSingleRule(
         rule: PromotionRuleRecord,
         cartLines: List<PromotionCartLineInput>,
-        maxAllowedDiscount: Long
+        maxAllowedDiscount: Long,
+        customerId: String?
     ): AppliedPromotionEvaluation? {
         val cond = rule.conditions
         val benefit = rule.benefit
@@ -212,6 +219,7 @@ object PromotionEngine {
         }
         val discountCap = minOf(eligibleSubtotal, maxAllowedDiscount.coerceAtLeast(0L))
 
+        var freeRefillLineAllocations: Map<String, Long>? = null
         val rawDiscount = when (rule.promotionType) {
             PromotionType.FIXED_DISCOUNT,
             PromotionType.BUNDLING,
@@ -230,7 +238,40 @@ object PromotionEngine {
                 computePercentageDiscount(eligibleSubtotal, benefit.percentagePoints)
             }
 
-            PromotionType.FREE_REFILL,
+            PromotionType.FREE_REFILL -> {
+                when {
+                    benefit.fixedAmountRupiah > 0L -> benefit.fixedAmountRupiah
+                    benefit.percentagePoints > 0 ->
+                        computePercentageDiscount(eligibleSubtotal, benefit.percentagePoints)
+                    benefit.bonusQuantityMl > 0 && benefit.bonusProductId.isNullOrBlank() -> {
+                        val targetRefillLine = eligibleLines
+                            .filter {
+                                it.itemType == SaleItemType.REFILL &&
+                                    (it.actualFillMl ?: 0) > 0 &&
+                                    it.lineSubtotalRupiah > 0L
+                            }
+                            .sortedWith(compareBy<PromotionCartLineInput> { it.lineOrder }.thenBy { it.cartLineId })
+                            .firstOrNull()
+                        if (targetRefillLine != null) {
+                            val lineFillMl = targetRefillLine.actualFillMl ?: 0
+                            val freeMl = minOf(benefit.bonusQuantityMl, lineFillMl)
+                            val freeAmount = BigInteger.valueOf(targetRefillLine.lineSubtotalRupiah)
+                                .multiply(BigInteger.valueOf(freeMl.toLong()))
+                                .divide(BigInteger.valueOf(lineFillMl.toLong()))
+                                .toLong()
+                                .coerceAtMost(minOf(targetRefillLine.lineSubtotalRupiah, discountCap))
+                            if (freeAmount > 0L) {
+                                freeRefillLineAllocations = mapOf(targetRefillLine.cartLineId to freeAmount)
+                            }
+                            freeAmount
+                        } else {
+                            0L
+                        }
+                    }
+                    else -> 0L
+                }
+            }
+
             PromotionType.BONUS_FRAGRANCE,
             PromotionType.MIN_PURCHASE_GIFT,
             PromotionType.LOYALTY_REWARD -> {
@@ -250,25 +291,47 @@ object PromotionEngine {
             ?: rawDiscount
         val actualDiscount = minOf(cappedByRule, discountCap).coerceAtLeast(0L)
 
-        val nonCashValue = safeAdd(
-            benefit.giftValueEstimateRupiah.coerceAtLeast(0L),
-            benefit.rewardPointsBonus.coerceAtLeast(0L)
-        )
-        val benefitScore = safeAdd(actualDiscount, nonCashValue)
+        val grantedBonusItem = if (
+            !benefit.bonusProductId.isNullOrBlank() &&
+            (benefit.bonusQuantityMl > 0 || benefit.bonusQuantityUnits > 0)
+        ) {
+            GrantedBonusItemSpec(
+                productId = benefit.bonusProductId.trim(),
+                quantityMl = benefit.bonusQuantityMl.coerceAtLeast(0),
+                quantityUnits = benefit.bonusQuantityUnits.coerceAtLeast(0),
+                label = benefit.bonusLabel
+            )
+        } else {
+            null
+        }
+        val effectiveBonusPoints = if (!customerId.isNullOrBlank() && benefit.rewardPointsBonus > 0L) {
+            benefit.rewardPointsBonus
+        } else {
+            0L
+        }
 
-        val hasBonusDescriptor = !benefit.bonusLabel.isNullOrBlank() ||
-            benefit.bonusQuantityMl > 0 ||
-            benefit.bonusQuantityUnits > 0 ||
-            benefit.rewardPointsBonus > 0L
-
-        if (actualDiscount <= 0L && !hasBonusDescriptor && nonCashValue <= 0L) {
+        // Promosi WAJIB memiliki dampak nyata: diskon moneter, item bonus berstok, atau bonus poin member.
+        if (actualDiscount <= 0L && grantedBonusItem == null && effectiveBonusPoints <= 0L) {
             return null
         }
 
-        val allocations = if (actualDiscount > 0L) {
-            allocateLargestRemainder(eligibleLines, actualDiscount)
-        } else {
-            emptyMap()
+        val nonCashValue = safeAdd(
+            if (grantedBonusItem != null) benefit.giftValueEstimateRupiah.coerceAtLeast(1L) else 0L,
+            effectiveBonusPoints
+        )
+        val benefitScore = safeAdd(actualDiscount, nonCashValue)
+
+        val allocations = when {
+            actualDiscount <= 0L -> emptyMap()
+            freeRefillLineAllocations != null -> {
+                val (lineId, planned) = freeRefillLineAllocations!!.entries.single()
+                if (planned == actualDiscount) {
+                    freeRefillLineAllocations!!
+                } else {
+                    mapOf(lineId to minOf(planned, actualDiscount))
+                }
+            }
+            else -> allocateLargestRemainder(eligibleLines, actualDiscount)
         }
 
         val rewardRef = buildRewardReference(rule)
@@ -279,7 +342,9 @@ object PromotionEngine {
             conditionsSnapshotJson = PromotionJsonCodec.encodeConditions(cond),
             benefitSnapshotJson = PromotionJsonCodec.encodeBenefit(benefit),
             rewardReference = rewardRef,
-            lineAllocations = allocations
+            lineAllocations = allocations,
+            grantedBonusItem = grantedBonusItem,
+            rewardPointsBonus = effectiveBonusPoints
         )
     }
 

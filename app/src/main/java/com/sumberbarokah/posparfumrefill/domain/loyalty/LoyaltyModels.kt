@@ -53,6 +53,7 @@ data class LoyaltyConfigRecord(
     val bisiEnabled: Boolean = true,
     val bisiRequiredVisits: Int = DEFAULT_BISI_REQUIRED_VISITS,
     val bisiRewardLabel: String = DEFAULT_BISI_REWARD_LABEL,
+    val bisiMaxFreeRefillMl: Int? = null,
     val updatedBy: String? = null,
     val updatedAtEpochMillis: Long = 0L
 ) {
@@ -74,6 +75,7 @@ data class LoyaltyConfigRecord(
                 bisiEnabled = true,
                 bisiRequiredVisits = DEFAULT_BISI_REQUIRED_VISITS,
                 bisiRewardLabel = DEFAULT_BISI_REWARD_LABEL,
+                bisiMaxFreeRefillMl = null,
                 updatedBy = null,
                 updatedAtEpochMillis = nowEpochMillis
             )
@@ -116,6 +118,10 @@ data class LoyaltyRewardLedgerRecord(
     val sourceTransactionId: String?,
     val sourceRefundId: String?,
     val cycleNumber: Int?,
+    val bisiMaxFreeRefillMlSnapshot: Int? = null,
+    val freeRefillMlSnapshot: Int? = null,
+    val totalRefillMlSnapshot: Int? = null,
+    val paidExcessMlSnapshot: Int? = null,
     val reason: String,
     val actorUserId: String,
     val occurredAtEpochMillis: Long,
@@ -148,7 +154,8 @@ data class UpdateLoyaltyConfigInput(
     val pointExpiryDays: Int?,
     val bisiEnabled: Boolean,
     val bisiRequiredVisits: Int = LoyaltyConfigRecord.DEFAULT_BISI_REQUIRED_VISITS,
-    val bisiRewardLabel: String = LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL
+    val bisiRewardLabel: String = LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL,
+    val bisiMaxFreeRefillMl: Int? = null
 )
 
 data class ManualPointAdjustmentInput(
@@ -168,5 +175,7 @@ data class RedeemPointsInput(
 data class RedeemBisiRewardInput(
     val customerId: String,
     val reason: String,
-    val idempotencyKey: String
+    val idempotencyKey: String,
+    val sourceTransactionId: String? = null,
+    val requestedRefillMl: Int? = null
 )

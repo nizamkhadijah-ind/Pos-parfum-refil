@@ -122,4 +122,47 @@ object LoyaltyCalculator {
         if (days <= 0) return null
         return occurredAtEpochMillis + (days.toLong() * MILLIS_PER_DAY)
     }
+
+    /**
+     * BISI hanya dapat ditukar jika OWNER sudah mengonfigurasi batas maksimal ml gratis (`> 0`).
+     */
+    fun isBisiLimitConfigured(config: LoyaltyConfigRecord): Boolean {
+        val limit = config.bisiMaxFreeRefillMl ?: return false
+        return limit > 0
+    }
+
+    /**
+     * Membagi volume refill menjadi porsi gratis BISI (`<= maxFreeRefillMl`) dan
+     * kelebihan berbayar (`excessMl = totalFillMl - freeMl`) secara deterministik integer.
+     */
+    fun allocateBisiRefill(
+        totalFillMl: Int,
+        maxFreeRefillMl: Int,
+        unitPricePerMlRupiah: Long
+    ): BisiRefillAllocation {
+        val safeTotal = totalFillMl.coerceAtLeast(0)
+        val safeMax = maxFreeRefillMl.coerceAtLeast(0)
+        val safeUnit = unitPricePerMlRupiah.coerceAtLeast(0L)
+        val freeMl = minOf(safeTotal, safeMax)
+        val excessMl = (safeTotal - freeMl).coerceAtLeast(0)
+        val freeValue = Math.multiplyExact(safeUnit, freeMl.toLong())
+        val excessSubtotal = Math.multiplyExact(safeUnit, excessMl.toLong())
+        return BisiRefillAllocation(
+            totalRefillMl = safeTotal,
+            maxFreeRefillMl = safeMax,
+            freeRefillMl = freeMl,
+            paidExcessMl = excessMl,
+            freeValueRupiah = freeValue,
+            paidExcessSubtotalRupiah = excessSubtotal
+        )
+    }
 }
+
+data class BisiRefillAllocation(
+    val totalRefillMl: Int,
+    val maxFreeRefillMl: Int,
+    val freeRefillMl: Int,
+    val paidExcessMl: Int,
+    val freeValueRupiah: Long,
+    val paidExcessSubtotalRupiah: Long
+)

@@ -69,7 +69,10 @@ class Migration8To9Test {
 
         try {
             val readable = migratedDb.openHelper.readableDatabase
-            assertEquals("9", metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION))
+            assertEquals(
+                DatabaseMigrations.CURRENT_SCHEMA_VERSION.toString(),
+                metadataValue(readable, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            )
             assertEquals("READY", metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE))
 
             // Existing v8 customer and transaction rows untouched

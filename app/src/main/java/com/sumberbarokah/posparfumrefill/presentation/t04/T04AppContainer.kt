@@ -84,6 +84,7 @@ import com.sumberbarokah.posparfumrefill.domain.promotion.AdjustLoyaltyPointsUse
 import com.sumberbarokah.posparfumrefill.domain.promotion.GetCustomerLoyaltySummaryUseCase
 import com.sumberbarokah.posparfumrefill.domain.promotion.GetLoyaltyConfigUseCase
 import com.sumberbarokah.posparfumrefill.domain.promotion.ListPromotionRulesUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.PreviewCheckoutBenefitsUseCase
 import com.sumberbarokah.posparfumrefill.domain.promotion.RedeemBisiRewardUseCase
 import com.sumberbarokah.posparfumrefill.domain.promotion.RedeemLoyaltyPointsUseCase
 import com.sumberbarokah.posparfumrefill.domain.promotion.SavePromotionRuleUseCase
@@ -558,6 +559,11 @@ class T04AppContainer(context: Context) {
             clockProvider = clock,
             monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
         )
+        val promoLoyaltyRepo = RoomPromotionLoyaltyRepository(
+            database = db,
+            clockProvider = clock
+        )
+        val discountRepo = RoomDiscountRepository(database = db)
 
         return DomainResult.Success(
             T09Dependencies(
@@ -568,7 +574,9 @@ class T04AppContainer(context: Context) {
                 decideStockUsageApprovalUseCase = DecideStockUsageApprovalUseCase(checkoutRepo),
                 listPendingStockUsageApprovalsUseCase = ListPendingStockUsageApprovalsUseCase(checkoutRepo),
                 clockProvider = clock,
-                searchCustomersUseCase = SearchCustomersUseCase(customerRepo)
+                searchCustomersUseCase = SearchCustomersUseCase(customerRepo),
+                previewCheckoutBenefitsUseCase = PreviewCheckoutBenefitsUseCase(promoLoyaltyRepo),
+                listDiscountPoliciesUseCase = ListDiscountPoliciesUseCase(discountRepo)
             )
         )
     }
@@ -887,6 +895,7 @@ class T04AppContainer(context: Context) {
             database = db,
             clockProvider = clock
         )
+        val catalogPricingRepo = RoomCatalogPricingRepository(db)
         return DomainResult.Success(
             T17Dependencies(
                 listPromotionRulesUseCase = ListPromotionRulesUseCase(promoLoyaltyRepo),
@@ -897,7 +906,8 @@ class T04AppContainer(context: Context) {
                 getCustomerLoyaltySummaryUseCase = GetCustomerLoyaltySummaryUseCase(promoLoyaltyRepo),
                 adjustLoyaltyPointsUseCase = AdjustLoyaltyPointsUseCase(promoLoyaltyRepo),
                 redeemLoyaltyPointsUseCase = RedeemLoyaltyPointsUseCase(promoLoyaltyRepo),
-                redeemBisiRewardUseCase = RedeemBisiRewardUseCase(promoLoyaltyRepo)
+                redeemBisiRewardUseCase = RedeemBisiRewardUseCase(promoLoyaltyRepo),
+                searchCatalogUseCase = SearchCatalogUseCase(catalogPricingRepo)
             )
         )
     }

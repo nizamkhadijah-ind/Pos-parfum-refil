@@ -3,6 +3,7 @@ package com.sumberbarokah.posparfumrefill.presentation.t17
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchFilter
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
 import com.sumberbarokah.posparfumrefill.domain.loyalty.ManualPointAdjustmentInput
 import com.sumberbarokah.posparfumrefill.domain.loyalty.RedeemBisiRewardInput
@@ -41,6 +42,10 @@ class T17PromotionLoyaltyViewModel(
             _uiState.update { it.copy(isLoading = true) }
             val rulesRes = deps.listPromotionRulesUseCase(session)
             val configRes = deps.getLoyaltyConfigUseCase(session)
+            val catalogRes = deps.searchCatalogUseCase?.execute(
+                session = session,
+                filter = CatalogSearchFilter(query = "", includeInactive = false)
+            )
             _uiState.update { current ->
                 val banner = when {
                     rulesRes is DomainResult.Failure -> T17Banner(rulesRes.safeMessage, isError = true)
@@ -48,9 +53,11 @@ class T17PromotionLoyaltyViewModel(
                     else -> current.banner
                 }
                 val config = (configRes as? DomainResult.Success)?.data ?: current.loyaltyConfig
+                val catalog = (catalogRes as? DomainResult.Success)?.data ?: current.catalogOptions
                 current.copy(
                     isLoading = false,
                     rules = (rulesRes as? DomainResult.Success)?.data ?: current.rules,
+                    catalogOptions = catalog,
                     loyaltyConfig = config,
                     configForm = config?.toFormState() ?: current.configForm,
                     banner = banner
@@ -109,6 +116,9 @@ class T17PromotionLoyaltyViewModel(
                     percentageRaw = rule.benefit.percentagePoints.takeIf { v -> v > 0 }?.toString().orEmpty(),
                     maxDiscountRaw = rule.benefit.maxDiscountRupiah?.toString().orEmpty(),
                     bonusLabel = rule.benefit.bonusLabel.orEmpty(),
+                    bonusProductId = rule.benefit.bonusProductId.orEmpty(),
+                    bonusQuantityMlRaw = rule.benefit.bonusQuantityMl.takeIf { v -> v > 0 }?.toString().orEmpty(),
+                    bonusQuantityUnitsRaw = rule.benefit.bonusQuantityUnits.takeIf { v -> v > 0 }?.toString().orEmpty(),
                     giftValueEstimateRaw = rule.benefit.giftValueEstimateRupiah.takeIf { v -> v > 0L }?.toString().orEmpty(),
                     rewardPointsBonusRaw = rule.benefit.rewardPointsBonus.takeIf { v -> v > 0L }?.toString().orEmpty(),
                     minSubtotalRaw = rule.conditions.minSubtotalRupiah.toString(),
@@ -145,6 +155,8 @@ class T17PromotionLoyaltyViewModel(
         val fixedAmount = form.fixedAmountRaw.trim().ifEmpty { "0" }.toLongOrNull()
         val percentage = form.percentageRaw.trim().ifEmpty { "0" }.toIntOrNull()
         val maxDiscount = form.maxDiscountRaw.trim().takeIf { it.isNotEmpty() }?.toLongOrNull()
+        val bonusQtyMl = form.bonusQuantityMlRaw.trim().ifEmpty { "0" }.toIntOrNull()
+        val bonusQtyUnits = form.bonusQuantityUnitsRaw.trim().ifEmpty { "0" }.toIntOrNull()
         val giftValue = form.giftValueEstimateRaw.trim().ifEmpty { "0" }.toLongOrNull()
         val rewardBonus = form.rewardPointsBonusRaw.trim().ifEmpty { "0" }.toLongOrNull()
         val minSubtotal = form.minSubtotalRaw.trim().ifEmpty { "0" }.toLongOrNull()
@@ -154,7 +166,8 @@ class T17PromotionLoyaltyViewModel(
         val maxPerCustomer = form.maxPerCustomerRaw.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
         val durationDays = form.durationDaysRaw.trim().takeIf { it.isNotEmpty() }?.toLongOrNull()
 
-        if (priority == null || fixedAmount == null || percentage == null || giftValue == null ||
+        if (priority == null || fixedAmount == null || percentage == null ||
+            bonusQtyMl == null || bonusQtyUnits == null || giftValue == null ||
             rewardBonus == null || minSubtotal == null || minQty == null || minRefillMl == null ||
             (form.maxDiscountRaw.isNotBlank() && maxDiscount == null) ||
             (form.quotaRaw.isNotBlank() && quota == null) ||
@@ -192,6 +205,9 @@ class T17PromotionLoyaltyViewModel(
                 percentagePoints = percentage,
                 maxDiscountRupiah = maxDiscount,
                 bonusLabel = form.bonusLabel.trim().ifEmpty { null },
+                bonusProductId = form.bonusProductId.trim().ifEmpty { null },
+                bonusQuantityMl = bonusQtyMl,
+                bonusQuantityUnits = bonusQtyUnits,
                 giftValueEstimateRupiah = giftValue,
                 rewardPointsBonus = rewardBonus
             ),
@@ -277,9 +293,11 @@ class T17PromotionLoyaltyViewModel(
         val rewardCost = form.rewardPointsCostRaw.trim().ifEmpty { "0" }.toLongOrNull()
         val expiryDays = form.pointExpiryDaysRaw.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
         val bisiVisits = form.bisiRequiredVisitsRaw.trim().toIntOrNull()
+        val bisiMaxFreeMl = form.bisiMaxFreeRefillMlRaw.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
 
         if (earnUnit == null || ptsPerUnit == null || redeemVal == null || rewardCost == null ||
-            (form.pointExpiryDaysRaw.isNotBlank() && expiryDays == null) || bisiVisits == null
+            (form.pointExpiryDaysRaw.isNotBlank() && expiryDays == null) || bisiVisits == null ||
+            (form.bisiMaxFreeRefillMlRaw.isNotBlank() && bisiMaxFreeMl == null)
         ) {
             _uiState.update {
                 it.copy(banner = T17Banner("Seluruh parameter angka loyalitas wajib bilangan bulat valid.", isError = true))
@@ -297,7 +315,8 @@ class T17PromotionLoyaltyViewModel(
             pointExpiryDays = expiryDays,
             bisiEnabled = form.bisiEnabled,
             bisiRequiredVisits = bisiVisits,
-            bisiRewardLabel = form.bisiRewardLabel.trim().ifEmpty { LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL }
+            bisiRewardLabel = form.bisiRewardLabel.trim().ifEmpty { LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL },
+            bisiMaxFreeRefillMl = bisiMaxFreeMl
         )
 
         viewModelScope.launch {
@@ -552,7 +571,8 @@ class T17PromotionLoyaltyViewModel(
             pointExpiryDaysRaw = pointExpiryDays?.toString().orEmpty(),
             bisiEnabled = bisiEnabled,
             bisiRequiredVisitsRaw = bisiRequiredVisits.toString(),
-            bisiRewardLabel = bisiRewardLabel
+            bisiRewardLabel = bisiRewardLabel,
+            bisiMaxFreeRefillMlRaw = bisiMaxFreeRefillMl?.toString().orEmpty()
         )
 
     private fun parseCsv(raw: String): List<String> =

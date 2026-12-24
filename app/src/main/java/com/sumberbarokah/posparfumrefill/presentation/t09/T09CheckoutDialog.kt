@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,7 +85,9 @@ fun T09CheckoutDialog(
     onOpenReceipt: ((String) -> Unit)? = null,
     onSearchCustomers: ((String) -> Unit)? = null,
     onSelectRegisteredCustomer: ((CustomerProfileRecord) -> Unit)? = null,
-    onClearRegisteredCustomer: (() -> Unit)? = null
+    onClearRegisteredCustomer: (() -> Unit)? = null,
+    onToggleRedeemBisi: ((Boolean) -> Unit)? = null,
+    onSelectBisiCartLine: ((String) -> Unit)? = null
 ) {
     val settled = state.lastSettledTransaction
 
@@ -126,7 +129,9 @@ fun T09CheckoutDialog(
                     onRequestUsageApproval = onRequestUsageApproval,
                     onSearchCustomers = onSearchCustomers,
                     onSelectRegisteredCustomer = onSelectRegisteredCustomer,
-                    onClearRegisteredCustomer = onClearRegisteredCustomer
+                    onClearRegisteredCustomer = onClearRegisteredCustomer,
+                    onToggleRedeemBisi = onToggleRedeemBisi,
+                    onSelectBisiCartLine = onSelectBisiCartLine
                 )
             }
         },
@@ -204,7 +209,9 @@ private fun CheckoutPaymentFormBody(
     onRequestUsageApproval: (UsageApprovalCandidateUi) -> Unit,
     onSearchCustomers: ((String) -> Unit)? = null,
     onSelectRegisteredCustomer: ((CustomerProfileRecord) -> Unit)? = null,
-    onClearRegisteredCustomer: (() -> Unit)? = null
+    onClearRegisteredCustomer: (() -> Unit)? = null,
+    onToggleRedeemBisi: ((Boolean) -> Unit)? = null,
+    onSelectBisiCartLine: ((String) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -243,6 +250,34 @@ private fun CheckoutPaymentFormBody(
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             color = posSuccessInkColor()
                         )
+                    }
+                }
+                if (state.appliedPromotions.isNotEmpty() || state.bonusItemsPreview.isNotEmpty() || state.bonusPointsPreview > 0L) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.testTag("t09_promo_preview_box")
+                    ) {
+                        state.appliedPromotions.forEach { promo ->
+                            val details = buildList {
+                                if (promo.actualDiscountRupiah > 0L) {
+                                    add("-${formatRupiahId(Rupiah(promo.actualDiscountRupiah))}")
+                                }
+                                promo.grantedBonusItem?.let { item ->
+                                    val qtyTxt = if (item.quantityMl > 0) "${item.quantityMl} ml" else "${item.quantityUnits} unit"
+                                    add("Bonus ${item.label ?: qtyTxt}")
+                                }
+                                if (promo.rewardPointsBonus > 0L) {
+                                    add("+${promo.rewardPointsBonus} poin")
+                                }
+                            }.joinToString(" • ")
+                            if (details.isNotEmpty()) {
+                                Text(
+                                    text = "Promo ${promo.rule.name}: $details",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = posSuccessInkColor()
+                                )
+                            }
+                        }
                     }
                 }
                 if (state.hasFreeWashSelected) {
@@ -383,6 +418,118 @@ private fun CheckoutPaymentFormBody(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Penukaran Reward BISI terintegrasi Checkout
+        if (state.selectedCustomer != null && state.customerBisiRewardBalance > 0L) {
+            val maxFreeMl = state.bisiMaxFreeRefillMl
+            val isLimitConfigured = maxFreeMl != null && maxFreeMl > 0
+            val canToggleBisi = state.bisiEnabled && isLimitConfigured && state.bisiEligibleRefillLines.isNotEmpty()
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = if (state.redeemBisiReward) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (isLimitConfigured) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                    else MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("t09_bisi_redemption_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Reward BISI Tersedia: ${state.customerBisiRewardBalance}x (${state.bisiRewardLabel})",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                    if (!state.bisiEnabled) {
+                        Text(
+                            text = "Program BISI sedang dinonaktifkan oleh Pemilik Toko.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = posErrorInkColor()
+                        )
+                    } else if (!isLimitConfigured) {
+                        Text(
+                            text = "Penukaran BISI diblokir: Pemilik Toko belum mengatur batas maksimal ml gratis BISI.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = posErrorInkColor(),
+                            modifier = Modifier.testTag("t09_bisi_blocked_notice")
+                        )
+                    } else if (state.bisiEligibleRefillLines.isEmpty()) {
+                        Text(
+                            text = "Tambahkan item refill parfum ke keranjang untuk menukar reward BISI.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Tukar 1x Reward BISI",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                                Text(
+                                    text = "Maks. gratis ${maxFreeMl} ml; kelebihan volume menjadi refill berbayar.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = state.redeemBisiReward,
+                                enabled = canToggleBisi && !state.isSubmitting && onToggleRedeemBisi != null,
+                                onCheckedChange = { checked -> onToggleRedeemBisi?.invoke(checked) },
+                                modifier = Modifier.testTag("t09_redeem_bisi_switch")
+                            )
+                        }
+
+                        if (state.redeemBisiReward && state.bisiEligibleRefillLines.size > 1 && onSelectBisiCartLine != null) {
+                            Text(
+                                text = "Pilih item refill untuk reward BISI:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            state.bisiEligibleRefillLines.forEach { option ->
+                                FilterChip(
+                                    selected = option.cartLineId == state.selectedBisiCartLineId,
+                                    enabled = !state.isSubmitting,
+                                    onClick = { onSelectBisiCartLine(option.cartLineId) },
+                                    label = { Text("${option.productName} (${option.fillMl} ml)") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("t09_bisi_line_${option.cartLineId}")
+                                )
+                            }
+                        }
+
+                        state.bisiAllocationPreview?.takeIf { state.redeemBisiReward }?.let { alloc ->
+                            val excessText = if (alloc.paidExcessMl > 0) {
+                                " • Kelebihan berbayar: ${alloc.paidExcessMl} ml (${formatRupiahId(Rupiah(alloc.paidExcessSubtotalRupiah))})"
+                            } else {
+                                " • Penuh gratis (Rp 0 untuk item ini)"
+                            }
+                            Text(
+                                text = "Gratis BISI: ${alloc.freeRefillMl} ml (-${formatRupiahId(Rupiah(alloc.freeValueRupiah))})$excessText",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = posSuccessInkColor(),
+                                modifier = Modifier.testTag("t09_bisi_allocation_preview")
+                            )
                         }
                     }
                 }
@@ -745,7 +892,7 @@ private fun SettledTransactionReceiptBody(summary: SettledTransactionSummary) {
                 )
             }
         }
-        if (summary.earnedLoyaltyPoints > 0L || summary.bisiVisitRecorded || summary.bisiRewardEarned) {
+        if (summary.earnedLoyaltyPoints > 0L || summary.bisiVisitRecorded || summary.bisiRewardEarned || summary.bisiRewardRedeemed) {
             val loyaltyNote = buildString {
                 if (summary.earnedLoyaltyPoints > 0L) {
                     append("+${summary.earnedLoyaltyPoints} poin loyalitas")
@@ -759,11 +906,24 @@ private fun SettledTransactionReceiptBody(summary: SettledTransactionSummary) {
                     append("Reward BISI tercapai!")
                 }
             }
-            Text(
-                text = loyaltyNote,
-                style = MaterialTheme.typography.labelSmall,
-                color = posSuccessInkColor()
-            )
+            if (loyaltyNote.isNotBlank()) {
+                Text(
+                    text = loyaltyNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = posSuccessInkColor()
+                )
+            }
+            if (summary.bisiRewardRedeemed) {
+                val excessSuffix = (summary.bisiPaidExcessMl ?: 0).takeIf { it > 0 }?.let {
+                    " • Kelebihan berbayar: $it ml"
+                }.orEmpty()
+                Text(
+                    text = "Reward BISI ditukar: ${summary.bisiFreeRefillMl ?: 0} ml gratis (maks. ${summary.bisiMaxFreeRefillMlSnapshot ?: 0} ml)$excessSuffix",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = posSuccessInkColor(),
+                    modifier = Modifier.testTag("t09_settled_bisi_summary")
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),

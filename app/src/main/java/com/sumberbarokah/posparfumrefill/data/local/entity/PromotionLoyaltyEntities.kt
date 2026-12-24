@@ -123,6 +123,7 @@ data class LoyaltyConfigEntity(
     @ColumnInfo(name = "bisi_enabled", defaultValue = "1") val bisiEnabled: Int = 1,
     @ColumnInfo(name = "bisi_required_visits", defaultValue = "10") val bisiRequiredVisits: Int = 10,
     @ColumnInfo(name = "bisi_reward_label", defaultValue = "'Gratis 1x Refill (BISI)'") val bisiRewardLabel: String = "Gratis 1x Refill (BISI)",
+    @ColumnInfo(name = "bisi_max_free_refill_ml") val bisiMaxFreeRefillMl: Int? = null,
     @ColumnInfo(name = "updated_by") val updatedBy: String? = null,
     @ColumnInfo(name = "updated_at") val updatedAt: Long
 )
@@ -260,6 +261,10 @@ data class LoyaltyRewardLedgerEntity(
     @ColumnInfo(name = "source_transaction_id") val sourceTransactionId: String? = null,
     @ColumnInfo(name = "source_refund_id") val sourceRefundId: String? = null,
     @ColumnInfo(name = "cycle_number") val cycleNumber: Int? = null,
+    @ColumnInfo(name = "bisi_max_free_refill_ml_snapshot") val bisiMaxFreeRefillMlSnapshot: Int? = null,
+    @ColumnInfo(name = "free_refill_ml_snapshot") val freeRefillMlSnapshot: Int? = null,
+    @ColumnInfo(name = "total_refill_ml_snapshot") val totalRefillMlSnapshot: Int? = null,
+    @ColumnInfo(name = "paid_excess_ml_snapshot") val paidExcessMlSnapshot: Int? = null,
     @ColumnInfo(name = "reason") val reason: String,
     @ColumnInfo(name = "actor_user_id") val actorUserId: String,
     @ColumnInfo(name = "occurred_at") val occurredAt: Long,

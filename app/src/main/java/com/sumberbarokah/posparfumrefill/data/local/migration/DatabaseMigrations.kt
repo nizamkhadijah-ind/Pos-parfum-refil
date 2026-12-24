@@ -725,6 +725,81 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    val V10_BISI_CONFIG_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_config_check_insert
+        BEFORE INSERT ON loyalty_config
+        BEGIN
+            SELECT CASE
+                WHEN NEW.earn_spend_unit_rupiah <= 0
+                THEN RAISE(ABORT, 'loyalty_config.earn_spend_unit_rupiah must be > 0')
+            END;
+            SELECT CASE
+                WHEN NEW.points_per_spend_unit < 0
+                THEN RAISE(ABORT, 'loyalty_config.points_per_spend_unit must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.redeem_point_value_rupiah < 0
+                THEN RAISE(ABORT, 'loyalty_config.redeem_point_value_rupiah must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.reward_points_cost < 0
+                THEN RAISE(ABORT, 'loyalty_config.reward_points_cost must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.point_expiry_days IS NOT NULL AND NEW.point_expiry_days <= 0
+                THEN RAISE(ABORT, 'loyalty_config.point_expiry_days must be > 0')
+            END;
+            SELECT CASE
+                WHEN NEW.bisi_required_visits <= 0
+                THEN RAISE(ABORT, 'loyalty_config.bisi_required_visits must be > 0')
+            END;
+            SELECT CASE
+                WHEN NEW.bisi_max_free_refill_ml IS NOT NULL AND NEW.bisi_max_free_refill_ml <= 0
+                THEN RAISE(ABORT, 'loyalty_config.bisi_max_free_refill_ml must be > 0 when configured')
+            END;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_config_check_update
+        BEFORE UPDATE ON loyalty_config
+        BEGIN
+            SELECT CASE
+                WHEN NEW.tenant_id != OLD.tenant_id
+                THEN RAISE(ABORT, 'loyalty_config.tenant_id is immutable')
+            END;
+            SELECT CASE
+                WHEN NEW.earn_spend_unit_rupiah <= 0
+                THEN RAISE(ABORT, 'loyalty_config.earn_spend_unit_rupiah must be > 0')
+            END;
+            SELECT CASE
+                WHEN NEW.points_per_spend_unit < 0
+                THEN RAISE(ABORT, 'loyalty_config.points_per_spend_unit must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.redeem_point_value_rupiah < 0
+                THEN RAISE(ABORT, 'loyalty_config.redeem_point_value_rupiah must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.reward_points_cost < 0
+                THEN RAISE(ABORT, 'loyalty_config.reward_points_cost must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.point_expiry_days IS NOT NULL AND NEW.point_expiry_days <= 0
+                THEN RAISE(ABORT, 'loyalty_config.point_expiry_days must be > 0')
+            END;
+            SELECT CASE
+                WHEN NEW.bisi_required_visits <= 0
+                THEN RAISE(ABORT, 'loyalty_config.bisi_required_visits must be > 0')
+            END;
+            SELECT CASE
+                WHEN NEW.bisi_max_free_refill_ml IS NOT NULL AND NEW.bisi_max_free_refill_ml <= 0
+                THEN RAISE(ABORT, 'loyalty_config.bisi_max_free_refill_ml must be > 0 when configured')
+            END;
+        END
+        """.trimIndent()
+    )
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
@@ -734,7 +809,8 @@ object DatabaseIntegritySql {
             V6_CART_LINE_WASH_TRIGGERS +
             V7_CENTRAL_CATALOG_TRIGGERS +
             V8_CUSTOMER_TRIGGERS +
-            V9_PROMOTION_LOYALTY_TRIGGERS
+            V9_PROMOTION_LOYALTY_TRIGGERS +
+            V10_BISI_CONFIG_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -816,6 +892,16 @@ object DatabaseIntegritySql {
         }
     }
 
+    fun installV10Triggers(db: SupportSQLiteDatabase) {
+        listOf(
+            "trg_loyalty_config_check_insert",
+            "trg_loyalty_config_check_update"
+        ).forEach { name -> db.execSQL("DROP TRIGGER IF EXISTS $name") }
+        V10_BISI_CONFIG_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
@@ -850,7 +936,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_6 = 6
     const val SCHEMA_VERSION_7 = 7
     const val SCHEMA_VERSION_8 = 8
-    const val CURRENT_SCHEMA_VERSION = 9
+    const val SCHEMA_VERSION_9 = 9
+    const val CURRENT_SCHEMA_VERSION = 10
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -1487,9 +1574,9 @@ object DatabaseMigrations {
      * - Memasang index tenant-scoped, unique idempotency constraint, dan trigger append-only.
      * - Tidak mengubah/menghapus transaksi, diskon T08, refund T11, atau profil pelanggan T16.
      */
-    val MIGRATION_8_9: Migration = object : Migration(SCHEMA_VERSION_8, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_8_9: Migration = object : Migration(SCHEMA_VERSION_8, SCHEMA_VERSION_9) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_9, MIGRATION_STATE_MIGRATING)
 
             db.execSQL(
                 """
@@ -1658,6 +1745,49 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_9, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 9 -> 10 (Revisi T17 BISI Volume Limit & Snapshot Ledger):
+     * - Menambahkan `loyalty_config.bisi_max_free_refill_ml` (INTEGER NULL, default NULL; tidak mengisi default angka).
+     * - Menambahkan snapshot batas volume & alokasi ml gratis/berbayar pada `loyalty_reward_ledger`.
+     * - Memasang trigger CHECK untuk memastikan nilai non-null `bisi_max_free_refill_ml` > 0.
+     */
+    val MIGRATION_9_10: Migration = object : Migration(SCHEMA_VERSION_9, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            db.execSQL(
+                "ALTER TABLE `loyalty_config` ADD COLUMN `bisi_max_free_refill_ml` INTEGER"
+            )
+            db.execSQL(
+                "ALTER TABLE `loyalty_reward_ledger` ADD COLUMN `bisi_max_free_refill_ml_snapshot` INTEGER"
+            )
+            db.execSQL(
+                "ALTER TABLE `loyalty_reward_ledger` ADD COLUMN `free_refill_ml_snapshot` INTEGER"
+            )
+            db.execSQL(
+                "ALTER TABLE `loyalty_reward_ledger` ADD COLUMN `total_refill_ml_snapshot` INTEGER"
+            )
+            db.execSQL(
+                "ALTER TABLE `loyalty_reward_ledger` ADD COLUMN `paid_excess_ml_snapshot` INTEGER"
+            )
+
+            DatabaseIntegritySql.installV10Triggers(db)
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_9_10_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
@@ -1670,6 +1800,7 @@ object DatabaseMigrations {
         MIGRATION_5_6,
         MIGRATION_6_7,
         MIGRATION_7_8,
-        MIGRATION_8_9
+        MIGRATION_8_9,
+        MIGRATION_9_10
     )
 }

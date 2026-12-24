@@ -64,7 +64,9 @@ data class CheckoutCartInput(
     val customerId: String? = null,
     val customerName: String? = null,
     val customerContact: String? = null,
-    val payments: List<PaymentLineInput>
+    val payments: List<PaymentLineInput>,
+    val redeemBisiReward: Boolean = false,
+    val redeemBisiCartLineId: String? = null
 )
 
 data class CheckoutAttemptSummary(
@@ -164,7 +166,11 @@ data class SettledTransactionSummary(
     val promotionApplications: List<PromotionApplicationRecord> = emptyList(),
     val earnedLoyaltyPoints: Long = 0L,
     val bisiVisitRecorded: Boolean = false,
-    val bisiRewardEarned: Boolean = false
+    val bisiRewardEarned: Boolean = false,
+    val bisiRewardRedeemed: Boolean = false,
+    val bisiMaxFreeRefillMlSnapshot: Int? = null,
+    val bisiFreeRefillMl: Int? = null,
+    val bisiPaidExcessMl: Int? = null
 )
 
 data class RequestStockUsageApprovalInput(

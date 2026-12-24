@@ -5,14 +5,30 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
+import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyCalculator
 import com.sumberbarokah.posparfumrefill.domain.loyalty.CustomerLoyaltySummary
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
+import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
+import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
+import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
+import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
+import com.sumberbarokah.posparfumrefill.domain.model.UserId
+import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionBenefit
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionConditions
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionRuleRecord
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionType
 import com.sumberbarokah.posparfumrefill.domain.promotion.StackingPolicy
+import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
+import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+import com.sumberbarokah.posparfumrefill.presentation.t09.BisiRefillLineOptionUi
+import com.sumberbarokah.posparfumrefill.presentation.t09.PaymentDraftRow
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutDialog
+import com.sumberbarokah.posparfumrefill.presentation.t09.T09CheckoutUiState
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -97,10 +113,10 @@ class T17PromotionLoyaltyUiTest {
     }
 
     @Test
-    fun customerLoyaltySection_displaysBisiProgressAndGatesOwnerActions() {
+    fun customerLoyaltySection_displaysBisiProgressLimitHintAndHidesOutOfCheckoutRedeemButton() {
         val summary = CustomerLoyaltySummary(
             customerId = "c-1",
-            config = LoyaltyConfigRecord.defaultFor(TenantId("t-ui")),
+            config = LoyaltyConfigRecord.defaultFor(TenantId("t-ui")).copy(bisiMaxFreeRefillMl = 25),
             pointBalance = 12L,
             activeBisiVisits = 7,
             bisiCycleProgress = 7,
@@ -115,10 +131,10 @@ class T17PromotionLoyaltyUiTest {
             PosParfumTheme {
                 CustomerLoyaltySection(
                     summary = summary,
-                    isOwner = false,
+                    isOwner = true,
                     onOpenAdjustPoints = {},
                     onOpenRedeemPoints = {},
-                    onOpenRedeemBisi = {}
+                    onOpenRedeemBisi = null
                 )
             }
         }
@@ -126,6 +142,191 @@ class T17PromotionLoyaltyUiTest {
         composeRule.onNodeWithText("Saldo Poin: 12").assertIsDisplayed()
         composeRule.onNodeWithText("Hak BISI: 1").assertIsDisplayed()
         composeRule.onNodeWithText("Kunjungan Refill Aktif: 7 (Progres siklus: 7/10)").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("t17_customer_adjust_points_button").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("t17_customer_bisi_limit_info").assertIsDisplayed()
+        composeRule.onNodeWithTag("t17_customer_bisi_checkout_hint").assertIsDisplayed()
+        composeRule.onNodeWithTag("t17_customer_adjust_points_button").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("t17_customer_redeem_bisi_button").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun loyaltyTab_showsBisiMaxFreeMlInputAndUnconfiguredWarningWhenEmpty() {
+        composeRule.setContent {
+            PosParfumTheme {
+                T17PromotionLoyaltyScreen(
+                    state = T17UiState(
+                        isOwner = true,
+                        selectedTab = T17Tab.LOYALTY,
+                        configForm = LoyaltyConfigFormState(bisiMaxFreeRefillMlRaw = "")
+                    ),
+                    onSelectTab = {},
+                    onRefresh = {},
+                    onOpenCreatePromotion = {},
+                    onOpenEditPromotion = {},
+                    onTogglePromotionActive = {},
+                    onUpdateConfigForm = {},
+                    onSaveConfig = {},
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("t17_bisi_max_free_ml_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t17_bisi_limit_unconfigured_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun loyaltyTab_hidesUnconfiguredWarningWhenBisiMaxFreeMlConfigured() {
+        composeRule.setContent {
+            PosParfumTheme {
+                T17PromotionLoyaltyScreen(
+                    state = T17UiState(
+                        isOwner = true,
+                        selectedTab = T17Tab.LOYALTY,
+                        configForm = LoyaltyConfigFormState(bisiMaxFreeRefillMlRaw = "30")
+                    ),
+                    onSelectTab = {},
+                    onRefresh = {},
+                    onOpenCreatePromotion = {},
+                    onOpenEditPromotion = {},
+                    onTogglePromotionActive = {},
+                    onUpdateConfigForm = {},
+                    onSaveConfig = {},
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("t17_bisi_max_free_ml_input").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("t17_bisi_limit_unconfigured_banner").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun t09CheckoutDialog_showsBisiBlockedNoticeWhenOwnerHasNotConfiguredLimit() {
+        val state = sampleCheckoutState(
+            bisiMaxFreeRefillMl = null,
+            redeemBisiReward = false
+        )
+        composeRule.setContent {
+            PosParfumTheme {
+                T09CheckoutDialog(
+                    state = state,
+                    onUpdateCustomerName = {},
+                    onUpdateCustomerContact = {},
+                    onAddPaymentRow = {},
+                    onRemovePaymentRow = {},
+                    onUpdatePaymentMethod = { _, _ -> },
+                    onUpdatePaymentAmount = { _, _ -> },
+                    onUpdatePaymentReferenceNote = { _, _ -> },
+                    onFillRemaining = {},
+                    onSubmitCheckout = {},
+                    onRequestUsageApproval = {},
+                    onDismiss = {},
+                    onToggleRedeemBisi = {},
+                    onSelectBisiCartLine = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("t09_bisi_redemption_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("t09_bisi_blocked_notice").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("t09_redeem_bisi_switch").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun t09CheckoutDialog_showsBisiSwitchAndOverLimitAllocationPreviewWhenConfigured() {
+        val alloc = LoyaltyCalculator.allocateBisiRefill(
+            totalFillMl = 30,
+            maxFreeRefillMl = 20,
+            unitPricePerMlRupiah = 2_000L
+        )
+        val state = sampleCheckoutState(
+            bisiMaxFreeRefillMl = 20,
+            redeemBisiReward = true,
+            allocationPreview = alloc
+        )
+        composeRule.setContent {
+            PosParfumTheme {
+                T09CheckoutDialog(
+                    state = state,
+                    onUpdateCustomerName = {},
+                    onUpdateCustomerContact = {},
+                    onAddPaymentRow = {},
+                    onRemovePaymentRow = {},
+                    onUpdatePaymentMethod = { _, _ -> },
+                    onUpdatePaymentAmount = { _, _ -> },
+                    onUpdatePaymentReferenceNote = { _, _ -> },
+                    onFillRemaining = {},
+                    onSubmitCheckout = {},
+                    onRequestUsageApproval = {},
+                    onDismiss = {},
+                    onToggleRedeemBisi = {},
+                    onSelectBisiCartLine = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("t09_bisi_redemption_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("t09_redeem_bisi_switch").assertIsDisplayed()
+        composeRule.onNodeWithTag("t09_bisi_allocation_preview").assertIsDisplayed()
+    }
+
+    private fun sampleCheckoutState(
+        bisiMaxFreeRefillMl: Int?,
+        redeemBisiReward: Boolean,
+        allocationPreview: com.sumberbarokah.posparfumrefill.domain.loyalty.BisiRefillAllocation? = null
+    ): T09CheckoutUiState {
+        val tenantId = TenantId("t-ui")
+        val session = SessionContext(
+            tenantId = tenantId,
+            userId = UserId("cashier-1"),
+            role = UserRole.CASHIER,
+            deviceId = DeviceId("dev-1"),
+            effectivePermissions = PermissionCatalog.defaultPermissionsFor(UserRole.CASHIER),
+            isAuthenticated = true,
+            licenseState = LicenseEntitlementSnapshot(
+                planCode = PlanCode.BIASA,
+                subscriptionStatus = SubscriptionStatus.ACTIVE,
+                activeEntitlements = setOf("POS_TRANSACTION"),
+                clockAnomaly = false,
+                verifiedAtEpochMillis = 1_000L
+            )
+        )
+        val customer = CustomerProfileRecord(
+            id = "cust-1",
+            tenantId = tenantId,
+            memberNumber = "CST000001",
+            name = "Budi",
+            normalizedPhone = "628123456789",
+            address = null,
+            whatsappMarketingConsent = false,
+            isActive = true,
+            createdAtEpochMillis = 1_000L,
+            updatedAtEpochMillis = 1_000L
+        )
+        val grandTotal = if (allocationPreview != null) Rupiah(allocationPreview.paidExcessSubtotalRupiah) else Rupiah(60_000L)
+        return T09CheckoutUiState(
+            session = session,
+            cartId = "cart-1",
+            showCheckoutDialog = true,
+            selectedCustomer = customer,
+            paymentRows = listOf(PaymentDraftRow(id = "p-1", amountRaw = grandTotal.amount.toString())),
+            grossTotal = Rupiah(60_000L),
+            discountTotal = Rupiah(allocationPreview?.freeValueRupiah ?: 0L),
+            grandTotal = grandTotal,
+            bisiEnabled = true,
+            bisiMaxFreeRefillMl = bisiMaxFreeRefillMl,
+            customerBisiRewardBalance = 1L,
+            bisiEligibleRefillLines = listOf(
+                BisiRefillLineOptionUi(
+                    cartLineId = "cl-1",
+                    productName = "Aroma Oud",
+                    fillMl = 30,
+                    unitPricePerMlRupiah = 2_000L
+                )
+            ),
+            redeemBisiReward = redeemBisiReward,
+            selectedBisiCartLineId = "cl-1",
+            bisiAllocationPreview = allocationPreview
+        )
     }
 }

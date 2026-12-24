@@ -491,7 +491,8 @@ class RoomPromotionLoyaltyRepositoryTest {
                 rewardPointsCost = 0L,
                 pointExpiryDays = null,
                 bisiEnabled = true,
-                bisiRequiredVisits = 10
+                bisiRequiredVisits = 10,
+                bisiMaxFreeRefillMl = 20
             )
         )
 
@@ -520,9 +521,31 @@ class RoomPromotionLoyaltyRepositoryTest {
         assertEquals(13L, database.promotionLoyaltyDao().getPointBalance(tenantA.value, member.id))
         assertEquals(1L, database.promotionLoyaltyDao().getRewardBalance(tenantA.value, member.id))
 
-        // Redeem the earned BISI reward (balance goes 1 -> 0)
-        promoRepo.redeemBisiReward(owner, RedeemBisiRewardInput(member.id, "Klaim gratis refill", "red-bisi-1"))
-        promoRepo.redeemBisiReward(owner, RedeemBisiRewardInput(member.id, "Klaim gratis refill", "red-bisi-1")) // idempotent
+        // Redeem the earned BISI reward directly inside refill checkout (10 ml <= max 20 ml -> Rp 0, FIFO -10 ml)
+        val stockBeforeRedeem = remainingStock(invSeedId)
+        val redeemCart = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashier) as DomainResult.Success).data
+        assertTrue(
+            AddCartLineUseCase(cartRepo, clock).execute(
+                cashier,
+                AddCartLineInput(redeemCart.id, refillProdId, invSeedId, SaleItemType.REFILL, 1, Rupiah(2_000L), containerCapacityMl = 30, actualFillMl = 10)
+            ) is DomainResult.Success
+        )
+        val redeemTx = (CheckoutCartUseCase(checkoutRepo).execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = redeemCart.id,
+                checkoutAttemptId = "red-bisi-checkout-1",
+                customerId = member.id,
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah.ZERO)),
+                redeemBisiReward = true
+            )
+        ) as DomainResult.Success).data
+        assertTrue(redeemTx.bisiRewardRedeemed)
+        assertEquals(0L, redeemTx.grandTotal.amount)
+        assertEquals(10, redeemTx.bisiFreeRefillMl)
+        assertEquals(0, redeemTx.bisiPaidExcessMl)
+        assertFalse(redeemTx.bisiVisitRecorded) // Pure free BISI refill does not grant another BISI visit
+        assertEquals(stockBeforeRedeem - 10, remainingStock(invSeedId))
         assertEquals(0L, database.promotionLoyaltyDao().getRewardBalance(tenantA.value, member.id))
 
         // PARTIAL REFUND first line (20.000 of 40.000) -> reverses 2 points, visit MUST remain ACTIVE, reward stays 0!
@@ -567,6 +590,309 @@ class RoomPromotionLoyaltyRepositoryTest {
             setOf(LoyaltyRewardType.EARN.name, LoyaltyRewardType.REDEEM.name, LoyaltyRewardType.REFUND_REVERSAL.name),
             rewardHistory.map { it.rewardType }.toSet()
         )
+    }
+
+    @Test
+    fun bloq1_bisiMaxFreeRefillMlDefaultsNull_rejectsNonPositive_andBlocksCheckoutRedemptionWhenUnconfigured() = runBlocking {
+        val owner = ownerSession(tenantA, ownerA, deviceA)
+        val cashier = cashierSession(tenantA, cashierA, deviceA)
+        openCashSession(cashier)
+
+        // Default config MUST have bisiMaxFreeRefillMl = null (no numeric system default)
+        val defaultCfg = (promoRepo.getLoyaltyConfig(owner) as DomainResult.Success).data
+        assertEquals(null, defaultCfg.bisiMaxFreeRefillMl)
+
+        // 0 and negative values rejected
+        assertEquals(
+            ErrorCode.INVALID_VOLUME,
+            (promoRepo.updateLoyaltyConfig(
+                owner,
+                UpdateLoyaltyConfigInput(false, 10_000L, 1L, 0L, null, 0L, null, true, 10, bisiMaxFreeRefillMl = 0)
+            ) as DomainResult.Failure).code
+        )
+        assertEquals(
+            ErrorCode.INVALID_VOLUME,
+            (promoRepo.updateLoyaltyConfig(
+                owner,
+                UpdateLoyaltyConfigInput(false, 10_000L, 1L, 0L, null, 0L, null, true, 10, bisiMaxFreeRefillMl = -25)
+            ) as DomainResult.Failure).code
+        )
+
+        // CASHIER cannot configure BISI volume limit
+        assertEquals(
+            ErrorCode.PERMISSION_DENIED,
+            (promoRepo.updateLoyaltyConfig(
+                cashier,
+                UpdateLoyaltyConfigInput(false, 10_000L, 1L, 0L, null, 0L, null, true, 10, bisiMaxFreeRefillMl = 30)
+            ) as DomainResult.Failure).code
+        )
+
+        // Lower required visits to 1 with bisiMaxFreeRefillMl still null -> earn 1 reward, then checkout redeem MUST block
+        promoRepo.updateLoyaltyConfig(
+            owner,
+            UpdateLoyaltyConfigInput(false, 10_000L, 1L, 0L, null, 0L, null, true, 1, bisiMaxFreeRefillMl = null)
+        )
+        val member = (customerRepo.createCustomer(owner, CreateCustomerInput(name = "Rudi")) as DomainResult.Success).data
+        val earnTx = checkoutSingleRefill(cashier, fillMl = 10, paymentAmount = 20_000L, attemptKey = "b1-earn", customerId = member.id)
+        assertTrue(earnTx.bisiRewardEarned)
+
+        val blockedCart = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashier) as DomainResult.Success).data
+        assertTrue(
+            AddCartLineUseCase(cartRepo, clock).execute(
+                cashier,
+                AddCartLineInput(blockedCart.id, refillProdId, invSeedId, SaleItemType.REFILL, 1, Rupiah(2_000L), containerCapacityMl = 30, actualFillMl = 15)
+            ) is DomainResult.Success
+        )
+        val blockedResult = CheckoutCartUseCase(checkoutRepo).execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = blockedCart.id,
+                checkoutAttemptId = "b1-redeem-blocked",
+                customerId = member.id,
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah.ZERO)),
+                redeemBisiReward = true
+            )
+        )
+        assertTrue(blockedResult is DomainResult.Failure)
+        assertEquals(ErrorCode.LOYALTY_BISI_VOLUME_LIMIT_NOT_CONFIGURED, (blockedResult as DomainResult.Failure).code)
+        assertEquals(1L, database.promotionLoyaltyDao().getRewardBalance(tenantA.value, member.id))
+    }
+
+    @Test
+    fun bloq2_bisiCheckoutSplitOverLimit_snapshotsImmutable_fifoDeducted_andRejectsStandaloneRedeem() = runBlocking {
+        val owner = ownerSession(tenantA, ownerA, deviceA)
+        val cashier = cashierSession(tenantA, cashierA, deviceA)
+        openCashSession(cashier)
+
+        // Standalone redeem without sourceTransactionId MUST be rejected
+        val member = (customerRepo.createCustomer(owner, CreateCustomerInput(name = "Maya")) as DomainResult.Success).data
+        val standalone = promoRepo.redeemBisiReward(
+            owner,
+            RedeemBisiRewardInput(customerId = member.id, reason = "Klaim manual", idempotencyKey = "standalone-1")
+        )
+        assertTrue(standalone is DomainResult.Failure)
+        assertEquals(ErrorCode.VALIDATION_ERROR, (standalone as DomainResult.Failure).code)
+
+        // Configure BISI: 1 visit -> reward, max free = 20 ml
+        promoRepo.updateLoyaltyConfig(
+            owner,
+            UpdateLoyaltyConfigInput(false, 10_000L, 1L, 0L, null, 0L, null, true, 1, bisiMaxFreeRefillMl = 20)
+        )
+        val earnTx = checkoutSingleRefill(cashier, fillMl = 10, paymentAmount = 20_000L, attemptKey = "b2-earn", customerId = member.id)
+        assertTrue(earnTx.bisiRewardEarned)
+
+        // Over-limit refill: 30 ml @ 2.000/ml -> 20 ml FREE (Rp 0) + 10 ml PAID EXCESS (Rp 20.000)
+        val stockBefore = remainingStock(invSeedId)
+        val splitCart = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashier) as DomainResult.Success).data
+        assertTrue(
+            AddCartLineUseCase(cartRepo, clock).execute(
+                cashier,
+                AddCartLineInput(splitCart.id, refillProdId, invSeedId, SaleItemType.REFILL, 1, Rupiah(2_000L), containerCapacityMl = 30, actualFillMl = 30)
+            ) is DomainResult.Success
+        )
+        val splitTx = (CheckoutCartUseCase(checkoutRepo).execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = splitCart.id,
+                checkoutAttemptId = "b2-split-checkout",
+                customerId = member.id,
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(20_000L))),
+                redeemBisiReward = true
+            )
+        ) as DomainResult.Success).data
+
+        assertTrue(splitTx.bisiRewardRedeemed)
+        assertEquals(20, splitTx.bisiMaxFreeRefillMlSnapshot)
+        assertEquals(20, splitTx.bisiFreeRefillMl)
+        assertEquals(10, splitTx.bisiPaidExcessMl)
+        assertEquals(60_000L, splitTx.grossTotal.amount)
+        assertEquals(40_000L, splitTx.discountTotal.amount)
+        assertEquals(20_000L, splitTx.grandTotal.amount)
+        assertEquals(2, splitTx.lines.size)
+        assertEquals(0L, splitTx.lines.first { it.netTotal.amount == 0L }.netTotal.amount)
+        assertEquals(20_000L, splitTx.lines.first { it.netTotal.amount > 0L }.netTotal.amount)
+        assertEquals(stockBefore - 30, remainingStock(invSeedId))
+
+        // Replay MUST stay idempotent
+        val replay = (CheckoutCartUseCase(checkoutRepo).execute(
+            cashier,
+            CheckoutCartInput(
+                cartId = splitCart.id,
+                checkoutAttemptId = "b2-split-checkout",
+                customerId = member.id,
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(20_000L))),
+                redeemBisiReward = true
+            )
+        ) as DomainResult.Success).data
+        assertTrue(replay.isIdempotentReplay)
+        assertEquals(20, replay.bisiMaxFreeRefillMlSnapshot)
+        assertEquals(20, replay.bisiFreeRefillMl)
+        assertEquals(10, replay.bisiPaidExcessMl)
+        assertEquals(stockBefore - 30, remainingStock(invSeedId))
+
+        // Changing OWNER config later MUST NOT mutate historical snapshots
+        promoRepo.updateLoyaltyConfig(
+            owner,
+            UpdateLoyaltyConfigInput(false, 10_000L, 1L, 0L, null, 0L, null, true, 1, bisiMaxFreeRefillMl = 50)
+        )
+        val ledgerRow = database.promotionLoyaltyDao().getRedeemedRewardByTransaction(tenantA.value, splitTx.transactionId)!!
+        assertEquals(20, ledgerRow.bisiMaxFreeRefillMlSnapshot)
+        assertEquals(20, ledgerRow.freeRefillMlSnapshot)
+        assertEquals(30, ledgerRow.totalRefillMlSnapshot)
+        assertEquals(10, ledgerRow.paidExcessMlSnapshot)
+    }
+
+    @Test
+    fun bloq3_minRefillMlUsesActualFillMlAcrossMultipleRefillLines() = runBlocking {
+        val owner = ownerSession(tenantA, ownerA, deviceA)
+        val cashier = cashierSession(tenantA, cashierA, deviceA)
+        openCashSession(cashier)
+
+        promoRepo.savePromotionRule(
+            owner,
+            SavePromotionRuleInput(
+                name = "Diskon Min 30ml",
+                promotionType = PromotionType.FIXED_DISCOUNT,
+                conditions = PromotionConditions(minRefillMl = 30),
+                benefit = PromotionBenefit(fixedAmountRupiah = 5_000L),
+                startsAtEpochMillis = now - 1000L
+            )
+        )
+
+        // 2 refill lines of 10 ml each -> total 20 ml (< 30 ml), quantity = 2 -> MUST NOT apply
+        val cartUnder = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashier) as DomainResult.Success).data
+        assertTrue(
+            AddCartLineUseCase(cartRepo, clock).execute(
+                cashier,
+                AddCartLineInput(cartUnder.id, refillProdId, invSeedId, SaleItemType.REFILL, 1, Rupiah(2_000L), containerCapacityMl = 30, actualFillMl = 10)
+            ) is DomainResult.Success
+        )
+        assertTrue(
+            AddCartLineUseCase(cartRepo, clock).execute(
+                cashier,
+                AddCartLineInput(cartUnder.id, refill2ProdId, invSeed2Id, SaleItemType.REFILL, 1, Rupiah(2_000L), containerCapacityMl = 30, actualFillMl = 10)
+            ) is DomainResult.Success
+        )
+        val txUnder = (CheckoutCartUseCase(checkoutRepo).execute(
+            cashier,
+            CheckoutCartInput(cartUnder.id, "b3-under-30ml", payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(40_000L))))
+        ) as DomainResult.Success).data
+        assertEquals(0L, txUnder.discountTotal.amount)
+        assertTrue(txUnder.promotionApplications.isEmpty())
+
+        // 15 ml + 20 ml = 35 ml (>= 30 ml) -> MUST apply 5.000 discount
+        val cartOver = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashier) as DomainResult.Success).data
+        assertTrue(
+            AddCartLineUseCase(cartRepo, clock).execute(
+                cashier,
+                AddCartLineInput(cartOver.id, refillProdId, invSeedId, SaleItemType.REFILL, 1, Rupiah(2_000L), containerCapacityMl = 30, actualFillMl = 15)
+            ) is DomainResult.Success
+        )
+        assertTrue(
+            AddCartLineUseCase(cartRepo, clock).execute(
+                cashier,
+                AddCartLineInput(cartOver.id, refill2ProdId, invSeed2Id, SaleItemType.REFILL, 1, Rupiah(2_000L), containerCapacityMl = 30, actualFillMl = 20)
+            ) is DomainResult.Success
+        )
+        val txOver = (CheckoutCartUseCase(checkoutRepo).execute(
+            cashier,
+            CheckoutCartInput(cartOver.id, "b3-over-30ml", payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(65_000L))))
+        ) as DomainResult.Success).data
+        assertEquals(5_000L, txOver.discountTotal.amount)
+        assertEquals(65_000L, txOver.grandTotal.amount)
+        assertEquals(listOf("Diskon Min 30ml"), txOver.promotionApplications.map { it.promotionNameSnapshot })
+    }
+
+    @Test
+    fun bloq4_rejectsLabelOnlyPromo_bonusItemDeductsFifoStock_andGrantsBonusPoints() = runBlocking {
+        val owner = ownerSession(tenantA, ownerA, deviceA)
+        val cashier = cashierSession(tenantA, cashierA, deviceA)
+        openCashSession(cashier)
+
+        // Label-only / zero-benefit promos MUST be rejected on save
+        assertEquals(
+            ErrorCode.VALIDATION_ERROR,
+            (promoRepo.savePromotionRule(
+                owner,
+                SavePromotionRuleInput(
+                    name = "Label Saja",
+                    promotionType = PromotionType.MIN_PURCHASE_GIFT,
+                    conditions = PromotionConditions(minSubtotalRupiah = 20_000L),
+                    benefit = PromotionBenefit(bonusLabel = "Stiker Gratis"),
+                    startsAtEpochMillis = now - 1000L
+                )
+            ) as DomainResult.Failure).code
+        )
+        assertEquals(
+            ErrorCode.VALIDATION_ERROR,
+            (promoRepo.savePromotionRule(
+                owner,
+                SavePromotionRuleInput(
+                    name = "Nol Rupiah",
+                    promotionType = PromotionType.FIXED_DISCOUNT,
+                    conditions = PromotionConditions(),
+                    benefit = PromotionBenefit(fixedAmountRupiah = 0L),
+                    startsAtEpochMillis = now - 1000L
+                )
+            ) as DomainResult.Failure).code
+        )
+
+        // Real MIN_PURCHASE_GIFT granting 1 unit bottleProdId + STACKABLE LOYALTY_REWARD granting +10 bonus points
+        val giftRule = (promoRepo.savePromotionRule(
+            owner,
+            SavePromotionRuleInput(
+                name = "Gratis Botol 30ml",
+                promotionType = PromotionType.MIN_PURCHASE_GIFT,
+                conditions = PromotionConditions(minSubtotalRupiah = 20_000L),
+                benefit = PromotionBenefit(
+                    bonusProductId = bottleProdId.value,
+                    bonusQuantityUnits = 1,
+                    bonusLabel = "Botol 30ml Gratis"
+                ),
+                stackingPolicy = StackingPolicy.NON_STACKABLE,
+                startsAtEpochMillis = now - 1000L
+            )
+        ) as DomainResult.Success).data
+        promoRepo.savePromotionRule(
+            owner,
+            SavePromotionRuleInput(
+                name = "Bonus Poin Member",
+                promotionType = PromotionType.LOYALTY_REWARD,
+                conditions = PromotionConditions(minSubtotalRupiah = 20_000L, registeredCustomerOnly = true),
+                benefit = PromotionBenefit(rewardPointsBonus = 10L),
+                stackingPolicy = StackingPolicy.STACKABLE,
+                startsAtEpochMillis = now - 1000L
+            )
+        )
+
+        val member = (customerRepo.createCustomer(owner, CreateCustomerInput(name = "Lina")) as DomainResult.Success).data
+        val bottleStockBefore = remainingStock(invBottleId)
+        val tx = checkoutSingleRefill(cashier, fillMl = 15, paymentAmount = 30_000L, attemptKey = "b4-gift-pts", customerId = member.id)
+        // Bonus bottle added as Rp 0 sale_line and deducted FIFO from invBottleId
+        assertEquals(bottleStockBefore - 1, remainingStock(invBottleId))
+        assertTrue(tx.lines.any { it.productId == bottleProdId && it.netTotal.amount == 0L })
+        // Member received +10 bonus points (even when base spend pointsEnabled=false)
+        assertEquals(10L, tx.earnedLoyaltyPoints)
+        assertEquals(10L, database.promotionLoyaltyDao().getPointBalance(tenantA.value, member.id))
+
+        // Deactivate bottle rule, enable FREE_REFILL bonusQuantityMl = 5 (reduces Rp by 5 * 2.000 = 10.000)
+        promoRepo.setPromotionRuleActive(owner, giftRule.id, false)
+        promoRepo.savePromotionRule(
+            owner,
+            SavePromotionRuleInput(
+                name = "Gratis 5ml",
+                promotionType = PromotionType.FREE_REFILL,
+                conditions = PromotionConditions(minRefillMl = 15),
+                benefit = PromotionBenefit(bonusQuantityMl = 5),
+                stackingPolicy = StackingPolicy.NON_STACKABLE,
+                startsAtEpochMillis = now - 1000L
+            )
+        )
+        // 15 ml @ 2.000/ml = 30.000 gross -> -10.000 discount -> 20.000 grandTotal, guest gets 0 bonus points
+        val guestTx = checkoutSingleRefill(cashier, fillMl = 15, paymentAmount = 20_000L, attemptKey = "b4-free-5ml", customerId = null)
+        assertEquals(10_000L, guestTx.discountTotal.amount)
+        assertEquals(20_000L, guestTx.grandTotal.amount)
+        assertEquals(0L, guestTx.earnedLoyaltyPoints)
     }
 
     @Test
@@ -744,4 +1070,13 @@ class RoomPromotionLoyaltyRepositoryTest {
             verifiedAtEpochMillis = now
         )
     )
+
+    private fun remainingStock(itemId: InventoryItemId): Int {
+        return database.openHelper.readableDatabase.query(
+            "SELECT COALESCE(SUM(remaining_quantity), 0) FROM inventory_batch WHERE tenant_id = ? AND inventory_item_id = ?",
+            arrayOf(tenantA.value, itemId.value)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+    }
 }

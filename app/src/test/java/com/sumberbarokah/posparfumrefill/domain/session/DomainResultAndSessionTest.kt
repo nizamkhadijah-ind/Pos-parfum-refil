@@ -278,7 +278,7 @@ class DomainResultAndSessionTest {
             listOf("REFILL", "PURE_SEED", "BOTTLE", "PERFUME_BAG", "ACCESSORY"),
             SaleItemType.entries.map { it.name }
         )
-        assertEquals(36, ErrorCode.entries.size)
+        assertEquals(44, ErrorCode.entries.size)
         assertTrue(
             ErrorCode.entries.map { it.name }.containsAll(
                 listOf(
@@ -288,7 +288,15 @@ class DomainResultAndSessionTest {
                     "DUPLICATE_CUSTOMER_PHONE",
                     "CUSTOMER_NOT_FOUND",
                     "CUSTOMER_INACTIVE",
-                    "TRANSACTION_ALREADY_LINKED"
+                    "TRANSACTION_ALREADY_LINKED",
+                    "LOYALTY_REWARD_NOT_AVAILABLE",
+                    "LOYALTY_REWARD_ALREADY_REDEEMED",
+                    "LOYALTY_BISI_VOLUME_LIMIT_NOT_CONFIGURED",
+                    "LOYALTY_BISI_VOLUME_LIMIT_EXCEEDED",
+                    "LOYALTY_OPERATION_DUPLICATE",
+                    "PROMOTION_NOT_ELIGIBLE",
+                    "PROMOTION_QUOTA_EXHAUSTED",
+                    "OWNER_PERMISSION_REQUIRED"
                 )
             )
         )

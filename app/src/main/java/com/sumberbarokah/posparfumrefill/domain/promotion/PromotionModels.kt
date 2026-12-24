@@ -101,7 +101,15 @@ data class PromotionCartLineInput(
     val itemType: SaleItemType,
     val quantity: Int,
     val lineOrder: Int,
-    val lineSubtotalRupiah: Long
+    val lineSubtotalRupiah: Long,
+    val actualFillMl: Int? = null
+)
+
+data class GrantedBonusItemSpec(
+    val productId: String,
+    val quantityMl: Int,
+    val quantityUnits: Int,
+    val label: String? = null
 )
 
 data class AppliedPromotionEvaluation(
@@ -111,14 +119,18 @@ data class AppliedPromotionEvaluation(
     val conditionsSnapshotJson: String,
     val benefitSnapshotJson: String,
     val rewardReference: String?,
-    val lineAllocations: Map<String, Long>
+    val lineAllocations: Map<String, Long>,
+    val grantedBonusItem: GrantedBonusItemSpec? = null,
+    val rewardPointsBonus: Long = 0L
 )
 
 data class PromotionSelectionResult(
     val useSelectedT08Discount: Boolean,
     val appliedPromotions: List<AppliedPromotionEvaluation>,
     val totalDiscountRupiah: Long,
-    val lineAllocations: Map<String, Long>
+    val lineAllocations: Map<String, Long>,
+    val grantedBonusItems: List<GrantedBonusItemSpec> = emptyList(),
+    val totalBonusPoints: Long = 0L
 )
 
 data class SavePromotionRuleInput(

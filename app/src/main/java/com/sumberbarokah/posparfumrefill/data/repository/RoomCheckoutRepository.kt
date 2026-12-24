@@ -54,6 +54,8 @@ import com.sumberbarokah.posparfumrefill.domain.discount.DiscountCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountConditionsCodec
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountPolicyRecord
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountType
+import com.sumberbarokah.posparfumrefill.domain.loyalty.BisiRefillAllocation
+import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyCalculator
 import com.sumberbarokah.posparfumrefill.domain.promotion.AppliedPromotionEvaluation
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.inventory.FifoAllocationPlan
@@ -668,6 +670,12 @@ class RoomCheckoutRepository(
         }
     }
 
+    private data class BisiRedemptionPlan(
+        val targetCartLineId: String,
+        val allocation: BisiRefillAllocation,
+        val rewardLabelSnapshot: String
+    )
+
     private sealed interface PrepareCheckoutResult {
         data class ImmediateReturn(val result: DomainResult<SettledTransactionSummary>) : PrepareCheckoutResult
         data class ReadyToExecute(
@@ -688,7 +696,8 @@ class RoomCheckoutRepository(
             val discountTotal: Long,
             val grandTotal: Long,
             val plannedLines: List<PlannedSaleLine>,
-            val consumedApprovalIds: List<String>
+            val consumedApprovalIds: List<String>,
+            val bisiRedemption: BisiRedemptionPlan?
         ) : PrepareCheckoutResult
     }
 
@@ -716,6 +725,9 @@ class RoomCheckoutRepository(
 
     private data class PlannedSaleLine(
         val cartLine: CartLineEntity,
+        val lineOrder: Int,
+        val quantity: Int,
+        val subtotal: Long,
         val itemType: SaleItemType,
         val unitType: UnitType,
         val itemNameSnapshot: String,
@@ -723,7 +735,9 @@ class RoomCheckoutRepository(
         val netTotal: Long,
         val unitInventoryItem: InventoryItemEntity?,
         val components: List<PlannedComponent>,
-        val service: PlannedService?
+        val service: PlannedService?,
+        val isFreeBisiSlice: Boolean = false,
+        val isPromoBonusLine: Boolean = false
     )
 
     private suspend fun prepareCheckoutValidationLocked(
@@ -821,7 +835,9 @@ class RoomCheckoutRepository(
             customerName = normalizedCustomerName,
             customerContact = normalizedCustomerContact,
             payments = normalizedPaymentInputs,
-            customerId = resolvedCustomer?.id
+            customerId = resolvedCustomer?.id,
+            redeemBisiReward = input.redeemBisiReward,
+            redeemBisiCartLineId = input.redeemBisiCartLineId
         )
 
         // 2. Idempotency check by (tenant_id, idempotency_key)
@@ -968,6 +984,124 @@ class RoomCheckoutRepository(
             }
         }
 
+        // 4b. Validate optional BISI reward redemption against OWNER limit config & reward balance
+        val bisiPlan: BisiRedemptionPlan? = if (input.redeemBisiReward) {
+            if (resolvedCustomer == null) {
+                return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.LOYALTY_REWARD_NOT_AVAILABLE,
+                        safeMessage = "Penukaran reward BISI hanya berlaku untuk pelanggan terdaftar."
+                    )
+                )
+            }
+            val loyaltyConfig = promoLoyaltyRepo.getLoyaltyConfigForTenantLocked(tenantId, now)
+            if (!loyaltyConfig.bisiEnabled) {
+                return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.LOYALTY_REWARD_NOT_AVAILABLE,
+                        safeMessage = "Program BISI sedang dinonaktifkan oleh Pemilik Toko."
+                    )
+                )
+            }
+            val maxFreeMl = loyaltyConfig.bisiMaxFreeRefillMl
+            if (maxFreeMl == null || maxFreeMl <= 0) {
+                return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.LOYALTY_BISI_VOLUME_LIMIT_NOT_CONFIGURED,
+                        safeMessage = "Batas maksimal ml refill gratis BISI belum dikonfigurasi oleh Pemilik Toko."
+                    )
+                )
+            }
+            val rewardBalance = promoLoyaltyRepo.getBisiRewardBalanceLocked(tenantId, resolvedCustomer.id)
+            if (rewardBalance <= 0L) {
+                return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.LOYALTY_REWARD_NOT_AVAILABLE,
+                        safeMessage = "Pelanggan belum memiliki saldo reward BISI yang tersedia untuk ditukar."
+                    )
+                )
+            }
+            val requestedBisiLineId = input.redeemBisiCartLineId?.trim()?.takeIf { it.isNotEmpty() }
+            val targetBisiLine = if (requestedBisiLineId != null) {
+                cartLines.firstOrNull { it.id == requestedBisiLineId }
+                    ?.takeIf { parseSaleItemType(it.itemType) == SaleItemType.REFILL && (it.actualFillMl ?: 0) > 0 }
+                    ?: return PrepareCheckoutResult.ImmediateReturn(
+                        DomainResult.Failure(
+                            code = ErrorCode.LOYALTY_REWARD_NOT_AVAILABLE,
+                            safeMessage = "Baris refill yang dipilih untuk penukaran BISI tidak ditemukan atau tidak valid."
+                        )
+                    )
+            } else {
+                cartLines.firstOrNull {
+                    parseSaleItemType(it.itemType) == SaleItemType.REFILL && (it.actualFillMl ?: 0) > 0
+                } ?: return PrepareCheckoutResult.ImmediateReturn(
+                    DomainResult.Failure(
+                        code = ErrorCode.LOYALTY_REWARD_NOT_AVAILABLE,
+                        safeMessage = "Keranjang wajib memiliki minimal 1 item refill untuk menukar reward BISI."
+                    )
+                )
+            }
+            val allocation = LoyaltyCalculator.allocateBisiRefill(
+                totalFillMl = targetBisiLine.actualFillMl ?: 0,
+                maxFreeRefillMl = maxFreeMl,
+                unitPricePerMlRupiah = targetBisiLine.unitPriceSnapshot
+            )
+            BisiRedemptionPlan(
+                targetCartLineId = targetBisiLine.id,
+                allocation = allocation,
+                rewardLabelSnapshot = loyaltyConfig.bisiRewardLabel
+            )
+        } else {
+            null
+        }
+
+        // Bangun daftar baris berbayar untuk evaluasi T08 & T17 agar porsi gratis BISI tidak mendapat diskon ganda.
+        data class PaidSliceInput(
+            val lineId: String,
+            val productId: String,
+            val itemType: SaleItemType,
+            val quantity: Int,
+            val lineOrder: Int,
+            val subtotalRupiah: Long,
+            val actualFillMl: Int?
+        )
+
+        val paidSlicesForDiscounts = buildList {
+            cartLines.forEachIndexed { idx, line ->
+                val itemType = parseSaleItemType(line.itemType) ?: SaleItemType.ACCESSORY
+                if (bisiPlan != null && line.id == bisiPlan.targetCartLineId) {
+                    if (bisiPlan.allocation.paidExcessMl > 0) {
+                        add(
+                            PaidSliceInput(
+                                lineId = "${line.id}__bisi_paid",
+                                productId = line.productId,
+                                itemType = itemType,
+                                quantity = 1,
+                                lineOrder = idx,
+                                subtotalRupiah = bisiPlan.allocation.paidExcessSubtotalRupiah,
+                                actualFillMl = bisiPlan.allocation.paidExcessMl
+                            )
+                        )
+                    }
+                } else {
+                    add(
+                        PaidSliceInput(
+                            lineId = line.id,
+                            productId = line.productId,
+                            itemType = itemType,
+                            quantity = line.quantity,
+                            lineOrder = idx,
+                            subtotalRupiah = line.subtotal,
+                            actualFillMl = line.actualFillMl
+                        )
+                    )
+                }
+            }
+        }
+        val paidGrossTotal = paidSlicesForDiscounts.fold(0L) { acc, slice ->
+            Math.addExact(acc, slice.subtotalRupiah)
+        }
+
         val discountEval: ApplicableDiscountEvaluation? = if (input.selectedDiscountPolicyId != null) {
             val policyEntity = discountDao.getPolicyById(tenantId, input.selectedDiscountPolicyId)
                 ?: return PrepareCheckoutResult.ImmediateReturn(
@@ -980,35 +1114,40 @@ class RoomCheckoutRepository(
                 is DomainResult.Success -> mapped.data
                 is DomainResult.Failure -> return PrepareCheckoutResult.ImmediateReturn(mapped)
             }
-            val discountLines = cartLines.mapIndexed { idx, line ->
+            val discountLines = paidSlicesForDiscounts.map { slice ->
                 DiscountCartLineInput(
-                    cartLineId = line.id,
-                    productId = ProductId(line.productId),
-                    lineOrder = idx,
-                    lineSubtotal = Rupiah(line.subtotal)
+                    cartLineId = slice.lineId,
+                    productId = ProductId(slice.productId),
+                    lineOrder = slice.lineOrder,
+                    lineSubtotal = Rupiah(slice.subtotalRupiah)
                 )
             }
-            when (val evalRes = DiscountCalculator.evaluatePolicy(
-                policy = policyRecord,
-                expectedTenantId = session.tenantId,
-                cartLines = discountLines,
-                nowEpochMillis = now
-            )) {
-                is DomainResult.Success -> evalRes.data
-                is DomainResult.Failure -> return PrepareCheckoutResult.ImmediateReturn(evalRes)
+            if (discountLines.isEmpty()) {
+                null
+            } else {
+                when (val evalRes = DiscountCalculator.evaluatePolicy(
+                    policy = policyRecord,
+                    expectedTenantId = session.tenantId,
+                    cartLines = discountLines,
+                    nowEpochMillis = now
+                )) {
+                    is DomainResult.Success -> evalRes.data
+                    is DomainResult.Failure -> return PrepareCheckoutResult.ImmediateReturn(evalRes)
+                }
             }
         } else {
             null
         }
 
-        val promoCartLines = cartLines.mapIndexed { idx, line ->
+        val promoCartLines = paidSlicesForDiscounts.map { slice ->
             PromotionCartLineInput(
-                cartLineId = line.id,
-                productId = line.productId,
-                itemType = parseSaleItemType(line.itemType) ?: SaleItemType.ACCESSORY,
-                quantity = line.quantity,
-                lineOrder = idx,
-                lineSubtotalRupiah = line.subtotal
+                cartLineId = slice.lineId,
+                productId = slice.productId,
+                itemType = slice.itemType,
+                quantity = slice.quantity,
+                lineOrder = slice.lineOrder,
+                lineSubtotalRupiah = slice.subtotalRupiah,
+                actualFillMl = slice.actualFillMl
             )
         }
         val promoSelection = promoLoyaltyRepo.evaluatePromotionsForCheckoutLocked(
@@ -1019,7 +1158,9 @@ class RoomCheckoutRepository(
             selectedT08Discount = discountEval
         )
         val effectiveT08Discount = if (promoSelection.useSelectedT08Discount) discountEval else null
-        val discountTotal = promoSelection.totalDiscountRupiah.coerceIn(0L, grossTotal)
+        val bisiDiscountTotal = bisiPlan?.allocation?.freeValueRupiah ?: 0L
+        val promoAndT08Discount = promoSelection.totalDiscountRupiah.coerceIn(0L, paidGrossTotal)
+        val discountTotal = Math.addExact(bisiDiscountTotal, promoAndT08Discount).coerceIn(0L, grossTotal)
         val grandTotal = (grossTotal - discountTotal).coerceAtLeast(0L)
         val allocatedDiscountByLineId = promoSelection.lineAllocations
 
@@ -1152,7 +1293,197 @@ class RoomCheckoutRepository(
             .mapValues { it.value.first() }
 
         val consumedApprovalIds = mutableListOf<String>()
-        val plannedLines = ArrayList<PlannedSaleLine>(cartLines.size)
+        val plannedLines = ArrayList<PlannedSaleLine>(cartLines.size + 2)
+
+        suspend fun planRefillComponents(
+            cartLine: CartLineEntity,
+            productName: String,
+            linkedInvItem: InventoryItemEntity?,
+            fillMl: Int,
+            capacityMl: Int,
+            sliceSubtotal: Long,
+            skipUsageLimitCheck: Boolean
+        ): DomainResult<List<PlannedComponent>> {
+            val resultComponents = mutableListOf<PlannedComponent>()
+            if (cartLine.recipeId != null) {
+                val recipe = t05Dao.getRecipeById(tenantId, cartLine.recipeId)
+                    ?: return DomainResult.Failure(
+                        code = ErrorCode.VALIDATION_ERROR,
+                        safeMessage = "Resep racikan pada baris keranjang tidak ditemukan."
+                    )
+                if (recipe.isActive != 1) {
+                    return DomainResult.Failure(
+                        code = ErrorCode.ITEM_INACTIVE,
+                        safeMessage = "Resep \"${recipe.recipeName}\" sedang nonaktif."
+                    )
+                }
+                val recipeComps = t05Dao.getRecipeComponentsForRecipes(tenantId, listOf(recipe.id))
+                if (recipeComps.isEmpty()) {
+                    return DomainResult.Failure(
+                        code = ErrorCode.VALIDATION_ERROR,
+                        safeMessage = "Resep \"${recipe.recipeName}\" tidak memiliki komponen."
+                    )
+                }
+                val invItemsMap = t05Dao.getInventoryItemsByIds(
+                    tenantId = tenantId,
+                    itemIds = recipeComps.map { it.inventoryItemId }.distinct()
+                ).associateBy { it.id }
+
+                val domainComps = recipeComps.map { comp ->
+                    val item = invItemsMap[comp.inventoryItemId]
+                        ?: return DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Komponen bahan resep tidak ditemukan pada toko aktif."
+                        )
+                    val cat = InventoryCategory.fromRaw(item.inventoryCategory) ?: InventoryCategory.OTHER
+                    RecipeComponentRecord(
+                        id = comp.id,
+                        tenantId = session.tenantId,
+                        recipeId = RecipeId(recipe.id),
+                        inventoryItemId = InventoryItemId(item.id),
+                        inventoryItemName = item.itemName,
+                        inventoryCategory = cat,
+                        percentage = RecipePercentage(comp.percentage),
+                        componentOrder = comp.componentOrder
+                    )
+                }
+
+                val seedSlots = domainComps.count { it.inventoryCategory == InventoryCategory.SEED }
+                val resolvedComps = if (seedSlots == 1 && linkedInvItem != null) {
+                    domainComps.map { comp ->
+                        if (comp.inventoryCategory == InventoryCategory.SEED) {
+                            comp.copy(
+                                inventoryItemId = InventoryItemId(linkedInvItem.id),
+                                inventoryItemName = linkedInvItem.itemName,
+                                inventoryCategory = InventoryCategory.fromRaw(linkedInvItem.inventoryCategory)
+                                    ?: InventoryCategory.SEED
+                            )
+                        } else {
+                            comp
+                        }
+                    }
+                } else {
+                    domainComps
+                }
+
+                val allocRes = RecipeVolumeAllocator.allocate(
+                    containerCapacityMl = capacityMl,
+                    actualFillMl = fillMl,
+                    components = resolvedComps
+                )
+                if (allocRes is DomainResult.Failure) {
+                    return allocRes
+                }
+                val allocated = (allocRes as DomainResult.Success).data
+
+                for (compAlloc in allocated) {
+                    if (com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot.isGenericSeedId(compAlloc.inventoryItemId.value)) {
+                        return DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Produk belum terhubung ke item stok bibit aroma untuk resep \"${recipe.recipeName}\"."
+                        )
+                    }
+                    val invItem = stockDao.getInventoryItem(tenantId, compAlloc.inventoryItemId.value)
+                        ?: return DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Komponen bahan ${compAlloc.componentName} tidak ditemukan."
+                        )
+                    if (invItem.isActive != 1) {
+                        return DomainResult.Failure(
+                            code = ErrorCode.ITEM_INACTIVE,
+                            safeMessage = "Bahan \"${invItem.itemName}\" sedang nonaktif."
+                        )
+                    }
+                    if (invItem.unitType != UnitType.ML.name) {
+                        return DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Bahan \"${invItem.itemName}\" harus bersatuan ML."
+                        )
+                    }
+
+                    if (!skipUsageLimitCheck) {
+                        val approvalCheck = verifyCashierUsageLimitAndApproval(
+                            session = session,
+                            cartLineId = cartLine.id,
+                            inventoryItem = invItem,
+                            neededMl = compAlloc.quantityMl.value,
+                            activeLimits = activeUsageLimits,
+                            alreadyConsumedApprovalIds = consumedApprovalIds
+                        )
+                        if (approvalCheck is DomainResult.Failure) {
+                            return approvalCheck
+                        }
+                        (approvalCheck as DomainResult.Success).data?.let { consumedApprovalIds += it }
+                    }
+
+                    val unitPricePerMl = if (linkedInvItem != null && invItem.id == linkedInvItem.id) {
+                        cartLine.unitPriceSnapshot
+                    } else {
+                        activePricesByInvItem[invItem.id]?.sellPrice ?: 0L
+                    }
+                    val billedAmount = Math.multiplyExact(compAlloc.quantityMl.value.toLong(), unitPricePerMl)
+
+                    resultComponents += PlannedComponent(
+                        recipeId = recipe.id,
+                        recipeVersion = recipe.versionNumber,
+                        inventoryItem = invItem,
+                        componentNameSnapshot = invItem.itemName,
+                        percentageSnapshot = compAlloc.percentage.value,
+                        quantityMl = compAlloc.quantityMl.value,
+                        sellPricePerMlSnapshot = unitPricePerMl,
+                        billedAmount = billedAmount,
+                        componentOrder = compAlloc.componentOrder,
+                        movementType = StockConsumptionMovementType.REFILL_USE
+                    )
+                }
+            } else {
+                val seedItem = linkedInvItem
+                    ?: return DomainResult.Failure(
+                        code = ErrorCode.VALIDATION_ERROR,
+                        safeMessage = "Produk refill \"$productName\" belum terhubung ke item stok bibit."
+                    )
+                if (seedItem.isActive != 1) {
+                    return DomainResult.Failure(
+                        code = ErrorCode.ITEM_INACTIVE,
+                        safeMessage = "Item stok \"${seedItem.itemName}\" sedang nonaktif."
+                    )
+                }
+                if (seedItem.unitType != UnitType.ML.name) {
+                    return DomainResult.Failure(
+                        code = ErrorCode.VALIDATION_ERROR,
+                        safeMessage = "Item stok \"${seedItem.itemName}\" untuk refill wajib bersatuan ML."
+                    )
+                }
+                if (!skipUsageLimitCheck) {
+                    val approvalCheck = verifyCashierUsageLimitAndApproval(
+                        session = session,
+                        cartLineId = cartLine.id,
+                        inventoryItem = seedItem,
+                        neededMl = fillMl,
+                        activeLimits = activeUsageLimits,
+                        alreadyConsumedApprovalIds = consumedApprovalIds
+                    )
+                    if (approvalCheck is DomainResult.Failure) {
+                        return approvalCheck
+                    }
+                    (approvalCheck as DomainResult.Success).data?.let { consumedApprovalIds += it }
+                }
+
+                resultComponents += PlannedComponent(
+                    recipeId = null,
+                    recipeVersion = null,
+                    inventoryItem = seedItem,
+                    componentNameSnapshot = seedItem.itemName,
+                    percentageSnapshot = 100,
+                    quantityMl = fillMl,
+                    sellPricePerMlSnapshot = cartLine.unitPriceSnapshot,
+                    billedAmount = sliceSubtotal,
+                    componentOrder = 1,
+                    movementType = StockConsumptionMovementType.REFILL_USE
+                )
+            }
+            return DomainResult.Success(resultComponents)
+        }
 
         for (line in cartLines) {
             val itemType = SaleItemType.valueOf(line.itemType)
@@ -1224,6 +1555,105 @@ class RoomCheckoutRepository(
                 )
             }
 
+            val linkedInvItemId = line.inventoryItemId ?: t05Dao.getInventoryItemByProductId(tenantId, product.id)?.id
+            val linkedInvItem = linkedInvItemId?.let { stockDao.getInventoryItem(tenantId, it) }
+
+            val plannedService = if (line.methanolWashEnabled == 1) {
+                PlannedService(
+                    serviceCode = line.methanolWashServiceCode ?: MethanolWashConfigSnapshot.CODE_METHANOL_WASH,
+                    serviceNameSnapshot = line.methanolWashServiceNameSnapshot ?: MethanolWashConfigSnapshot.DEFAULT_SERVICE_NAME,
+                    methanolItem = methanolItem!!,
+                    bottleCount = line.methanolWashBottleCountSnapshot,
+                    mlPerBottle = line.methanolWashMlPerBottleSnapshot,
+                    totalMl = line.methanolWashTotalMlSnapshot
+                )
+            } else {
+                null
+            }
+
+            if (bisiPlan != null && line.id == bisiPlan.targetCartLineId) {
+                val fullFillMl = line.actualFillMl!!
+                val fullCapMl = line.containerCapacityMl ?: fullFillMl
+                // Validasi batas pemakaian kasir atas volume total sebelum pemecahan gratis/berbayar
+                when (val limitCheck = planRefillComponents(
+                    cartLine = line,
+                    productName = product.productName,
+                    linkedInvItem = linkedInvItem,
+                    fillMl = fullFillMl,
+                    capacityMl = fullCapMl,
+                    sliceSubtotal = line.subtotal,
+                    skipUsageLimitCheck = false
+                )) {
+                    is DomainResult.Failure -> return PrepareCheckoutResult.ImmediateReturn(limitCheck)
+                    is DomainResult.Success -> Unit
+                }
+
+                val alloc = bisiPlan.allocation
+                val freeCompsRes = planRefillComponents(
+                    cartLine = line,
+                    productName = product.productName,
+                    linkedInvItem = linkedInvItem,
+                    fillMl = alloc.freeRefillMl,
+                    capacityMl = alloc.freeRefillMl,
+                    sliceSubtotal = alloc.freeValueRupiah,
+                    skipUsageLimitCheck = true
+                )
+                if (freeCompsRes is DomainResult.Failure) {
+                    return PrepareCheckoutResult.ImmediateReturn(freeCompsRes)
+                }
+                val freeComponents = (freeCompsRes as DomainResult.Success).data
+                plannedLines += PlannedSaleLine(
+                    cartLine = line,
+                    lineOrder = plannedLines.size + 1,
+                    quantity = 1,
+                    subtotal = alloc.freeValueRupiah,
+                    itemType = itemType,
+                    unitType = unitType,
+                    itemNameSnapshot = "${product.productName} (${alloc.freeRefillMl} ml • Gratis Reward BISI)",
+                    discountAllocated = alloc.freeValueRupiah,
+                    netTotal = 0L,
+                    unitInventoryItem = null,
+                    components = freeComponents,
+                    service = plannedService,
+                    isFreeBisiSlice = true
+                )
+
+                if (alloc.paidExcessMl > 0) {
+                    val excessKey = "${line.id}__bisi_paid"
+                    val excessDiscount = (allocatedDiscountByLineId[excessKey] ?: 0L)
+                        .coerceIn(0L, alloc.paidExcessSubtotalRupiah)
+                    val excessCompsRes = planRefillComponents(
+                        cartLine = line,
+                        productName = product.productName,
+                        linkedInvItem = linkedInvItem,
+                        fillMl = alloc.paidExcessMl,
+                        capacityMl = alloc.paidExcessMl,
+                        sliceSubtotal = alloc.paidExcessSubtotalRupiah,
+                        skipUsageLimitCheck = true
+                    )
+                    if (excessCompsRes is DomainResult.Failure) {
+                        return PrepareCheckoutResult.ImmediateReturn(excessCompsRes)
+                    }
+                    val excessComponents = (excessCompsRes as DomainResult.Success).data
+                    plannedLines += PlannedSaleLine(
+                        cartLine = line,
+                        lineOrder = plannedLines.size + 1,
+                        quantity = 1,
+                        subtotal = alloc.paidExcessSubtotalRupiah,
+                        itemType = itemType,
+                        unitType = unitType,
+                        itemNameSnapshot = "${product.productName} (${alloc.paidExcessMl} ml • Kelebihan BISI berbayar)",
+                        discountAllocated = excessDiscount,
+                        netTotal = alloc.paidExcessSubtotalRupiah - excessDiscount,
+                        unitInventoryItem = null,
+                        components = excessComponents,
+                        service = null,
+                        isFreeBisiSlice = false
+                    )
+                }
+                continue
+            }
+
             val lineDiscount = allocatedDiscountByLineId[line.id] ?: 0L
             if (lineDiscount < 0L || lineDiscount > line.subtotal) {
                 return PrepareCheckoutResult.ImmediateReturn(
@@ -1235,9 +1665,6 @@ class RoomCheckoutRepository(
             }
             val lineNetTotal = line.subtotal - lineDiscount
 
-            val linkedInvItemId = line.inventoryItemId ?: t05Dao.getInventoryItemByProductId(tenantId, product.id)?.id
-            val linkedInvItem = linkedInvItemId?.let { stockDao.getInventoryItem(tenantId, it) }
-
             val plannedComponents = mutableListOf<PlannedComponent>()
             var unitItemToConsume: InventoryItemEntity? = null
 
@@ -1245,200 +1672,17 @@ class RoomCheckoutRepository(
                 SaleItemType.REFILL -> {
                     val fillMl = line.actualFillMl!!
                     val capacityMl = line.containerCapacityMl ?: fillMl
-                    if (line.recipeId != null) {
-                        val recipe = t05Dao.getRecipeById(tenantId, line.recipeId)
-                            ?: return PrepareCheckoutResult.ImmediateReturn(
-                                DomainResult.Failure(
-                                    code = ErrorCode.VALIDATION_ERROR,
-                                    safeMessage = "Resep racikan pada baris keranjang tidak ditemukan."
-                                )
-                            )
-                        if (recipe.isActive != 1) {
-                            return PrepareCheckoutResult.ImmediateReturn(
-                                DomainResult.Failure(
-                                    code = ErrorCode.ITEM_INACTIVE,
-                                    safeMessage = "Resep \"${recipe.recipeName}\" sedang nonaktif."
-                                )
-                            )
-                        }
-                        val recipeComps = t05Dao.getRecipeComponentsForRecipes(tenantId, listOf(recipe.id))
-                        if (recipeComps.isEmpty()) {
-                            return PrepareCheckoutResult.ImmediateReturn(
-                                DomainResult.Failure(
-                                    code = ErrorCode.VALIDATION_ERROR,
-                                    safeMessage = "Resep \"${recipe.recipeName}\" tidak memiliki komponen."
-                                )
-                            )
-                        }
-                        val invItemsMap = t05Dao.getInventoryItemsByIds(
-                            tenantId = tenantId,
-                            itemIds = recipeComps.map { it.inventoryItemId }.distinct()
-                        ).associateBy { it.id }
-
-                        val domainComps = recipeComps.map { comp ->
-                            val item = invItemsMap[comp.inventoryItemId]
-                                ?: return PrepareCheckoutResult.ImmediateReturn(
-                                    DomainResult.Failure(
-                                        code = ErrorCode.VALIDATION_ERROR,
-                                        safeMessage = "Komponen bahan resep tidak ditemukan pada toko aktif."
-                                    )
-                                )
-                            val cat = InventoryCategory.fromRaw(item.inventoryCategory) ?: InventoryCategory.OTHER
-                            RecipeComponentRecord(
-                                id = comp.id,
-                                tenantId = session.tenantId,
-                                recipeId = RecipeId(recipe.id),
-                                inventoryItemId = InventoryItemId(item.id),
-                                inventoryItemName = item.itemName,
-                                inventoryCategory = cat,
-                                percentage = RecipePercentage(comp.percentage),
-                                componentOrder = comp.componentOrder
-                            )
-                        }
-
-                        val seedSlots = domainComps.count { it.inventoryCategory == InventoryCategory.SEED }
-                        val resolvedComps = if (seedSlots == 1 && linkedInvItem != null) {
-                            domainComps.map { comp ->
-                                if (comp.inventoryCategory == InventoryCategory.SEED) {
-                                    comp.copy(
-                                        inventoryItemId = InventoryItemId(linkedInvItem.id),
-                                        inventoryItemName = linkedInvItem.itemName,
-                                        inventoryCategory = InventoryCategory.fromRaw(linkedInvItem.inventoryCategory)
-                                            ?: InventoryCategory.SEED
-                                    )
-                                } else {
-                                    comp
-                                }
-                            }
-                        } else {
-                            domainComps
-                        }
-
-                        val allocRes = RecipeVolumeAllocator.allocate(
-                            containerCapacityMl = capacityMl,
-                            actualFillMl = fillMl,
-                            components = resolvedComps
-                        )
-                        if (allocRes is DomainResult.Failure) {
-                            return PrepareCheckoutResult.ImmediateReturn(allocRes)
-                        }
-                        val allocated = (allocRes as DomainResult.Success).data
-
-                        for (compAlloc in allocated) {
-                            if (com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot.isGenericSeedId(compAlloc.inventoryItemId.value)) {
-                                return PrepareCheckoutResult.ImmediateReturn(
-                                    DomainResult.Failure(
-                                        code = ErrorCode.VALIDATION_ERROR,
-                                        safeMessage = "Produk belum terhubung ke item stok bibit aroma untuk resep \"${recipe.recipeName}\"."
-                                    )
-                                )
-                            }
-                            val invItem = stockDao.getInventoryItem(tenantId, compAlloc.inventoryItemId.value)
-                                ?: return PrepareCheckoutResult.ImmediateReturn(
-                                    DomainResult.Failure(
-                                        code = ErrorCode.VALIDATION_ERROR,
-                                        safeMessage = "Komponen bahan ${compAlloc.componentName} tidak ditemukan."
-                                    )
-                                )
-                            if (invItem.isActive != 1) {
-                                return PrepareCheckoutResult.ImmediateReturn(
-                                    DomainResult.Failure(
-                                        code = ErrorCode.ITEM_INACTIVE,
-                                        safeMessage = "Bahan \"${invItem.itemName}\" sedang nonaktif."
-                                    )
-                                )
-                            }
-                            if (invItem.unitType != UnitType.ML.name) {
-                                return PrepareCheckoutResult.ImmediateReturn(
-                                    DomainResult.Failure(
-                                        code = ErrorCode.VALIDATION_ERROR,
-                                        safeMessage = "Bahan \"${invItem.itemName}\" harus bersatuan ML."
-                                    )
-                                )
-                            }
-
-                            val approvalCheck = verifyCashierUsageLimitAndApproval(
-                                session = session,
-                                cartLineId = line.id,
-                                inventoryItem = invItem,
-                                neededMl = compAlloc.quantityMl.value,
-                                activeLimits = activeUsageLimits,
-                                alreadyConsumedApprovalIds = consumedApprovalIds
-                            )
-                            if (approvalCheck is DomainResult.Failure) {
-                                return PrepareCheckoutResult.ImmediateReturn(approvalCheck)
-                            }
-                            (approvalCheck as DomainResult.Success).data?.let { consumedApprovalIds += it }
-
-                            val unitPricePerMl = if (linkedInvItem != null && invItem.id == linkedInvItem.id) {
-                                line.unitPriceSnapshot
-                            } else {
-                                activePricesByInvItem[invItem.id]?.sellPrice ?: 0L
-                            }
-                            val billedAmount = Math.multiplyExact(compAlloc.quantityMl.value.toLong(), unitPricePerMl)
-
-                            plannedComponents += PlannedComponent(
-                                recipeId = recipe.id,
-                                recipeVersion = recipe.versionNumber,
-                                inventoryItem = invItem,
-                                componentNameSnapshot = invItem.itemName,
-                                percentageSnapshot = compAlloc.percentage.value,
-                                quantityMl = compAlloc.quantityMl.value,
-                                sellPricePerMlSnapshot = unitPricePerMl,
-                                billedAmount = billedAmount,
-                                componentOrder = compAlloc.componentOrder,
-                                movementType = StockConsumptionMovementType.REFILL_USE
-                            )
-                        }
-                    } else {
-                        val seedItem = linkedInvItem
-                            ?: return PrepareCheckoutResult.ImmediateReturn(
-                                DomainResult.Failure(
-                                    code = ErrorCode.VALIDATION_ERROR,
-                                    safeMessage = "Produk refill \"${product.productName}\" belum terhubung ke item stok bibit."
-                                )
-                            )
-                        if (seedItem.isActive != 1) {
-                            return PrepareCheckoutResult.ImmediateReturn(
-                                DomainResult.Failure(
-                                    code = ErrorCode.ITEM_INACTIVE,
-                                    safeMessage = "Item stok \"${seedItem.itemName}\" sedang nonaktif."
-                                )
-                            )
-                        }
-                        if (seedItem.unitType != UnitType.ML.name) {
-                            return PrepareCheckoutResult.ImmediateReturn(
-                                DomainResult.Failure(
-                                    code = ErrorCode.VALIDATION_ERROR,
-                                    safeMessage = "Item stok \"${seedItem.itemName}\" untuk refill wajib bersatuan ML."
-                                )
-                            )
-                        }
-                        val approvalCheck = verifyCashierUsageLimitAndApproval(
-                            session = session,
-                            cartLineId = line.id,
-                            inventoryItem = seedItem,
-                            neededMl = fillMl,
-                            activeLimits = activeUsageLimits,
-                            alreadyConsumedApprovalIds = consumedApprovalIds
-                        )
-                        if (approvalCheck is DomainResult.Failure) {
-                            return PrepareCheckoutResult.ImmediateReturn(approvalCheck)
-                        }
-                        (approvalCheck as DomainResult.Success).data?.let { consumedApprovalIds += it }
-
-                        plannedComponents += PlannedComponent(
-                            recipeId = null,
-                            recipeVersion = null,
-                            inventoryItem = seedItem,
-                            componentNameSnapshot = seedItem.itemName,
-                            percentageSnapshot = 100,
-                            quantityMl = fillMl,
-                            sellPricePerMlSnapshot = line.unitPriceSnapshot,
-                            billedAmount = line.subtotal,
-                            componentOrder = 1,
-                            movementType = StockConsumptionMovementType.REFILL_USE
-                        )
+                    when (val compsRes = planRefillComponents(
+                        cartLine = line,
+                        productName = product.productName,
+                        linkedInvItem = linkedInvItem,
+                        fillMl = fillMl,
+                        capacityMl = capacityMl,
+                        sliceSubtotal = line.subtotal,
+                        skipUsageLimitCheck = false
+                    )) {
+                        is DomainResult.Failure -> return PrepareCheckoutResult.ImmediateReturn(compsRes)
+                        is DomainResult.Success -> plannedComponents += compsRes.data
                     }
                 }
 
@@ -1523,21 +1767,11 @@ class RoomCheckoutRepository(
                 }
             }
 
-            val plannedService = if (line.methanolWashEnabled == 1) {
-                PlannedService(
-                    serviceCode = line.methanolWashServiceCode ?: MethanolWashConfigSnapshot.CODE_METHANOL_WASH,
-                    serviceNameSnapshot = line.methanolWashServiceNameSnapshot ?: MethanolWashConfigSnapshot.DEFAULT_SERVICE_NAME,
-                    methanolItem = methanolItem!!,
-                    bottleCount = line.methanolWashBottleCountSnapshot,
-                    mlPerBottle = line.methanolWashMlPerBottleSnapshot,
-                    totalMl = line.methanolWashTotalMlSnapshot
-                )
-            } else {
-                null
-            }
-
             plannedLines += PlannedSaleLine(
                 cartLine = line,
+                lineOrder = plannedLines.size + 1,
+                quantity = line.quantity,
+                subtotal = line.subtotal,
                 itemType = itemType,
                 unitType = unitType,
                 itemNameSnapshot = product.productName,
@@ -1547,6 +1781,113 @@ class RoomCheckoutRepository(
                 components = plannedComponents,
                 service = plannedService
             )
+        }
+
+        // 8b. Materialisasi item bonus promosi berstok (jika promosi memberikan produk/aroma bonus nyata)
+        if (promoSelection.grantedBonusItems.isNotEmpty()) {
+            val anchorCartLine = cartLines.first()
+            for (bonus in promoSelection.grantedBonusItems) {
+                val bonusProduct = t05Dao.getProductById(tenantId, bonus.productId)
+                    ?: return PrepareCheckoutResult.ImmediateReturn(
+                        DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Produk bonus promosi tidak ditemukan pada toko aktif."
+                        )
+                    )
+                if (bonusProduct.isActive != 1) {
+                    return PrepareCheckoutResult.ImmediateReturn(
+                        DomainResult.Failure(
+                            code = ErrorCode.ITEM_INACTIVE,
+                            safeMessage = "Produk bonus promosi \"${bonusProduct.productName}\" sedang nonaktif."
+                        )
+                    )
+                }
+                val bonusInvId = t05Dao.getInventoryItemByProductId(tenantId, bonusProduct.id)?.id
+                val bonusInvItem = bonusInvId?.let { stockDao.getInventoryItem(tenantId, it) }
+                    ?: return PrepareCheckoutResult.ImmediateReturn(
+                        DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Produk bonus \"${bonusProduct.productName}\" belum terhubung ke item stok."
+                        )
+                    )
+                if (bonusInvItem.isActive != 1) {
+                    return PrepareCheckoutResult.ImmediateReturn(
+                        DomainResult.Failure(
+                            code = ErrorCode.ITEM_INACTIVE,
+                            safeMessage = "Item stok bonus \"${bonusInvItem.itemName}\" sedang nonaktif."
+                        )
+                    )
+                }
+                val bonusCartLineTemplate = anchorCartLine.copy(
+                    productId = bonusProduct.id,
+                    unitPriceSnapshot = 0L
+                )
+                if (bonus.quantityMl > 0) {
+                    if (bonusInvItem.unitType != UnitType.ML.name) {
+                        return PrepareCheckoutResult.ImmediateReturn(
+                            DomainResult.Failure(
+                                code = ErrorCode.VALIDATION_ERROR,
+                                safeMessage = "Stok bonus aroma \"${bonusInvItem.itemName}\" harus bersatuan ML."
+                            )
+                        )
+                    }
+                    val suffix = bonus.label?.takeIf { it.isNotBlank() } ?: "Bonus Promo"
+                    plannedLines += PlannedSaleLine(
+                        cartLine = bonusCartLineTemplate,
+                        lineOrder = plannedLines.size + 1,
+                        quantity = 1,
+                        subtotal = 0L,
+                        itemType = SaleItemType.REFILL,
+                        unitType = UnitType.ML,
+                        itemNameSnapshot = "${bonusProduct.productName} (${bonus.quantityMl} ml • $suffix)",
+                        discountAllocated = 0L,
+                        netTotal = 0L,
+                        unitInventoryItem = null,
+                        components = listOf(
+                            PlannedComponent(
+                                recipeId = null,
+                                recipeVersion = null,
+                                inventoryItem = bonusInvItem,
+                                componentNameSnapshot = bonusInvItem.itemName,
+                                percentageSnapshot = 100,
+                                quantityMl = bonus.quantityMl,
+                                sellPricePerMlSnapshot = 0L,
+                                billedAmount = 0L,
+                                componentOrder = 1,
+                                movementType = StockConsumptionMovementType.REFILL_USE
+                            )
+                        ),
+                        service = null,
+                        isPromoBonusLine = true
+                    )
+                } else if (bonus.quantityUnits > 0) {
+                    if (bonusInvItem.unitType != UnitType.UNIT.name) {
+                        return PrepareCheckoutResult.ImmediateReturn(
+                            DomainResult.Failure(
+                                code = ErrorCode.VALIDATION_ERROR,
+                                safeMessage = "Stok hadiah \"${bonusInvItem.itemName}\" harus bersatuan UNIT."
+                            )
+                        )
+                    }
+                    val suffix = bonus.label?.takeIf { it.isNotBlank() } ?: "Hadiah Promo"
+                    val bonusItemType = parseSaleItemType(bonusProduct.productType) ?: SaleItemType.ACCESSORY
+                    plannedLines += PlannedSaleLine(
+                        cartLine = bonusCartLineTemplate,
+                        lineOrder = plannedLines.size + 1,
+                        quantity = bonus.quantityUnits,
+                        subtotal = 0L,
+                        itemType = bonusItemType,
+                        unitType = UnitType.UNIT,
+                        itemNameSnapshot = "${bonusProduct.productName} (${bonus.quantityUnits} pcs • $suffix)",
+                        discountAllocated = 0L,
+                        netTotal = 0L,
+                        unitInventoryItem = bonusInvItem,
+                        components = emptyList(),
+                        service = null,
+                        isPromoBonusLine = true
+                    )
+                }
+            }
         }
 
         // 9. Dry-run FIFO stock check across ALL planned consumptions BEFORE inserting PROCESSING attempt!
@@ -1582,7 +1923,8 @@ class RoomCheckoutRepository(
             discountTotal = discountTotal,
             grandTotal = grandTotal,
             plannedLines = plannedLines,
-            consumedApprovalIds = consumedApprovalIds.distinct()
+            consumedApprovalIds = consumedApprovalIds.distinct(),
+            bisiRedemption = bisiPlan
         )
     }
 
@@ -1754,14 +2096,14 @@ class RoomCheckoutRepository(
                         tenantId = tenantId,
                         transactionId = txId,
                         sourceCartLineId = plannedLine.cartLine.id,
-                        lineOrder = plannedLine.cartLine.lineOrder,
+                        lineOrder = plannedLine.lineOrder,
                         itemType = plannedLine.itemType.name,
                         productId = plannedLine.cartLine.productId,
                         itemNameSnapshot = plannedLine.itemNameSnapshot,
-                        quantity = plannedLine.cartLine.quantity,
+                        quantity = plannedLine.quantity,
                         unitType = plannedLine.unitType.name,
                         unitPriceSnapshot = plannedLine.cartLine.unitPriceSnapshot,
-                        subtotal = plannedLine.cartLine.subtotal,
+                        subtotal = plannedLine.subtotal,
                         discountAllocated = plannedLine.discountAllocated,
                         netTotal = plannedLine.netTotal,
                         createdAt = now
@@ -1804,7 +2146,7 @@ class RoomCheckoutRepository(
                     plannedLine.unitInventoryItem?.let { unitItem ->
                         allocateAndConsumeFifo(
                             inventoryItem = unitItem,
-                            quantity = plannedLine.cartLine.quantity,
+                            quantity = plannedLine.quantity,
                             unitType = UnitType.UNIT,
                             movementType = StockConsumptionMovementType.SALE_OUT,
                             referenceType = REFERENCE_TYPE_SALE_LINE,
@@ -1849,14 +2191,14 @@ class RoomCheckoutRepository(
                         id = saleLineId,
                         transactionId = txId,
                         sourceCartLineId = plannedLine.cartLine.id,
-                        lineOrder = plannedLine.cartLine.lineOrder,
+                        lineOrder = plannedLine.lineOrder,
                         itemType = plannedLine.itemType,
                         productId = ProductId(plannedLine.cartLine.productId),
                         itemNameSnapshot = plannedLine.itemNameSnapshot,
-                        quantity = plannedLine.cartLine.quantity,
+                        quantity = plannedLine.quantity,
                         unitType = plannedLine.unitType,
                         unitPriceSnapshot = Rupiah(plannedLine.cartLine.unitPriceSnapshot),
-                        subtotal = Rupiah(plannedLine.cartLine.subtotal),
+                        subtotal = Rupiah(plannedLine.subtotal),
                         discountAllocated = Rupiah(plannedLine.discountAllocated),
                         netTotal = Rupiah(plannedLine.netTotal),
                         components = componentSummaries,
@@ -1898,7 +2240,24 @@ class RoomCheckoutRepository(
                 )
             }
 
-            // T17: Simpan snapshot promosi, poin loyalitas (setelah diskon), kunjungan & reward BISI atomik
+            // T17: Simpan snapshot promosi, penukaran reward BISI, poin loyalitas, & kunjungan BISI atomik
+            val redeemedBisiRecord = if (ready.bisiRedemption != null && ready.customerId != null) {
+                promoLoyaltyRepo.redeemBisiRewardForCheckoutLocked(
+                    tenantId = tenantId,
+                    customerId = ready.customerId,
+                    transactionId = txId,
+                    transactionNumber = trxNumber,
+                    maxFreeRefillMlSnapshot = ready.bisiRedemption.allocation.maxFreeRefillMl,
+                    freeRefillMlSnapshot = ready.bisiRedemption.allocation.freeRefillMl,
+                    totalRefillMlSnapshot = ready.bisiRedemption.allocation.totalRefillMl,
+                    paidExcessMlSnapshot = ready.bisiRedemption.allocation.paidExcessMl,
+                    rewardLabelSnapshot = ready.bisiRedemption.rewardLabelSnapshot,
+                    actorUserId = actor.id,
+                    nowEpochMillis = now
+                )
+            } else {
+                null
+            }
             val loyaltyCommitOutcome = promoLoyaltyRepo.recordCheckoutPromotionAndLoyaltyLocked(
                 tenantId = session.tenantId,
                 transactionId = txId,
@@ -1906,7 +2265,9 @@ class RoomCheckoutRepository(
                 customerId = ready.customerId,
                 actorUserId = actor.id,
                 grandTotalRupiah = ready.grandTotal,
-                hasAtLeastOneRefillLine = ready.plannedLines.any { it.itemType == SaleItemType.REFILL },
+                hasAtLeastOneRefillLine = ready.plannedLines.any {
+                    it.itemType == SaleItemType.REFILL && !it.isFreeBisiSlice && !it.isPromoBonusLine
+                },
                 appliedPromotions = ready.promotionEvaluations,
                 nowEpochMillis = now
             )
@@ -2038,7 +2399,11 @@ class RoomCheckoutRepository(
                     promotionApplications = loyaltyCommitOutcome.promotionApplications,
                     earnedLoyaltyPoints = loyaltyCommitOutcome.earnedLoyaltyPoints,
                     bisiVisitRecorded = loyaltyCommitOutcome.bisiVisitRecorded,
-                    bisiRewardEarned = loyaltyCommitOutcome.bisiRewardEarned
+                    bisiRewardEarned = loyaltyCommitOutcome.bisiRewardEarned,
+                    bisiRewardRedeemed = redeemedBisiRecord != null,
+                    bisiMaxFreeRefillMlSnapshot = redeemedBisiRecord?.bisiMaxFreeRefillMlSnapshot,
+                    bisiFreeRefillMl = redeemedBisiRecord?.freeRefillMlSnapshot,
+                    bisiPaidExcessMl = redeemedBisiRecord?.paidExcessMlSnapshot
                 ),
                 operationId = txId
             )
@@ -2109,7 +2474,7 @@ class RoomCheckoutRepository(
                 if (res is DomainResult.Failure) return res
             }
             line.unitInventoryItem?.let { unitItem ->
-                val res = checkAndConsumeInMemory(unitItem, line.cartLine.quantity, UnitType.UNIT)
+                val res = checkAndConsumeInMemory(unitItem, line.quantity, UnitType.UNIT)
                 if (res is DomainResult.Failure) return res
             }
             line.service?.let { svc ->
@@ -2340,6 +2705,7 @@ class RoomCheckoutRepository(
         val visitRecorded = tx.customerId?.let {
             database.promotionLoyaltyDao().getVisitByTransaction(tenantId, tx.id) != null
         } ?: false
+        val redeemedBisi = promoLoyaltyRepo.getRedeemedBisiForTransactionLocked(tenantId, tx.id)
 
         return SettledTransactionSummary(
             transactionId = tx.id,
@@ -2368,7 +2734,11 @@ class RoomCheckoutRepository(
             isIdempotentReplay = isIdempotentReplay,
             promotionApplications = promoApps,
             earnedLoyaltyPoints = earnedPts,
-            bisiVisitRecorded = visitRecorded
+            bisiVisitRecorded = visitRecorded,
+            bisiRewardRedeemed = redeemedBisi != null,
+            bisiMaxFreeRefillMlSnapshot = redeemedBisi?.bisiMaxFreeRefillMlSnapshot,
+            bisiFreeRefillMl = redeemedBisi?.freeRefillMlSnapshot,
+            bisiPaidExcessMl = redeemedBisi?.paidExcessMlSnapshot
         )
     }
 

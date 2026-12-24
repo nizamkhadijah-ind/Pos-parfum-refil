@@ -1,5 +1,7 @@
 package com.sumberbarokah.posparfumrefill.presentation.t17
 
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.SearchCatalogUseCase
 import com.sumberbarokah.posparfumrefill.domain.loyalty.CustomerLoyaltySummary
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
 import com.sumberbarokah.posparfumrefill.domain.promotion.AdjustLoyaltyPointsUseCase
@@ -24,7 +26,8 @@ data class T17Dependencies(
     val getCustomerLoyaltySummaryUseCase: GetCustomerLoyaltySummaryUseCase,
     val adjustLoyaltyPointsUseCase: AdjustLoyaltyPointsUseCase,
     val redeemLoyaltyPointsUseCase: RedeemLoyaltyPointsUseCase,
-    val redeemBisiRewardUseCase: RedeemBisiRewardUseCase
+    val redeemBisiRewardUseCase: RedeemBisiRewardUseCase,
+    val searchCatalogUseCase: SearchCatalogUseCase? = null
 )
 
 enum class T17Tab(val label: String) {
@@ -47,6 +50,9 @@ data class PromotionFormDialogState(
     val percentageRaw: String = "",
     val maxDiscountRaw: String = "",
     val bonusLabel: String = "",
+    val bonusProductId: String = "",
+    val bonusQuantityMlRaw: String = "",
+    val bonusQuantityUnitsRaw: String = "",
     val giftValueEstimateRaw: String = "",
     val rewardPointsBonusRaw: String = "",
     val minSubtotalRaw: String = "0",
@@ -73,7 +79,8 @@ data class LoyaltyConfigFormState(
     val pointExpiryDaysRaw: String = "",
     val bisiEnabled: Boolean = true,
     val bisiRequiredVisitsRaw: String = "10",
-    val bisiRewardLabel: String = LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL
+    val bisiRewardLabel: String = LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL,
+    val bisiMaxFreeRefillMlRaw: String = ""
 )
 
 data class ManualPointAdjustDialogState(
@@ -107,6 +114,7 @@ data class T17UiState(
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
     val rules: List<PromotionRuleRecord> = emptyList(),
+    val catalogOptions: List<CatalogSearchItem> = emptyList(),
     val loyaltyConfig: LoyaltyConfigRecord? = null,
     val configForm: LoyaltyConfigFormState = LoyaltyConfigFormState(),
     val customerLoyaltySummary: CustomerLoyaltySummary? = null,

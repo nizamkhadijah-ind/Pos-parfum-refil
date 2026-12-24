@@ -10,11 +10,18 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprova
 import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalInput
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerStatusFilter
+import com.sumberbarokah.posparfumrefill.domain.discount.ApplicableDiscountEvaluation
+import com.sumberbarokah.posparfumrefill.domain.discount.DiscountCalculator
+import com.sumberbarokah.posparfumrefill.domain.discount.DiscountCartLineInput
+import com.sumberbarokah.posparfumrefill.domain.loyalty.BisiRefillAllocation
+import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyCalculator
+import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentLineInput
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentMethod
+import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
@@ -37,6 +44,10 @@ class T09CheckoutViewModel(
     val uiState: StateFlow<T09CheckoutUiState> = _uiState.asStateFlow()
 
     private var lastAttemptFailedNonConflict: Boolean = false
+    private var openedCartLines: List<CartLineDisplayUi> = emptyList()
+    private var initialT08PolicyId: String? = null
+    private var initialT08DiscountName: String? = null
+    private var benefitsPreviewRequestSeq: Long = 0L
 
     fun refreshOpenAttemptForCart(cartId: String?) {
         val cleanCartId = cartId?.trim()?.takeIf { it.isNotEmpty() }
@@ -157,6 +168,22 @@ class T09CheckoutViewModel(
             )
         }
 
+        val bisiEligibleRefillLines = cartLines.mapNotNull { line ->
+            if (line.itemType == SaleItemType.REFILL && (line.actualFillMl ?: 0) > 0) {
+                BisiRefillLineOptionUi(
+                    cartLineId = line.id,
+                    productName = line.productName,
+                    fillMl = line.actualFillMl ?: 0,
+                    unitPricePerMlRupiah = line.unitPrice.amount
+                )
+            } else {
+                null
+            }
+        }
+
+        openedCartLines = cartLines
+        initialT08PolicyId = selectedDiscountPolicyId
+        initialT08DiscountName = discountName
         lastAttemptFailedNonConflict = false
         _uiState.update {
             it.copy(
@@ -183,6 +210,19 @@ class T09CheckoutViewModel(
                 selectedDiscountPolicyId = selectedDiscountPolicyId,
                 hasFreeWashSelected = hasFreeWashSelected,
                 grandTotal = Rupiah(grandTotalAmount),
+                appliedPromotions = emptyList(),
+                bonusItemsPreview = emptyList(),
+                bonusPointsPreview = 0L,
+                bisiEnabled = true,
+                bisiMaxFreeRefillMl = null,
+                bisiRewardLabel = LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL,
+                customerBisiRewardBalance = 0L,
+                customerPointBalance = 0L,
+                bisiEligibleRefillLines = bisiEligibleRefillLines,
+                redeemBisiReward = false,
+                selectedBisiCartLineId = bisiEligibleRefillLines.firstOrNull()?.cartLineId,
+                bisiAllocationPreview = null,
+                isLoadingBenefitsPreview = deps.previewCheckoutBenefitsUseCase != null,
                 isSubmitting = false,
                 errorMessage = null,
                 canRequestUsageApproval = false,
@@ -190,6 +230,7 @@ class T09CheckoutViewModel(
                 lastSettledTransaction = null
             )
         }
+        refreshBenefitsPreview()
     }
 
     fun dismissCheckoutDialog() {
@@ -248,9 +289,12 @@ class T09CheckoutViewModel(
                 customerSearchQuery = "",
                 customerSearchResults = emptyList(),
                 customerName = customer.name,
+                redeemBisiReward = false,
+                bisiAllocationPreview = null,
                 errorMessage = null
             )
         }
+        refreshBenefitsPreview()
     }
 
     fun clearRegisteredCustomer() {
@@ -261,8 +305,232 @@ class T09CheckoutViewModel(
                 customerSearchQuery = "",
                 customerSearchResults = emptyList(),
                 customerName = "",
+                customerBisiRewardBalance = 0L,
+                customerPointBalance = 0L,
+                redeemBisiReward = false,
+                bisiAllocationPreview = null,
                 errorMessage = null
             )
+        }
+        refreshBenefitsPreview()
+    }
+
+    fun setRedeemBisiReward(enabled: Boolean) {
+        val current = _uiState.value
+        val maxFreeMl = current.bisiMaxFreeRefillMl
+        if (enabled && (current.selectedCustomer == null || !current.bisiEnabled ||
+                maxFreeMl == null || maxFreeMl <= 0 || current.customerBisiRewardBalance <= 0L ||
+                current.bisiEligibleRefillLines.isEmpty())
+        ) {
+            return
+        }
+        rotateAttemptIfNeeded()
+        val chosenLineId = current.selectedBisiCartLineId ?: current.bisiEligibleRefillLines.firstOrNull()?.cartLineId
+        _uiState.update {
+            it.copy(
+                redeemBisiReward = enabled,
+                selectedBisiCartLineId = chosenLineId,
+                errorMessage = null
+            )
+        }
+        refreshBenefitsPreview()
+    }
+
+    fun selectBisiCartLine(cartLineId: String) {
+        val current = _uiState.value
+        if (current.bisiEligibleRefillLines.none { it.cartLineId == cartLineId }) return
+        rotateAttemptIfNeeded()
+        _uiState.update {
+            it.copy(
+                selectedBisiCartLineId = cartLineId,
+                errorMessage = null
+            )
+        }
+        refreshBenefitsPreview()
+    }
+
+    private fun refreshBenefitsPreview() {
+        val previewUseCase = deps.previewCheckoutBenefitsUseCase ?: return
+        val requestId = ++benefitsPreviewRequestSeq
+        val snapshotState = _uiState.value
+        val cartLinesSnapshot = openedCartLines
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingBenefitsPreview = true) }
+
+            val currentMaxFreeMl = snapshotState.bisiMaxFreeRefillMl
+            val activeRedeemBisi = snapshotState.redeemBisiReward &&
+                snapshotState.selectedCustomer != null &&
+                snapshotState.bisiEnabled &&
+                currentMaxFreeMl != null &&
+                currentMaxFreeMl > 0 &&
+                snapshotState.customerBisiRewardBalance > 0L &&
+                snapshotState.bisiEligibleRefillLines.isNotEmpty()
+
+            val targetBisiLine = if (activeRedeemBisi) {
+                snapshotState.bisiEligibleRefillLines.firstOrNull { it.cartLineId == snapshotState.selectedBisiCartLineId }
+                    ?: snapshotState.bisiEligibleRefillLines.firstOrNull()
+            } else {
+                null
+            }
+            val bisiAllocation: BisiRefillAllocation? = if (targetBisiLine != null && currentMaxFreeMl != null && currentMaxFreeMl > 0) {
+                LoyaltyCalculator.allocateBisiRefill(
+                    totalFillMl = targetBisiLine.fillMl,
+                    maxFreeRefillMl = currentMaxFreeMl,
+                    unitPricePerMlRupiah = targetBisiLine.unitPricePerMlRupiah
+                )
+            } else {
+                null
+            }
+
+            data class PaidSlice(
+                val lineId: String,
+                val productId: String,
+                val itemType: SaleItemType,
+                val quantity: Int,
+                val lineOrder: Int,
+                val subtotalRupiah: Long,
+                val actualFillMl: Int?
+            )
+
+            val paidSlices = buildList {
+                cartLinesSnapshot.forEachIndexed { idx, line ->
+                    if (bisiAllocation != null && targetBisiLine != null && line.id == targetBisiLine.cartLineId) {
+                        if (bisiAllocation.paidExcessMl > 0) {
+                            add(
+                                PaidSlice(
+                                    lineId = "${line.id}__bisi_paid",
+                                    productId = line.productId.value,
+                                    itemType = line.itemType,
+                                    quantity = 1,
+                                    lineOrder = idx,
+                                    subtotalRupiah = bisiAllocation.paidExcessSubtotalRupiah,
+                                    actualFillMl = bisiAllocation.paidExcessMl
+                                )
+                            )
+                        }
+                    } else {
+                        add(
+                            PaidSlice(
+                                lineId = line.id,
+                                productId = line.productId.value,
+                                itemType = line.itemType,
+                                quantity = line.quantity,
+                                lineOrder = idx,
+                                subtotalRupiah = line.subtotal.amount,
+                                actualFillMl = line.actualFillMl
+                            )
+                        )
+                    }
+                }
+            }
+            val paidGrossTotal = paidSlices.sumOf { it.subtotalRupiah }
+
+            val t08Eval: ApplicableDiscountEvaluation? = initialT08PolicyId?.let { policyId ->
+                val listPoliciesUseCase = deps.listDiscountPoliciesUseCase
+                if (listPoliciesUseCase != null && paidSlices.isNotEmpty()) {
+                    val policiesRes = listPoliciesUseCase.execute(session)
+                    val policy = (policiesRes as? DomainResult.Success)?.data?.firstOrNull { it.id == policyId }
+                    if (policy != null) {
+                        val discountLines = paidSlices.map { slice ->
+                            DiscountCartLineInput(
+                                cartLineId = slice.lineId,
+                                productId = com.sumberbarokah.posparfumrefill.domain.model.ProductId(slice.productId),
+                                lineOrder = slice.lineOrder,
+                                lineSubtotal = Rupiah(slice.subtotalRupiah)
+                            )
+                        }
+                        (DiscountCalculator.evaluatePolicy(
+                            policy = policy,
+                            expectedTenantId = session.tenantId,
+                            cartLines = discountLines,
+                            nowEpochMillis = deps.clockProvider.nowEpochMillis()
+                        ) as? DomainResult.Success)?.data
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+            }
+
+            val promoLines = paidSlices.map { slice ->
+                PromotionCartLineInput(
+                    cartLineId = slice.lineId,
+                    productId = slice.productId,
+                    itemType = slice.itemType,
+                    quantity = slice.quantity,
+                    lineOrder = slice.lineOrder,
+                    lineSubtotalRupiah = slice.subtotalRupiah,
+                    actualFillMl = slice.actualFillMl
+                )
+            }
+
+            when (val res = previewUseCase(
+                session = session,
+                cartLines = promoLines,
+                customerId = snapshotState.selectedCustomer?.id,
+                selectedT08Discount = t08Eval
+            )) {
+                is DomainResult.Success -> {
+                    if (requestId != benefitsPreviewRequestSeq) return@launch
+                    val preview = res.data
+                    val config = preview.loyaltyConfig
+                    val canRedeemBisiNow = snapshotState.selectedCustomer != null &&
+                        config.bisiEnabled &&
+                        (config.bisiMaxFreeRefillMl ?: 0) > 0 &&
+                        preview.customerBisiRewardBalance > 0L &&
+                        snapshotState.bisiEligibleRefillLines.isNotEmpty()
+                    val finalRedeemBisi = activeRedeemBisi && canRedeemBisiNow
+                    val finalBisiAllocation = if (finalRedeemBisi) bisiAllocation else null
+                    val bisiDiscount = finalBisiAllocation?.freeValueRupiah ?: 0L
+                    val promoAndT08Discount = preview.promoSelection.totalDiscountRupiah.coerceIn(0L, paidGrossTotal)
+                    val combinedDiscount = (bisiDiscount + promoAndT08Discount).coerceIn(0L, snapshotState.grossTotal.amount)
+                    val newGrandTotal = (snapshotState.grossTotal.amount - combinedDiscount).coerceAtLeast(0L)
+
+                    val discountLabels = buildList {
+                        if (finalBisiAllocation != null && finalBisiAllocation.freeRefillMl > 0) {
+                            add("BISI ${finalBisiAllocation.freeRefillMl} ml")
+                        }
+                        if (preview.promoSelection.useSelectedT08Discount && !initialT08DiscountName.isNullOrBlank()) {
+                            add(initialT08DiscountName!!)
+                        }
+                        preview.promoSelection.appliedPromotions
+                            .filter { it.actualDiscountRupiah > 0L }
+                            .forEach { add(it.rule.name) }
+                    }
+                    val combinedDiscountName = discountLabels.distinct().joinToString(" + ").ifEmpty { null }
+
+                    _uiState.update { state ->
+                        val updatedRows = if (state.paymentRows.size == 1) {
+                            listOf(state.paymentRows.first().copy(amountRaw = newGrandTotal.toString()))
+                        } else {
+                            state.paymentRows
+                        }
+                        state.copy(
+                            isLoadingBenefitsPreview = false,
+                            discountTotal = Rupiah(combinedDiscount),
+                            discountName = combinedDiscountName,
+                            grandTotal = Rupiah(newGrandTotal),
+                            paymentRows = updatedRows,
+                            appliedPromotions = preview.promoSelection.appliedPromotions,
+                            bonusItemsPreview = preview.promoSelection.grantedBonusItems,
+                            bonusPointsPreview = preview.promoSelection.totalBonusPoints,
+                            bisiEnabled = config.bisiEnabled,
+                            bisiMaxFreeRefillMl = config.bisiMaxFreeRefillMl,
+                            bisiRewardLabel = config.bisiRewardLabel,
+                            customerBisiRewardBalance = preview.customerBisiRewardBalance,
+                            customerPointBalance = preview.customerPointBalance,
+                            redeemBisiReward = finalRedeemBisi,
+                            bisiAllocationPreview = finalBisiAllocation
+                        )
+                    }
+                }
+                is DomainResult.Failure -> {
+                    if (requestId != benefitsPreviewRequestSeq) return@launch
+                    _uiState.update { it.copy(isLoadingBenefitsPreview = false) }
+                }
+            }
         }
     }
 
@@ -390,7 +658,9 @@ class T09CheckoutViewModel(
                     customerId = current.selectedCustomer?.id,
                     customerName = current.selectedCustomer?.name ?: current.customerName,
                     customerContact = current.customerContact,
-                    payments = paymentInputs
+                    payments = paymentInputs,
+                    redeemBisiReward = current.redeemBisiReward,
+                    redeemBisiCartLineId = if (current.redeemBisiReward) current.selectedBisiCartLineId else null
                 )
             )
 

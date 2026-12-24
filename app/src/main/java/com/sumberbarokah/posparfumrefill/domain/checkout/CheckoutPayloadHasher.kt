@@ -27,7 +27,9 @@ object CheckoutPayloadHasher {
         customerName: String,
         customerContact: String?,
         payments: List<ValidatedPaymentLine>,
-        customerId: String? = null
+        customerId: String? = null,
+        redeemBisiReward: Boolean = false,
+        redeemBisiCartLineId: String? = null
     ): String {
         val sb = StringBuilder()
         appendField(sb, "t09-v1")
@@ -41,6 +43,10 @@ object CheckoutPayloadHasher {
         if (!customerId.isNullOrBlank()) {
             appendField(sb, "customer_id")
             appendField(sb, customerId.trim())
+        }
+        if (redeemBisiReward) {
+            appendField(sb, "bisi_redeem")
+            appendOptionalField(sb, redeemBisiCartLineId?.trim()?.takeIf { it.isNotEmpty() })
         }
 
         appendField(sb, orderedCartLines.size.toString())

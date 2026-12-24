@@ -271,6 +271,19 @@ private fun PromotionsTabContent(
                                 if (isNotEmpty()) append(" • ")
                                 append("Diskon ${rule.benefit.percentagePoints}%")
                             }
+                            if (rule.benefit.bonusQuantityMl > 0 && rule.benefit.bonusProductId == null) {
+                                if (isNotEmpty()) append(" • ")
+                                append("Gratis ${rule.benefit.bonusQuantityMl} ml")
+                            }
+                            if (!rule.benefit.bonusProductId.isNullOrBlank()) {
+                                if (isNotEmpty()) append(" • ")
+                                val qtyText = if (rule.benefit.bonusQuantityMl > 0) {
+                                    "${rule.benefit.bonusQuantityMl} ml"
+                                } else {
+                                    "${rule.benefit.bonusQuantityUnits} unit"
+                                }
+                                append("Bonus produk (${rule.benefit.bonusProductId}: $qtyText)")
+                            }
                             if (!rule.benefit.bonusLabel.isNullOrBlank()) {
                                 if (isNotEmpty()) append(" • ")
                                 append(rule.benefit.bonusLabel)
@@ -381,6 +394,38 @@ private fun LoyaltyConfigTabContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedTextField(
+                value = form.bisiMaxFreeRefillMlRaw,
+                onValueChange = { v -> onUpdateConfigForm { it.copy(bisiMaxFreeRefillMlRaw = v.filter(Char::isDigit)) } },
+                label = { Text("Maks. Volume Refill Gratis BISI (ml)") },
+                placeholder = { Text("Belum dikonfigurasi (penukaran diblokir)") },
+                supportingText = {
+                    Text("Kelebihan volume di atas batas ini otomatis dihitung sebagai refill berbayar saat checkout.")
+                },
+                enabled = editable,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("t17_bisi_max_free_ml_input")
+            )
+            val configuredLimit = form.bisiMaxFreeRefillMlRaw.trim().toIntOrNull()
+            if (configuredLimit == null || configuredLimit <= 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("t17_bisi_limit_unconfigured_banner")
+                ) {
+                    Text(
+                        text = "Batas maksimal ml gratis BISI belum diatur. Penukaran reward BISI saat checkout diblokir sampai Pemilik Toko mengaturnya.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -506,6 +551,25 @@ fun CustomerLoyaltySection(
                 text = "Kunjungan Refill Aktif: ${summary.activeBisiVisits} (Progres siklus: ${summary.bisiCycleProgress}/${summary.bisiRequiredVisits})",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val bisiLimitInfo = summary.config.bisiMaxFreeRefillMl?.takeIf { it > 0 }?.let {
+                "Maks. refill gratis BISI: $it ml (kelebihan ml ditagih sebagai refill berbayar saat checkout)"
+            } ?: "Batas maksimal ml gratis BISI belum dikonfigurasi Pemilik Toko (penukaran diblokir)"
+            Text(
+                text = bisiLimitInfo,
+                style = MaterialTheme.typography.labelSmall,
+                color = if ((summary.config.bisiMaxFreeRefillMl ?: 0) > 0) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
+                modifier = Modifier.testTag("t17_customer_bisi_limit_info")
+            )
+            Text(
+                text = "Penukaran reward BISI dilakukan langsung saat checkout transaksi refill.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("t17_customer_bisi_checkout_hint")
             )
             LinearProgressIndicator(
                 progress = {

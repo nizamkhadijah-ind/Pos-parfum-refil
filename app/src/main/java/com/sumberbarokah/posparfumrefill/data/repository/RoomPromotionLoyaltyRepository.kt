@@ -32,6 +32,7 @@ import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.promotion.AppliedPromotionEvaluation
+import com.sumberbarokah.posparfumrefill.domain.promotion.CheckoutBenefitsPreview
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionApplicationRecord
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionBenefit
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionCartLineInput
@@ -153,17 +154,38 @@ class RoomPromotionLoyaltyRepository(
             )
         }
 
-        val hasAnyBenefit = input.benefit.fixedAmountRupiah > 0L ||
-            input.benefit.percentagePoints > 0 ||
-            !input.benefit.bonusLabel.isNullOrBlank() ||
-            input.benefit.bonusQuantityMl > 0 ||
-            input.benefit.bonusQuantityUnits > 0 ||
-            input.benefit.giftValueEstimateRupiah > 0L ||
-            input.benefit.rewardPointsBonus > 0L
-        if (!hasAnyBenefit) {
+        val cleanBonusProductId = input.benefit.bonusProductId?.trim()?.ifEmpty { null }
+        val hasMonetaryDiscount = input.benefit.fixedAmountRupiah > 0L || input.benefit.percentagePoints > 0
+        val hasLinkedBonusItem = cleanBonusProductId != null &&
+            (input.benefit.bonusQuantityMl > 0 || input.benefit.bonusQuantityUnits > 0)
+        val hasRealBenefitForType = when (input.promotionType) {
+            PromotionType.FIXED_DISCOUNT -> input.benefit.fixedAmountRupiah > 0L
+            PromotionType.PERCENTAGE_DISCOUNT -> input.benefit.percentagePoints in 1..100
+            PromotionType.PRODUCT_DISCOUNT ->
+                input.conditions.targetProductIds.isNotEmpty() && hasMonetaryDiscount
+            PromotionType.BUNDLING ->
+                input.conditions.bundleProductIds.size >= 2 && hasMonetaryDiscount
+            PromotionType.FREE_REFILL ->
+                hasMonetaryDiscount || input.benefit.bonusQuantityMl > 0 || hasLinkedBonusItem
+            PromotionType.BONUS_FRAGRANCE,
+            PromotionType.MIN_PURCHASE_GIFT ->
+                hasMonetaryDiscount || hasLinkedBonusItem
+            PromotionType.LOYALTY_REWARD ->
+                hasMonetaryDiscount || input.benefit.rewardPointsBonus > 0L || hasLinkedBonusItem
+        }
+        if (!hasRealBenefitForType) {
             return@withLock DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
-                safeMessage = "Promosi wajib memiliki minimal 1 nilai diskon atau bonus/hadiah."
+                safeMessage = "Promosi wajib memiliki manfaat transaksi nyata (nominal/persen diskon, produk bonus berstok, atau bonus poin). Teks label saja tidak diizinkan."
+            )
+        }
+        if (cleanBonusProductId != null &&
+            input.benefit.bonusQuantityMl <= 0 &&
+            input.benefit.bonusQuantityUnits <= 0
+        ) {
+            return@withLock DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Produk bonus wajib disertai jumlah ml atau unit lebih dari 0."
             )
         }
 
@@ -183,6 +205,16 @@ class RoomPromotionLoyaltyRepository(
             var result: DomainResult<PromotionRuleRecord>? = null
 
             database.withTransaction {
+                if (cleanBonusProductId != null) {
+                    val bonusProduct = database.t05CatalogRecipeDao().getProductById(tenantId, cleanBonusProductId)
+                    if (bonusProduct == null || bonusProduct.isActive != 1) {
+                        result = DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Produk bonus promosi tidak ditemukan atau sedang nonaktif."
+                        )
+                        return@withTransaction
+                    }
+                }
                 val existing = input.id?.trim()?.takeIf { it.isNotEmpty() }?.let {
                     promoDao.getPromotionRuleById(tenantId, it)
                 }
@@ -373,6 +405,13 @@ class RoomPromotionLoyaltyRepository(
                 safeMessage = "Jumlah kunjungan program BISI wajib lebih dari 0."
             )
         }
+        if (input.bisiMaxFreeRefillMl != null && input.bisiMaxFreeRefillMl <= 0) {
+            return@withLock DomainResult.Failure(
+                code = ErrorCode.INVALID_VOLUME,
+                safeMessage = "Batas maksimal ml refill gratis BISI harus lebih dari 0 ml atau dikosongkan.",
+                fieldErrors = mapOf("bisiMaxFreeRefillMl" to FieldValidationCode.MUST_BE_POSITIVE)
+            )
+        }
         val cleanBisiLabel = input.bisiRewardLabel.trim().ifEmpty {
             LoyaltyConfigRecord.DEFAULT_BISI_REWARD_LABEL
         }
@@ -393,6 +432,7 @@ class RoomPromotionLoyaltyRepository(
                 bisiEnabled = if (input.bisiEnabled) 1 else 0,
                 bisiRequiredVisits = input.bisiRequiredVisits,
                 bisiRewardLabel = cleanBisiLabel,
+                bisiMaxFreeRefillMl = input.bisiMaxFreeRefillMl,
                 updatedBy = actorId,
                 updatedAt = now
             )
@@ -406,7 +446,7 @@ class RoomPromotionLoyaltyRepository(
                     objectType = "loyalty_config",
                     objectId = tenantId,
                     reason = "UPDATE_LOYALTY_CONFIG",
-                    changeSummary = "points_enabled=${entity.pointsEnabled};earn=${entity.pointsPerSpendUnit}/${entity.earnSpendUnitRupiah};expiry=${entity.pointExpiryDays ?: "NONE"};bisi_enabled=${entity.bisiEnabled};bisi_visits=${entity.bisiRequiredVisits}",
+                    changeSummary = "points_enabled=${entity.pointsEnabled};earn=${entity.pointsPerSpendUnit}/${entity.earnSpendUnitRupiah};expiry=${entity.pointExpiryDays ?: "NONE"};bisi_enabled=${entity.bisiEnabled};bisi_visits=${entity.bisiRequiredVisits};bisi_max_ml=${entity.bisiMaxFreeRefillMl ?: "NULL"}",
                     occurredAt = now,
                     idGenerator = idGenerator
                 )
@@ -664,10 +704,17 @@ class RoomPromotionLoyaltyRepository(
 
         val cleanReason = input.reason.trim().ifEmpty { "Penukaran reward BISI" }
         val cleanKey = input.idempotencyKey.trim()
+        val sourceTxId = input.sourceTransactionId?.trim()?.ifEmpty { null }
         if (cleanKey.isEmpty()) {
             return@withLock DomainResult.Failure(
                 code = ErrorCode.FIELD_REQUIRED,
                 safeMessage = "Kunci idempotensi wajib diisi."
+            )
+        }
+        if (sourceTxId == null) {
+            return@withLock DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Penukaran reward BISI wajib dilakukan terintegrasi melalui checkout transaksi refill."
             )
         }
 
@@ -680,7 +727,10 @@ class RoomPromotionLoyaltyRepository(
             database.withTransaction {
                 val existing = promoDao.getRewardLedgerByIdempotencyKey(tenantId, cleanKey)
                 if (existing != null) {
-                    if (existing.customerId != input.customerId || existing.rewardType != LoyaltyRewardType.REDEEM.name) {
+                    if (existing.customerId != input.customerId ||
+                        existing.rewardType != LoyaltyRewardType.REDEEM.name ||
+                        existing.sourceTransactionId != sourceTxId
+                    ) {
                         result = DomainResult.Failure(
                             code = ErrorCode.IDEMPOTENCY_CONFLICT,
                             safeMessage = "Kunci idempotensi sudah dipakai untuk penukaran reward lain."
@@ -696,17 +746,45 @@ class RoomPromotionLoyaltyRepository(
                     result = DomainResult.Failure(ErrorCode.CUSTOMER_NOT_FOUND, "Pelanggan tidak ditemukan pada toko aktif.")
                     return@withTransaction
                 }
+                val config = promoDao.getLoyaltyConfig(tenantId)?.toDomainRecord()
+                    ?: LoyaltyConfigRecord.defaultFor(session.tenantId, now)
+                if (!config.bisiEnabled) {
+                    result = DomainResult.Failure(
+                        code = ErrorCode.LOYALTY_REWARD_NOT_AVAILABLE,
+                        safeMessage = "Program BISI sedang dinonaktifkan."
+                    )
+                    return@withTransaction
+                }
+                val maxFreeMl = config.bisiMaxFreeRefillMl
+                if (maxFreeMl == null || maxFreeMl <= 0) {
+                    result = DomainResult.Failure(
+                        code = ErrorCode.LOYALTY_BISI_VOLUME_LIMIT_NOT_CONFIGURED,
+                        safeMessage = "Batas maksimal ml refill gratis BISI belum dikonfigurasi oleh Pemilik Toko."
+                    )
+                    return@withTransaction
+                }
+                val tx = database.checkoutDao().getSaleTransactionById(tenantId, sourceTxId)
+                if (tx == null || tx.customerId != input.customerId) {
+                    result = DomainResult.Failure(
+                        code = ErrorCode.VALIDATION_ERROR,
+                        safeMessage = "Transaksi referensi penukaran BISI tidak valid untuk pelanggan ini."
+                    )
+                    return@withTransaction
+                }
                 val balance = promoDao.getRewardBalance(tenantId, input.customerId)
                 if (balance <= 0L) {
                     result = DomainResult.Failure(
-                        code = ErrorCode.VALIDATION_ERROR,
+                        code = ErrorCode.LOYALTY_REWARD_NOT_AVAILABLE,
                         safeMessage = "Pelanggan belum memiliki saldo reward BISI yang dapat ditukar."
                     )
                     return@withTransaction
                 }
-                val config = promoDao.getLoyaltyConfig(tenantId)?.toDomainRecord()
-                    ?: LoyaltyConfigRecord.defaultFor(session.tenantId, now)
 
+                val alloc = LoyaltyCalculator.allocateBisiRefill(
+                    totalFillMl = input.requestedRefillMl ?: maxFreeMl,
+                    maxFreeRefillMl = maxFreeMl,
+                    unitPricePerMlRupiah = 0L
+                )
                 val entity = LoyaltyRewardLedgerEntity(
                     id = idGenerator(),
                     tenantId = tenantId,
@@ -715,9 +793,13 @@ class RoomPromotionLoyaltyRepository(
                     rewardType = LoyaltyRewardType.REDEEM.name,
                     rewardDelta = -1L,
                     rewardLabelSnapshot = config.bisiRewardLabel,
-                    sourceTransactionId = null,
+                    sourceTransactionId = sourceTxId,
                     sourceRefundId = null,
                     cycleNumber = null,
+                    bisiMaxFreeRefillMlSnapshot = alloc.maxFreeRefillMl,
+                    freeRefillMlSnapshot = alloc.freeRefillMl,
+                    totalRefillMlSnapshot = alloc.totalRefillMl,
+                    paidExcessMlSnapshot = alloc.paidExcessMl,
                     reason = cleanReason,
                     actorUserId = actorId,
                     occurredAt = now,
@@ -732,7 +814,7 @@ class RoomPromotionLoyaltyRepository(
                     objectType = "loyalty_reward_ledger",
                     objectId = entity.id,
                     reason = cleanReason,
-                    changeSummary = "customer_id=${input.customerId};program=BISI;delta=-1",
+                    changeSummary = "customer_id=${input.customerId};tx_id=$sourceTxId;program=BISI;delta=-1;max_ml=${alloc.maxFreeRefillMl};free_ml=${alloc.freeRefillMl};excess_ml=${alloc.paidExcessMl}",
                     occurredAt = now,
                     idGenerator = idGenerator
                 )
@@ -746,7 +828,121 @@ class RoomPromotionLoyaltyRepository(
         }
     }
 
+    override suspend fun previewCheckoutBenefits(
+        session: SessionContext,
+        cartLines: List<PromotionCartLineInput>,
+        customerId: String?,
+        selectedT08Discount: ApplicableDiscountEvaluation?
+    ): DomainResult<CheckoutBenefitsPreview> = try {
+        val guard = requireLiveUserLocked(session, requirePermission = null)
+        if (guard is DomainResult.Failure) {
+            guard
+        } else {
+            val tenantId = session.tenantId
+            val now = clockProvider.nowEpochMillis()
+            val cleanCustomerId = customerId?.trim()?.ifEmpty { null }
+            val selection = evaluatePromotionsForCheckoutLocked(
+                tenantId = tenantId,
+                cartLines = cartLines,
+                customerId = cleanCustomerId,
+                nowEpochMillis = now,
+                selectedT08Discount = selectedT08Discount
+            )
+            val config = getLoyaltyConfigForTenantLocked(tenantId.value, now)
+            val bisiBalance = cleanCustomerId?.let { promoDao.getRewardBalance(tenantId.value, it) } ?: 0L
+            val pointBalance = cleanCustomerId?.let { promoDao.getPointBalance(tenantId.value, it) } ?: 0L
+            DomainResult.Success(
+                CheckoutBenefitsPreview(
+                    promoSelection = selection,
+                    loyaltyConfig = config,
+                    customerBisiRewardBalance = bisiBalance,
+                    customerPointBalance = pointBalance
+                )
+            )
+        }
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: SQLiteException) {
+        DomainResult.Failure(ErrorCode.DATABASE_WRITE_FAILED, "Gagal mengevaluasi pratinjau promosi & loyalitas.")
+    }
+
     // ---------- Internal Helpers for RoomCheckoutRepository & RoomRefundRepository ----------
+
+    internal suspend fun getLoyaltyConfigForTenantLocked(
+        tenantId: String,
+        nowEpochMillis: Long
+    ): LoyaltyConfigRecord {
+        return promoDao.getLoyaltyConfig(tenantId)?.toDomainRecord()
+            ?: LoyaltyConfigRecord.defaultFor(TenantId(tenantId), nowEpochMillis)
+    }
+
+    internal suspend fun getBisiRewardBalanceLocked(
+        tenantId: String,
+        customerId: String
+    ): Long = promoDao.getRewardBalance(tenantId, customerId)
+
+    internal suspend fun getRedeemedBisiForTransactionLocked(
+        tenantId: String,
+        transactionId: String
+    ): LoyaltyRewardLedgerRecord? {
+        return promoDao.getRedeemedRewardByTransaction(tenantId, transactionId)?.toDomainRecord()
+    }
+
+    internal suspend fun redeemBisiRewardForCheckoutLocked(
+        tenantId: String,
+        customerId: String,
+        transactionId: String,
+        transactionNumber: String,
+        maxFreeRefillMlSnapshot: Int,
+        freeRefillMlSnapshot: Int,
+        totalRefillMlSnapshot: Int,
+        paidExcessMlSnapshot: Int,
+        rewardLabelSnapshot: String,
+        actorUserId: String,
+        nowEpochMillis: Long
+    ): LoyaltyRewardLedgerRecord {
+        val redeemKey = "t17:bisi:redeem:$transactionId"
+        val existing = promoDao.getRewardLedgerByIdempotencyKey(tenantId, redeemKey)
+        if (existing != null) {
+            return existing.toDomainRecord()!!
+        }
+        val entity = LoyaltyRewardLedgerEntity(
+            id = idGenerator(),
+            tenantId = tenantId,
+            customerId = customerId,
+            programCode = LoyaltyConfigRecord.PROGRAM_CODE_BISI,
+            rewardType = LoyaltyRewardType.REDEEM.name,
+            rewardDelta = -1L,
+            rewardLabelSnapshot = rewardLabelSnapshot,
+            sourceTransactionId = transactionId,
+            sourceRefundId = null,
+            cycleNumber = null,
+            bisiMaxFreeRefillMlSnapshot = maxFreeRefillMlSnapshot,
+            freeRefillMlSnapshot = freeRefillMlSnapshot,
+            totalRefillMlSnapshot = totalRefillMlSnapshot,
+            paidExcessMlSnapshot = paidExcessMlSnapshot,
+            reason = "Penukaran reward BISI pada $transactionNumber ($freeRefillMlSnapshot ml gratis, kelebihan $paidExcessMlSnapshot ml)",
+            actorUserId = actorUserId,
+            occurredAt = nowEpochMillis,
+            idempotencyKey = redeemKey
+        )
+        val insertedId = promoDao.insertRewardLedgerIgnore(entity)
+        if (insertedId != -1L) {
+            AuditHashChain.append(
+                dao = onboardingDao,
+                tenantId = tenantId,
+                actorUserId = actorUserId,
+                action = AUDIT_BISI_REWARD_REDEEMED,
+                objectType = "loyalty_reward_ledger",
+                objectId = entity.id,
+                reason = entity.reason,
+                changeSummary = "customer_id=$customerId;tx_id=$transactionId;program=BISI;delta=-1;max_ml=$maxFreeRefillMlSnapshot;free_ml=$freeRefillMlSnapshot;total_ml=$totalRefillMlSnapshot;excess_ml=$paidExcessMlSnapshot",
+                occurredAt = nowEpochMillis,
+                idGenerator = idGenerator
+            )
+        }
+        return entity.toDomainRecord()!!
+    }
 
     internal suspend fun evaluatePromotionsForCheckoutLocked(
         tenantId: TenantId,
@@ -1140,6 +1336,7 @@ class RoomPromotionLoyaltyRepository(
             bisiEnabled = bisiEnabled == 1,
             bisiRequiredVisits = bisiRequiredVisits,
             bisiRewardLabel = bisiRewardLabel,
+            bisiMaxFreeRefillMl = bisiMaxFreeRefillMl,
             updatedBy = updatedBy,
             updatedAtEpochMillis = updatedAt
         )
@@ -1188,6 +1385,10 @@ class RoomPromotionLoyaltyRepository(
             sourceTransactionId = sourceTransactionId,
             sourceRefundId = sourceRefundId,
             cycleNumber = cycleNumber,
+            bisiMaxFreeRefillMlSnapshot = bisiMaxFreeRefillMlSnapshot,
+            freeRefillMlSnapshot = freeRefillMlSnapshot,
+            totalRefillMlSnapshot = totalRefillMlSnapshot,
+            paidExcessMlSnapshot = paidExcessMlSnapshot,
             reason = reason,
             actorUserId = actorUserId,
             occurredAtEpochMillis = occurredAt,

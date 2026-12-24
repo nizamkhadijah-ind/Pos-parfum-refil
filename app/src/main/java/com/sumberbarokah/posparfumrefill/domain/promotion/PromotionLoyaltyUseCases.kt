@@ -1,5 +1,6 @@
 package com.sumberbarokah.posparfumrefill.domain.promotion
 
+import com.sumberbarokah.posparfumrefill.domain.discount.ApplicableDiscountEvaluation
 import com.sumberbarokah.posparfumrefill.domain.loyalty.CustomerLoyaltySummary
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyPointLedgerRecord
@@ -12,6 +13,13 @@ import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+
+data class CheckoutBenefitsPreview(
+    val promoSelection: PromotionSelectionResult,
+    val loyaltyConfig: LoyaltyConfigRecord,
+    val customerBisiRewardBalance: Long,
+    val customerPointBalance: Long
+)
 
 interface PromotionLoyaltyRepository {
     suspend fun listPromotionRules(
@@ -57,6 +65,13 @@ interface PromotionLoyaltyRepository {
         session: SessionContext,
         input: RedeemBisiRewardInput
     ): DomainResult<LoyaltyRewardLedgerRecord>
+
+    suspend fun previewCheckoutBenefits(
+        session: SessionContext,
+        cartLines: List<PromotionCartLineInput>,
+        customerId: String?,
+        selectedT08Discount: ApplicableDiscountEvaluation? = null
+    ): DomainResult<CheckoutBenefitsPreview>
 }
 
 class ListPromotionRulesUseCase(private val repository: PromotionLoyaltyRepository) {
@@ -186,5 +201,27 @@ class RedeemBisiRewardUseCase(private val repository: PromotionLoyaltyRepository
             )
         }
         return repository.redeemBisiReward(session, input)
+    }
+}
+
+class PreviewCheckoutBenefitsUseCase(private val repository: PromotionLoyaltyRepository) {
+    suspend operator fun invoke(
+        session: SessionContext,
+        cartLines: List<PromotionCartLineInput>,
+        customerId: String?,
+        selectedT08Discount: ApplicableDiscountEvaluation? = null
+    ): DomainResult<CheckoutBenefitsPreview> {
+        if (session.role != UserRole.OWNER && session.role != UserRole.CASHIER) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Anda tidak memiliki izin melihat pratinjau promosi dan loyalitas."
+            )
+        }
+        return repository.previewCheckoutBenefits(
+            session = session,
+            cartLines = cartLines,
+            customerId = customerId,
+            selectedT08Discount = selectedT08Discount
+        )
     }
 }
