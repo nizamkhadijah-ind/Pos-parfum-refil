@@ -98,6 +98,7 @@ data class T07UiState(
     val isMethanolWashAvailable: Boolean = false,
     val catalogOptions: List<CartCatalogOption> = emptyList(),
     val showAddItemDialog: Boolean = false,
+    val addItemSuccessCount: Int = 0,
     val banner: T07Banner? = null,
     val ownerWashConfigForm: MethanolWashConfigFormState = MethanolWashConfigFormState()
 ) {

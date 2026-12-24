@@ -269,7 +269,8 @@ data class T05UiState(
     val recipeForm: RecipeFormState = RecipeFormState(),
     val usageLimits: List<CashierUsageLimitRecord> = emptyList(),
     val mlInventoryItems: List<InventoryItemRecord> = emptyList(),
-    val usageLimitEditor: UsageLimitEditorState? = null
+    val usageLimitEditor: UsageLimitEditorState? = null,
+    val catalogDataVersion: Int = 0
 ) {
     val isOwner: Boolean
         get() = session.role == UserRole.OWNER

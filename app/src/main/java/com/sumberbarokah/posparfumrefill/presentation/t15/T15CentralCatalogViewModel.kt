@@ -65,7 +65,8 @@ data class T15UiState(
     val checkedUnpricedProductIds: Set<ProductId> = emptySet(),
     val bulkPriceInput: String = "",
     val individualPriceInputs: Map<ProductId, String> = emptyMap(),
-    val banner: T15Banner? = null
+    val banner: T15Banner? = null,
+    val dataVersion: Int = 0
 ) {
     val activeFilterCount: Int
         get() = listOfNotNull(
@@ -240,6 +241,7 @@ class T15CentralCatalogViewModel(
                             isMutating = false,
                             items = updatedItems,
                             selectedDetailItem = updatedDetail,
+                            dataVersion = it.dataVersion + 1,
                             banner = T15Banner(
                                 msg,
                                 if (outcome.isSelected && !outcome.hasConfiguredSellPrice) {
@@ -370,6 +372,7 @@ class T15CentralCatalogViewModel(
                             bulkPriceInput = if (clearBulk) "" else st.bulkPriceInput,
                             checkedUnpricedProductIds = st.checkedUnpricedProductIds - priceMap.keys,
                             individualPriceInputs = st.individualPriceInputs - priceMap.keys,
+                            dataVersion = st.dataVersion + 1,
                             banner = T15Banner(
                                 "Harga jual berhasil disimpan untuk ${res.data} parfum.",
                                 MessageSeverity.SUCCESS

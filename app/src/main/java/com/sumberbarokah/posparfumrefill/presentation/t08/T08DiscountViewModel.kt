@@ -379,6 +379,7 @@ class T08DiscountViewModel(
                         it.copy(
                             showForm = false,
                             form = DiscountPolicyFormState(),
+                            dataVersion = it.dataVersion + 1,
                             banner = T08Banner(msg, MessageSeverity.SUCCESS)
                         )
                     }
@@ -406,6 +407,7 @@ class T08DiscountViewModel(
                 is DomainResult.Success -> {
                     _uiState.update {
                         it.copy(
+                            dataVersion = it.dataVersion + 1,
                             banner = T08Banner(
                                 "Policy \"${result.data.name}\" dinonaktifkan. Histori transaksi lama tidak berubah.",
                                 MessageSeverity.SUCCESS

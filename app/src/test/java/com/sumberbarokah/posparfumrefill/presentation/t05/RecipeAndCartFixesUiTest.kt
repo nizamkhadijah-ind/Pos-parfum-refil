@@ -339,7 +339,7 @@ class RecipeAndCartFixesUiTest {
     }
 
     @Test
-    fun addCartItemDialog_keepsSearchResultsAfterAdding_allowsConsecutiveSelections_andPreventsDuplicates() {
+    fun addCartItemDialog_clearsSearchOnSelect_keepsDialogOpen_resetsAfterAdd_andPreventsDuplicates() {
         val catalogDao = database.catalogStockCoreDao()
         runBlocking {
             listOf(
@@ -406,8 +406,17 @@ class RecipeAndCartFixesUiTest {
         composeRule.onNodeWithTag("t07_add_option_frg-1").assertIsDisplayed()
         composeRule.onNodeWithTag("t07_add_option_frg-2").assertIsDisplayed()
 
-        // Select frg-1 and add to cart
+        // Select frg-1 -> search input clears, results vanish, dialog stays open, selected summary remains visible
         composeRule.onNodeWithTag("t07_add_option_frg-1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t07_add_item_dialog").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t07_add_search_clear").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t07_add_results_list").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t07_add_search_prompt").assertCountEquals(0)
+        composeRule.onNodeWithTag("t07_add_selected_summary").assertIsDisplayed()
+        composeRule.onNodeWithText("Dipilih: Parfum Mawar Merah").assertIsDisplayed()
+
+        // Add selected frg-1 -> dialog stays open, selection resets, form ready for next search
         composeRule.onNodeWithTag("t07_add_dialog_confirm").performClick()
         composeRule.waitUntil(5_000) {
             drainLooper()
@@ -415,17 +424,23 @@ class RecipeAndCartFixesUiTest {
         }
         composeRule.waitForIdle()
 
-        // Dialog remains open, query "Parfum" is preserved, and BOTH frg-1 & frg-2 remain visible in results!
         assertTrue(cartVm.uiState.value.showAddItemDialog)
         assertEquals(1, cartVm.uiState.value.cartLines.size)
         composeRule.onNodeWithTag("t07_add_item_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("t07_add_dialog_banner").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t07_add_selected_summary").assertCountEquals(0)
+        composeRule.onNodeWithTag("t07_add_search_prompt").assertIsDisplayed()
+
+        // Search "Parfum" again -> frg-1 badge shows "Di keranjang: 1", select frg-2 -> search clears again
+        composeRule.onNodeWithTag("t07_add_search_input").performScrollTo().performTextReplacement("Parfum")
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("t07_add_results_list").performScrollTo()
         composeRule.onNodeWithTag("t07_add_option_cart_badge_frg-1", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("t07_add_option_frg-2").performScrollTo().assertIsDisplayed()
-
-        // Immediately select frg-2 without closing/reopening and add it too
-        composeRule.onNodeWithTag("t07_add_option_frg-2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t07_add_option_frg-2").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("t07_add_search_clear").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t07_add_results_list").assertCountEquals(0)
+        composeRule.onNodeWithText("Dipilih: Parfum Melati Putih").assertIsDisplayed()
         composeRule.onNodeWithTag("t07_add_dialog_confirm").performClick()
         composeRule.waitUntil(5_000) {
             drainLooper()
@@ -442,6 +457,9 @@ class RecipeAndCartFixesUiTest {
         composeRule.onNodeWithTag("t07_add_option_frg-3").assertIsDisplayed()
         composeRule.onAllNodesWithTag("t07_add_option_frg-1").assertCountEquals(0)
         composeRule.onNodeWithTag("t07_add_option_frg-3").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("t07_add_results_list").assertCountEquals(0)
+        composeRule.onNodeWithText("Dipilih: Parfum Vanila Hangat").assertIsDisplayed()
         composeRule.onNodeWithTag("t07_add_dialog_confirm").performClick()
         composeRule.waitUntil(5_000) {
             drainLooper()

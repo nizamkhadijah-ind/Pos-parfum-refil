@@ -67,7 +67,8 @@ data class T08UiState(
     val cartValidationError: String? = null,
     val banner: T08Banner? = null,
     val showForm: Boolean = false,
-    val form: DiscountPolicyFormState = DiscountPolicyFormState()
+    val form: DiscountPolicyFormState = DiscountPolicyFormState(),
+    val dataVersion: Int = 0
 ) {
     val isOwner: Boolean
         get() = session.role == UserRole.OWNER

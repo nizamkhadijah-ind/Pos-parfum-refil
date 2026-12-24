@@ -373,6 +373,9 @@ fun T05RootScreen(
                     viewModel.closeProductDetail()
                 }
                 viewModel.loadAll()
+            } else if (target == MainWorkspaceDestination.TRANSAKSI) {
+                t07ViewModel?.refreshOperationalData()
+                t09ViewModel?.refreshOpenAttemptForCart(t07State?.cartId)
             } else if (target == MainWorkspaceDestination.RIWAYAT) {
                 t11ViewModel?.loadTransactions()
             }
@@ -481,10 +484,26 @@ fun T05RootScreen(
         }
     }
 
-    LaunchedEffect(t06State?.inventoryCatalogVersion) {
-        val version = t06State?.inventoryCatalogVersion ?: 0
-        if (version > 0) {
+    LaunchedEffect(t06State?.inventoryCatalogVersion, t15State?.dataVersion) {
+        val t06Version = t06State?.inventoryCatalogVersion ?: 0
+        val t15Version = t15State?.dataVersion ?: 0
+        if (t06Version > 0 || t15Version > 0) {
             viewModel.loadAll()
+        }
+    }
+
+    LaunchedEffect(
+        t06State?.inventoryCatalogVersion,
+        state.catalogDataVersion,
+        t15State?.dataVersion,
+        t08State?.dataVersion
+    ) {
+        val hasChange = (t06State?.inventoryCatalogVersion ?: 0) > 0 ||
+            state.catalogDataVersion > 0 ||
+            (t15State?.dataVersion ?: 0) > 0 ||
+            (t08State?.dataVersion ?: 0) > 0
+        if (hasChange) {
+            t07ViewModel?.refreshOperationalData()
         }
     }
 
@@ -1914,6 +1933,7 @@ fun T05RootScreen(
                     t11ViewModel.submitRefund(
                         onRefundCompleted = {
                             t06ViewModel?.loadAll()
+                            t07ViewModel?.refreshOperationalData()
                             t10ViewModel?.loadAll()
                             viewModel.loadAll()
                             t14ViewModel?.loadReport()

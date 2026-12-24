@@ -43,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -400,6 +401,7 @@ fun T07CartScreen(
             banner = state.banner,
             isWashAvailable = state.isMethanolWashAvailable,
             isSubmitting = state.isMutatingCart,
+            addItemSuccessCount = state.addItemSuccessCount,
             onDismissBanner = onDismissBanner,
             onDismiss = onCloseAddItem,
             onConfirm = onAddCatalogItem
@@ -586,6 +588,7 @@ private fun AddCartItemDialog(
     banner: T07Banner?,
     isWashAvailable: Boolean,
     isSubmitting: Boolean,
+    addItemSuccessCount: Int,
     onDismissBanner: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (CartCatalogOption, SaleItemType, Int, Int?, Boolean) -> Unit
@@ -610,6 +613,19 @@ private fun AddCartItemDialog(
     var qtyRaw by remember { mutableStateOf("1") }
     var fillMlRaw by remember { mutableStateOf("30") }
     var washSelected by remember { mutableStateOf(false) }
+    var lastHandledSuccessCount by remember { mutableStateOf(addItemSuccessCount) }
+
+    LaunchedEffect(addItemSuccessCount) {
+        if (addItemSuccessCount > lastHandledSuccessCount) {
+            lastHandledSuccessCount = addItemSuccessCount
+            selectedProductId = null
+            selectedType = null
+            qtyRaw = "1"
+            fillMlRaw = "30"
+            washSelected = false
+            searchQuery = ""
+        }
+    }
 
     val cartQtyByProductId = remember(cartLines) {
         cartLines.groupBy { it.productId }.mapValues { (_, lines) ->
@@ -762,7 +778,7 @@ private fun AddCartItemDialog(
                             placeholder = "Cari parfum, brand, aroma…"
                         )
 
-                        if (searchQuery.isBlank()) {
+                        if (searchQuery.isBlank() && selectedOption == null) {
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -891,6 +907,7 @@ private fun AddCartItemDialog(
                                             selectedProductId = itemOption.productId
                                             selectedType = itemOption.allowedSaleItemTypes.firstOrNull()
                                             washSelected = false
+                                            searchQuery = ""
                                         }
                                     ) {
                                         Row(
@@ -966,18 +983,45 @@ private fun AddCartItemDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "Dipilih: ${activeOption.productName}",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                    Column(
                                         modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "Dipilih: ${activeOption.productName}",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val selectedMeta = listOfNotNull(
+                                            productTypeLabel(activeOption.productType),
+                                            activeOption.brand?.takeIf { it.isNotBlank() },
+                                            activeOption.gender?.takeIf { it.isNotBlank() }
+                                        ).joinToString(" • ")
+                                        if (selectedMeta.isNotBlank()) {
+                                            Text(
+                                                text = selectedMeta,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        val activeInCart = cartQtyByProductId[activeOption.productId] ?: 0
+                                        if (activeInCart > 0) {
+                                            Text(
+                                                text = "Di keranjang: $activeInCart",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = posSuccessInkColor()
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = formatRupiahId(activeOption.sellPrice),
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),

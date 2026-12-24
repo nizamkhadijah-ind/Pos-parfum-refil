@@ -644,6 +644,7 @@ class T05ViewModel(
                             } else {
                                 it.selectedDetail
                             },
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner(
                                 message = if (editingId == null) "Item katalog lokal berhasil ditambahkan." else "Item katalog berhasil diperbarui.",
                                 severity = MessageSeverity.SUCCESS
@@ -683,6 +684,7 @@ class T05ViewModel(
                             } else {
                                 it.selectedDetail
                             },
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner(
                                 message = if (targetActive) "Item katalog diaktifkan kembali." else "Item katalog dinonaktifkan tanpa menghapus histori.",
                                 severity = MessageSeverity.SUCCESS
@@ -718,6 +720,7 @@ class T05ViewModel(
                         it.copy(
                             isSubmitting = false,
                             selectedDetail = if (it.selectedDetail?.product?.id == productId) null else it.selectedDetail,
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner("Item yang belum pernah dipakai berhasil dihapus.", MessageSeverity.SUCCESS)
                         )
                     }
@@ -776,6 +779,7 @@ class T05ViewModel(
                         it.copy(
                             isSubmitting = false,
                             aliasEditor = null,
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner("Alias produk berhasil disimpan dan menunjuk pada produk yang sama.", MessageSeverity.SUCCESS)
                         )
                     }
@@ -856,6 +860,7 @@ class T05ViewModel(
                         it.copy(
                             isSubmitting = false,
                             priceEditor = null,
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner("Harga jual baru aktif berlaku; histori lama tetap terjaga.", MessageSeverity.SUCCESS)
                         )
                     }
@@ -1170,6 +1175,7 @@ class T05ViewModel(
                         it.copy(
                             isSubmitting = false,
                             showRecipeForm = false,
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner(
                                 message = if (form.editingRecipeId == null) {
                                     "Resep racikan v1 berhasil dibuat."
@@ -1208,6 +1214,7 @@ class T05ViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner(
                                 message = if (targetActive) "Resep diaktifkan." else "Resep dinonaktifkan.",
                                 severity = MessageSeverity.SUCCESS
@@ -1308,6 +1315,7 @@ class T05ViewModel(
                         it.copy(
                             isSubmitting = false,
                             usageLimitEditor = null,
+                            catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner(
                                 message = "Batas pemakaian kasir untuk ${editor.itemName} tersimpan (${maxMl} ml/baris).",
                                 severity = MessageSeverity.SUCCESS

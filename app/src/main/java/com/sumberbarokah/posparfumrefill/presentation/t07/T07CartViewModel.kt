@@ -10,6 +10,8 @@ import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +28,7 @@ class T07CartViewModel(
     val uiState: StateFlow<T07UiState> = _uiState.asStateFlow()
 
     private val isAddInFlight = AtomicBoolean(false)
+    private var autoRefreshJob: Job? = null
 
     init {
         loadAll()
@@ -83,6 +86,79 @@ class T07CartViewModel(
         }
     }
 
+    /**
+     * Refresh otomatis non-destruktif untuk perubahan data katalog, harga, stok, atau konfigurasi operasional.
+     * - Tidak mengaktifkan spinner penuh (`isLoading`) atau menghapus `banner` maupun input form dialog.
+     * - Mempertahankan data valid terakhir bila reload gagal atau perangkat bermasalah.
+     * - Tidak mengubah snapshot harga/isi baris keranjang yang sudah tersimpan di database.
+     */
+    fun refreshOperationalData() {
+        autoRefreshJob?.cancel()
+        autoRefreshJob = viewModelScope.launch {
+            try {
+                val configResult = deps.getMethanolWashConfigUseCase.execute(session)
+                val optionsResult = deps.listCartCatalogOptionsUseCase.execute(session)
+                val shouldRefreshCart = !_uiState.value.isMutatingCart && !isAddInFlight.get()
+                val cartResult = if (shouldRefreshCart) {
+                    deps.getOrCreateActiveCartUseCase.execute(session)
+                } else {
+                    null
+                }
+
+                _uiState.update { current ->
+                    var next = current
+                    if (configResult is DomainResult.Success) {
+                        val isWashAvailable = configResult.data?.let { it.enabled && it.mlPerBottle.value > 0 } == true
+                        next = next.copy(isMethanolWashAvailable = isWashAvailable)
+                        if (current.isOwner && !current.ownerWashConfigForm.isSaving && !current.ownerWashConfigForm.hasLoadedConfig) {
+                            val cfg = configResult.data
+                            next = next.copy(
+                                ownerWashConfigForm = MethanolWashConfigFormState(
+                                    enabled = cfg?.enabled == true,
+                                    mlPerBottleRaw = cfg?.mlPerBottle?.value?.toString().orEmpty(),
+                                    hasLoadedConfig = true
+                                )
+                            )
+                        }
+                    }
+                    if (optionsResult is DomainResult.Success) {
+                        next = next.copy(catalogOptions = optionsResult.data)
+                    }
+                    if (cartResult is DomainResult.Success && !current.isMutatingCart && !isAddInFlight.get()) {
+                        next = T07UiState.fromCart(next, cartResult.data)
+                    }
+
+                    val failureMessage = when {
+                        optionsResult is DomainResult.Failure -> optionsResult.safeMessage
+                        cartResult is DomainResult.Failure -> cartResult.safeMessage
+                        configResult is DomainResult.Failure -> configResult.safeMessage
+                        else -> null
+                    }
+                    if (failureMessage != null) {
+                        next = next.copy(
+                            banner = T07Banner(
+                                message = "Gagal memperbarui data transaksi otomatis: $failureMessage",
+                                severity = MessageSeverity.ERROR
+                            )
+                        )
+                    }
+                    next
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { current ->
+                    current.copy(
+                        banner = T07Banner(
+                            message = "Gagal memperbarui data transaksi otomatis. Data terakhir tetap dipertahankan.",
+                            severity = MessageSeverity.ERROR
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     fun clearBanner() {
         _uiState.update { it.copy(banner = null) }
     }
@@ -133,6 +209,7 @@ class T07CartViewModel(
                         T07UiState.fromCart(current, result.data).copy(
                             isMutatingCart = false,
                             showAddItemDialog = current.showAddItemDialog,
+                            addItemSuccessCount = current.addItemSuccessCount + 1,
                             banner = T07Banner(
                                 message = "Ditambahkan ke keranjang: ${option.productName}.",
                                 severity = MessageSeverity.SUCCESS

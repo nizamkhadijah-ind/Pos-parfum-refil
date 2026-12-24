@@ -605,6 +605,7 @@ class T06InventoryViewModel(
                             isSubmitting = false,
                             purchaseForm = null,
                             lastPurchaseSuccess = summary,
+                            inventoryCatalogVersion = it.inventoryCatalogVersion + 1,
                             banner = T05Banner(
                                 "Nota ${data.purchase.purchaseNumber} berhasil disimpan (${data.purchase.status}).",
                                 MessageSeverity.SUCCESS
@@ -794,6 +795,7 @@ class T06InventoryViewModel(
                         it.copy(
                             isSubmitting = false,
                             correctionDialog = null,
+                            inventoryCatalogVersion = it.inventoryCatalogVersion + 1,
                             banner = T05Banner(
                                 "Koreksi ${result.data.correction.correctionNumber} diterapkan (${result.data.correction.status.name}).",
                                 MessageSeverity.SUCCESS
@@ -1042,6 +1044,7 @@ class T06InventoryViewModel(
                             isSubmitting = false,
                             adjustmentForm = null,
                             lastAdjustmentSuccess = summary,
+                            inventoryCatalogVersion = it.inventoryCatalogVersion + 1,
                             banner = T05Banner(
                                 "Penyesuaian ${data.adjustment.direction.name} ${form.itemName} berhasil dicatat.",
                                 MessageSeverity.SUCCESS
