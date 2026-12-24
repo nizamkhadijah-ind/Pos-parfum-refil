@@ -251,25 +251,28 @@
 - `customer_segment`: `id`, `tenant_id`, `segment_name`, `description`, `created_at`.
 - `customer_segment_member`: `id`, `tenant_id`, `segment_id`, `customer_id`, `created_at`. UNIQUE tenant + segment + customer.
 
-### 9.4 loyalty_point_ledger (MVP Lanjutan)
-- `id`, `tenant_id`; `customer_id`; `transaction_id` NULL; `movement_type` TEXT CHECK EARN/REDEEM/REFUND_REVERSAL/MANUAL_ADJUSTMENT/EXPIRY; `points_delta` INTEGER; `reason`; `actor_user_id`; `occurred_at`; `idempotency_key`.
-- Satu transaksi memenuhi syarat menghasilkan satu kontribusi kunjungan, bukan per botol. Poin dihitung setelah diskon. Refund mengoreksi poin proporsional; histori tidak dihapus. Saldo hanya berubah melalui ledger.
+### 9.3a loyalty_config (MVP Lanjutan — T17)
+- Kolom aktual: `tenant_id` TEXT PRIMARY KEY; `points_enabled` INTEGER NOT NULL DEFAULT 0; `earn_spend_unit_rupiah` INTEGER NOT NULL DEFAULT 10000; `points_per_spend_unit` INTEGER NOT NULL DEFAULT 1; `redeem_point_value_rupiah` INTEGER NOT NULL DEFAULT 0; `reward_catalog_label` TEXT NULL; `reward_points_cost` INTEGER NOT NULL DEFAULT 0; `point_expiry_days` INTEGER NULL; `bisi_enabled` INTEGER NOT NULL DEFAULT 1; `bisi_required_visits` INTEGER NOT NULL DEFAULT 10; `bisi_reward_label` TEXT NOT NULL DEFAULT 'Gratis 1x Refill (BISI)'; `bisi_max_free_refill_ml` INTEGER NULL; `updated_by` TEXT NULL; `updated_at` INTEGER NOT NULL.
+- PK hanya `tenant_id`; FK `tenant_id` → `tenant.id` dengan RESTRICT. `bisi_max_free_refill_ml` harus NULL (belum dikonfigurasi) atau bilangan bulat positif; OWNER yang mengatur. NULL memblokir penukaran BISI. Batas dan volume aktual penukaran disimpan sebagai snapshot pada ledger.
 
-- `bisi_max_free_refill_ml` di `loyalty_config` wajib diisi OWNER dengan bilangan bulat positif sebelum reward BISI dapat ditukar; NULL berarti belum dikonfigurasi dan penukaran ditolak. Nilai adalah batas maksimal volume refill gratis per satu penukaran, bukan batas volume transaksi biasa. Simpan snapshot batas dan volume aktual pada transaksi/penukaran agar perubahan konfigurasi tidak mengubah histori. Volume di atas batas tidak boleh digratiskan; kelebihannya harus menjadi refill berbayar terpisah sesuai harga toko.
+### 9.4 loyalty_point_ledger (MVP Lanjutan)
+- Kolom aktual: `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `customer_id` TEXT NOT NULL; `transaction_id` TEXT NULL; `movement_type` TEXT NOT NULL; `points_delta` INTEGER NOT NULL; `reason` TEXT NOT NULL; `actor_user_id` TEXT NOT NULL; `occurred_at` INTEGER NOT NULL; `expires_at` INTEGER NULL; `idempotency_key` TEXT NOT NULL.
+- FK tenant/customer → `customer_profile(tenant_id,id)`; tenant/transaction → `sale_transaction(tenant_id,id)`; tenant/actor → `app_user(tenant_id,id)`; seluruhnya RESTRICT.
+- UNIQUE `(tenant_id,id)` dan `(tenant_id,idempotency_key)`; index `(tenant_id,customer_id,occurred_at)`, `(tenant_id,transaction_id)`, `(tenant_id,actor_user_id)`.
+- `movement_type`: EARN/REDEEM/REFUND_REVERSAL/MANUAL_ADJUSTMENT/EXPIRY. Saldo dihitung dari SUM(points_delta); poin dihitung setelah diskon dan refund mengoreksi poin secara proporsional. Histori tidak dihapus.
 
 ### 9.5 loyalty_visit (MVP Lanjutan — T17)
-- `id`, `tenant_id`; `customer_id`; `transaction_id`; `visit_status` TEXT CHECK QUALIFIED/REVERSED; `qualifying_refill_line_count` INTEGER; `created_at`; `reversed_at` NULL; `reversal_reason` NULL.
-- UNIQUE tenant + transaction. Satu transaksi settled dengan minimal satu sale_line REFILL yang memenuhi syarat = tepat satu kunjungan; banyak item/botol dalam transaksi yang sama tetap satu kunjungan.
-- Pelanggan Umum tidak memiliki kunjungan member. Refund penuh membalik kunjungan; refund parsial tidak otomatis membalik kunjungan. Baris historis tidak dihapus; perubahan status dan reversal wajib berada dalam transaksi database atomik dan diaudit.
-- Progres BISI dihitung dari kunjungan QUALIFIED aktif per customer/tenant. Setiap kelipatan 10 kunjungan aktif menghasilkan satu hak reward BISI; evaluasi harus idempotent dan dapat direkonsiliasi setelah refund.
+- Kolom aktual: `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `customer_id` TEXT NOT NULL; `transaction_id` TEXT NOT NULL; `visit_status` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `reversed_at` INTEGER NULL; `reversal_refund_id` TEXT NULL.
+- FK tenant/customer → `customer_profile(tenant_id,id)` dan tenant/transaction → `sale_transaction(tenant_id,id)`; RESTRICT. UNIQUE `(tenant_id,id)` dan `(tenant_id,transaction_id)`; index `(tenant_id,customer_id,visit_status)`.
+- `visit_status`: ACTIVE/REVERSED. Satu transaksi settled dengan minimal satu sale_line REFILL qualifying = tepat satu kunjungan ACTIVE; beberapa item/botol tetap satu kunjungan. Pelanggan Umum dan transaksi tanpa refill tidak dihitung.
+- Refund penuh mengubah kunjungan menjadi REVERSED dan mencatat `reversal_refund_id`; refund parsial tidak otomatis membalik kunjungan. Histori tidak dihapus. Progres BISI dihitung dari kunjungan ACTIVE.
 
 ### 9.6 loyalty_reward_ledger (MVP Lanjutan — T17)
-- `id`, `tenant_id`; `customer_id`; `reward_type` TEXT CHECK BISI_FREE_REFILL/POINT_REDEMPTION/MANUAL_ADJUSTMENT; `movement_type` TEXT CHECK EARN/REDEEM/REVERSAL/ADJUSTMENT; `quantity_delta` INTEGER NOT NULL; `source_transaction_id` TEXT NULL; `source_visit_id` TEXT NULL; `reference_reward_id` TEXT NULL; `reason` TEXT; `actor_user_id` TEXT NULL; `occurred_at` INTEGER; `idempotency_key` TEXT NOT NULL.
-- UNIQUE tenant + idempotency_key. `quantity_delta` signed integer: EARN positif, REDEEM negatif, REVERSAL/ADJUSTMENT mengikuti koreksi hak reward. Saldo reward dihitung dari SUM(quantity_delta), bukan kolom saldo yang dapat diubah.
-- BISI menghasilkan satu unit reward `BISI_FREE_REFILL` setiap 10 kunjungan QUALIFIED aktif. Reward harus memiliki referensi siklus/idempotency stabil sehingga satu siklus tidak menghasilkan reward ganda.
-- Penukaran mengurangi saldo reward secara atomik dan wajib memiliki transaksi sumber. Jika refund menyebabkan hak yang sudah diperoleh tidak lagi valid, catat REVERSAL; jika telah ditukar, saldo dapat menjadi negatif sebagai kewajiban koreksi, tanpa menghapus histori.
-- Semua mutasi OWNER-only kecuali penukaran reward otomatis yang divalidasi domain pada checkout; KASIR tidak dapat mengubah konfigurasi atau membuat koreksi manual.
-
+- Kolom aktual: `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `customer_id` TEXT NOT NULL; `program_code` TEXT NOT NULL DEFAULT 'BISI'; `reward_type` TEXT NOT NULL; `reward_delta` INTEGER NOT NULL; `reward_label_snapshot` TEXT NOT NULL; `source_transaction_id` TEXT NULL; `source_refund_id` TEXT NULL; `cycle_number` INTEGER NULL; `bisi_max_free_refill_ml_snapshot` INTEGER NULL; `free_refill_ml_snapshot` INTEGER NULL; `total_refill_ml_snapshot` INTEGER NULL; `paid_excess_ml_snapshot` INTEGER NULL; `reason` TEXT NOT NULL; `actor_user_id` TEXT NOT NULL; `occurred_at` INTEGER NOT NULL; `idempotency_key` TEXT NOT NULL.
+- FK tenant/customer → `customer_profile(tenant_id,id)`; tenant/source_transaction → `sale_transaction(tenant_id,id)`; tenant/actor → `app_user(tenant_id,id)`; RESTRICT. UNIQUE `(tenant_id,id)` dan `(tenant_id,idempotency_key)`; index `(tenant_id,customer_id,program_code,occurred_at)`, `(tenant_id,source_transaction_id)`, `(tenant_id,actor_user_id)`.
+- `program_code` mengidentifikasi program (BISI); `reward_type`: EARN/REDEEM/REFUND_REVERSAL; `reward_delta` bertanda: EARN positif, REDEEM dan REFUND_REVERSAL negatif. Saldo dihitung dari SUM(reward_delta), bukan kolom saldo mutable.
+- Satu reward diperoleh tiap 10 kunjungan ACTIVE qualifying (atau ambang `bisi_required_visits` yang dikonfigurasi OWNER); siklus/idempotency mencegah reward ganda. Penukaran BISI dilakukan atomik di checkout, dengan snapshot batas volume, volume gratis, total volume, dan kelebihan berbayar. Reward tidak dapat diuangkan.
+- Jika refund membuat hak reward gugur, catat REFUND_REVERSAL; bila sudah ditukar saldo dapat negatif. Histori earn/redeem tidak dihapus.
 ### 9.7 audit_log
 - `id`, `tenant_id`; `actor_user_id` NULL; `action`; `object_type`; `object_id`; `reason` NULL; `change_summary` NULL; `occurred_at`; `previous_hash`; `entry_hash`.
 - Append-only hash chain. Catat aksi sensitif, pembatalan, perubahan harga, persetujuan, refund, stok, pembelian, kas, login/lockout. Jangan mencatat rahasia.
