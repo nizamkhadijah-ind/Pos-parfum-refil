@@ -138,6 +138,18 @@ interface T05CatalogRecipeDao {
         itemIds: List<String>
     ): List<InventoryItemEntity>
 
+    @Query(
+        """
+        SELECT * FROM inventory_item
+        WHERE tenant_id = :tenantId AND inventory_category = :category
+        ORDER BY created_at ASC, id ASC
+        """
+    )
+    suspend fun listInventoryItemsByCategory(
+        tenantId: String,
+        category: String
+    ): List<InventoryItemEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertInventoryItem(entity: InventoryItemEntity)
 

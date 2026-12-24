@@ -72,7 +72,9 @@ internal fun CatalogItemFormDialog(
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
     onSubmit: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    hasExistingDpg: Boolean = false,
+    hasExistingFixative: Boolean = false
 ) {
     val isEdit = form.editingProductId != null
     val chipColors = posFilterChipColors()
@@ -169,17 +171,32 @@ internal fun CatalogItemFormDialog(
                             ) {
                                 MATERIAL_CATEGORIES.forEach { cat ->
                                     val selected = form.inventoryCategory == cat
+                                    val duplicateLocked = (cat == InventoryCategory.DPG && hasExistingDpg) ||
+                                        (cat == InventoryCategory.FIXATIVE && hasExistingFixative)
+                                    val catLabel = if (duplicateLocked) {
+                                        "${inventoryCategoryLabel(cat)} (Sudah Ada)"
+                                    } else {
+                                        inventoryCategoryLabel(cat)
+                                    }
                                     FilterChip(
                                         selected = selected,
+                                        enabled = !duplicateLocked,
                                         onClick = { onUpdateForm { it.copy(inventoryCategory = cat) } },
-                                        label = { Text(inventoryCategoryLabel(cat)) },
+                                        label = { Text(catLabel) },
                                         colors = chipColors,
-                                        border = posFilterChipBorder(selected = selected),
+                                        border = posFilterChipBorder(selected = selected, enabled = !duplicateLocked),
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .testTag("t05_form_material_cat_${cat.name.lowercase()}")
                                     )
                                 }
+                            }
+                            if (hasExistingDpg || hasExistingFixative) {
+                                Text(
+                                    text = "DPG dan Fixative hanya boleh satu item tetap per toko. Item alkohol dapat ditambahkan lebih dari satu varian.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -457,7 +474,7 @@ internal fun CatalogItemFormDialog(
                                                 .heightIn(min = 48.dp)
                                                 .testTag("t05_form_open_purchases_button")
                                         ) {
-                                            Text("Pembelian & Pemasok")
+                                            Text("Manajemen Stok (Pembelian)")
                                         }
                                     }
                                     if (onOpenStockInventory != null) {
@@ -467,7 +484,7 @@ internal fun CatalogItemFormDialog(
                                                 .heightIn(min = 48.dp)
                                                 .testTag("t05_form_open_stock_button")
                                         ) {
-                                            Text("Stok & Batch")
+                                            Text("Manajemen Stok (Saldo)")
                                         }
                                     }
                                 }

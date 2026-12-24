@@ -454,8 +454,8 @@ internal fun WorkspaceBerandaScreen(
                                 ) {
                                     if (onOpenPurchases != null) {
                                         QuickShortcutTile(
-                                            title = "Pembelian",
-                                            subtitle = "Stok & pemasok",
+                                            title = "Manajemen Stok",
+                                            subtitle = "Catat nota pembelian",
                                             icon = Icons.Rounded.Add,
                                             enabled = true,
                                             onClick = onOpenPurchases,
@@ -466,8 +466,8 @@ internal fun WorkspaceBerandaScreen(
                                     }
                                     if (onOpenStockInventory != null) {
                                         QuickShortcutTile(
-                                            title = "Stok & Batch",
-                                            subtitle = "Saldo & koreksi",
+                                            title = "Manajemen Stok",
+                                            subtitle = "Saldo FIFO & penyesuaian",
                                             icon = Icons.Rounded.Settings,
                                             enabled = true,
                                             onClick = onOpenStockInventory,
@@ -1312,33 +1312,33 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Catat nota pembelian multi-item, koreksi append-only, pantau batch FIFO, dan penyesuaian stok."
+                            "Manajemen Stok: catat nota pembelian multi-item, koreksi append-only, pantau batch FIFO, dan penyesuaian stok."
                         } else {
-                            "Akses pembelian, nilai modal, dan penyesuaian stok hanya tersedia untuk Pemilik Toko (OWNER)."
+                            "Akses Manajemen Stok, nilai modal, dan penyesuaian stok hanya tersedia untuk Pemilik Toko (OWNER)."
                         },
                         modifier = Modifier.testTag("t05_lainnya_inventory_group")
                     ) {
                         T05ActionListRow(
-                            title = "Pembelian & Penerimaan Stok",
-                            subtitle = "Catat nota masuk multi-item, alokasi biaya tambahan, dan koreksi append-only",
+                            title = "Manajemen Stok — Pembelian",
+                            subtitle = "Catat nota masuk multi-item, tambah item alkohol, alokasi biaya, dan koreksi append-only",
                             icon = Icons.Rounded.ShoppingCart,
                             onClick = { onOpenPurchases?.invoke() },
                             accentColor = posSuccessInkColor(),
                             enabled = state.isOwner && onOpenPurchases != null,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Pembelian & Penerimaan Stok") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Manajemen Stok") },
                             modifier = Modifier.testTag("t05_lainnya_purchases")
                         )
 
                         T05ActionListRow(
-                            title = "Stok, Batch & Penyesuaian",
+                            title = "Manajemen Stok — Saldo & Penyesuaian",
                             subtitle = "Saldo batch FIFO, riwayat ledger, penyesuaian masuk bermodal & keluar FIFO",
                             icon = Icons.Rounded.Settings,
                             onClick = { onOpenStockInventory?.invoke() },
                             accentColor = posWarningInkColor(),
                             enabled = state.isOwner && onOpenStockInventory != null,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Stok & Penyesuaian") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Manajemen Stok") },
                             modifier = Modifier.testTag("t05_lainnya_stock_inventory")
                         )
                     }

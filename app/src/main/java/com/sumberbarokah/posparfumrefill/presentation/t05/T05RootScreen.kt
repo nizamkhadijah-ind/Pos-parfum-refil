@@ -79,7 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sumberbarokah.posparfumrefill.R
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.presentation.t04.LicenseSummaryUi
+import com.sumberbarokah.posparfumrefill.presentation.t06.AddAlcoholItemDialog
 import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseCorrectionDialog
 import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseDetailAndCorrectionScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseFormDialog
@@ -414,8 +416,8 @@ fun T05RootScreen(
                     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
                     LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
-                    LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
-                    LainnyaSubScreen.STOCK_INVENTORY -> "Stok & Penyesuaian"
+                    LainnyaSubScreen.PURCHASES -> "Manajemen Stok"
+                    LainnyaSubScreen.STOCK_INVENTORY -> "Manajemen Stok"
                     LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
                     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
                     LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
@@ -462,6 +464,13 @@ fun T05RootScreen(
     LaunchedEffect(state.showRecipeForm, t06ViewModel) {
         if (state.showRecipeForm) {
             t06ViewModel?.loadAll()
+        }
+    }
+
+    LaunchedEffect(t06State?.inventoryCatalogVersion) {
+        val version = t06State?.inventoryCatalogVersion ?: 0
+        if (version > 0) {
+            viewModel.loadAll()
         }
     }
 
@@ -1283,7 +1292,8 @@ fun T05RootScreen(
                                                 onOpenPurchaseDetail = t06ViewModel::openPurchaseDetail,
                                                 onRefresh = t06ViewModel::loadAll,
                                                 onDismissBanner = t06ViewModel::clearBanner,
-                                                onDismissSuccess = t06ViewModel::dismissLastPurchaseSuccess
+                                                onDismissSuccess = t06ViewModel::dismissLastPurchaseSuccess,
+                                                onOpenAddAlcohol = { t06ViewModel.openAlcoholForm(null) }
                                             )
                                         }
                                     }
@@ -1636,7 +1646,9 @@ fun T05RootScreen(
                 null
             },
             onSubmit = viewModel::submitCatalogForm,
-            onDismiss = viewModel::closeCatalogForm
+            onDismiss = viewModel::closeCatalogForm,
+            hasExistingDpg = state.mlInventoryItems.any { it.inventoryCategory == InventoryCategory.DPG },
+            hasExistingFixative = state.mlInventoryItems.any { it.inventoryCategory == InventoryCategory.FIXATIVE }
         )
     }
 
@@ -1721,7 +1733,18 @@ fun T05RootScreen(
                 onReview = t06ViewModel::reviewPurchaseForm,
                 onBackToEdit = t06ViewModel::backFromPurchaseConfirmation,
                 onSubmitConfirm = t06ViewModel::submitPurchase,
-                onDismiss = t06ViewModel::closePurchaseForm
+                onDismiss = t06ViewModel::closePurchaseForm,
+                onOpenAddAlcohol = { targetDraftId -> t06ViewModel.openAlcoholForm(targetDraftId) }
+            )
+        }
+
+        t06State.alcoholForm?.let { form ->
+            AddAlcoholItemDialog(
+                form = form,
+                isSubmitting = t06State.isSubmitting,
+                onNameChange = t06ViewModel::updateAlcoholName,
+                onSubmit = t06ViewModel::submitAlcoholForm,
+                onDismiss = t06ViewModel::closeAlcoholForm
             )
         }
 
@@ -1951,8 +1974,8 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
     LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
-    LainnyaSubScreen.PURCHASES -> "Pembelian & Penerimaan Stok"
-    LainnyaSubScreen.STOCK_INVENTORY -> "Stok, Batch & Penyesuaian"
+    LainnyaSubScreen.PURCHASES -> "Manajemen Stok"
+    LainnyaSubScreen.STOCK_INVENTORY -> "Manajemen Stok"
     LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
     LainnyaSubScreen.CASH_SESSION -> "Sesi Kas Kasir"
     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"

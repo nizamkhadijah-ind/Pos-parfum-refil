@@ -3,6 +3,7 @@ package com.sumberbarokah.posparfumrefill.presentation.t06
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.sumberbarokah.posparfumrefill.domain.catalog.AliasNormalizer
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
 import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseInput
 import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseLineInput
@@ -56,6 +57,10 @@ class T06InventoryViewModel(
     fun closeTopDialog(): Boolean {
         val state = _uiState.value
         return when {
+            state.alcoholForm != null -> {
+                closeAlcoholForm()
+                true
+            }
             state.correctionDialog != null -> {
                 closeCorrectionDialog()
                 true
@@ -81,7 +86,7 @@ class T06InventoryViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    banner = T05Banner("Menu pembelian & persediaan khusus Pemilik Toko (OWNER).", MessageSeverity.WARNING)
+                    banner = T05Banner("Menu Manajemen Stok khusus Pemilik Toko (OWNER).", MessageSeverity.WARNING)
                 )
             }
             return
@@ -89,6 +94,9 @@ class T06InventoryViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, purchaseError = null, stockError = null) }
+            val ensureRes = deps.ensureFixedMaterialItemsUseCase?.let { ensureUseCase ->
+                withContext(ioDispatcher) { ensureUseCase.execute(session) }
+            }
             val itemsRes = withContext(ioDispatcher) { deps.listInventoryItemsUseCase.execute(session) }
             val suppliersRes = withContext(ioDispatcher) { deps.listSuppliersUseCase.execute(session) }
             val purchasesRes = withContext(ioDispatcher) { deps.listPurchasesUseCase.execute(session) }
@@ -96,6 +104,8 @@ class T06InventoryViewModel(
             val selectedItem = _uiState.value.selectedItemFilterId
             val ledgerRes = withContext(ioDispatcher) { deps.getInventoryLedgerUseCase.execute(session, selectedItem, 200) }
             val adjRes = withContext(ioDispatcher) { deps.getStockAdjustmentHistoryUseCase.execute(session, selectedItem) }
+
+            val fixedCreatedCount = (ensureRes as? DomainResult.Success)?.data?.createdCount ?: 0
 
             _uiState.update { prev ->
                 val activeItems = (itemsRes as? DomainResult.Success)?.data ?: prev.activeItems
@@ -109,6 +119,7 @@ class T06InventoryViewModel(
                 val stockErr = (balancesRes as? DomainResult.Failure)?.safeMessage
                     ?: (ledgerRes as? DomainResult.Failure)?.safeMessage
                     ?: (adjRes as? DomainResult.Failure)?.safeMessage
+                    ?: (ensureRes as? DomainResult.Failure)?.safeMessage
 
                 val targetId = pendingPreselectedPurchaseItemId
                 val updatedForm = if (targetId != null && prev.purchaseForm != null) {
@@ -145,7 +156,12 @@ class T06InventoryViewModel(
                     ledgerEntries = ledgers,
                     adjustmentHistory = adjustments,
                     stockError = stockErr,
-                    purchaseForm = updatedForm
+                    purchaseForm = updatedForm,
+                    inventoryCatalogVersion = if (fixedCreatedCount > 0) {
+                        prev.inventoryCatalogVersion + 1
+                    } else {
+                        prev.inventoryCatalogVersion
+                    }
                 )
             }
         }
@@ -227,6 +243,126 @@ class T06InventoryViewModel(
         if (_uiState.value.isSubmitting) return
         pendingPreselectedPurchaseItemId = null
         _uiState.update { it.copy(purchaseForm = null) }
+    }
+
+    // ---- Custom Alcohol Material Form ----
+
+    fun openAlcoholForm(targetPurchaseLineDraftId: String? = null) {
+        if (!ensureOwnerPermission("MANAGE_LOCAL_CATALOG")) return
+        _uiState.update {
+            it.copy(
+                alcoholForm = AlcoholItemFormState(
+                    targetPurchaseLineDraftId = targetPurchaseLineDraftId
+                )
+            )
+        }
+    }
+
+    fun closeAlcoholForm() {
+        if (_uiState.value.isSubmitting) return
+        _uiState.update { it.copy(alcoholForm = null) }
+    }
+
+    fun updateAlcoholName(nameRaw: String) {
+        _uiState.update { state ->
+            val form = state.alcoholForm ?: return@update state
+            state.copy(alcoholForm = form.copy(nameRaw = nameRaw, fieldError = null))
+        }
+    }
+
+    fun submitAlcoholForm() {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        val form = state.alcoholForm ?: return
+        val cleaned = AliasNormalizer.cleanDisplayText(form.nameRaw)
+        if (cleaned.isEmpty()) {
+            _uiState.update {
+                it.copy(alcoholForm = form.copy(fieldError = "Nama item alkohol wajib diisi."))
+            }
+            return
+        }
+        val useCase = deps.createAlcoholInventoryItemUseCase
+        if (useCase == null) {
+            _uiState.update {
+                it.copy(
+                    alcoholForm = form.copy(fieldError = "Layanan tambah item alkohol belum tersedia.")
+                )
+            }
+            return
+        }
+
+        _uiState.update { it.copy(isSubmitting = true) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) { useCase.execute(session, cleaned) }
+            when (result) {
+                is DomainResult.Success -> {
+                    val createdInv = result.data.linkedInventoryItem
+                    _uiState.update { prev ->
+                        val nextPurchaseForm = if (prev.purchaseForm != null && createdInv != null) {
+                            val targetDraftId = form.targetPurchaseLineDraftId
+                            val updatedLines = if (targetDraftId != null && prev.purchaseForm.lines.any { it.draftId == targetDraftId }) {
+                                prev.purchaseForm.lines.map { line ->
+                                    if (line.draftId == targetDraftId) {
+                                        line.copy(
+                                            inventoryItemId = createdInv.id.value,
+                                            itemName = createdInv.itemName,
+                                            unitType = createdInv.unitType
+                                        )
+                                    } else {
+                                        line
+                                    }
+                                }
+                            } else if (prev.purchaseForm.lines.size == 1 &&
+                                prev.purchaseForm.lines.single().inventoryItemId.isNullOrBlank() &&
+                                prev.purchaseForm.lines.single().quantityRaw.isBlank()
+                            ) {
+                                val only = prev.purchaseForm.lines.single()
+                                listOf(
+                                    only.copy(
+                                        inventoryItemId = createdInv.id.value,
+                                        itemName = createdInv.itemName,
+                                        unitType = createdInv.unitType
+                                    )
+                                )
+                            } else {
+                                prev.purchaseForm.lines
+                            }
+                            val rebuilt = prev.purchaseForm.copy(lines = updatedLines)
+                            rebuilt.copy(preview = T06PreviewCalculator.recalculatePurchasePreview(rebuilt))
+                        } else {
+                            prev.purchaseForm
+                        }
+
+                        val mergedActiveItems = if (createdInv != null && prev.activeItems.none { it.id == createdInv.id }) {
+                            (prev.activeItems + createdInv).sortedBy { it.itemName.lowercase() }
+                        } else {
+                            prev.activeItems
+                        }
+
+                        prev.copy(
+                            isSubmitting = false,
+                            alcoholForm = null,
+                            activeItems = mergedActiveItems,
+                            purchaseForm = nextPurchaseForm,
+                            inventoryCatalogVersion = prev.inventoryCatalogVersion + 1,
+                            banner = T05Banner(
+                                "Item alkohol \"${result.data.product.productName}\" berhasil ditambahkan ke inventori (ml).",
+                                MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    loadAll()
+                }
+                is DomainResult.Failure -> {
+                    _uiState.update { prev ->
+                        prev.copy(
+                            isSubmitting = false,
+                            alcoholForm = prev.alcoholForm?.copy(fieldError = result.safeMessage)
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun updatePurchaseHeader(

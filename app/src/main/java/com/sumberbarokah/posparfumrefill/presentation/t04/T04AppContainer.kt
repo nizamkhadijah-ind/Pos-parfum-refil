@@ -91,8 +91,10 @@ import com.sumberbarokah.posparfumrefill.presentation.t13.T13Dependencies
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.IOException
+import com.sumberbarokah.posparfumrefill.domain.catalog.CreateAlcoholInventoryItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.EnsureFixedMaterialItemsUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetDashboardSalesSummaryUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.ListInventoryItemsUseCase
@@ -201,7 +203,9 @@ data class T06InventoryDependencies(
     val getInventoryBalancesUseCase: GetInventoryBalancesUseCase,
     val getInventoryLedgerUseCase: GetInventoryLedgerUseCase,
     val createStockAdjustmentUseCase: CreateStockAdjustmentUseCase,
-    val getStockAdjustmentHistoryUseCase: GetStockAdjustmentHistoryUseCase
+    val getStockAdjustmentHistoryUseCase: GetStockAdjustmentHistoryUseCase,
+    val ensureFixedMaterialItemsUseCase: EnsureFixedMaterialItemsUseCase? = null,
+    val createAlcoholInventoryItemUseCase: CreateAlcoholInventoryItemUseCase? = null
 )
 
 /**
@@ -463,7 +467,9 @@ class T04AppContainer(context: Context) {
                 getInventoryBalancesUseCase = GetInventoryBalancesUseCase(inventoryReadRepo),
                 getInventoryLedgerUseCase = GetInventoryLedgerUseCase(inventoryReadRepo),
                 createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(stockAdjustmentRepo),
-                getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(stockAdjustmentRepo)
+                getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(stockAdjustmentRepo),
+                ensureFixedMaterialItemsUseCase = EnsureFixedMaterialItemsUseCase(catalogPricingRepo, clock),
+                createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogPricingRepo, clock)
             )
         )
     }

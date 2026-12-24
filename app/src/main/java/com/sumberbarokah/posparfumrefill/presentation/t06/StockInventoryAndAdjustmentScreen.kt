@@ -2,6 +2,7 @@ package com.sumberbarokah.posparfumrefill.presentation.t06
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -52,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,6 +74,10 @@ import com.sumberbarokah.posparfumrefill.presentation.t05.T05StatusChip
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05SubtleDivider
 import com.sumberbarokah.posparfumrefill.presentation.t05.inventoryCategoryLabel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownItemColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownItemSelectedContainerColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownMenuBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownMenuContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
@@ -176,11 +183,11 @@ internal fun StockInventoryAndAdjustmentScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Stok, Batch FIFO & Penyesuaian",
+                            text = "Manajemen Stok",
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = "Saldo item dari batch aktif, nilai modal efektif tersisa, ledger append-only, dan penyesuaian stok OWNER.",
+                            text = "Manajemen Stok untuk saldo batch FIFO, riwayat ledger append-only, dan penyesuaian stok OWNER.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -635,11 +642,34 @@ internal fun StockAdjustmentFormDialog(
                     )
                     ExposedDropdownMenu(
                         expanded = itemDropdownExpanded,
-                        onDismissRequest = { itemDropdownExpanded = false }
+                        onDismissRequest = { itemDropdownExpanded = false },
+                        containerColor = posDropdownMenuContainerColor(),
+                        border = posDropdownMenuBorder(),
+                        modifier = Modifier.testTag("t06_adj_item_dropdown_menu")
                     ) {
                         selectableItems.forEach { item ->
+                            val isSelected = item.id.value == form.inventoryItemId
                             DropdownMenuItem(
-                                text = { Text("${item.itemName} • ${inventoryCategoryLabel(item.inventoryCategory)}") },
+                                text = {
+                                    Text(
+                                        text = "${item.itemName} • ${inventoryCategoryLabel(item.inventoryCategory)}",
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                trailingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "Item terpilih"
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                colors = posDropdownItemColors(selected = isSelected),
+                                modifier = Modifier
+                                    .background(if (isSelected) posDropdownItemSelectedContainerColor() else Color.Transparent)
+                                    .testTag("t06_adj_item_option_${item.id.value}"),
                                 onClick = {
                                     onSelectItem(item)
                                     itemDropdownExpanded = false

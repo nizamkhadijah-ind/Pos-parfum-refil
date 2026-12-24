@@ -538,3 +538,79 @@ class ManageProductAliasesUseCase(
         )
     }
 }
+
+class EnsureFixedMaterialItemsUseCase(
+    private val catalogRepository: CatalogRepository,
+    private val clockProvider: ClockProvider
+) {
+    suspend fun execute(session: SessionContext): DomainResult<EnsureFixedMaterialsResult> {
+        val access = T05AccessPolicy.requireOwnerConfigAccess(session, "MANAGE_LOCAL_CATALOG")
+        if (access is DomainResult.Failure) return access
+
+        return catalogRepository.ensureFixedMaterialItemsAtomic(
+            tenantId = session.tenantId,
+            actorUserId = session.userId,
+            occurredAtEpochMillis = clockProvider.nowEpochMillis()
+        )
+    }
+}
+
+class CreateAlcoholInventoryItemUseCase(
+    private val catalogRepository: CatalogRepository,
+    private val clockProvider: ClockProvider,
+    private val idGenerator: () -> String = { UUID.randomUUID().toString() }
+) {
+    suspend fun execute(
+        session: SessionContext,
+        alcoholNameRaw: String
+    ): DomainResult<CatalogItemDetail> {
+        val access = T05AccessPolicy.requireOwnerConfigAccess(session, "MANAGE_LOCAL_CATALOG")
+        if (access is DomainResult.Failure) return access
+
+        val cleanedName = AliasNormalizer.cleanDisplayText(alcoholNameRaw)
+        if (cleanedName.isEmpty()) {
+            return DomainResult.Failure(
+                code = ErrorCode.FIELD_REQUIRED,
+                safeMessage = "Nama item alkohol wajib diisi.",
+                fieldErrors = mapOf("product_name" to FieldValidationCode.REQUIRED),
+                retryable = false
+            )
+        }
+
+        val now = clockProvider.nowEpochMillis()
+        val productId = ProductId(idGenerator())
+        val inventoryItemId = InventoryItemId(idGenerator())
+
+        val product = ProductCatalogRecord(
+            id = productId,
+            tenantId = session.tenantId,
+            productType = ProductType.MATERIAL,
+            productName = cleanedName,
+            brand = null,
+            isActive = true,
+            createdAtEpochMillis = now,
+            updatedAtEpochMillis = now
+        )
+        val inventoryItem = InventoryItemRecord(
+            id = inventoryItemId,
+            tenantId = session.tenantId,
+            productId = productId,
+            itemName = cleanedName,
+            inventoryCategory = InventoryCategory.ALCOHOL,
+            unitType = UnitType.ML,
+            isRecipeComponent = true,
+            isActive = true,
+            createdAtEpochMillis = now,
+            updatedAtEpochMillis = now
+        )
+
+        return catalogRepository.createLocalCatalogItemAtomic(
+            product = product,
+            fragranceProfile = null,
+            aliases = emptyList(),
+            inventoryItem = inventoryItem,
+            initialPricing = null,
+            actorUserId = session.userId
+        )
+    }
+}

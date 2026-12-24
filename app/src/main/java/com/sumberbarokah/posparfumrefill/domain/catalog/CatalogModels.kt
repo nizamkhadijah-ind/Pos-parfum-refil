@@ -263,3 +263,13 @@ data class UpdateLocalCatalogItemInput(
     val brand: String? = null,
     val fragranceProfile: LocalFragranceProfileInput? = null
 )
+
+object FixedMaterialItems {
+    const val DPG_NAME = "DPG"
+    const val FIXATIVE_NAME = "Fixative"
+}
+
+data class EnsureFixedMaterialsResult(
+    val createdCount: Int,
+    val items: List<InventoryItemRecord>
+)

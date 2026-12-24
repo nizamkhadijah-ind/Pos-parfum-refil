@@ -2,6 +2,7 @@ package com.sumberbarokah.posparfumrefill.presentation.t06
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
@@ -51,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,10 +71,16 @@ import com.sumberbarokah.posparfumrefill.presentation.t05.T05StatusChip
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05SubtleDivider
 import com.sumberbarokah.posparfumrefill.presentation.t05.inventoryCategoryLabel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownItemColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownItemSelectedContainerColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownMenuBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownMenuContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
@@ -86,7 +95,8 @@ internal fun PurchaseReceiptsScreen(
     onRefresh: () -> Unit,
     onDismissBanner: () -> Unit,
     onDismissSuccess: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenAddAlcohol: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -173,12 +183,12 @@ internal fun PurchaseReceiptsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Penerimaan Pembelian & Stok",
+                            text = "Manajemen Stok",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Catat nota masuk multi-item. Biaya tambahan dialokasikan proporsional ke tiap batch FIFO.",
+                            text = "Manajemen Stok untuk nota pembelian & penerimaan stok multi-item. Biaya tambahan dialokasikan proporsional ke tiap batch FIFO.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -223,6 +233,25 @@ internal fun PurchaseReceiptsScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Catat Pembelian & Terima Stok")
+                }
+
+                if (onOpenAddAlcohol != null) {
+                    OutlinedButton(
+                        onClick = onOpenAddAlcohol,
+                        enabled = !state.isSubmitting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("t06_open_add_alcohol_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Tambah Item Alkohol (ml)")
+                    }
                 }
             }
 
@@ -413,7 +442,8 @@ internal fun PurchaseFormDialog(
     onReview: () -> Unit,
     onBackToEdit: () -> Unit,
     onSubmitConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenAddAlcohol: ((String?) -> Unit)? = null
 ) {
     BackHandler(enabled = true) {
         if (form.showConfirmation) onBackToEdit() else onDismiss()
@@ -628,6 +658,21 @@ internal fun PurchaseFormDialog(
                         Text("Tambah Baris Item")
                     }
 
+                    if (onOpenAddAlcohol != null) {
+                        OutlinedButton(
+                            onClick = { onOpenAddAlcohol(form.lines.lastOrNull()?.draftId) },
+                            enabled = !isSubmitting,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("t06_purchase_add_alcohol_button")
+                        ) {
+                            Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Tambah Item Alkohol Baru (ml)")
+                        }
+                    }
+
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surface,
@@ -779,13 +824,34 @@ private fun PurchaseLineEditorCard(
                 )
                 ExposedDropdownMenu(
                     expanded = expanded,
-                    onDismissRequest = { expanded = false }
+                    onDismissRequest = { expanded = false },
+                    containerColor = posDropdownMenuContainerColor(),
+                    border = posDropdownMenuBorder(),
+                    modifier = Modifier.testTag("t06_purchase_line_dropdown_menu_$index")
                 ) {
                     selectableItems.forEach { item ->
+                        val isSelected = item.id.value == line.inventoryItemId
                         DropdownMenuItem(
                             text = {
-                                Text("${item.itemName} • ${inventoryCategoryLabel(item.inventoryCategory)}")
+                                Text(
+                                    text = "${item.itemName} • ${inventoryCategoryLabel(item.inventoryCategory)}",
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                )
                             },
+                            trailingIcon = if (isSelected) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Item terpilih"
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            colors = posDropdownItemColors(selected = isSelected),
+                            modifier = Modifier
+                                .background(if (isSelected) posDropdownItemSelectedContainerColor() else Color.Transparent)
+                                .testTag("t06_purchase_line_${index}_option_${item.id.value}"),
                             onClick = {
                                 onSelectItem(item)
                                 expanded = false
@@ -836,4 +902,87 @@ private fun PurchaseLineEditorCard(
             }
         }
     }
+}
+
+@Composable
+internal fun AddAlcoholItemDialog(
+    form: AlcoholItemFormState,
+    isSubmitting: Boolean,
+    onNameChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    BackHandler(enabled = true) { if (!isSubmitting) onDismiss() }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        containerColor = posElevatedSurfaceColor(),
+        title = { Text("Tambah Item Alkohol") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("t06_alcohol_form_dialog"),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = posInfoSoftContainerColor(),
+                    border = BorderStroke(1.dp, posInfoBorderColor())
+                ) {
+                    Text(
+                        text = "Item alkohol ditambahkan ke katalog & inventori toko dengan unit dasar ml (stok awal 0 hingga dicatat melalui pembelian atau penyesuaian stok).",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = form.nameRaw,
+                    onValueChange = onNameChange,
+                    label = { Text("Nama Item Alkohol *") },
+                    placeholder = { Text("Contoh: Alkohol 96%, Alkohol Premium") },
+                    singleLine = true,
+                    isError = form.fieldError != null,
+                    supportingText = {
+                        Text(form.fieldError ?: "Nama wajib diisi dan tidak boleh duplikat di toko ini.")
+                    },
+                    colors = posOutlinedTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("t06_alcohol_name_input")
+                )
+
+                Text(
+                    text = "Kategori: Alkohol • Satuan Dasar: ml • Komponen Resep: Ya",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onSubmit,
+                enabled = !isSubmitting,
+                colors = posPrimaryButtonColors(),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("t06_alcohol_submit_button")
+            ) {
+                Text(if (isSubmitting) "Menyimpan..." else "Simpan Item Alkohol")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isSubmitting,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("t06_alcohol_cancel_button")
+            ) {
+                Text("Batal")
+            }
+        }
+    )
 }

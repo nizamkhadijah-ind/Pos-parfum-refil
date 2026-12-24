@@ -74,4 +74,10 @@ interface CatalogRepository {
         actorUserId: UserId,
         occurredAtEpochMillis: Long
     ): DomainResult<Unit>
+
+    suspend fun ensureFixedMaterialItemsAtomic(
+        tenantId: TenantId,
+        actorUserId: UserId,
+        occurredAtEpochMillis: Long
+    ): DomainResult<EnsureFixedMaterialsResult>
 }

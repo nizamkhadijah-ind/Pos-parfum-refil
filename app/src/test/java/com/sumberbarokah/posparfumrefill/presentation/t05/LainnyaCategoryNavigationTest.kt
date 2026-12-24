@@ -273,7 +273,9 @@ class LainnyaCategoryNavigationTest {
             composeRule.onNodeWithTag(category.testTag).performScrollTo().assertIsDisplayed()
         }
         composeRule.onNodeWithText("Transaksi & Kas").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Manajemen Stok").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("Transaksi & Layanan").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Pembelian & Persediaan").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_account_logout_button").performScrollTo().assertIsDisplayed()
 
         val detailTags = listOf(
@@ -412,6 +414,13 @@ class LainnyaCategoryNavigationTest {
         composeRule.onAllNodesWithText("Pengguna & Hak Akses").assertCountEquals(1)
         composeRule.onNodeWithTag("t05_lainnya_users").performClick()
 
+        currentCategory = LainnyaCategory.PURCHASES_INVENTORY
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Manajemen Stok — Pembelian").assertIsDisplayed()
+        composeRule.onNodeWithText("Manajemen Stok — Saldo & Penyesuaian").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Pembelian & Penerimaan Stok").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Stok, Batch & Penyesuaian").assertCountEquals(0)
+
         currentCategory = LainnyaCategory.APPEARANCE
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t05_theme_dark").performClick()
@@ -473,6 +482,11 @@ class LainnyaCategoryNavigationTest {
         composeRule.onNodeWithTag("t05_lainnya_users").performClick()
         assertEquals(false, usersOpened)
         assertTrue(lockedClicks.contains("Pengguna & Hak Akses"))
+
+        currentCategory = LainnyaCategory.PURCHASES_INVENTORY
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_purchases").performClick()
+        assertTrue(lockedClicks.contains("Manajemen Stok"))
 
         currentCategory = LainnyaCategory.PRODUCTS_RECIPES
         composeRule.waitForIdle()

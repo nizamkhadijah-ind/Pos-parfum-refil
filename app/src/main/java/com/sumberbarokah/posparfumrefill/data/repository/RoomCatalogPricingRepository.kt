@@ -14,6 +14,8 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogRepository
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchFilter
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
+import com.sumberbarokah.posparfumrefill.domain.catalog.EnsureFixedMaterialsResult
+import com.sumberbarokah.posparfumrefill.domain.catalog.FixedMaterialItems
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
 import com.sumberbarokah.posparfumrefill.domain.catalog.LocalFragranceProfileRecord
@@ -32,6 +34,7 @@ import com.sumberbarokah.posparfumrefill.domain.pricing.PricingRepository
 import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
+import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
 import java.util.UUID
 
 class RoomCatalogPricingRepository(
@@ -175,7 +178,66 @@ class RoomCatalogPricingRepository(
         actorUserId: UserId
     ): DomainResult<CatalogItemDetail> {
         return try {
+            var validationFailure: DomainResult.Failure? = null
             database.withTransaction {
+                when (inventoryItem.inventoryCategory) {
+                    InventoryCategory.DPG -> {
+                        val existingDpg = dao.listInventoryItemsByCategory(
+                            tenantId = product.tenantId.value,
+                            category = InventoryCategory.DPG.name
+                        )
+                        if (existingDpg.isNotEmpty()) {
+                            validationFailure = DomainResult.Failure(
+                                code = ErrorCode.VALIDATION_ERROR,
+                                safeMessage = "Item DPG sudah tersedia dan hanya boleh satu item tetap per toko.",
+                                fieldErrors = mapOf("inventory_category" to FieldValidationCode.OUT_OF_RANGE),
+                                retryable = false
+                            )
+                            return@withTransaction
+                        }
+                    }
+                    InventoryCategory.FIXATIVE -> {
+                        val existingFixative = dao.listInventoryItemsByCategory(
+                            tenantId = product.tenantId.value,
+                            category = InventoryCategory.FIXATIVE.name
+                        )
+                        if (existingFixative.isNotEmpty()) {
+                            validationFailure = DomainResult.Failure(
+                                code = ErrorCode.VALIDATION_ERROR,
+                                safeMessage = "Item Fixative sudah tersedia dan hanya boleh satu item tetap per toko.",
+                                fieldErrors = mapOf("inventory_category" to FieldValidationCode.OUT_OF_RANGE),
+                                retryable = false
+                            )
+                            return@withTransaction
+                        }
+                    }
+                    InventoryCategory.ALCOHOL -> {
+                        val targetNorm = AliasNormalizer.normalize(inventoryItem.itemName)
+                        val existingAlcohols = dao.listInventoryItemsByCategory(
+                            tenantId = product.tenantId.value,
+                            category = InventoryCategory.ALCOHOL.name
+                        )
+                        val duplicate = existingAlcohols.firstOrNull {
+                            AliasNormalizer.normalize(it.itemName) == targetNorm
+                        }
+                        if (duplicate != null) {
+                            val msg = if (duplicate.isActive == 1) {
+                                "Item alkohol \"${duplicate.itemName}\" sudah tersedia di toko ini."
+                            } else {
+                                "Item alkohol \"${duplicate.itemName}\" sudah terdaftar (nonaktif). Aktifkan kembali dari Katalog."
+                            }
+                            validationFailure = DomainResult.Failure(
+                                code = ErrorCode.VALIDATION_ERROR,
+                                safeMessage = msg,
+                                fieldErrors = mapOf("product_name" to FieldValidationCode.OUT_OF_RANGE),
+                                retryable = false
+                            )
+                            return@withTransaction
+                        }
+                    }
+                    else -> Unit
+                }
+
                 dao.insertProduct(product.toEntity())
                 if (fragranceProfile != null) {
                     dao.insertFragranceProfile(fragranceProfile.toEntity())
@@ -199,6 +261,9 @@ class RoomCatalogPricingRepository(
                     occurredAt = product.createdAtEpochMillis,
                     idGenerator = idGenerator
                 )
+            }
+            if (validationFailure != null) {
+                return validationFailure!!
             }
             val loaded = getCatalogItemDetail(product.tenantId, product.id, includePricingHistory = true)
             if (loaded != null) {
@@ -455,6 +520,88 @@ class RoomCatalogPricingRepository(
                 code = ErrorCode.DATABASE_WRITE_FAILED,
                 safeMessage = "Gagal menghapus item katalog.",
                 retryable = false
+            )
+        }
+    }
+
+    override suspend fun ensureFixedMaterialItemsAtomic(
+        tenantId: TenantId,
+        actorUserId: UserId,
+        occurredAtEpochMillis: Long
+    ): DomainResult<EnsureFixedMaterialsResult> {
+        return try {
+            var createdCount = 0
+            val fixedItems = mutableListOf<InventoryItemRecord>()
+            database.withTransaction {
+                val fixedSpecs = listOf(
+                    InventoryCategory.DPG to FixedMaterialItems.DPG_NAME,
+                    InventoryCategory.FIXATIVE to FixedMaterialItems.FIXATIVE_NAME
+                )
+                fixedSpecs.forEach { (category, canonicalName) ->
+                    val existing = dao.listInventoryItemsByCategory(tenantId.value, category.name)
+                    if (existing.isEmpty()) {
+                        val productId = idGenerator()
+                        val inventoryItemId = idGenerator()
+                        val productEntity = ProductCatalogEntity(
+                            id = productId,
+                            tenantId = tenantId.value,
+                            productType = ProductType.MATERIAL.name,
+                            productName = canonicalName,
+                            brand = null,
+                            isActive = 1,
+                            createdAt = occurredAtEpochMillis,
+                            updatedAt = occurredAtEpochMillis
+                        )
+                        val inventoryEntity = InventoryItemEntity(
+                            id = inventoryItemId,
+                            tenantId = tenantId.value,
+                            productId = productId,
+                            itemName = canonicalName,
+                            inventoryCategory = category.name,
+                            unitType = UnitType.ML.name,
+                            isRecipeComponent = 1,
+                            isActive = 1,
+                            createdAt = occurredAtEpochMillis,
+                            updatedAt = occurredAtEpochMillis
+                        )
+                        dao.insertProduct(productEntity)
+                        dao.insertInventoryItem(inventoryEntity)
+                        AuditHashChain.append(
+                            dao = auditDao,
+                            tenantId = tenantId.value,
+                            actorUserId = actorUserId.value,
+                            action = "FIXED_MATERIAL_INITIALIZED",
+                            objectType = "inventory_item",
+                            objectId = inventoryItemId,
+                            reason = "AUTO_INIT_FIXED_MATERIAL",
+                            changeSummary = "category=${category.name};name=$canonicalName",
+                            occurredAt = occurredAtEpochMillis,
+                            idGenerator = idGenerator
+                        )
+                        createdCount++
+                        fixedItems.add(inventoryEntity.toDomain())
+                    } else {
+                        fixedItems.add(existing.first().toDomain())
+                    }
+                }
+            }
+            DomainResult.Success(
+                EnsureFixedMaterialsResult(
+                    createdCount = createdCount,
+                    items = fixedItems
+                )
+            )
+        } catch (_: SQLiteConstraintException) {
+            DomainResult.Failure(
+                code = ErrorCode.IDEMPOTENCY_CONFLICT,
+                safeMessage = "Konflik saat inisialisasi bahan tetap DPG dan Fixative.",
+                retryable = true
+            )
+        } catch (_: SQLiteException) {
+            DomainResult.Failure(
+                code = ErrorCode.DATABASE_WRITE_FAILED,
+                safeMessage = "Gagal menyiapkan item bahan tetap DPG dan Fixative.",
+                retryable = true
             )
         }
     }

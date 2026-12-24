@@ -6,6 +6,8 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.MenuItemColors
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.TextFieldColors
@@ -190,7 +192,55 @@ fun posOutlinedTextFieldColors(): TextFieldColors {
         focusedBorderColor = accent,
         unfocusedBorderColor = MaterialTheme.colorScheme.outline,
         focusedLabelColor = accent,
+        focusedTrailingIconColor = accent,
+        unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         cursorColor = accent
+    )
+}
+
+@Composable
+fun posDropdownMenuContainerColor(): Color = posElevatedSurfaceColor()
+
+@Composable
+fun posDropdownMenuBorder(): BorderStroke =
+    BorderStroke(1.dp, if (LocalPosDarkTheme.current) PosBorderDark else PosPrimaryDark.copy(alpha = 0.20f))
+
+@Composable
+fun posDropdownItemSelectedContainerColor(): Color =
+    if (LocalPosDarkTheme.current) {
+        lerp(PosElevatedSurfaceDark, PosAccentLight, 0.18f)
+    } else {
+        PosPrimaryLight
+    }
+
+@Composable
+fun posDropdownItemTextColor(selected: Boolean): Color {
+    val isDark = LocalPosDarkTheme.current
+    return when {
+        !isDark && selected -> PosPrimaryDark
+        !isDark -> PosTextPrimary
+        selected -> PosAccentLight
+        else -> PosTextPrimaryDark
+    }
+}
+
+@Composable
+fun posDropdownItemColors(selected: Boolean): MenuItemColors {
+    val isDark = LocalPosDarkTheme.current
+    val textInk = posDropdownItemTextColor(selected = selected)
+    val iconInk = when {
+        !isDark && selected -> PosPrimary
+        !isDark -> PosPrimaryDark
+        else -> PosAccentLight
+    }
+    val disabledInk = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    return MenuDefaults.itemColors(
+        textColor = textInk,
+        leadingIconColor = iconInk,
+        trailingIconColor = iconInk,
+        disabledTextColor = disabledInk,
+        disabledLeadingIconColor = disabledInk,
+        disabledTrailingIconColor = disabledInk
     )
 }
 

@@ -210,6 +210,12 @@ data class StockAdjustmentSuccessSummary(
     val createdBatchId: String?
 )
 
+data class AlcoholItemFormState(
+    val nameRaw: String = "",
+    val fieldError: String? = null,
+    val targetPurchaseLineDraftId: String? = null
+)
+
 data class T06InventoryUiState(
     val session: SessionContext,
     val isLoading: Boolean = false,
@@ -222,6 +228,7 @@ data class T06InventoryUiState(
     val purchaseError: String? = null,
     val selectedPurchaseDetail: PurchaseDetailResult? = null,
     val purchaseForm: PurchaseFormState? = null,
+    val alcoholForm: AlcoholItemFormState? = null,
     val lastPurchaseSuccess: PurchaseSuccessSummary? = null,
     val correctionDialog: PurchaseCorrectionDialogState? = null,
     val stockTab: StockScreenTab = StockScreenTab.BALANCES,
@@ -231,13 +238,14 @@ data class T06InventoryUiState(
     val adjustmentHistory: List<StockAdjustmentHistoryItem> = emptyList(),
     val stockError: String? = null,
     val adjustmentForm: StockAdjustmentFormState? = null,
-    val lastAdjustmentSuccess: StockAdjustmentSuccessSummary? = null
+    val lastAdjustmentSuccess: StockAdjustmentSuccessSummary? = null,
+    val inventoryCatalogVersion: Int = 0
 ) {
     val isOwner: Boolean
         get() = session.role == UserRole.OWNER
 
     val hasOpenDialog: Boolean
-        get() = purchaseForm != null || correctionDialog != null || adjustmentForm != null
+        get() = alcoholForm != null || purchaseForm != null || correctionDialog != null || adjustmentForm != null
 
     val totalInventoryInitialValue: Long
         get() = balances.fold(BigInteger.ZERO) { acc, item ->
