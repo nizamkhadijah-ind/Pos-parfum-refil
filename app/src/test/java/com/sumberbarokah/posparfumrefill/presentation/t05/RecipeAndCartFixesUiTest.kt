@@ -37,7 +37,10 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageReposito
 import com.sumberbarokah.posparfumrefill.data.repository.RoomStockAdjustmentRepository
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
+import com.sumberbarokah.posparfumrefill.domain.cart.AddCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.cart.AddCartLineUseCase
+import com.sumberbarokah.posparfumrefill.domain.cart.CartRecord
+import com.sumberbarokah.posparfumrefill.domain.cart.CartRepository
 import com.sumberbarokah.posparfumrefill.domain.cart.GetMethanolWashConfigUseCase
 import com.sumberbarokah.posparfumrefill.domain.cart.GetOrCreateActiveCartUseCase
 import com.sumberbarokah.posparfumrefill.domain.cart.ListCartCatalogOptionsUseCase
@@ -93,8 +96,10 @@ import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartScreen
 import com.sumberbarokah.posparfumrefill.presentation.t07.T07CartViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t07.T07Dependencies
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -472,16 +477,88 @@ class RecipeAndCartFixesUiTest {
         composeRule.waitForIdle()
         assertFalse(cartVm.uiState.value.showAddItemDialog)
 
-        // Rapid double call to addCatalogItemToCart while in-flight cannot duplicate lines
-        val optThree = cartVm.uiState.value.catalogOptions.first { it.productId.value == "frg-3" }
-        val linesBefore = cartVm.uiState.value.cartLines.size
-        cartVm.addCatalogItemToCart(optThree, SaleItemType.REFILL, 1, 30, false)
-        cartVm.addCatalogItemToCart(optThree, SaleItemType.REFILL, 1, 30, false)
+        // Concurrent double call to addCatalogItemToCart while in-flight cannot duplicate lines.
+        // Isolated on a fresh empty cart with a deterministic repository gate so Call 2 is guaranteed
+        // to execute while Call 1 is actively suspended in-flight.
+        val guardCashierId = UserId("cashier-fixes-guard")
+        runBlocking {
+            database.tenantCoreDao().insertUser(
+                AppUserEntity(guardCashierId.value, tenantId.value, "Kasir Guard", UserRole.CASHIER, 1, now, now)
+            )
+        }
+        val gatedRepo = GatedCartRepository(delegate = cartRepo)
+        val guardSession = session(UserRole.CASHIER).copy(userId = guardCashierId)
+        val guardVm = T07CartViewModel(
+            deps = T07Dependencies(
+                getMethanolWashConfigUseCase = GetMethanolWashConfigUseCase(washRepo),
+                setMethanolWashConfigUseCase = SetMethanolWashConfigUseCase(washRepo, clock),
+                getOrCreateActiveCartUseCase = GetOrCreateActiveCartUseCase(gatedRepo, clock),
+                listCartCatalogOptionsUseCase = ListCartCatalogOptionsUseCase(gatedRepo),
+                addCartLineUseCase = AddCartLineUseCase(gatedRepo, clock),
+                updateCartLineQuantityUseCase = UpdateCartLineQuantityUseCase(gatedRepo, clock),
+                setCartLineMethanolWashUseCase = SetCartLineMethanolWashUseCase(gatedRepo, clock),
+                removeCartLineUseCase = RemoveCartLineUseCase(gatedRepo, clock)
+            ),
+            session = guardSession
+        )
         composeRule.waitUntil(5_000) {
             drainLooper()
-            cartVm.uiState.value.cartLines.size > linesBefore && !cartVm.uiState.value.isMutatingCart
+            guardVm.uiState.value.cartId != null && guardVm.uiState.value.catalogOptions.size == 3
         }
-        val linesAfter = cartVm.uiState.value.cartLines.size
+        assertEquals(0, guardVm.uiState.value.cartLines.size)
+
+        val guardOpt = guardVm.uiState.value.catalogOptions.first { it.productId.value == "frg-3" }
+        val linesBefore = guardVm.uiState.value.cartLines.size
+        val successBefore = guardVm.uiState.value.addItemSuccessCount
+        gatedRepo.gateEnabled = true
+        try {
+            guardVm.addCatalogItemToCart(guardOpt, SaleItemType.REFILL, 1, 30, false)
+            composeRule.waitUntil(5_000) {
+                drainLooper()
+                gatedRepo.enteredFirstAdd.isCompleted
+            }
+            assertTrue(guardVm.uiState.value.isMutatingCart)
+
+            // Invoke a second add strictly while the first call is still suspended in-flight
+            guardVm.addCatalogItemToCart(guardOpt, SaleItemType.REFILL, 1, 30, false)
+            assertEquals(1, gatedRepo.addCallCount.get())
+        } finally {
+            gatedRepo.releaseFirstAdd.complete(Unit)
+        }
+
+        composeRule.waitUntil(5_000) {
+            drainLooper()
+            guardVm.uiState.value.cartLines.size > linesBefore && !guardVm.uiState.value.isMutatingCart
+        }
+        val linesAfter = guardVm.uiState.value.cartLines.size
+        assertEquals(1, gatedRepo.addCallCount.get())
         assertEquals(1, linesAfter - linesBefore)
+        assertEquals(1, guardVm.uiState.value.addItemSuccessCount - successBefore)
+        assertEquals("frg-3", guardVm.uiState.value.cartLines.single().productId.value)
+    }
+
+    private class GatedCartRepository(
+        private val delegate: CartRepository
+    ) : CartRepository by delegate {
+        val addCallCount = AtomicInteger(0)
+        val enteredFirstAdd = CompletableDeferred<Unit>()
+        val releaseFirstAdd = CompletableDeferred<Unit>()
+
+        @Volatile
+        var gateEnabled: Boolean = false
+
+        override suspend fun addCartLine(
+            tenantId: TenantId,
+            input: AddCartLineInput,
+            nowEpochMillis: Long,
+            newLineId: String
+        ): DomainResult<CartRecord> {
+            val callNumber = addCallCount.incrementAndGet()
+            if (gateEnabled && callNumber == 1) {
+                enteredFirstAdd.complete(Unit)
+                releaseFirstAdd.await()
+            }
+            return delegate.addCartLine(tenantId, input, nowEpochMillis, newLineId)
+        }
     }
 }
