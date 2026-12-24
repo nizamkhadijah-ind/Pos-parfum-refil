@@ -438,6 +438,11 @@ fun T05RootScreen(
                 viewModel.selectTab(T05Tab.CATALOG)
                 viewModel.loadAll()
             }
+            LainnyaSubScreen.RECIPES -> {
+                viewModel.selectTab(T05Tab.RECIPES)
+                viewModel.loadAll()
+                t06ViewModel?.loadAll()
+            }
             LainnyaSubScreen.USAGE_LIMITS -> t09ViewModel?.loadPendingApprovals()
             LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.loadAll()
             LainnyaSubScreen.DISCOUNTS -> t08ViewModel?.loadOwnerData()
@@ -451,6 +456,12 @@ fun T05RootScreen(
             LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
             LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
             else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
+        }
+    }
+
+    LaunchedEffect(state.showRecipeForm, t06ViewModel) {
+        if (state.showRecipeForm) {
+            t06ViewModel?.loadAll()
         }
     }
 
@@ -1656,11 +1667,23 @@ fun T05RootScreen(
             candidates = state.recipeComponentCandidates,
             isSubmitting = state.isSubmitting,
             onUpdateName = viewModel::updateRecipeName,
+            onAddGenericSeed = viewModel::addGenericSeedComponent,
             onAddCandidate = viewModel::addRecipeComponentCandidate,
             onRemoveRow = viewModel::removeRecipeComponentRow,
             onUpdatePercentage = viewModel::updateRecipeComponentPercentage,
             onSubmit = viewModel::submitRecipeForm,
-            onDismiss = viewModel::closeRecipeForm
+            onDismiss = viewModel::closeRecipeForm,
+            balances = t06State?.balances,
+            isLoadingBalances = t06State?.isLoading ?: false,
+            stockError = t06State?.stockError,
+            onConvertLegacySeed = viewModel::convertLegacySeedToGeneric,
+            onAddStockForIngredient = t06ViewModel?.let { vm ->
+                { ingredientItemId ->
+                    viewModel.closeRecipeForm()
+                    openLainnyaSubScreen(LainnyaSubScreen.PURCHASES)
+                    vm.openPurchaseForm(preselectedItemId = ingredientItemId.value)
+                }
+            }
         )
     }
 

@@ -36,6 +36,7 @@ import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UnitType
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
@@ -255,7 +256,7 @@ class RoomInventoryReadRepository(
 
             val tenantId = actorSession.tenantId.value
             val items = stockDao.getAllInventoryItemsByTenant(tenantId)
-                .filter { includeInactiveItems || it.isActive == 1 }
+                .filter { (includeInactiveItems || it.isActive == 1) && !RecipeSeedSlot.isGenericSeedId(it.id) }
             val allBatches = stockDao.getAllInventoryBatchesByTenant(tenantId)
             val batchesByItemId = allBatches.groupBy { it.inventoryItemId }
             val purchasesById = stockDao.getPurchasesByTenant(tenantId).associateBy { it.id }

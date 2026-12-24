@@ -103,7 +103,10 @@ class RoomBasicReportRepository(
             // 7. Nilai persediaan saat ini dari batch aktif FIFO & penyesuaian keluar periode (informasional)
             val allBatches = stockDao.getAllInventoryBatchesByTenant(tenantId)
             val remainingInventoryCosts = allBatches.map { it.remainingAcquisitionCostTotal }
-            val activeInventoryItemCount = stockDao.getAllInventoryItemsByTenant(tenantId).count { it.isActive == 1 }
+            val activeInventoryItemCount = stockDao.getAllInventoryItemsByTenant(tenantId).count {
+                it.isActive == 1 &&
+                    !com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot.isGenericSeedId(it.id)
+            }
             val adjustmentOutCosts = stockDao.getAdjustmentOutAllocatedCostsInPeriod(tenantId, startAt, endAt)
 
             val report = BasicReportCalculator.computeFinancialReport(

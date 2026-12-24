@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 class T07CartViewModel(
     private val deps: T07Dependencies,
@@ -23,6 +24,8 @@ class T07CartViewModel(
 
     private val _uiState = MutableStateFlow(T07UiState(session = session))
     val uiState: StateFlow<T07UiState> = _uiState.asStateFlow()
+
+    private val isAddInFlight = AtomicBoolean(false)
 
     init {
         loadAll()
@@ -105,35 +108,48 @@ class T07CartViewModel(
             }
             return
         }
+        if (_uiState.value.isMutatingCart || !isAddInFlight.compareAndSet(false, true)) {
+            return
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(isMutatingCart = true, banner = null) }
-            val result = deps.addCartLineUseCase.execute(
-                session = session,
-                input = AddCartLineInput(
-                    cartId = cartId,
-                    productId = option.productId,
-                    inventoryItemId = option.inventoryItemId,
-                    itemType = saleItemType,
-                    quantity = if (saleItemType == SaleItemType.REFILL) 1 else quantity,
-                    unitPriceSnapshot = option.sellPrice,
-                    containerCapacityMl = if (saleItemType == SaleItemType.REFILL) actualFillMl else null,
-                    actualFillMl = if (saleItemType == SaleItemType.REFILL) actualFillMl else null,
-                    methanolWashEnabled = methanolWashEnabled
+            try {
+                _uiState.update { it.copy(isMutatingCart = true, banner = null) }
+                val result = deps.addCartLineUseCase.execute(
+                    session = session,
+                    input = AddCartLineInput(
+                        cartId = cartId,
+                        productId = option.productId,
+                        inventoryItemId = option.inventoryItemId,
+                        itemType = saleItemType,
+                        quantity = if (saleItemType == SaleItemType.REFILL) 1 else quantity,
+                        unitPriceSnapshot = option.sellPrice,
+                        containerCapacityMl = if (saleItemType == SaleItemType.REFILL) actualFillMl else null,
+                        actualFillMl = if (saleItemType == SaleItemType.REFILL) actualFillMl else null,
+                        methanolWashEnabled = methanolWashEnabled
+                    )
                 )
-            )
-            when (result) {
-                is DomainResult.Success -> _uiState.update { current ->
-                    T07UiState.fromCart(current, result.data).copy(
-                        isMutatingCart = false,
-                        showAddItemDialog = false,
-                        banner = T07Banner("Item ditambahkan ke keranjang.", MessageSeverity.SUCCESS)
-                    )
+                when (result) {
+                    is DomainResult.Success -> _uiState.update { current ->
+                        T07UiState.fromCart(current, result.data).copy(
+                            isMutatingCart = false,
+                            showAddItemDialog = current.showAddItemDialog,
+                            banner = T07Banner(
+                                message = "Ditambahkan ke keranjang: ${option.productName}.",
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    is DomainResult.Failure -> _uiState.update {
+                        it.copy(
+                            isMutatingCart = false,
+                            banner = T07Banner(result.safeMessage, MessageSeverity.ERROR)
+                        )
+                    }
                 }
-                is DomainResult.Failure -> _uiState.update {
-                    it.copy(
-                        isMutatingCart = false,
-                        banner = T07Banner(result.safeMessage, MessageSeverity.ERROR)
-                    )
+            } finally {
+                isAddInFlight.set(false)
+                _uiState.update { current ->
+                    if (current.isMutatingCart) current.copy(isMutatingCart = false) else current
                 }
             }
         }

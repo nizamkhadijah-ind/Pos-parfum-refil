@@ -6,6 +6,7 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardRawTransaction
 import com.sumberbarokah.posparfumrefill.domain.catalog.DashboardSalesReadRepository
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryStockStatusCounts
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 
 /**
  * Implementasi read-only ringkasan penjualan & status jumlah stok Beranda.
@@ -58,7 +59,7 @@ class RoomDashboardSalesReadRepository(
         tenantId: TenantId
     ): InventoryStockStatusCounts {
         val activeItems = stockDao.getAllInventoryItemsByTenant(tenantId.value)
-            .filter { it.isActive == 1 }
+            .filter { it.isActive == 1 && !RecipeSeedSlot.isGenericSeedId(it.id) }
         if (activeItems.isEmpty()) {
             return InventoryStockStatusCounts(activeItemCount = 0, outOfStockItemCount = 0)
         }

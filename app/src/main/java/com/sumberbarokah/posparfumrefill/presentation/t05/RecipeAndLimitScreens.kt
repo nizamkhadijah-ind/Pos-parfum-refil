@@ -28,8 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,17 +54,23 @@ import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
 import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
+import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryBalanceSummary
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeAllowedComponents
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.t09.T09Banner
 import com.sumberbarokah.posparfumrefill.presentation.t09.T09OwnerPendingApprovalsCard
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posSurfaceSoftColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -236,23 +243,35 @@ internal fun RecipesScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RecipeFormDialog(
     form: RecipeFormState,
     candidates: List<InventoryItemRecord>,
     isSubmitting: Boolean,
     onUpdateName: (String) -> Unit,
+    onAddGenericSeed: () -> Unit,
     onAddCandidate: (InventoryItemId) -> Unit,
     onRemoveRow: (InventoryItemId) -> Unit,
     onUpdatePercentage: (InventoryItemId, String) -> Unit,
     onSubmit: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    balances: List<InventoryBalanceSummary>? = null,
+    isLoadingBalances: Boolean = false,
+    stockError: String? = null,
+    onConvertLegacySeed: ((InventoryItemId) -> Unit)? = null,
+    onAddStockForIngredient: ((InventoryItemId) -> Unit)? = null
 ) {
     val isNewVersion = form.editingRecipeId != null
-    val remainingCandidates = candidates.filter { cand ->
+    val validMaterialCandidates = candidates.filter { cand ->
+        cand.isActive &&
+            cand.isRecipeComponent &&
+            cand.inventoryCategory in RecipeAllowedComponents.MATERIAL_CATEGORIES
+    }
+    val remainingCandidates = validMaterialCandidates.filter { cand ->
         form.rows.none { it.inventoryItemId == cand.id }
     }
+    val hasSeedRow = form.rows.any { it.inventoryCategory == InventoryCategory.SEED }
+    val balanceByItemId = balances?.associateBy { it.item.id }.orEmpty()
     val isTotalExact = form.totalPercentage == 100
 
     Dialog(
@@ -283,6 +302,12 @@ internal fun RecipeFormDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
+                    Text(
+                        text = "Resep adalah preset racikan toko (Bibit, Alkohol, DPG, Fixative). Komponen Bibit otomatis mengikuti aroma yang dipilih kasir saat transaksi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
                     OutlinedTextField(
                         value = form.recipeName,
                         onValueChange = onUpdateName,
@@ -297,69 +322,301 @@ internal fun RecipeFormDialog(
                             .testTag("t05_recipe_name_input")
                     )
 
-                    if (remainingCandidates.isNotEmpty()) {
+                    // 1. Komponen Bibit Umum (berlaku untuk semua aroma)
+                    Text(
+                        text = "1. Komponen Bibit (Umum untuk Semua Aroma)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = posInfoSoftContainerColor(),
+                        border = BorderStroke(1.dp, posInfoBorderColor()),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Bibit (Semua Aroma)",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Terhubung otomatis ke stok bibit dari aroma parfum pada transaksi.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = onAddGenericSeed,
+                                enabled = !hasSeedRow && !isSubmitting,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t05_add_recipe_generic_seed")
+                            ) {
+                                Text(if (hasSeedRow) "Terpasang" else "+ Tambah Bibit")
+                            }
+                        }
+                    }
+
+                    // 2. Komponen Bahan Campuran (Alkohol, DPG, Fixative)
+                    Text(
+                        text = "2. Tambah Bahan Campuran (Alkohol, DPG, Fixative)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!stockError.isNullOrBlank()) {
                         Text(
-                            text = "Tambah Komponen Bahan (ML)",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "Saldo stok resmi belum dapat dimuat: $stockError",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = posWarningInkColor(),
+                            modifier = Modifier.testTag("t05_recipe_stock_error_notice")
+                        )
+                    }
+                    if (validMaterialCandidates.isEmpty()) {
+                        Text(
+                            text = "Belum ada item Alkohol, DPG, atau Fixative aktif bersatuan ml di Katalog.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            remainingCandidates.forEach { candidate ->
-                                AssistChip(
-                                    onClick = { onAddCandidate(candidate.id) },
-                                    label = { Text("+ ${candidate.itemName}") },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("t05_add_recipe_comp_${candidate.id.value}")
-                                )
+                    } else if (remainingCandidates.isEmpty()) {
+                        Text(
+                            text = "Semua bahan Alkohol, DPG, dan Fixative aktif sudah ditambahkan ke komposisi di bawah.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        val orderedCategories = listOf(
+                            InventoryCategory.ALCOHOL,
+                            InventoryCategory.DPG,
+                            InventoryCategory.FIXATIVE
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            orderedCategories.forEach { category ->
+                                val categoryCandidates = remainingCandidates.filter { it.inventoryCategory == category }
+                                if (categoryCandidates.isNotEmpty()) {
+                                    Text(
+                                        text = inventoryCategoryLabel(category),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    categoryCandidates.forEach { candidate ->
+                                        val balanceSummary = balanceByItemId[candidate.id]
+                                        val stockKnown = balanceSummary != null
+                                        val remainingQty = balanceSummary?.totalRemainingQuantity
+                                        val isOutOfStock = stockKnown && (remainingQty ?: 0) <= 0
+                                        Surface(
+                                            shape = MaterialTheme.shapes.medium,
+                                            color = posSurfaceSoftColor(),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isOutOfStock) posErrorInkColor().copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = candidate.itemName,
+                                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                        RecipeIngredientStockText(
+                                                            stockKnown = stockKnown,
+                                                            remainingQty = remainingQty,
+                                                            isLoadingBalances = isLoadingBalances,
+                                                            testTag = "t05_recipe_cand_stock_${candidate.id.value}"
+                                                        )
+                                                    }
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    OutlinedButton(
+                                                        onClick = { onAddCandidate(candidate.id) },
+                                                        enabled = !isSubmitting,
+                                                        modifier = Modifier
+                                                            .heightIn(min = 48.dp)
+                                                            .testTag("t05_add_recipe_comp_${candidate.id.value}")
+                                                    ) {
+                                                        Text("+ Tambah")
+                                                    }
+                                                }
+                                                if (isOutOfStock) {
+                                                    RecipeOutOfStockWarningRow(
+                                                        itemName = candidate.itemName,
+                                                        onAddStock = onAddStockForIngredient?.let { callback ->
+                                                            { callback(candidate.id) }
+                                                        },
+                                                        addStockTestTag = "t05_recipe_cand_add_stock_${candidate.id.value}"
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
 
                     T05SubtleDivider()
 
-                    form.rows.forEachIndexed { idx, row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Text(
+                        text = "Komposisi Resep (Total wajib 100%)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (form.rows.isEmpty()) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = posSurfaceSoftColor(),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("t05_recipe_rows_empty")
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${idx + 1}. ${row.inventoryItemName}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = inventoryCategoryLabel(row.inventoryCategory),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            OutlinedTextField(
-                                value = row.percentageRaw,
-                                onValueChange = { onUpdatePercentage(row.inventoryItemId, it) },
-                                label = { Text("%") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                shape = MaterialTheme.shapes.medium,
-                                colors = posOutlinedTextFieldColors(),
-                                modifier = Modifier
-                                    .width(88.dp)
-                                    .testTag("t05_recipe_comp_pct_${row.inventoryItemId.value}")
+                            Text(
+                                text = "Belum ada komponen dipilih. Tambahkan Bibit serta Alkohol, DPG, atau Fixative sesuai kebutuhan resep.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(12.dp)
                             )
-                            IconButton(
-                                onClick = { onRemoveRow(row.inventoryItemId) },
-                                modifier = Modifier.testTag("t05_remove_recipe_comp_${row.inventoryItemId.value}")
+                        }
+                    }
+
+                    form.rows.forEachIndexed { idx, row ->
+                        val isMaterialRow = row.inventoryCategory in RecipeAllowedComponents.MATERIAL_CATEGORIES
+                        val balanceSummary = if (isMaterialRow) balanceByItemId[row.inventoryItemId] else null
+                        val stockKnown = balanceSummary != null
+                        val remainingQty = balanceSummary?.totalRemainingQuantity
+                        val isOutOfStock = isMaterialRow && stockKnown && (remainingQty ?: 0) <= 0
+
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                when {
+                                    row.legacyIssueMessage != null -> posErrorInkColor()
+                                    isOutOfStock -> posWarningInkColor()
+                                    else -> MaterialTheme.colorScheme.outline
+                                }
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Delete,
-                                    contentDescription = "Hapus komponen ${row.inventoryItemName}",
-                                    tint = posErrorInkColor()
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${idx + 1}. ${row.inventoryItemName}",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = inventoryCategoryLabel(row.inventoryCategory),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (row.inventoryCategory == InventoryCategory.SEED) {
+                                            Text(
+                                                text = if (row.isLegacySpecificSeed) {
+                                                    "Data resep lama terikat aroma spesifik."
+                                                } else {
+                                                    "Otomatis memakai stok bibit aroma pada transaksi"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        } else if (isMaterialRow) {
+                                            RecipeIngredientStockText(
+                                                stockKnown = stockKnown,
+                                                remainingQty = remainingQty,
+                                                isLoadingBalances = isLoadingBalances,
+                                                testTag = "t05_recipe_row_stock_${row.inventoryItemId.value}"
+                                            )
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = row.percentageRaw,
+                                        onValueChange = { onUpdatePercentage(row.inventoryItemId, it) },
+                                        label = { Text("%") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        shape = MaterialTheme.shapes.medium,
+                                        colors = posOutlinedTextFieldColors(),
+                                        modifier = Modifier
+                                            .width(88.dp)
+                                            .testTag("t05_recipe_comp_pct_${row.inventoryItemId.value}")
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveRow(row.inventoryItemId) },
+                                        modifier = Modifier.testTag("t05_remove_recipe_comp_${row.inventoryItemId.value}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = "Hapus komponen ${row.inventoryItemName}",
+                                            tint = posErrorInkColor()
+                                        )
+                                    }
+                                }
+
+                                if (row.isLegacySpecificSeed && onConvertLegacySeed != null) {
+                                    OutlinedButton(
+                                        onClick = { onConvertLegacySeed(row.inventoryItemId) },
+                                        enabled = !isSubmitting,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("t05_convert_legacy_seed_${row.inventoryItemId.value}")
+                                    ) {
+                                        Text("Ubah ke Bibit Umum (Semua Aroma)")
+                                    }
+                                }
+
+                                row.legacyIssueMessage?.let { issue ->
+                                    Text(
+                                        text = issue,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = posErrorInkColor(),
+                                        modifier = Modifier.testTag("t05_recipe_row_issue_${row.inventoryItemId.value}")
+                                    )
+                                }
+
+                                if (isOutOfStock) {
+                                    RecipeOutOfStockWarningRow(
+                                        itemName = row.inventoryItemName,
+                                        onAddStock = onAddStockForIngredient?.let { callback ->
+                                            { callback(row.inventoryItemId) }
+                                        },
+                                        addStockTestTag = "t05_recipe_row_add_stock_${row.inventoryItemId.value}"
+                                    )
+                                }
                             }
                         }
                     }
@@ -384,7 +641,8 @@ internal fun RecipeFormDialog(
                         Text(
                             text = err,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("t05_recipe_components_error")
                         )
                     }
                 }
@@ -415,6 +673,88 @@ internal fun RecipeFormDialog(
                     ) {
                         Text(if (isNewVersion) "Simpan Versi Baru" else "Simpan Resep")
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecipeIngredientStockText(
+    stockKnown: Boolean,
+    remainingQty: Int?,
+    isLoadingBalances: Boolean,
+    testTag: String
+) {
+    val (label, color) = when {
+        stockKnown && (remainingQty ?: 0) <= 0 ->
+            "Stok habis (0 ml)" to posErrorInkColor()
+        stockKnown ->
+            "Sisa stok resmi: ${remainingQty ?: 0} ml" to posSuccessInkColor()
+        isLoadingBalances ->
+            "Memuat saldo stok resmi..." to MaterialTheme.colorScheme.onSurfaceVariant
+        else ->
+            "Saldo stok resmi belum tersedia" to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+        color = color,
+        modifier = Modifier.testTag(testTag)
+    )
+}
+
+@Composable
+private fun RecipeOutOfStockWarningRow(
+    itemName: String,
+    onAddStock: (() -> Unit)?,
+    addStockTestTag: String
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = posErrorInkColor().copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, posErrorInkColor().copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = "Peringatan stok habis untuk $itemName",
+                    tint = posErrorInkColor(),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Stok $itemName habis. Tambah stok via pembelian sebelum dipakai transaksi.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = posErrorInkColor()
+                )
+            }
+            if (onAddStock != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = onAddStock,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag(addStockTestTag)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ShoppingCart,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Tambah Stok")
                 }
             }
         }

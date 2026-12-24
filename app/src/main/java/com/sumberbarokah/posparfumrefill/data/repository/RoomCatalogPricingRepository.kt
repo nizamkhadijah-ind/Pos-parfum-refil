@@ -29,6 +29,7 @@ import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.pricing.ItemPricingRecord
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.domain.pricing.PricingRepository
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import java.util.UUID
@@ -147,7 +148,7 @@ class RoomCatalogPricingRepository(
             onlyRecipeComponents = if (onlyRecipeComponents) 1 else 0,
             filterByCategories = if (categoryStrings.isEmpty()) 0 else 1,
             categories = if (categoryStrings.isEmpty()) listOf("__NONE__") else categoryStrings
-        ).map { it.toDomain() }
+        ).filterNot { RecipeSeedSlot.isGenericSeedId(it.id) }.map { it.toDomain() }
     }
 
     override suspend fun getInventoryItem(

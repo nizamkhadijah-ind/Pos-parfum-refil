@@ -418,4 +418,23 @@ class T06InventoryViewModelTest {
         assertEquals(ErrorCode.PERMISSION_DENIED, (deps.getInventoryBalancesUseCase.execute(cashier) as DomainResult.Failure).code)
         assertEquals(ErrorCode.PERMISSION_DENIED, (deps.getInventoryLedgerUseCase.execute(cashier) as DomainResult.Failure).code)
     }
+
+    @Test
+    fun openPurchaseForm_withPreselectedItemId_selectsTargetIngredientOnLineOne() {
+        val vm = T06InventoryViewModel(deps, session(UserRole.OWNER), Dispatchers.Unconfined)
+        drainMain(vm)
+
+        vm.openPurchaseForm(preselectedItemId = itemBottleId)
+        val form = vm.uiState.value.purchaseForm!!
+        assertEquals(1, form.lines.size)
+        assertEquals(itemBottleId, form.lines.single().inventoryItemId)
+        assertEquals("Botol Casa 30ml", form.lines.single().itemName)
+        vm.closePurchaseForm()
+
+        // Also works if called before loadAll completes
+        val freshVm = T06InventoryViewModel(deps, session(UserRole.OWNER), Dispatchers.Unconfined)
+        freshVm.openPurchaseForm(preselectedItemId = itemBottleId)
+        drainMain(freshVm) { it.activeItems.isNotEmpty() }
+        assertEquals(itemBottleId, freshVm.uiState.value.purchaseForm?.lines?.singleOrNull()?.inventoryItemId)
+    }
 }

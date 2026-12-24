@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryItemEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RecipeComponentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RefillRecipeEntity
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
@@ -13,9 +14,11 @@ import com.sumberbarokah.posparfumrefill.domain.model.Milliliter
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipePercentage
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
+import com.sumberbarokah.posparfumrefill.domain.model.UnitType
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentRecord
 import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeRepository
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
@@ -127,6 +130,11 @@ class RoomRecipeUsageRepository(
     ): DomainResult<RefillRecipeRecord> {
         return try {
             database.withTransaction {
+                ensureGenericSeedInventoryItem(
+                    tenantId = recipe.tenantId.value,
+                    components = recipe.components,
+                    timestamp = recipe.createdAtEpochMillis
+                )
                 dao.insertRecipe(
                     RefillRecipeEntity(
                         id = recipe.id.value,
@@ -201,6 +209,12 @@ class RoomRecipeUsageRepository(
 
                 // Nonaktifkan versi lama agar hanya versi terbaru yang aktif, tanpa mengubah/menghapus data komponen versi lama.
                 dao.updateRecipeActive(newVersionRecipe.tenantId.value, previous.id, 0)
+
+                ensureGenericSeedInventoryItem(
+                    tenantId = newVersionRecipe.tenantId.value,
+                    components = newVersionRecipe.components,
+                    timestamp = newVersionRecipe.createdAtEpochMillis
+                )
 
                 dao.insertRecipe(
                     RefillRecipeEntity(
@@ -411,6 +425,41 @@ class RoomRecipeUsageRepository(
                 safeMessage = "Gagal menyimpan batas pemakaian kasir.",
                 retryable = true
             )
+        }
+    }
+
+    private suspend fun ensureGenericSeedInventoryItem(
+        tenantId: String,
+        components: List<RecipeComponentRecord>,
+        timestamp: Long
+    ) {
+        for (comp in components) {
+            if (!RecipeSeedSlot.isGenericSeedId(comp.inventoryItemId.value)) continue
+            val existing = dao.getInventoryItemById(tenantId, comp.inventoryItemId.value)
+            if (existing == null) {
+                dao.insertInventoryItem(
+                    InventoryItemEntity(
+                        id = comp.inventoryItemId.value,
+                        tenantId = tenantId,
+                        productId = null,
+                        itemName = RecipeSeedSlot.GENERIC_SEED_DISPLAY_NAME,
+                        inventoryCategory = InventoryCategory.SEED.name,
+                        unitType = UnitType.ML.name,
+                        isRecipeComponent = 1,
+                        isActive = 1,
+                        createdAt = timestamp,
+                        updatedAt = timestamp
+                    )
+                )
+            } else if (existing.isActive != 1 || existing.isRecipeComponent != 1) {
+                dao.updateInventoryItem(
+                    existing.copy(
+                        isActive = 1,
+                        isRecipeComponent = 1,
+                        updatedAt = timestamp
+                    )
+                )
+            }
         }
     }
 }

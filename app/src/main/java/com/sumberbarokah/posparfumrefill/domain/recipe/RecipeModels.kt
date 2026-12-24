@@ -10,6 +10,32 @@ import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 
+object RecipeAllowedComponents {
+    val MATERIAL_CATEGORIES: Set<InventoryCategory> = setOf(
+        InventoryCategory.ALCOHOL,
+        InventoryCategory.DPG,
+        InventoryCategory.FIXATIVE
+    )
+
+    val ALLOWED_CATEGORIES: Set<InventoryCategory> = setOf(
+        InventoryCategory.SEED,
+        InventoryCategory.ALCOHOL,
+        InventoryCategory.DPG,
+        InventoryCategory.FIXATIVE
+    )
+}
+
+object RecipeSeedSlot {
+    const val GENERIC_SEED_ITEM_ID_PREFIX = "__recipe_generic_seed__"
+    const val GENERIC_SEED_DISPLAY_NAME = "Bibit (Semua Aroma)"
+
+    fun itemIdForTenant(tenantId: TenantId): InventoryItemId =
+        InventoryItemId("${GENERIC_SEED_ITEM_ID_PREFIX}_${tenantId.value}")
+
+    fun isGenericSeedId(inventoryItemId: String): Boolean =
+        inventoryItemId.startsWith(GENERIC_SEED_ITEM_ID_PREFIX)
+}
+
 data class RecipeComponentRecord(
     val id: String,
     val tenantId: TenantId,

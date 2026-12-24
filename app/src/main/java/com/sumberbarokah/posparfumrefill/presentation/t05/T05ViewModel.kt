@@ -16,11 +16,14 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.UpdateLocalCatalogItemIn
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
+import com.sumberbarokah.posparfumrefill.domain.model.UnitType
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceInput
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeAllowedComponents
 import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeInput
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
@@ -112,7 +115,8 @@ class T05ViewModel(
                 deps.listInventoryItemsUseCase.execute(
                     session = currentSession,
                     includeInactive = false,
-                    onlyRecipeComponents = true
+                    onlyRecipeComponents = true,
+                    categories = RecipeAllowedComponents.MATERIAL_CATEGORIES
                 )
             }
             val mlItemsRes = withContext(ioDispatcher) {
@@ -157,7 +161,15 @@ class T05ViewModel(
                 val dashboardSummary = (dashboardRes as? DomainResult.Success)?.data ?: prev.dashboardSalesSummary
                 val dashboardError = (dashboardRes as? DomainResult.Failure)?.safeMessage
                 val recipes = (recipesRes as? DomainResult.Success)?.data ?: prev.recipes
-                val candidates = (recipeCandidatesRes as? DomainResult.Success)?.data ?: prev.recipeComponentCandidates
+                val candidates = (recipeCandidatesRes as? DomainResult.Success)?.data
+                    ?.filter {
+                        it.isActive &&
+                            it.isRecipeComponent &&
+                            it.unitType == UnitType.ML &&
+                            it.inventoryCategory in RecipeAllowedComponents.MATERIAL_CATEGORIES &&
+                            !RecipeSeedSlot.isGenericSeedId(it.id.value)
+                    }
+                    ?: prev.recipeComponentCandidates
                 val mlItems = (mlItemsRes as? DomainResult.Success)?.data ?: prev.mlInventoryItems
                 val limits = (limitsRes as? DomainResult.Success)?.data ?: prev.usageLimits
                 val activeRecipes = recipes.filter { it.isActive }
@@ -861,43 +873,58 @@ class T05ViewModel(
             emitDenied("Hanya pemilik toko (OWNER) yang dapat membuat resep racikan.")
             return
         }
-        val candidates = _uiState.value.recipeComponentCandidates
-            .sortedBy { if (it.inventoryCategory == InventoryCategory.SEED) 0 else 1 }
-        val defaultRows = candidates.take(2).map { item ->
-            RecipeComponentRowState(
-                inventoryItemId = item.id,
-                inventoryItemName = item.itemName,
-                inventoryCategory = item.inventoryCategory,
-                percentageRaw = "50"
-            )
-        }
         _uiState.update {
             it.copy(
                 showRecipeForm = true,
-                recipeForm = RecipeFormState(rows = defaultRows)
+                recipeForm = RecipeFormState(rows = emptyList())
             )
         }
     }
 
     fun openEditRecipeForm(recipe: RefillRecipeRecord) {
-        if (!_uiState.value.isOwner) {
+        val state = _uiState.value
+        if (!state.isOwner) {
             emitDenied("Hanya pemilik toko (OWNER) yang dapat mengubah resep racikan.")
             return
         }
+        val mlItemsById = state.mlInventoryItems.associateBy { it.id }
+        val sortedComponents = recipe.components.sortedBy { c -> c.componentOrder }
+        val seedCount = sortedComponents.count { it.inventoryCategory == InventoryCategory.SEED }
+
+        val mappedRows = sortedComponents.map { comp ->
+            val isGenericSeed = RecipeSeedSlot.isGenericSeedId(comp.inventoryItemId.value)
+            val knownItem = mlItemsById[comp.inventoryItemId]
+            val isLegacySpecificSeed = !isGenericSeed && comp.inventoryCategory == InventoryCategory.SEED
+            val issue = when {
+                comp.inventoryCategory !in RecipeAllowedComponents.ALLOWED_CATEGORIES ->
+                    "Komponen '${comp.inventoryItemName}' berkategori ${comp.inventoryCategory.name} yang tidak valid untuk resep racikan (hanya Bibit, Alkohol, DPG, atau Fixative). Hapus komponen ini sebelum menyimpan versi baru."
+                !isGenericSeed && mlItemsById.isNotEmpty() && knownItem == null ->
+                    "Bahan '${comp.inventoryItemName}' pada resep lama tidak ditemukan di inventori. Hapus komponen ini sebelum menyimpan versi baru."
+                !isGenericSeed && knownItem != null && !knownItem.isActive ->
+                    "Bahan '${comp.inventoryItemName}' sedang nonaktif. Hapus komponen ini atau aktifkan kembali terlebih dahulu."
+                !isGenericSeed && knownItem != null && (knownItem.unitType != UnitType.ML || !knownItem.isRecipeComponent) ->
+                    "Bahan '${comp.inventoryItemName}' tidak bertipe komponen resep ml. Hapus komponen ini sebelum menyimpan."
+                comp.inventoryCategory == InventoryCategory.SEED && seedCount > 1 ->
+                    "Resep lama memiliki lebih dari satu komponen Bibit. Sisakan maksimal satu komponen Bibit."
+                else -> null
+            }
+            RecipeComponentRowState(
+                inventoryItemId = comp.inventoryItemId,
+                inventoryItemName = if (isGenericSeed) RecipeSeedSlot.GENERIC_SEED_DISPLAY_NAME else comp.inventoryItemName,
+                inventoryCategory = comp.inventoryCategory,
+                percentageRaw = comp.percentage.value.toString(),
+                legacyIssueMessage = issue,
+                isLegacySpecificSeed = isLegacySpecificSeed
+            )
+        }
+
         _uiState.update {
             it.copy(
                 showRecipeForm = true,
                 recipeForm = RecipeFormState(
                     editingRecipeId = recipe.id,
                     recipeName = recipe.recipeName,
-                    rows = recipe.components.sortedBy { c -> c.componentOrder }.map { comp ->
-                        RecipeComponentRowState(
-                            inventoryItemId = comp.inventoryItemId,
-                            inventoryItemName = comp.inventoryItemName,
-                            inventoryCategory = comp.inventoryCategory,
-                            percentageRaw = comp.percentage.value.toString()
-                        )
-                    }
+                    rows = mappedRows
                 )
             )
         }
@@ -916,8 +943,82 @@ class T05ViewModel(
         }
     }
 
+    fun addGenericSeedComponent() {
+        val state = _uiState.value
+        val genericId = RecipeSeedSlot.itemIdForTenant(state.session.tenantId)
+        _uiState.update { prev ->
+            if (prev.recipeForm.rows.any { it.inventoryCategory == InventoryCategory.SEED }) {
+                return@update prev.copy(
+                    recipeForm = prev.recipeForm.copy(
+                        fieldErrors = prev.recipeForm.fieldErrors + (
+                            "recipe_components" to "Komponen Bibit sudah ada pada resep ini (maksimal satu slot Bibit umum)."
+                            )
+                    )
+                )
+            }
+            val newRows = listOf(
+                RecipeComponentRowState(
+                    inventoryItemId = genericId,
+                    inventoryItemName = RecipeSeedSlot.GENERIC_SEED_DISPLAY_NAME,
+                    inventoryCategory = InventoryCategory.SEED,
+                    percentageRaw = "0"
+                )
+            ) + prev.recipeForm.rows
+            prev.copy(
+                recipeForm = prev.recipeForm.copy(
+                    rows = newRows,
+                    fieldErrors = prev.recipeForm.fieldErrors - "recipe_components"
+                )
+            )
+        }
+    }
+
+    fun convertLegacySeedToGeneric(oldSeedItemId: InventoryItemId) {
+        val state = _uiState.value
+        val genericId = RecipeSeedSlot.itemIdForTenant(state.session.tenantId)
+        _uiState.update { prev ->
+            val otherSeedExists = prev.recipeForm.rows.any {
+                it.inventoryItemId != oldSeedItemId && it.inventoryCategory == InventoryCategory.SEED
+            }
+            if (otherSeedExists) {
+                return@update prev.copy(
+                    recipeForm = prev.recipeForm.copy(
+                        fieldErrors = prev.recipeForm.fieldErrors + (
+                            "recipe_components" to "Hapus komponen Bibit duplikat terlebih dahulu sebelum mengubah ke Bibit Umum."
+                            )
+                    )
+                )
+            }
+            val updated = prev.recipeForm.rows.map { row ->
+                if (row.inventoryItemId == oldSeedItemId) {
+                    row.copy(
+                        inventoryItemId = genericId,
+                        inventoryItemName = RecipeSeedSlot.GENERIC_SEED_DISPLAY_NAME,
+                        inventoryCategory = InventoryCategory.SEED,
+                        isLegacySpecificSeed = false,
+                        legacyIssueMessage = null
+                    )
+                } else {
+                    row
+                }
+            }
+            prev.copy(
+                recipeForm = prev.recipeForm.copy(
+                    rows = updated,
+                    fieldErrors = prev.recipeForm.fieldErrors - "recipe_components"
+                )
+            )
+        }
+    }
+
     fun addRecipeComponentCandidate(itemId: InventoryItemId) {
-        val item = _uiState.value.recipeComponentCandidates.firstOrNull { it.id == itemId } ?: return
+        val item = _uiState.value.recipeComponentCandidates.firstOrNull {
+            it.id == itemId &&
+                it.isActive &&
+                it.isRecipeComponent &&
+                it.unitType == UnitType.ML &&
+                it.inventoryCategory in RecipeAllowedComponents.MATERIAL_CATEGORIES
+        } ?: return
         _uiState.update { prev ->
             if (prev.recipeForm.rows.any { it.inventoryItemId == itemId }) return@update prev
             val newRows = prev.recipeForm.rows + RecipeComponentRowState(
@@ -926,15 +1027,33 @@ class T05ViewModel(
                 inventoryCategory = item.inventoryCategory,
                 percentageRaw = "0"
             )
-            prev.copy(recipeForm = prev.recipeForm.copy(rows = newRows))
+            prev.copy(
+                recipeForm = prev.recipeForm.copy(
+                    rows = newRows,
+                    fieldErrors = prev.recipeForm.fieldErrors - "recipe_components"
+                )
+            )
         }
     }
 
     fun removeRecipeComponentRow(itemId: InventoryItemId) {
         _uiState.update { prev ->
+            val remaining = prev.recipeForm.rows.filterNot { it.inventoryItemId == itemId }
+            val seedCount = remaining.count { it.inventoryCategory == InventoryCategory.SEED }
+            val refreshed = remaining.map { row ->
+                if (row.inventoryCategory == InventoryCategory.SEED &&
+                    seedCount <= 1 &&
+                    row.legacyIssueMessage?.contains("lebih dari satu komponen Bibit") == true
+                ) {
+                    row.copy(legacyIssueMessage = null)
+                } else {
+                    row
+                }
+            }
             prev.copy(
                 recipeForm = prev.recipeForm.copy(
-                    rows = prev.recipeForm.rows.filterNot { it.inventoryItemId == itemId }
+                    rows = refreshed,
+                    fieldErrors = prev.recipeForm.fieldErrors - "recipe_components"
                 )
             )
         }
@@ -965,7 +1084,20 @@ class T05ViewModel(
             localErrors["recipe_name"] = "Nama resep wajib diisi."
         }
         if (form.rows.isEmpty()) {
-            localErrors["recipe_components"] = "Tambahkan minimal satu komponen bahan ml."
+            localErrors["recipe_components"] = "Tambahkan minimal satu komponen bahan ml (Bibit, Alkohol, DPG, atau Fixative)."
+        }
+        val firstInvalidRowIssue = form.rows.firstNotNullOfOrNull { row ->
+            row.legacyIssueMessage ?: when {
+                row.inventoryCategory !in RecipeAllowedComponents.ALLOWED_CATEGORIES ->
+                    "Komponen '${row.inventoryItemName}' berkategori ${row.inventoryCategory.name} dan tidak diperbolehkan dalam resep."
+                else -> null
+            }
+        }
+        if (firstInvalidRowIssue != null) {
+            localErrors["recipe_components"] = firstInvalidRowIssue
+        }
+        if (form.rows.count { it.inventoryCategory == InventoryCategory.SEED } > 1) {
+            localErrors["recipe_components"] = "Resep hanya boleh memiliki maksimal satu komponen Bibit."
         }
 
         form.rows.forEachIndexed { idx, row ->
@@ -974,7 +1106,7 @@ class T05ViewModel(
                 fieldName = "recipe_components[$idx].percentage"
             )
             when (pctRes) {
-                is DomainResult.Failure -> localErrors["recipe_components"] = pctRes.safeMessage
+                is DomainResult.Failure -> localErrors.putIfAbsent("recipe_components", pctRes.safeMessage)
                 is DomainResult.Success -> parsedComponents += RecipeComponentInput(
                     inventoryItemId = row.inventoryItemId,
                     percentage = pctRes.data.value,

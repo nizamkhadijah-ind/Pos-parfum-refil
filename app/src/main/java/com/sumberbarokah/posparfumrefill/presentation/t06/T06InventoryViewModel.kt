@@ -39,6 +39,8 @@ class T06InventoryViewModel(
     private val _uiState = MutableStateFlow(T06InventoryUiState(session = session))
     val uiState: StateFlow<T06InventoryUiState> = _uiState.asStateFlow()
 
+    private var pendingPreselectedPurchaseItemId: String? = null
+
     init {
         if (session.role == UserRole.OWNER) {
             loadAll()
@@ -108,6 +110,31 @@ class T06InventoryViewModel(
                     ?: (ledgerRes as? DomainResult.Failure)?.safeMessage
                     ?: (adjRes as? DomainResult.Failure)?.safeMessage
 
+                val targetId = pendingPreselectedPurchaseItemId
+                val updatedForm = if (targetId != null && prev.purchaseForm != null) {
+                    val matched = activeItems.firstOrNull { it.isActive && it.id.value == targetId }
+                    if (matched != null) {
+                        pendingPreselectedPurchaseItemId = null
+                        val updatedLines = prev.purchaseForm.lines.mapIndexed { idx, line ->
+                            if (idx == 0) {
+                                line.copy(
+                                    inventoryItemId = matched.id.value,
+                                    itemName = matched.itemName,
+                                    unitType = matched.unitType
+                                )
+                            } else {
+                                line
+                            }
+                        }
+                        val nextForm = prev.purchaseForm.copy(lines = updatedLines)
+                        nextForm.copy(preview = T06PreviewCalculator.recalculatePurchasePreview(nextForm))
+                    } else {
+                        prev.purchaseForm
+                    }
+                } else {
+                    prev.purchaseForm
+                }
+
                 prev.copy(
                     isLoading = false,
                     activeItems = activeItems,
@@ -117,7 +144,8 @@ class T06InventoryViewModel(
                     balances = balances,
                     ledgerEntries = ledgers,
                     adjustmentHistory = adjustments,
-                    stockError = stockErr
+                    stockError = stockErr,
+                    purchaseForm = updatedForm
                 )
             }
         }
@@ -169,13 +197,22 @@ class T06InventoryViewModel(
 
     // ---- Purchase Receiving Form ----
 
-    fun openPurchaseForm() {
+    fun openPurchaseForm(preselectedItemId: String? = null) {
         if (!ensureOwnerPermission(InventoryCostConstants.PERMISSION_MANAGE_PURCHASES)) return
-        val firstItem = _uiState.value.activeItems.firstOrNull { it.isActive }
+        val activeItems = _uiState.value.activeItems
+        val matchedItem = preselectedItemId?.let { targetId ->
+            activeItems.firstOrNull { it.isActive && it.id.value == targetId }
+        }
+        pendingPreselectedPurchaseItemId = if (preselectedItemId != null && matchedItem == null) {
+            preselectedItemId
+        } else {
+            null
+        }
+        val selectedItem = matchedItem ?: activeItems.firstOrNull { it.isActive }
         val initialLine = PurchaseFormLineDraft(
-            inventoryItemId = firstItem?.id?.value,
-            itemName = firstItem?.itemName.orEmpty(),
-            unitType = firstItem?.unitType ?: com.sumberbarokah.posparfumrefill.domain.model.UnitType.ML
+            inventoryItemId = selectedItem?.id?.value,
+            itemName = selectedItem?.itemName.orEmpty(),
+            unitType = selectedItem?.unitType ?: com.sumberbarokah.posparfumrefill.domain.model.UnitType.ML
         )
         val form = PurchaseFormState(lines = listOf(initialLine))
         _uiState.update {
@@ -188,6 +225,7 @@ class T06InventoryViewModel(
 
     fun closePurchaseForm() {
         if (_uiState.value.isSubmitting) return
+        pendingPreselectedPurchaseItemId = null
         _uiState.update { it.copy(purchaseForm = null) }
     }
 

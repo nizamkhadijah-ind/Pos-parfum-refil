@@ -303,6 +303,13 @@ class CalculateRefillCompositionPreviewUseCase(
 
         // Resolusi slot komponen SEED tunggal ke bibit aroma yang sedang dipilih pada layar detail.
         val seedSlotsCount = recipe.components.count { it.inventoryCategory == InventoryCategory.SEED }
+        if (seedSlotsCount > 1) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Resep \"${recipe.recipeName}\" memiliki lebih dari satu komponen Bibit dan tidak dapat digunakan.",
+                retryable = false
+            )
+        }
         val resolvedComponents = recipe.components.map { comp ->
             if (seedSlotsCount == 1 && comp.inventoryCategory == InventoryCategory.SEED) {
                 comp.copy(
@@ -313,6 +320,13 @@ class CalculateRefillCompositionPreviewUseCase(
             } else {
                 comp
             }
+        }
+        if (resolvedComponents.any { RecipeSeedSlot.isGenericSeedId(it.inventoryItemId.value) }) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Komponen Bibit pada resep \"${recipe.recipeName}\" gagal dihubungkan ke bibit aroma produk.",
+                retryable = false
+            )
         }
 
         val allocatedResult = RecipeVolumeAllocator.allocate(
@@ -393,6 +407,7 @@ private suspend fun validateAndBuildComponents(
 
     val seenItems = hashSetOf<String>()
     val result = mutableListOf<RecipeComponentRecord>()
+    var seedCount = 0
 
     val sortedInputs = inputs.sortedBy { it.componentOrder }
     for ((idx, itemInput) in sortedInputs.withIndex()) {
@@ -400,6 +415,39 @@ private suspend fun validateAndBuildComponents(
             return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Satu bahan tidak boleh muncul dua kali dalam resep yang sama.",
+                fieldErrors = mapOf("recipe_components[$idx].inventory_item_id" to FieldValidationCode.OUT_OF_RANGE),
+                retryable = false
+            )
+        }
+
+        val resolvedOrder = if (itemInput.componentOrder > 0) itemInput.componentOrder else idx + 1
+        if (itemInput.inventoryItemId == RecipeSeedSlot.itemIdForTenant(session.tenantId)) {
+            seedCount += 1
+            if (seedCount > 1) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Resep racikan hanya boleh memiliki maksimal satu komponen Bibit.",
+                    fieldErrors = mapOf("recipe_components" to FieldValidationCode.OUT_OF_RANGE),
+                    retryable = false
+                )
+            }
+            result += RecipeComponentRecord(
+                id = idGenerator(),
+                tenantId = session.tenantId,
+                recipeId = recipeId,
+                inventoryItemId = itemInput.inventoryItemId,
+                inventoryItemName = RecipeSeedSlot.GENERIC_SEED_DISPLAY_NAME,
+                inventoryCategory = InventoryCategory.SEED,
+                percentage = RecipePercentage(itemInput.percentage),
+                componentOrder = resolvedOrder
+            )
+            continue
+        }
+
+        if (RecipeSeedSlot.isGenericSeedId(itemInput.inventoryItemId.value)) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Slot Bibit umum tidak valid untuk toko aktif.",
                 fieldErrors = mapOf("recipe_components[$idx].inventory_item_id" to FieldValidationCode.OUT_OF_RANGE),
                 retryable = false
             )
@@ -421,6 +469,15 @@ private suspend fun validateAndBuildComponents(
             )
         }
 
+        if (item.inventoryCategory !in RecipeAllowedComponents.ALLOWED_CATEGORIES) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "${item.itemName} berkategori ${item.inventoryCategory.name} dan tidak diperbolehkan sebagai komponen resep (hanya Bibit, Alkohol, DPG, atau Fixative).",
+                fieldErrors = mapOf("recipe_components[$idx].inventory_item_id" to FieldValidationCode.OUT_OF_RANGE),
+                retryable = false
+            )
+        }
+
         if (item.unitType != UnitType.ML || !item.isRecipeComponent) {
             return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
@@ -428,6 +485,18 @@ private suspend fun validateAndBuildComponents(
                 fieldErrors = mapOf("recipe_components[$idx].inventory_item_id" to FieldValidationCode.OUT_OF_RANGE),
                 retryable = false
             )
+        }
+
+        if (item.inventoryCategory == InventoryCategory.SEED) {
+            seedCount += 1
+            if (seedCount > 1) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Resep racikan hanya boleh memiliki maksimal satu komponen Bibit.",
+                    fieldErrors = mapOf("recipe_components" to FieldValidationCode.OUT_OF_RANGE),
+                    retryable = false
+                )
+            }
         }
 
         result += RecipeComponentRecord(
@@ -438,7 +507,7 @@ private suspend fun validateAndBuildComponents(
             inventoryItemName = item.itemName,
             inventoryCategory = item.inventoryCategory,
             percentage = RecipePercentage(itemInput.percentage),
-            componentOrder = if (itemInput.componentOrder > 0) itemInput.componentOrder else idx + 1
+            componentOrder = resolvedOrder
         )
     }
 

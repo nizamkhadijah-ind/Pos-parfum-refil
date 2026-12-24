@@ -1268,6 +1268,14 @@ class RoomCheckoutRepository(
                         val allocated = (allocRes as DomainResult.Success).data
 
                         for (compAlloc in allocated) {
+                            if (com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot.isGenericSeedId(compAlloc.inventoryItemId.value)) {
+                                return PrepareCheckoutResult.ImmediateReturn(
+                                    DomainResult.Failure(
+                                        code = ErrorCode.VALIDATION_ERROR,
+                                        safeMessage = "Produk belum terhubung ke item stok bibit aroma untuk resep \"${recipe.recipeName}\"."
+                                    )
+                                )
+                            }
                             val invItem = stockDao.getInventoryItem(tenantId, compAlloc.inventoryItemId.value)
                                 ?: return PrepareCheckoutResult.ImmediateReturn(
                                     DomainResult.Failure(

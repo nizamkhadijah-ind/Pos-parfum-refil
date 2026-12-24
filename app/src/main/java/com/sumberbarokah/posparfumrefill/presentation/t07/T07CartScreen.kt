@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +27,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
@@ -60,6 +63,7 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountType
 import com.sumberbarokah.posparfumrefill.domain.discount.EligibleDiscountOptionUi
+import com.sumberbarokah.posparfumrefill.domain.model.ProductId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
@@ -392,8 +396,11 @@ fun T07CartScreen(
     if (state.showAddItemDialog) {
         AddCartItemDialog(
             options = state.catalogOptions,
+            cartLines = state.cartLines,
+            banner = state.banner,
             isWashAvailable = state.isMethanolWashAvailable,
             isSubmitting = state.isMutatingCart,
+            onDismissBanner = onDismissBanner,
             onDismiss = onCloseAddItem,
             onConfirm = onAddCatalogItem
         )
@@ -575,8 +582,11 @@ private fun CartLineCard(
 @Composable
 private fun AddCartItemDialog(
     options: List<CartCatalogOption>,
+    cartLines: List<CartLineDisplayUi>,
+    banner: T07Banner?,
     isWashAvailable: Boolean,
     isSubmitting: Boolean,
+    onDismissBanner: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (CartCatalogOption, SaleItemType, Int, Int?, Boolean) -> Unit
 ) {
@@ -587,13 +597,25 @@ private fun AddCartItemDialog(
     var sortOption by remember { mutableStateOf(CatalogSortOption.DEFAULT) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
-    var selectedOption by remember(options) { mutableStateOf<CartCatalogOption?>(null) }
-    var selectedType by remember(selectedOption) {
+    var selectedProductId by remember { mutableStateOf<ProductId?>(null) }
+    val selectedOption = remember(options, selectedProductId) {
+        selectedProductId?.let { id -> options.firstOrNull { it.productId == id } }
+    }
+    var selectedType by remember(selectedProductId) {
         mutableStateOf(selectedOption?.allowedSaleItemTypes?.firstOrNull())
+    }
+    if (selectedOption != null && (selectedType == null || selectedType !in selectedOption.allowedSaleItemTypes)) {
+        selectedType = selectedOption.allowedSaleItemTypes.firstOrNull()
     }
     var qtyRaw by remember { mutableStateOf("1") }
     var fillMlRaw by remember { mutableStateOf("30") }
     var washSelected by remember { mutableStateOf(false) }
+
+    val cartQtyByProductId = remember(cartLines) {
+        cartLines.groupBy { it.productId }.mapValues { (_, lines) ->
+            lines.sumOf { line -> if (line.itemType == SaleItemType.REFILL) 1 else line.quantity }
+        }
+    }
 
     val activeFilterCount = listOfNotNull(
         selectedTypeFilter,
@@ -629,224 +651,75 @@ private fun AddCartItemDialog(
         washSelected = false
     }
 
-    AlertDialog(
+    val opt = selectedOption
+    val type = selectedType
+    val qty = qtyRaw.toIntOrNull() ?: 0
+    val fillMl = fillMlRaw.toIntOrNull() ?: 0
+    val isFormValid = opt != null && type != null && if (type == SaleItemType.REFILL) fillMl > 0 else qty > 0
+
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = posElevatedSurfaceColor(),
-        title = { Text("Tambah Item ke Keranjang") },
-        text = {
-            if (options.isEmpty()) {
-                Text(
-                    text = "Belum ada produk katalog aktif yang memiliki harga jual. Atur harga jual terlebih dahulu di menu Katalog.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .widthIn(max = 580.dp)
+                .imePadding()
+                .navigationBarsPadding()
+                .testTag("t07_add_item_dialog"),
+            shape = MaterialTheme.shapes.large,
+            color = posElevatedSurfaceColor()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    UnifiedSearchFilterRow(
-                        searchQuery = searchQuery,
-                        onSearchQueryChange = { searchQuery = it },
-                        activeFilterCount = activeFilterCount,
-                        onOpenFilterSheet = { showFilterSheet = true },
-                        searchInputTag = "t07_add_search_input",
-                        searchClearTag = "t07_add_search_clear",
-                        filterButtonTag = "t07_add_filter_button",
-                        placeholder = "Cari parfum, brand, aroma…"
-                    )
-
-                    if (searchQuery.isBlank()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("t07_add_search_prompt"),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tambah Item ke Keranjang",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (cartLines.isNotEmpty()) {
+                                Text(
+                                    text = "${cartLines.size} baris item sudah berada di keranjang",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = posSuccessInkColor(),
+                                    modifier = Modifier.testTag("t07_add_dialog_cart_count")
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Cari Parfum Terlebih Dahulu",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Ketik nama parfum, brand, nama lokal, atau aroma untuk menampilkan pilihan dari katalog toko (termasuk parfum lokal).",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    if (activeFilterCount > 0) {
-                                        Text(
-                                            text = "$activeFilterCount filter aktif siap menyaring hasil pencarian.",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
                             }
                         }
-                    } else if (matchedOptions.isEmpty()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("t07_add_search_empty"),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "Parfum Tidak Ditemukan",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (activeFilterCount > 0) {
-                                        "Tidak ada item katalog toko yang cocok dengan \"${searchQuery.trim()}\" dan filter aktif."
-                                    } else {
-                                        "Tidak ada item katalog toko yang cocok dengan \"${searchQuery.trim()}\"."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (activeFilterCount > 0) {
-                                    TextButton(
-                                        onClick = {
-                                            selectedTypeFilter = null
-                                            selectedGenderFilter = null
-                                            selectedFamilyFilter = null
-                                            sortOption = CatalogSortOption.DEFAULT
-                                        },
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("t07_add_inline_reset_filter")
-                                    ) {
-                                        Text("Reset Filter")
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val visibleOptions = matchedOptions.take(30)
-                        Text(
-                            text = if (matchedOptions.size > visibleOptions.size) {
-                                "Hasil Pencarian (${visibleOptions.size} teratas dari ${matchedOptions.size})"
-                            } else {
-                                "Hasil Pencarian (${matchedOptions.size})"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.testTag("t07_add_results_count")
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("t07_add_results_list"),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            visibleOptions.forEach { opt ->
-                                val isSelected = selectedOption?.productId == opt.productId
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("t07_add_option_${opt.productId.value}"),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                                    border = BorderStroke(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                    ),
-                                    onClick = {
-                                        selectedOption = opt
-                                        selectedType = opt.allowedSaleItemTypes.firstOrNull()
-                                        washSelected = false
-                                    }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = opt.productName,
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (!opt.localDisplayName.isNullOrBlank() &&
-                                                !opt.localDisplayName.equals(opt.productName, ignoreCase = true)
-                                            ) {
-                                                Text(
-                                                    text = "Nama lokal: ${opt.localDisplayName}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            Text(
-                                                text = listOfNotNull(
-                                                    productTypeLabel(opt.productType),
-                                                    opt.brand?.takeIf { it.isNotBlank() },
-                                                    opt.gender?.takeIf { it.isNotBlank() }
-                                                ).joinToString(" • "),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = formatRupiahId(opt.sellPrice),
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Tutup dialog tambah item"
+                            )
                         }
                     }
 
-                    selectedOption?.let { activeOption ->
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (banner != null) {
+                        val accent = when (banner.severity) {
+                            MessageSeverity.SUCCESS -> PosSuccess
+                            MessageSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.primary
+                        }
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("t07_add_selected_summary"),
+                                .testTag("t07_add_dialog_banner"),
                             shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                            color = accent.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -856,129 +729,377 @@ private fun AddCartItemDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Dipilih: ${activeOption.productName}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    text = banner.message,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    text = formatRupiahId(activeOption.sellPrice),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-
-                        val allowedTypes = activeOption.allowedSaleItemTypes
-                        if (allowedTypes.size > 1) {
-                            Text(
-                                text = "Jenis Penjualan",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                allowedTypes.forEach { type ->
-                                    FilterChip(
-                                        selected = selectedType == type,
-                                        onClick = {
-                                            selectedType = type
-                                            washSelected = false
-                                        },
-                                        label = { Text(saleItemTypeLabel(type)) }
+                                IconButton(onClick = onDismissBanner) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Tutup notifikasi dialog"
                                     )
                                 }
                             }
                         }
+                    }
 
-                        if (selectedType == SaleItemType.REFILL) {
-                            OutlinedTextField(
-                                value = fillMlRaw,
-                                onValueChange = { fillMlRaw = it.filter(Char::isDigit).take(4) },
-                                label = { Text("Isi refill (ml)") },
-                                supportingText = { Text("1 baris REFILL selalu mewakili 1 botol.") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = posOutlinedTextFieldColors(),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        } else if (selectedType != null) {
-                            OutlinedTextField(
-                                value = qtyRaw,
-                                onValueChange = { qtyRaw = it.filter(Char::isDigit).take(4) },
-                                label = { Text("Jumlah (${selectedType?.name?.lowercase()})") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = posOutlinedTextFieldColors(),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                    if (options.isEmpty()) {
+                        Text(
+                            text = "Belum ada produk katalog aktif yang memiliki harga jual. Atur harga jual terlebih dahulu di menu Katalog.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        UnifiedSearchFilterRow(
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = { searchQuery = it },
+                            activeFilterCount = activeFilterCount,
+                            onOpenFilterSheet = { showFilterSheet = true },
+                            searchInputTag = "t07_add_search_input",
+                            searchClearTag = "t07_add_search_clear",
+                            filterButtonTag = "t07_add_filter_button",
+                            placeholder = "Cari parfum, brand, aroma…"
+                        )
 
-                        if (supportsWash) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                        if (searchQuery.isBlank()) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("t07_add_search_prompt"),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = "Cari Parfum Terlebih Dahulu",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Ketik nama parfum, brand, nama lokal, atau aroma untuk menampilkan pilihan dari katalog toko (termasuk parfum lokal).",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (activeFilterCount > 0) {
+                                            Text(
+                                                text = "$activeFilterCount filter aktif siap menyaring hasil pencarian.",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (matchedOptions.isEmpty()) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("t07_add_search_empty"),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Text(
-                                        text = CUSTOMER_LABEL_FREE_METHANOL_WASH,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                        text = "Parfum Tidak Ditemukan",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = if (isWashAvailable) "Default nonaktif • gratis" else "Sedang dinonaktifkan pemilik toko",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = if (activeFilterCount > 0) {
+                                            "Tidak ada item katalog toko yang cocok dengan \"${searchQuery.trim()}\" dan filter aktif."
+                                        } else {
+                                            "Tidak ada item katalog toko yang cocok dengan \"${searchQuery.trim()}\"."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    if (activeFilterCount > 0) {
+                                        TextButton(
+                                            onClick = {
+                                                selectedTypeFilter = null
+                                                selectedGenderFilter = null
+                                                selectedFamilyFilter = null
+                                                sortOption = CatalogSortOption.DEFAULT
+                                            },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("t07_add_inline_reset_filter")
+                                        ) {
+                                            Text("Reset Filter")
+                                        }
+                                    }
                                 }
-                                Checkbox(
-                                    checked = washSelected,
-                                    onCheckedChange = { washSelected = it },
-                                    enabled = isWashAvailable,
-                                    modifier = Modifier.testTag("t07_add_dialog_wash_checkbox")
+                            }
+                        } else {
+                            val visibleOptions = matchedOptions.take(30)
+                            Text(
+                                text = if (matchedOptions.size > visibleOptions.size) {
+                                    "Hasil Pencarian (${visibleOptions.size} teratas dari ${matchedOptions.size})"
+                                } else {
+                                    "Hasil Pencarian (${matchedOptions.size})"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.testTag("t07_add_results_count")
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 220.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .testTag("t07_add_results_list"),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                visibleOptions.forEach { itemOption ->
+                                    val isSelected = selectedProductId == itemOption.productId
+                                    val inCartCount = cartQtyByProductId[itemOption.productId] ?: 0
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("t07_add_option_${itemOption.productId.value}"),
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        },
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                        ),
+                                        onClick = {
+                                            selectedProductId = itemOption.productId
+                                            selectedType = itemOption.allowedSaleItemTypes.firstOrNull()
+                                            washSelected = false
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = itemOption.productName,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (!itemOption.localDisplayName.isNullOrBlank() &&
+                                                    !itemOption.localDisplayName.equals(itemOption.productName, ignoreCase = true)
+                                                ) {
+                                                    Text(
+                                                        text = "Nama lokal: ${itemOption.localDisplayName}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                Text(
+                                                    text = listOfNotNull(
+                                                        productTypeLabel(itemOption.productType),
+                                                        itemOption.brand?.takeIf { it.isNotBlank() },
+                                                        itemOption.gender?.takeIf { it.isNotBlank() }
+                                                    ).joinToString(" • "),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (inCartCount > 0) {
+                                                    Text(
+                                                        text = "Di keranjang: $inCartCount",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = posSuccessInkColor(),
+                                                        modifier = Modifier.testTag("t07_add_option_cart_badge_${itemOption.productId.value}")
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = formatRupiahId(itemOption.sellPrice),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        selectedOption?.let { activeOption ->
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("t07_add_selected_summary"),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Dipilih: ${activeOption.productName}",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = formatRupiahId(activeOption.sellPrice),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+
+                            val allowedTypes = activeOption.allowedSaleItemTypes
+                            if (allowedTypes.size > 1) {
+                                Text(
+                                    text = "Jenis Penjualan",
+                                    style = MaterialTheme.typography.labelLarge
                                 )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    allowedTypes.forEach { itemType ->
+                                        FilterChip(
+                                            selected = selectedType == itemType,
+                                            onClick = {
+                                                selectedType = itemType
+                                                washSelected = false
+                                            },
+                                            label = { Text(saleItemTypeLabel(itemType)) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (selectedType == SaleItemType.REFILL) {
+                                OutlinedTextField(
+                                    value = fillMlRaw,
+                                    onValueChange = { fillMlRaw = it.filter(Char::isDigit).take(4) },
+                                    label = { Text("Isi refill (ml)") },
+                                    supportingText = { Text("1 baris REFILL selalu mewakili 1 botol.") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = posOutlinedTextFieldColors(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else if (selectedType != null) {
+                                OutlinedTextField(
+                                    value = qtyRaw,
+                                    onValueChange = { qtyRaw = it.filter(Char::isDigit).take(4) },
+                                    label = { Text("Jumlah (${selectedType?.name?.lowercase()})") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = posOutlinedTextFieldColors(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            if (supportsWash) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = CUSTOMER_LABEL_FREE_METHANOL_WASH,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                        )
+                                        Text(
+                                            text = if (isWashAvailable) "Default nonaktif • gratis" else "Sedang dinonaktifkan pemilik toko",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Checkbox(
+                                        checked = washSelected,
+                                        onCheckedChange = { washSelected = it },
+                                        enabled = isWashAvailable,
+                                        modifier = Modifier.testTag("t07_add_dialog_wash_checkbox")
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            val opt = selectedOption
-            val type = selectedType
-            val qty = qtyRaw.toIntOrNull() ?: 0
-            val fillMl = fillMlRaw.toIntOrNull() ?: 0
-            val valid = opt != null && type != null && if (type == SaleItemType.REFILL) fillMl > 0 else qty > 0
-            Button(
-                onClick = {
-                    if (opt != null && type != null) {
-                        onConfirm(
-                            opt,
-                            type,
-                            if (type == SaleItemType.REFILL) 1 else qty,
-                            if (type == SaleItemType.REFILL) fillMl else null,
-                            supportsWash && isWashAvailable && washSelected
-                        )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("t07_add_dialog_close")
+                    ) {
+                        Text(if (cartLines.isNotEmpty()) "Selesai" else "Tutup")
                     }
-                },
-                enabled = valid && !isSubmitting,
-                colors = posPrimaryButtonColors(),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("t07_add_dialog_confirm")
-            ) {
-                Text("Tambah")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text("Batal")
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (!isSubmitting && opt != null && type != null) {
+                                onConfirm(
+                                    opt,
+                                    type,
+                                    if (type == SaleItemType.REFILL) 1 else qty,
+                                    if (type == SaleItemType.REFILL) fillMl else null,
+                                    supportsWash && isWashAvailable && washSelected
+                                )
+                            }
+                        },
+                        enabled = isFormValid && !isSubmitting,
+                        colors = posPrimaryButtonColors(),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("t07_add_dialog_confirm")
+                    ) {
+                        Text(if (isSubmitting) "Menambahkan..." else "Tambah")
+                    }
+                }
             }
         }
-    )
+    }
 
     if (showFilterSheet) {
         OrderCatalogFilterBottomSheet(
@@ -988,8 +1109,8 @@ private fun AddCartItemDialog(
             selectedGender = selectedGenderFilter,
             selectedFamily = selectedFamilyFilter,
             sortOption = sortOption,
-            onApplyFilters = { type, gender, family, sort ->
-                selectedTypeFilter = type
+            onApplyFilters = { typeFilter, gender, family, sort ->
+                selectedTypeFilter = typeFilter
                 selectedGenderFilter = gender
                 selectedFamilyFilter = family
                 sortOption = sort

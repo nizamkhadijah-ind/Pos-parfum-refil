@@ -208,7 +208,9 @@ data class RecipeComponentRowState(
     val inventoryItemId: InventoryItemId,
     val inventoryItemName: String,
     val inventoryCategory: InventoryCategory,
-    val percentageRaw: String = ""
+    val percentageRaw: String = "",
+    val legacyIssueMessage: String? = null,
+    val isLegacySpecificSeed: Boolean = false
 )
 
 data class RecipeFormState(

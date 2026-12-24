@@ -50,6 +50,7 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeInput
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.GetRecipesUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.recipe.SetRecipeActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeInput
 import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
@@ -578,6 +579,140 @@ class T05CatalogPricingRecipeUseCaseTest {
         assertEquals(0, (getRecipes.execute(ownerBSession, true) as DomainResult.Success).data.size)
         assertEquals(0, (getUsageLimits.execute(ownerBSession, true) as DomainResult.Success).data.size)
         assertNull((getSellPrice.forProduct(ownerBSession, seed.product.id) as DomainResult.Success).data)
+    }
+
+    @Test
+    fun genericSeedRecipe_rejectsMethanolOtherAndMultipleSeeds_resolvesPerFragrance_andNeverReservesStock() = runBlocking {
+        val owner = session()
+        val cashier = session(userId = cashierA, role = UserRole.CASHIER)
+
+        val fragranceOne = (createCatalog.execute(
+            owner,
+            CreateLocalCatalogItemInput(
+                productType = ProductType.FRAGRANCE,
+                productName = "Baccarat Oud",
+                initialSellPriceIdr = 5_000L
+            )
+        ) as DomainResult.Success).data
+        val fragranceTwo = (createCatalog.execute(
+            owner,
+            CreateLocalCatalogItemInput(
+                productType = ProductType.FRAGRANCE,
+                productName = "Vanilla Sky",
+                initialSellPriceIdr = 3_000L
+            )
+        ) as DomainResult.Success).data
+        val alc = (createCatalog.execute(
+            owner,
+            CreateLocalCatalogItemInput(
+                productType = ProductType.MATERIAL,
+                productName = "Alkohol Absolut",
+                inventoryCategory = InventoryCategory.ALCOHOL,
+                initialSellPriceIdr = 0L
+            )
+        ) as DomainResult.Success).data
+        val fixative = (createCatalog.execute(
+            owner,
+            CreateLocalCatalogItemInput(
+                productType = ProductType.MATERIAL,
+                productName = "Fixative A",
+                inventoryCategory = InventoryCategory.FIXATIVE,
+                initialSellPriceIdr = 1_000L
+            )
+        ) as DomainResult.Success).data
+        val methanol = (createCatalog.execute(
+            owner,
+            CreateLocalCatalogItemInput(
+                productType = ProductType.MATERIAL,
+                productName = "Metanol",
+                inventoryCategory = InventoryCategory.METANOL,
+                initialSellPriceIdr = 0L
+            )
+        ) as DomainResult.Success).data
+        val other = (createCatalog.execute(
+            owner,
+            CreateLocalCatalogItemInput(
+                productType = ProductType.MATERIAL,
+                productName = "Plastik Klip",
+                inventoryCategory = InventoryCategory.OTHER,
+                initialSellPriceIdr = 0L
+            )
+        ) as DomainResult.Success).data
+
+        val genericSeedId = RecipeSeedSlot.itemIdForTenant(tenantA)
+
+        // Reject METANOL and OTHER
+        val methanolReject = createRecipe.execute(
+            owner,
+            CreateRecipeInput(
+                recipeName = "Resep Metanol",
+                components = listOf(
+                    RecipeComponentInput(genericSeedId, 50, 1),
+                    RecipeComponentInput(methanol.linkedInventoryItem!!.id, 50, 2)
+                )
+            )
+        )
+        assertTrue(methanolReject is DomainResult.Failure)
+
+        val otherReject = createRecipe.execute(
+            owner,
+            CreateRecipeInput(
+                recipeName = "Resep Other",
+                components = listOf(
+                    RecipeComponentInput(genericSeedId, 50, 1),
+                    RecipeComponentInput(other.linkedInventoryItem!!.id, 50, 2)
+                )
+            )
+        )
+        assertTrue(otherReject is DomainResult.Failure)
+
+        // Reject duplicate SEED slots
+        val multiSeedReject = createRecipe.execute(
+            owner,
+            CreateRecipeInput(
+                recipeName = "Resep Dua Bibit",
+                components = listOf(
+                    RecipeComponentInput(genericSeedId, 50, 1),
+                    RecipeComponentInput(fragranceOne.linkedInventoryItem!!.id, 50, 2)
+                )
+            )
+        )
+        assertTrue(multiSeedReject is DomainResult.Failure)
+
+        // Valid store preset recipe: Bibit (Semua Aroma) 60% + Alkohol 30% + Fixative 10%
+        val created = createRecipe.execute(
+            owner,
+            CreateRecipeInput(
+                recipeName = "Preset Toko 60/30/10",
+                components = listOf(
+                    RecipeComponentInput(genericSeedId, 60, 1),
+                    RecipeComponentInput(alc.linkedInventoryItem!!.id, 30, 2),
+                    RecipeComponentInput(fixative.linkedInventoryItem!!.id, 10, 3)
+                )
+            )
+        ) as DomainResult.Success
+        val recipe = created.data
+        assertEquals(RecipeSeedSlot.GENERIC_SEED_DISPLAY_NAME, recipe.components.first().inventoryItemName)
+
+        // Generic seed slot MUST stay hidden from inventory list/read repositories
+        val listedInventory = catalogPricingRepo.listInventoryItems(tenantA, includeInactive = true)
+        assertFalse(listedInventory.any { RecipeSeedSlot.isGenericSeedId(it.id.value) })
+
+        // No batches/ledger created or reserved just from saving recipe
+        assertEquals(0, database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, alc.linkedInventoryItem.id.value).size)
+
+        // Same store preset dynamically resolves Bibit to Fragrance 1 and Fragrance 2
+        val previewOne = (previewRefill.execute(cashier, fragranceOne.product.id, recipe.id, 30, 30, false) as DomainResult.Success).data
+        assertEquals(fragranceOne.linkedInventoryItem.id, previewOne.components[0].allocated.inventoryItemId)
+        assertEquals(18, previewOne.components[0].allocated.quantityMl.value)
+        // 18 * 5000 + 9 * 0 + 3 * 1000 = 93_000
+        assertEquals(93_000L, previewOne.totalBilledAmount.amount)
+
+        val previewTwo = (previewRefill.execute(cashier, fragranceTwo.product.id, recipe.id, 30, 30, false) as DomainResult.Success).data
+        assertEquals(fragranceTwo.linkedInventoryItem!!.id, previewTwo.components[0].allocated.inventoryItemId)
+        assertEquals(18, previewTwo.components[0].allocated.quantityMl.value)
+        // 18 * 3000 + 9 * 0 + 3 * 1000 = 57_000
+        assertEquals(57_000L, previewTwo.totalBilledAmount.amount)
     }
 
     private suspend fun insertPurchaseBatch(inventoryItemId: String, unitCostScaled: Long) {

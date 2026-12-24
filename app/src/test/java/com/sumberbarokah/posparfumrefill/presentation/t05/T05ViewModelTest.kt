@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.local.entity.AppUserEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.RecipeComponentEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.RefillRecipeEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.TenantEntity
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
@@ -22,7 +24,9 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.SearchCatalogUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.SetCatalogItemActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.UpdateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
+import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
+import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
@@ -33,8 +37,10 @@ import com.sumberbarokah.posparfumrefill.domain.pricing.SetItemSellPriceUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CalculateRefillCompositionPreviewUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.GetRecipesUseCase
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.recipe.SetRecipeActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
+import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
@@ -180,11 +186,22 @@ class T05ViewModelTest {
         ownerVm.submitCatalogForm()
         drainMain(ownerVm) { !it.showCatalogForm && it.catalogItems.size == 2 }
 
-        // Open recipe form -> first reject invalid 99% total
+        // Open recipe form -> starts empty (no auto-prefill), candidates exclude fragrance SEED
         ownerVm.selectTab(T05Tab.RECIPES)
         ownerVm.openCreateRecipeForm()
+        assertTrue(ownerVm.uiState.value.recipeForm.rows.isEmpty())
+        val candidates = ownerVm.uiState.value.recipeComponentCandidates
+        assertEquals(1, candidates.size)
+        assertEquals(InventoryCategory.ALCOHOL, candidates.single().inventoryCategory)
+        assertFalse(candidates.any { it.inventoryCategory == InventoryCategory.SEED })
+
+        // Add generic Bibit + Alkohol, reject 99% total
+        ownerVm.addGenericSeedComponent()
+        val alcoholId = candidates.single().id
+        ownerVm.addRecipeComponentCandidate(alcoholId)
         assertEquals(2, ownerVm.uiState.value.recipeForm.rows.size)
         assertEquals(InventoryCategory.SEED, ownerVm.uiState.value.recipeForm.rows[0].inventoryCategory)
+        assertTrue(RecipeSeedSlot.isGenericSeedId(ownerVm.uiState.value.recipeForm.rows[0].inventoryItemId.value))
         val firstCompId = ownerVm.uiState.value.recipeForm.rows[0].inventoryItemId
         val secondCompId = ownerVm.uiState.value.recipeForm.rows[1].inventoryItemId
 
@@ -231,13 +248,117 @@ class T05ViewModelTest {
         drainMain(cashierVm) { it.refillPreview.errorMessage != null }
         assertNull(cashierVm.uiState.value.refillPreview.preview)
 
-        // Valid odd fill: 15 ml on 50/50 -> 8 ml seed + 7 ml alcohol (order 1 wins tie)
+        // Valid odd fill: 15 ml on 50/50 -> 8 ml seed ("Sauvage Elixir" resolved dynamically) + 7 ml alcohol
         cashierVm.updatePreviewActualFillMl("15")
         drainMain(cashierVm) { it.refillPreview.preview != null }
         val preview = cashierVm.uiState.value.refillPreview.preview!!
         assertEquals(15, preview.totalAllocatedMl)
         assertEquals(8, preview.components[0].allocated.quantityMl.value)
         assertEquals(7, preview.components[1].allocated.quantityMl.value)
+        assertEquals("Bibit Sauvage Elixir", preview.components[0].allocated.componentName)
         assertEquals(36_000L, preview.totalBilledAmount.amount)
+    }
+
+    @Test
+    fun ownerRecipeForm_filtersAllowedCategories_andPreservesLegacyRecipeSafelyOnEdit() = runBlocking {
+        val deps = buildDeps()
+        val ownerVm = T05ViewModel(deps, session(UserRole.OWNER), "Toko Parfum VM", Dispatchers.Unconfined)
+        drainMain(ownerVm)
+
+        // Seed, Alcohol, DPG, Fixative, Methanol, Other
+        ownerVm.openCreateCatalogForm()
+        ownerVm.updateCatalogForm {
+            it.copy(
+                productType = ProductType.FRAGRANCE,
+                inventoryCategory = InventoryCategory.SEED,
+                productName = "Aroma Oud",
+                initialSellPriceRaw = "5000"
+            )
+        }
+        ownerVm.submitCatalogForm()
+        drainMain(ownerVm) { !it.showCatalogForm && it.catalogItems.size == 1 }
+
+        listOf(
+            InventoryCategory.ALCOHOL to "Alkohol 96%",
+            InventoryCategory.DPG to "DPG Murni",
+            InventoryCategory.FIXATIVE to "Fixative Super",
+            InventoryCategory.METANOL to "Metanol Cuci",
+            InventoryCategory.OTHER to "Kemasan Lainnya"
+        ).forEachIndexed { idx, (cat, name) ->
+            ownerVm.openCreateCatalogForm()
+            ownerVm.updateCatalogForm {
+                it.copy(
+                    productType = ProductType.MATERIAL,
+                    inventoryCategory = cat,
+                    productName = name,
+                    initialSellPriceRaw = "0"
+                )
+            }
+            ownerVm.submitCatalogForm()
+            drainMain(ownerVm) { !it.showCatalogForm && it.catalogItems.size == idx + 2 }
+        }
+
+        val items = (deps.listInventoryItemsUseCase.execute(session(UserRole.OWNER), includeInactive = true) as DomainResult.Success).data
+        val seedItem = items.first { it.inventoryCategory == InventoryCategory.SEED }
+        val alcoholItem = items.first { it.inventoryCategory == InventoryCategory.ALCOHOL }
+        val methanolItem = items.first { it.inventoryCategory == InventoryCategory.METANOL }
+
+        // Only ALCOHOL, DPG, FIXATIVE appear in recipeComponentCandidates
+        val candidateCategories = ownerVm.uiState.value.recipeComponentCandidates.map { it.inventoryCategory }.toSet()
+        assertEquals(setOf(InventoryCategory.ALCOHOL, InventoryCategory.DPG, InventoryCategory.FIXATIVE), candidateCategories)
+
+        // Direct attempt to add METANOL as candidate is ignored
+        ownerVm.openCreateRecipeForm()
+        ownerVm.addRecipeComponentCandidate(methanolItem.id)
+        assertTrue(ownerVm.uiState.value.recipeForm.rows.isEmpty())
+        ownerVm.closeRecipeForm()
+
+        // Insert a legacy recipe directly in DB that contains specific SEED + METANOL
+        val dao = database.catalogStockCoreDao()
+        dao.insertRecipe(
+            RefillRecipeEntity(
+                id = "legacy-rec-1",
+                tenantId = tenantId.value,
+                recipeName = "Resep Lama",
+                versionNumber = 1,
+                isActive = 1,
+                createdBy = ownerId.value,
+                createdAt = now
+            )
+        )
+        listOf(
+            RecipeComponentEntity("lrc-1", tenantId.value, "legacy-rec-1", seedItem.id.value, 50, 1),
+            RecipeComponentEntity("lrc-2", tenantId.value, "legacy-rec-1", alcoholItem.id.value, 30, 2),
+            RecipeComponentEntity("lrc-3", tenantId.value, "legacy-rec-1", methanolItem.id.value, 20, 3)
+        ).forEach { dao.insertRecipeComponent(it) }
+        ownerVm.loadAll()
+        drainMain(ownerVm) { it.recipes.any { r -> r.id.value == "legacy-rec-1" } }
+
+        val legacyRecipe = ownerVm.uiState.value.recipes.first { it.id.value == "legacy-rec-1" }
+        ownerVm.openEditRecipeForm(legacyRecipe)
+        val editForm = ownerVm.uiState.value.recipeForm
+        // All 3 rows are preserved (never silently deleted)
+        assertEquals(3, editForm.rows.size)
+        assertTrue(editForm.rows[0].isLegacySpecificSeed)
+        assertNull(editForm.rows[0].legacyIssueMessage)
+        assertNotNull(editForm.rows[2].legacyIssueMessage) // METANOL flagged clearly
+
+        // Submitting while METANOL row exists is blocked cleanly without silently dropping it
+        ownerVm.submitRecipeForm()
+        assertTrue(ownerVm.uiState.value.showRecipeForm)
+        assertTrue(ownerVm.uiState.value.recipeForm.fieldErrors.containsKey("recipe_components"))
+
+        // User explicitly converts legacy seed -> generic seed and removes METANOL, adjusts alcohol -> 50%
+        ownerVm.convertLegacySeedToGeneric(seedItem.id)
+        assertTrue(RecipeSeedSlot.isGenericSeedId(ownerVm.uiState.value.recipeForm.rows[0].inventoryItemId.value))
+        assertFalse(ownerVm.uiState.value.recipeForm.rows[0].isLegacySpecificSeed)
+
+        ownerVm.removeRecipeComponentRow(methanolItem.id)
+        ownerVm.updateRecipeComponentPercentage(alcoholItem.id, "50")
+        assertEquals(100, ownerVm.uiState.value.recipeForm.totalPercentage)
+        ownerVm.submitRecipeForm()
+        drainMain(ownerVm) { !it.showRecipeForm && it.recipes.any { r -> r.versionNumber == 2 } }
+        val v2 = ownerVm.uiState.value.recipes.first { it.versionNumber == 2 }
+        assertTrue(RecipeSeedSlot.isGenericSeedId(v2.components.first().inventoryItemId.value))
     }
 }
