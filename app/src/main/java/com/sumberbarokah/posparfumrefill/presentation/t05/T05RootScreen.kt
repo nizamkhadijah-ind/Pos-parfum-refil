@@ -86,7 +86,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseCorrectionDial
 import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseDetailAndCorrectionScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseFormDialog
 import com.sumberbarokah.posparfumrefill.presentation.t06.PurchaseReceiptsScreen
-import com.sumberbarokah.posparfumrefill.presentation.t06.StockAdjustmentFormDialog
+import com.sumberbarokah.posparfumrefill.presentation.t06.StockAdjustmentScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.StockInventoryAndAdjustmentScreen
 import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountCartLineInput
@@ -302,6 +302,7 @@ fun T05RootScreen(
                 lainnyaSubScreen == LainnyaSubScreen.USERS ||
                 lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
                 lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY ||
+                lainnyaSubScreen == LainnyaSubScreen.STOCK_ADJUSTMENT ||
                 lainnyaSubScreen == LainnyaSubScreen.REPORTS ||
                 lainnyaSubScreen == LainnyaSubScreen.BACKUP_RESTORE ||
                 lainnyaSubScreen == LainnyaSubScreen.CENTRAL_CATALOG ||
@@ -353,12 +354,19 @@ fun T05RootScreen(
 
     fun navigateBottom(target: MainWorkspaceDestination) {
         if (!isBottomDestinationEnabled(target)) return
-        if (target == MainWorkspaceDestination.LAINNYA && destination == MainWorkspaceDestination.LAINNYA) {
+        if (target == MainWorkspaceDestination.LAINNYA) {
+            destination = MainWorkspaceDestination.LAINNYA
             lainnyaSubScreen = LainnyaSubScreen.MENU
             selectedLainnyaCategory = null
             viewModel.closeProductDetail()
             t06ViewModel?.closePurchaseDetail()
         } else {
+            if (destination == MainWorkspaceDestination.LAINNYA) {
+                lainnyaSubScreen = LainnyaSubScreen.MENU
+                selectedLainnyaCategory = null
+                viewModel.closeProductDetail()
+                t06ViewModel?.closePurchaseDetail()
+            }
             destination = target
             if (target == MainWorkspaceDestination.BERANDA) {
                 if (state.selectedDetail != null) {
@@ -404,6 +412,7 @@ fun T05RootScreen(
                 target == LainnyaSubScreen.USERS ||
                 target == LainnyaSubScreen.PURCHASES ||
                 target == LainnyaSubScreen.STOCK_INVENTORY ||
+                target == LainnyaSubScreen.STOCK_ADJUSTMENT ||
                 target == LainnyaSubScreen.REPORTS ||
                 target == LainnyaSubScreen.BACKUP_RESTORE ||
                 target == LainnyaSubScreen.CENTRAL_CATALOG ||
@@ -416,8 +425,9 @@ fun T05RootScreen(
                     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
                     LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
-                    LainnyaSubScreen.PURCHASES -> "Manajemen Stok"
+                    LainnyaSubScreen.PURCHASES -> "Catat Pembelian"
                     LainnyaSubScreen.STOCK_INVENTORY -> "Manajemen Stok"
+                    LainnyaSubScreen.STOCK_ADJUSTMENT -> "Penyesuaian Stok"
                     LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
                     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
                     LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
@@ -454,6 +464,10 @@ fun T05RootScreen(
                 t06ViewModel?.loadAll()
             }
             LainnyaSubScreen.STOCK_INVENTORY -> t06ViewModel?.loadAll()
+            LainnyaSubScreen.STOCK_ADJUSTMENT -> {
+                t06ViewModel?.loadAll()
+                t06ViewModel?.openStockAdjustmentPage()
+            }
             LainnyaSubScreen.REPORTS -> t14ViewModel?.loadReport()
             LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
             LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
@@ -518,6 +532,9 @@ fun T05RootScreen(
             }
             lainnyaSubScreen == LainnyaSubScreen.PURCHASES && t06State?.selectedPurchaseDetail != null -> {
                 t06ViewModel.closePurchaseDetail()
+            }
+            lainnyaSubScreen == LainnyaSubScreen.STOCK_ADJUSTMENT && t06State?.adjustmentForm?.showConfirmation == true -> {
+                t06ViewModel.backFromStockAdjustmentConfirmation()
             }
             destination == MainWorkspaceDestination.LAINNYA && lainnyaSubScreen != LainnyaSubScreen.MENU -> {
                 navigateBackFromLainnyaSubScreen()
@@ -987,6 +1004,11 @@ fun T05RootScreen(
                                             } else {
                                                 null
                                             },
+                                            onOpenStockAdjustment = if (t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.STOCK_ADJUSTMENT, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
                                             onOpenReports = if (t14ViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.REPORTS, preserveCategory = true) }
                                             } else {
@@ -1306,7 +1328,30 @@ fun T05RootScreen(
                                             isWide = isWide,
                                             onSelectTab = t06ViewModel::selectStockTab,
                                             onSelectItemFilter = t06ViewModel::selectItemFilter,
-                                            onOpenAdjustmentForm = t06ViewModel::openStockAdjustmentForm,
+                                            onOpenAdjustmentForm = {
+                                                openLainnyaSubScreen(LainnyaSubScreen.STOCK_ADJUSTMENT, preserveCategory = true)
+                                            },
+                                            onRefresh = t06ViewModel::loadAll,
+                                            onDismissBanner = t06ViewModel::clearBanner,
+                                            onDismissSuccess = t06ViewModel::dismissLastAdjustmentSuccess
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.STOCK_ADJUSTMENT -> {
+                                    if (state.isOwner && t06ViewModel != null && t06State != null) {
+                                        StockAdjustmentScreen(
+                                            state = t06State,
+                                            isWide = isWide,
+                                            onSearchQueryChange = t06ViewModel::updateAdjustmentSearchQuery,
+                                            onSelectItem = t06ViewModel::selectAdjustmentItem,
+                                            onSelectDirection = t06ViewModel::selectAdjustmentDirection,
+                                            onSelectCategory = t06ViewModel::selectAdjustmentCategory,
+                                            onUpdateFields = t06ViewModel::updateAdjustmentFields,
+                                            onReview = t06ViewModel::reviewStockAdjustment,
+                                            onBackToEdit = t06ViewModel::backFromStockAdjustmentConfirmation,
+                                            onSubmitConfirm = t06ViewModel::submitStockAdjustment,
+                                            onStartNewAdjustment = { t06ViewModel.openStockAdjustmentPage(forceReset = true) },
                                             onRefresh = t06ViewModel::loadAll,
                                             onDismissBanner = t06ViewModel::clearBanner,
                                             onDismissSuccess = t06ViewModel::dismissLastAdjustmentSuccess
@@ -1734,7 +1779,12 @@ fun T05RootScreen(
                 onBackToEdit = t06ViewModel::backFromPurchaseConfirmation,
                 onSubmitConfirm = t06ViewModel::submitPurchase,
                 onDismiss = t06ViewModel::closePurchaseForm,
-                onOpenAddAlcohol = { targetDraftId -> t06ViewModel.openAlcoholForm(targetDraftId) }
+                onOpenAddAlcohol = { targetDraftId -> t06ViewModel.openAlcoholForm(targetDraftId) },
+                onSelectLineType = t06ViewModel::selectPurchaseLineType,
+                onUpdateLineSearch = t06ViewModel::updatePurchaseLineSearch,
+                onOpenAddMasterItem = { category, targetDraftId ->
+                    t06ViewModel.openMasterItemForm(category, targetDraftId)
+                }
             )
         }
 
@@ -1743,6 +1793,7 @@ fun T05RootScreen(
                 form = form,
                 isSubmitting = t06State.isSubmitting,
                 onNameChange = t06ViewModel::updateAlcoholName,
+                onCategoryChange = t06ViewModel::updateMasterItemCategory,
                 onSubmit = t06ViewModel::submitAlcoholForm,
                 onDismiss = t06ViewModel::closeAlcoholForm
             )
@@ -1757,25 +1808,12 @@ fun T05RootScreen(
                 onGoToStockAdjustment = {
                     t06ViewModel.closeCorrectionDialog()
                     t06ViewModel.closePurchaseDetail()
-                    openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY)
-                    t06ViewModel.openStockAdjustmentForm()
+                    selectedLainnyaCategory = LainnyaCategory.PURCHASES_INVENTORY
+                    openLainnyaSubScreen(LainnyaSubScreen.STOCK_ADJUSTMENT, preserveCategory = true)
+                    t06ViewModel.openStockAdjustmentPage(forceReset = true)
                 },
                 onSubmit = t06ViewModel::submitCorrection,
                 onDismiss = t06ViewModel::closeCorrectionDialog
-            )
-        }
-
-        t06State.adjustmentForm?.let { form ->
-            StockAdjustmentFormDialog(
-                form = form,
-                activeItems = t06State.activeItems,
-                isSubmitting = t06State.isSubmitting,
-                onSelectItem = t06ViewModel::selectAdjustmentItem,
-                onSelectDirection = t06ViewModel::selectAdjustmentDirection,
-                onSelectCategory = t06ViewModel::selectAdjustmentCategory,
-                onUpdateFields = t06ViewModel::updateAdjustmentFields,
-                onSubmit = t06ViewModel::submitStockAdjustment,
-                onDismiss = t06ViewModel::closeStockAdjustmentForm
             )
         }
     }
@@ -1974,8 +2012,9 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
     LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
-    LainnyaSubScreen.PURCHASES -> "Manajemen Stok"
+    LainnyaSubScreen.PURCHASES -> "Catat Pembelian"
     LainnyaSubScreen.STOCK_INVENTORY -> "Manajemen Stok"
+    LainnyaSubScreen.STOCK_ADJUSTMENT -> "Penyesuaian Stok"
     LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
     LainnyaSubScreen.CASH_SESSION -> "Sesi Kas Kasir"
     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"

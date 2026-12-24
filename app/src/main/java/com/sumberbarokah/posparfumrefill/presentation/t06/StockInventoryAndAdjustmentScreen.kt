@@ -187,7 +187,7 @@ internal fun StockInventoryAndAdjustmentScreen(
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = "Manajemen Stok untuk saldo batch FIFO, riwayat ledger append-only, dan penyesuaian stok OWNER.",
+                            text = "Pantau saldo stok, batch FIFO, riwayat ledger append-only, serta nilai modal & HPP. Untuk penyesuaian masuk/keluar, buka menu Penyesuaian Stok.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -217,20 +217,6 @@ internal fun StockInventoryAndAdjustmentScreen(
                         severity = MessageSeverity.SUCCESS
                     )
                 }
-
-                Button(
-                    onClick = { onOpenAdjustmentForm(state.selectedItemFilterId) },
-                    colors = posPrimaryButtonColors(),
-                    enabled = !state.isSubmitting,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("t06_open_stock_adj_button")
-                ) {
-                    Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Buat Penyesuaian Stok (OWNER)")
-                }
             }
 
             FlowRow(
@@ -240,8 +226,7 @@ internal fun StockInventoryAndAdjustmentScreen(
             ) {
                 val tabs = listOf(
                     Triple(StockScreenTab.BALANCES, "Saldo & Batch", "t06_stock_tab_balances"),
-                    Triple(StockScreenTab.LEDGER, "Riwayat Ledger", "t06_stock_tab_ledger"),
-                    Triple(StockScreenTab.ADJUSTMENTS, "Penyesuaian Stok", "t06_stock_tab_adjustments")
+                    Triple(StockScreenTab.LEDGER, "Riwayat Ledger", "t06_stock_tab_ledger")
                 )
                 tabs.forEach { (tab, label, tag) ->
                     val selected = state.stockTab == tab
@@ -448,15 +433,6 @@ private fun StockBalanceItemCard(
                     else "Lihat ${summary.batches.size} Batch"
                 )
             }
-            OutlinedButton(
-                onClick = onAdjustItem,
-                enabled = summary.item.isActive,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("t06_item_adjust_${summary.item.id.value}")
-            ) {
-                Text("Sesuaikan")
-            }
         }
 
         if (expanded && summary.batches.isNotEmpty()) {
@@ -545,7 +521,7 @@ private fun LedgerEntryCard(entry: InventoryLedgerEntryView) {
 }
 
 @Composable
-private fun StockAdjustmentHistoryCard(
+internal fun StockAdjustmentHistoryCard(
     item: StockAdjustmentHistoryItem,
     itemName: String,
     unitLabel: String

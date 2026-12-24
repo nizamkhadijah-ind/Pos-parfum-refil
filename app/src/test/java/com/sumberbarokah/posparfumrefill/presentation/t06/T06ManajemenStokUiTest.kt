@@ -36,6 +36,7 @@ import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.KdfParameters
 import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateAlcoholInventoryItemUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.CreateMasterInventoryItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.EnsureFixedMaterialItemsUseCase
@@ -187,8 +188,9 @@ class T06ManajemenStokUiTest {
             InventoryItemRecord(InventoryItemId("i-alc"), tenantId, ProductId("p-alc"), "Alkohol 96%", InventoryCategory.ALCOHOL, UnitType.ML, true, true, now, now)
         )
 
-        var selectedId by mutableStateOf("i-seed")
-        var selectedName by mutableStateOf("Bibit Aventus")
+        var selectedType by mutableStateOf(PurchaseInventoryTypeFilter.ALCOHOL)
+        var selectedId by mutableStateOf("i-alc")
+        var selectedName by mutableStateOf("Alkohol 96%")
 
         composeRule.setContent {
             PosParfumTheme(themeMode = themeMode) {
@@ -202,6 +204,7 @@ class T06ManajemenStokUiTest {
                         lines = listOf(
                             PurchaseFormLineDraft(
                                 draftId = "line-0",
+                                inventoryTypeFilter = selectedType,
                                 inventoryItemId = selectedId,
                                 itemName = selectedName,
                                 unitType = UnitType.ML
@@ -223,7 +226,12 @@ class T06ManajemenStokUiTest {
                     onReview = {},
                     onBackToEdit = {},
                     onSubmitConfirm = {},
-                    onDismiss = {}
+                    onDismiss = {},
+                    onSelectLineType = { _, nextType ->
+                        selectedType = nextType
+                        selectedId = ""
+                        selectedName = ""
+                    }
                 )
             }
         }
@@ -243,14 +251,15 @@ class T06ManajemenStokUiTest {
         composeRule.waitForIdle()
         assertEquals("i-alc", selectedId)
 
-        // Switch to Dark mode (Classic Jade)
+        // Switch to Dark mode (Classic Jade) and switch inventory type to DPG
         composeRule.runOnIdle { themeMode = PosThemeMode.DARK }
         composeRule.waitForIdle()
         assertEquals(PosElevatedSurfaceDark, observedContainerColor)
         assertTrue(ColorUtils.calculateContrast(observedUnselectedText.toArgb(), observedContainerColor.toArgb()) >= 4.5)
         assertTrue(ColorUtils.calculateContrast(observedSelectedText.toArgb(), observedSelectedBg.toArgb()) >= 4.5)
 
-        // Re-open dropdown in Dark mode & pick DPG
+        composeRule.onNodeWithTag("t06_purchase_line_0_type_dpg").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_item_0").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_0_option_i-dpg").performClick()
@@ -307,7 +316,8 @@ class T06ManajemenStokUiTest {
                 createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(adjRepo),
                 getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(adjRepo),
                 ensureFixedMaterialItemsUseCase = EnsureFixedMaterialItemsUseCase(catalogRepo, clock),
-                createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogRepo, clock)
+                createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogRepo, clock),
+                createMasterInventoryItemUseCase = CreateMasterInventoryItemUseCase(catalogRepo, clock)
             ),
             session = session,
             ioDispatcher = Dispatchers.Unconfined
@@ -325,22 +335,24 @@ class T06ManajemenStokUiTest {
         drainLooper()
         composeRule.waitForIdle()
 
-        // Navigate: Lainnya -> Manajemen Stok -> Manajemen Stok — Pembelian
+        // Navigate: Lainnya -> Manajemen Stok -> Catat Pembelian
         composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t05_lainnya_cat_purchases").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Manajemen Stok — Pembelian").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Catat Pembelian").assertIsDisplayed().performClick()
         drainLooper()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("t06_purchases_screen").assertIsDisplayed()
         composeRule.onAllNodesWithText("Penerimaan Pembelian & Stok").assertCountEquals(0)
 
-        // Open Purchase Form & add custom alcohol item "Alkohol 96%"
+        // Open Purchase Form, select Alkohol type first, create custom alcohol "Alkohol 96%"
         composeRule.onNodeWithTag("t06_open_purchase_form_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t06_purchase_add_alcohol_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t06_purchase_line_0_type_alcohol").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t06_purchase_line_0_create_master_button").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_alcohol_form_dialog").assertIsDisplayed()
 
@@ -370,7 +382,7 @@ class T06ManajemenStokUiTest {
 
         composeRule.onNodeWithTag("t06_purchase_success_card").assertIsDisplayed()
 
-        // Verify Saldo in Manajemen Stok shows Alkohol 96% (400 ml), DPG (0 ml), Fixative (0 ml)
+        // Verify Saldo in Manajemen Stok shows Alkohol 96% (400 ml) and NO adjustment creation button
         composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t05_lainnya_cat_purchases").performScrollTo().performClick()
@@ -380,10 +392,22 @@ class T06ManajemenStokUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Alkohol 96%").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("DPG").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Fixative").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t06_open_stock_adj_button").assertCountEquals(0)
 
-        // Verify Recipe form shows Alkohol 96%, DPG, Fixative synced automatically
+        // Verify dedicated Penyesuaian Stok page opens cleanly with search input & NO create button
+        composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_cat_purchases").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_stock_adjustment").performClick()
+        drainLooper()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("t06_stock_adjustment_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("t06_adj_item_search_input").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t06_purchase_add_alcohol_button").assertCountEquals(0)
+
+        // Verify Recipe form shows Alkohol 96% synced automatically
         composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t05_lainnya_cat_products").performScrollTo().performClick()
@@ -396,11 +420,6 @@ class T06ManajemenStokUiTest {
         composeRule.waitForIdle()
 
         val alcId = t06Vm.uiState.value.activeItems.first { it.itemName == "Alkohol 96%" }.id.value
-        val dpgId = t06Vm.uiState.value.activeItems.first { it.inventoryCategory == InventoryCategory.DPG }.id.value
-        val fixId = t06Vm.uiState.value.activeItems.first { it.inventoryCategory == InventoryCategory.FIXATIVE }.id.value
-
         composeRule.onNodeWithTag("t05_add_recipe_comp_$alcId").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("t05_add_recipe_comp_$dpgId").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("t05_add_recipe_comp_$fixId").performScrollTo().assertIsDisplayed()
     }
 }

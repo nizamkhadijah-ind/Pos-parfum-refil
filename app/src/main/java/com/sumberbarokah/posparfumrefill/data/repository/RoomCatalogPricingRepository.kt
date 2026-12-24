@@ -181,50 +181,30 @@ class RoomCatalogPricingRepository(
             var validationFailure: DomainResult.Failure? = null
             database.withTransaction {
                 when (inventoryItem.inventoryCategory) {
-                    InventoryCategory.DPG -> {
-                        val existingDpg = dao.listInventoryItemsByCategory(
-                            tenantId = product.tenantId.value,
-                            category = InventoryCategory.DPG.name
-                        )
-                        if (existingDpg.isNotEmpty()) {
-                            validationFailure = DomainResult.Failure(
-                                code = ErrorCode.VALIDATION_ERROR,
-                                safeMessage = "Item DPG sudah tersedia dan hanya boleh satu item tetap per toko.",
-                                fieldErrors = mapOf("inventory_category" to FieldValidationCode.OUT_OF_RANGE),
-                                retryable = false
-                            )
-                            return@withTransaction
-                        }
-                    }
-                    InventoryCategory.FIXATIVE -> {
-                        val existingFixative = dao.listInventoryItemsByCategory(
-                            tenantId = product.tenantId.value,
-                            category = InventoryCategory.FIXATIVE.name
-                        )
-                        if (existingFixative.isNotEmpty()) {
-                            validationFailure = DomainResult.Failure(
-                                code = ErrorCode.VALIDATION_ERROR,
-                                safeMessage = "Item Fixative sudah tersedia dan hanya boleh satu item tetap per toko.",
-                                fieldErrors = mapOf("inventory_category" to FieldValidationCode.OUT_OF_RANGE),
-                                retryable = false
-                            )
-                            return@withTransaction
-                        }
-                    }
-                    InventoryCategory.ALCOHOL -> {
+                    InventoryCategory.ALCOHOL,
+                    InventoryCategory.DPG,
+                    InventoryCategory.FIXATIVE,
+                    InventoryCategory.OTHER -> {
                         val targetNorm = AliasNormalizer.normalize(inventoryItem.itemName)
-                        val existingAlcohols = dao.listInventoryItemsByCategory(
+                        val existingItems = dao.listInventoryItemsByCategory(
                             tenantId = product.tenantId.value,
-                            category = InventoryCategory.ALCOHOL.name
+                            category = inventoryItem.inventoryCategory.name
                         )
-                        val duplicate = existingAlcohols.firstOrNull {
+                        val duplicate = existingItems.firstOrNull {
                             AliasNormalizer.normalize(it.itemName) == targetNorm
                         }
                         if (duplicate != null) {
+                            val categoryLabel = when (inventoryItem.inventoryCategory) {
+                                InventoryCategory.ALCOHOL -> "alkohol"
+                                InventoryCategory.DPG -> "DPG"
+                                InventoryCategory.FIXATIVE -> "fixative"
+                                InventoryCategory.OTHER -> "lainnya"
+                                else -> inventoryItem.inventoryCategory.name.lowercase()
+                            }
                             val msg = if (duplicate.isActive == 1) {
-                                "Item alkohol \"${duplicate.itemName}\" sudah tersedia di toko ini."
+                                "Item $categoryLabel \"${duplicate.itemName}\" sudah tersedia di toko ini."
                             } else {
-                                "Item alkohol \"${duplicate.itemName}\" sudah terdaftar (nonaktif). Aktifkan kembali dari Katalog."
+                                "Item $categoryLabel \"${duplicate.itemName}\" sudah terdaftar (nonaktif). Aktifkan kembali dari Katalog."
                             }
                             validationFailure = DomainResult.Failure(
                                 code = ErrorCode.VALIDATION_ERROR,

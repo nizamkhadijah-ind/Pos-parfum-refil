@@ -69,8 +69,7 @@ enum class InventoryCategory {
     val defaultUnitType: UnitType
         get() = when (this) {
             SEED, ALCOHOL, DPG, FIXATIVE, METANOL -> UnitType.ML
-            BOTTLE, PERFUME_BAG, ACCESSORY -> UnitType.UNIT
-            OTHER -> UnitType.ML
+            BOTTLE, PERFUME_BAG, ACCESSORY, OTHER -> UnitType.UNIT
         }
 
     val defaultIsRecipeComponent: Boolean
@@ -82,8 +81,8 @@ enum class InventoryCategory {
     val expectedPriceType: PriceType
         get() = when (this) {
             SEED -> PriceType.SEED_SELL_PER_ML
-            ALCOHOL, DPG, FIXATIVE, METANOL, OTHER -> PriceType.MATERIAL_SELL_PER_ML
-            BOTTLE, PERFUME_BAG, ACCESSORY -> PriceType.UNIT_SELL
+            ALCOHOL, DPG, FIXATIVE, METANOL -> PriceType.MATERIAL_SELL_PER_ML
+            BOTTLE, PERFUME_BAG, ACCESSORY, OTHER -> PriceType.UNIT_SELL
         }
 
     companion object {

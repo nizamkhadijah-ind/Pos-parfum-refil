@@ -1,5 +1,6 @@
 package com.sumberbarokah.posparfumrefill.presentation.t06
 
+import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryBalanceSummary
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryCostConstants
@@ -87,8 +88,59 @@ enum class StockScreenTab {
     ADJUSTMENTS
 }
 
+enum class PurchaseInventoryTypeFilter(
+    val label: String,
+    val category: InventoryCategory,
+    val lockedUnit: UnitType,
+    val canCreateMasterItem: Boolean
+) {
+    BIBIT_PARFUM(
+        label = "Bibit Parfum",
+        category = InventoryCategory.SEED,
+        lockedUnit = UnitType.ML,
+        canCreateMasterItem = false
+    ),
+    ALCOHOL(
+        label = "Alkohol",
+        category = InventoryCategory.ALCOHOL,
+        lockedUnit = UnitType.ML,
+        canCreateMasterItem = true
+    ),
+    DPG(
+        label = "DPG",
+        category = InventoryCategory.DPG,
+        lockedUnit = UnitType.ML,
+        canCreateMasterItem = true
+    ),
+    FIXATIVE(
+        label = "Fixative",
+        category = InventoryCategory.FIXATIVE,
+        lockedUnit = UnitType.ML,
+        canCreateMasterItem = true
+    ),
+    OTHER(
+        label = "Lainnya",
+        category = InventoryCategory.OTHER,
+        lockedUnit = UnitType.UNIT,
+        canCreateMasterItem = true
+    );
+
+    companion object {
+        fun fromCategoryOrDefault(category: InventoryCategory): PurchaseInventoryTypeFilter = when (category) {
+            InventoryCategory.SEED -> BIBIT_PARFUM
+            InventoryCategory.ALCOHOL -> ALCOHOL
+            InventoryCategory.DPG -> DPG
+            InventoryCategory.FIXATIVE -> FIXATIVE
+            InventoryCategory.OTHER -> OTHER
+            else -> OTHER
+        }
+    }
+}
+
 data class PurchaseFormLineDraft(
     val draftId: String = UUID.randomUUID().toString(),
+    val inventoryTypeFilter: PurchaseInventoryTypeFilter = PurchaseInventoryTypeFilter.BIBIT_PARFUM,
+    val searchQuery: String = "",
     val inventoryItemId: String? = null,
     val itemName: String = "",
     val unitType: UnitType = UnitType.ML,
@@ -174,6 +226,8 @@ data class StockAdjustmentFormState(
     val acquisitionCostTotalRaw: String = "",
     val reasonDetailRaw: String = "",
     val ownerPinRaw: String = "",
+    val searchQuery: String = "",
+    val showConfirmation: Boolean = false,
     val fieldErrors: Map<String, String> = emptyMap()
 ) {
     val parsedQuantity: Int?
@@ -211,10 +265,21 @@ data class StockAdjustmentSuccessSummary(
 )
 
 data class AlcoholItemFormState(
+    val category: InventoryCategory = InventoryCategory.ALCOHOL,
     val nameRaw: String = "",
     val fieldError: String? = null,
     val targetPurchaseLineDraftId: String? = null
-)
+) {
+    val lockedUnit: UnitType
+        get() = if (category == InventoryCategory.OTHER) UnitType.UNIT else UnitType.ML
+
+    val isRecipeComponent: Boolean
+        get() = category in setOf(
+            InventoryCategory.ALCOHOL,
+            InventoryCategory.DPG,
+            InventoryCategory.FIXATIVE
+        )
+}
 
 data class T06InventoryUiState(
     val session: SessionContext,
@@ -245,7 +310,7 @@ data class T06InventoryUiState(
         get() = session.role == UserRole.OWNER
 
     val hasOpenDialog: Boolean
-        get() = alcoholForm != null || purchaseForm != null || correctionDialog != null || adjustmentForm != null
+        get() = alcoholForm != null || purchaseForm != null || correctionDialog != null
 
     val totalInventoryInitialValue: Long
         get() = balances.fold(BigInteger.ZERO) { acc, item ->

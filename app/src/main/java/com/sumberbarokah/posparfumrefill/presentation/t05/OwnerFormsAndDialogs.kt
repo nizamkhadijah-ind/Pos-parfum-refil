@@ -171,33 +171,23 @@ internal fun CatalogItemFormDialog(
                             ) {
                                 MATERIAL_CATEGORIES.forEach { cat ->
                                     val selected = form.inventoryCategory == cat
-                                    val duplicateLocked = (cat == InventoryCategory.DPG && hasExistingDpg) ||
-                                        (cat == InventoryCategory.FIXATIVE && hasExistingFixative)
-                                    val catLabel = if (duplicateLocked) {
-                                        "${inventoryCategoryLabel(cat)} (Sudah Ada)"
-                                    } else {
-                                        inventoryCategoryLabel(cat)
-                                    }
                                     FilterChip(
                                         selected = selected,
-                                        enabled = !duplicateLocked,
                                         onClick = { onUpdateForm { it.copy(inventoryCategory = cat) } },
-                                        label = { Text(catLabel) },
+                                        label = { Text(inventoryCategoryLabel(cat)) },
                                         colors = chipColors,
-                                        border = posFilterChipBorder(selected = selected, enabled = !duplicateLocked),
+                                        border = posFilterChipBorder(selected = selected),
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .testTag("t05_form_material_cat_${cat.name.lowercase()}")
                                     )
                                 }
                             }
-                            if (hasExistingDpg || hasExistingFixative) {
-                                Text(
-                                    text = "DPG dan Fixative hanya boleh satu item tetap per toko. Item alkohol dapat ditambahkan lebih dari satu varian.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "Satuan otomatis: Alkohol, DPG, Fixative, Metanol = ml; Lainnya = pcs. Nama duplikat dalam kategori sama ditolak otomatis.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 

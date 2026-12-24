@@ -341,6 +341,7 @@ class LainnyaCategoryNavigationTest {
                     totalCashierCount = 1,
                     onOpenPurchases = { clickedActions += "purchases" },
                     onOpenStockInventory = { clickedActions += "stock" },
+                    onOpenStockAdjustment = { clickedActions += "stock_adjustment" },
                     onOpenReports = { clickedActions += "reports" },
                     onOpenMethanolWashConfig = { clickedActions += "wash_free" },
                     onOpenDiscounts = { clickedActions += "discounts" },
@@ -381,7 +382,8 @@ class LainnyaCategoryNavigationTest {
             ),
             LainnyaCategory.PURCHASES_INVENTORY to listOf(
                 "t05_lainnya_purchases",
-                "t05_lainnya_stock_inventory"
+                "t05_lainnya_stock_inventory",
+                "t05_lainnya_stock_adjustment"
             ),
             LainnyaCategory.REPORTS to listOf(
                 "t14_lainnya_reports"
@@ -416,8 +418,12 @@ class LainnyaCategoryNavigationTest {
 
         currentCategory = LainnyaCategory.PURCHASES_INVENTORY
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Manajemen Stok — Pembelian").assertIsDisplayed()
-        composeRule.onNodeWithText("Manajemen Stok — Saldo & Penyesuaian").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_lainnya_purchases").assertIsDisplayed()
+        composeRule.onNodeWithText("Catat Pembelian").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_lainnya_stock_inventory").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Manajemen Stok").assertCountEquals(2)
+        composeRule.onNodeWithTag("t05_lainnya_stock_adjustment").assertIsDisplayed()
+        composeRule.onNodeWithText("Penyesuaian Stok").assertIsDisplayed()
         composeRule.onAllNodesWithText("Pembelian & Penerimaan Stok").assertCountEquals(0)
         composeRule.onAllNodesWithText("Stok, Batch & Penyesuaian").assertCountEquals(0)
 
@@ -486,7 +492,7 @@ class LainnyaCategoryNavigationTest {
         currentCategory = LainnyaCategory.PURCHASES_INVENTORY
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t05_lainnya_purchases").performClick()
-        assertTrue(lockedClicks.contains("Manajemen Stok"))
+        assertTrue(lockedClicks.contains("Catat Pembelian"))
 
         currentCategory = LainnyaCategory.PRODUCTS_RECIPES
         composeRule.waitForIdle()
@@ -633,5 +639,60 @@ class LainnyaCategoryNavigationTest {
             .assertTextEquals("Aktif • 30 hr")
         composeRule.onAllNodesWithTag("t05_sheet_users_button").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t05_sheet_logout_button").assertCountEquals(0)
+    }
+
+    @Test
+    fun rootScreenReturningToLainnyaFromBerandaAlwaysShowsMainMenu() {
+        val t05Vm = T05ViewModel(buildT05Deps(), sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Main)
+        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Main)
+        drainMain()
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T05RootScreen(
+                    viewModel = t05Vm,
+                    userDisplayName = "Owner Toko",
+                    licenseSummary = sampleLicenseSummary(),
+                    currentThemeMode = PosThemeMode.SYSTEM,
+                    onSelectThemeMode = {},
+                    userManagementViewModel = userVm,
+                    onOpenQrActivation = {},
+                    onOpenStoreProfile = {},
+                    onExitWorkspace = {},
+                    onLogout = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 1. Lainnya -> open a category -> verify category detail is shown
+        composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag(LainnyaCategory.EMPLOYEES_ACCESS.testTag).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_category_detail_employees_access").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_lainnya_users").assertIsDisplayed()
+
+        // 2. Navigate to Beranda tab
+        composeRule.onNodeWithTag("t05_nav_beranda").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Navigate back to Lainnya tab -> MUST show main 7-category menu, NOT old category detail
+        composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_screen").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t05_lainnya_category_detail_screen").assertCountEquals(0)
+        LainnyaCategory.entries.forEach { category ->
+            composeRule.onNodeWithTag(category.testTag).performScrollTo().assertIsDisplayed()
+        }
+
+        // 4. Open another category and verify Back still returns to main Lainnya menu
+        composeRule.onNodeWithTag(LainnyaCategory.APPEARANCE.testTag).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_category_detail_appearance").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_lainnya_sub_back").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_screen").assertIsDisplayed()
     }
 }

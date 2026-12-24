@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sumberbarokah.posparfumrefill.domain.catalog.AliasNormalizer
+import com.sumberbarokah.posparfumrefill.domain.catalog.CreateMasterInventoryItemUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
 import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseInput
 import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseLineInput
@@ -94,9 +96,6 @@ class T06InventoryViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, purchaseError = null, stockError = null) }
-            val ensureRes = deps.ensureFixedMaterialItemsUseCase?.let { ensureUseCase ->
-                withContext(ioDispatcher) { ensureUseCase.execute(session) }
-            }
             val itemsRes = withContext(ioDispatcher) { deps.listInventoryItemsUseCase.execute(session) }
             val suppliersRes = withContext(ioDispatcher) { deps.listSuppliersUseCase.execute(session) }
             val purchasesRes = withContext(ioDispatcher) { deps.listPurchasesUseCase.execute(session) }
@@ -104,8 +103,6 @@ class T06InventoryViewModel(
             val selectedItem = _uiState.value.selectedItemFilterId
             val ledgerRes = withContext(ioDispatcher) { deps.getInventoryLedgerUseCase.execute(session, selectedItem, 200) }
             val adjRes = withContext(ioDispatcher) { deps.getStockAdjustmentHistoryUseCase.execute(session, selectedItem) }
-
-            val fixedCreatedCount = (ensureRes as? DomainResult.Success)?.data?.createdCount ?: 0
 
             _uiState.update { prev ->
                 val activeItems = (itemsRes as? DomainResult.Success)?.data ?: prev.activeItems
@@ -119,7 +116,6 @@ class T06InventoryViewModel(
                 val stockErr = (balancesRes as? DomainResult.Failure)?.safeMessage
                     ?: (ledgerRes as? DomainResult.Failure)?.safeMessage
                     ?: (adjRes as? DomainResult.Failure)?.safeMessage
-                    ?: (ensureRes as? DomainResult.Failure)?.safeMessage
 
                 val targetId = pendingPreselectedPurchaseItemId
                 val updatedForm = if (targetId != null && prev.purchaseForm != null) {
@@ -129,6 +125,7 @@ class T06InventoryViewModel(
                         val updatedLines = prev.purchaseForm.lines.mapIndexed { idx, line ->
                             if (idx == 0) {
                                 line.copy(
+                                    inventoryTypeFilter = PurchaseInventoryTypeFilter.fromCategoryOrDefault(matched.inventoryCategory),
                                     inventoryItemId = matched.id.value,
                                     itemName = matched.itemName,
                                     unitType = matched.unitType
@@ -146,6 +143,20 @@ class T06InventoryViewModel(
                     prev.purchaseForm
                 }
 
+                val syncedAdjustmentForm = prev.adjustmentForm?.let { adj ->
+                    val currentId = adj.inventoryItemId
+                    if (currentId != null) {
+                        val updatedRemaining = balances.firstOrNull { it.item.id.value == currentId }?.totalRemainingQuantity
+                        if (updatedRemaining != null && updatedRemaining != adj.currentRemainingQuantity) {
+                            adj.copy(currentRemainingQuantity = updatedRemaining)
+                        } else {
+                            adj
+                        }
+                    } else {
+                        adj
+                    }
+                }
+
                 prev.copy(
                     isLoading = false,
                     activeItems = activeItems,
@@ -157,11 +168,7 @@ class T06InventoryViewModel(
                     adjustmentHistory = adjustments,
                     stockError = stockErr,
                     purchaseForm = updatedForm,
-                    inventoryCatalogVersion = if (fixedCreatedCount > 0) {
-                        prev.inventoryCatalogVersion + 1
-                    } else {
-                        prev.inventoryCatalogVersion
-                    }
+                    adjustmentForm = syncedAdjustmentForm
                 )
             }
         }
@@ -224,12 +231,19 @@ class T06InventoryViewModel(
         } else {
             null
         }
-        val selectedItem = matchedItem ?: activeItems.firstOrNull { it.isActive }
-        val initialLine = PurchaseFormLineDraft(
-            inventoryItemId = selectedItem?.id?.value,
-            itemName = selectedItem?.itemName.orEmpty(),
-            unitType = selectedItem?.unitType ?: com.sumberbarokah.posparfumrefill.domain.model.UnitType.ML
-        )
+        val initialLine = if (matchedItem != null) {
+            PurchaseFormLineDraft(
+                inventoryTypeFilter = PurchaseInventoryTypeFilter.fromCategoryOrDefault(matchedItem.inventoryCategory),
+                inventoryItemId = matchedItem.id.value,
+                itemName = matchedItem.itemName,
+                unitType = matchedItem.unitType
+            )
+        } else {
+            PurchaseFormLineDraft(
+                inventoryTypeFilter = PurchaseInventoryTypeFilter.BIBIT_PARFUM,
+                unitType = PurchaseInventoryTypeFilter.BIBIT_PARFUM.lockedUnit
+            )
+        }
         val form = PurchaseFormState(lines = listOf(initialLine))
         _uiState.update {
             it.copy(
@@ -245,16 +259,37 @@ class T06InventoryViewModel(
         _uiState.update { it.copy(purchaseForm = null) }
     }
 
-    // ---- Custom Alcohol Material Form ----
+    // ---- Master Item Form (Alkohol, DPG, Fixative = ML; Lainnya = PCS) ----
 
     fun openAlcoholForm(targetPurchaseLineDraftId: String? = null) {
+        openMasterItemForm(InventoryCategory.ALCOHOL, targetPurchaseLineDraftId)
+    }
+
+    fun openMasterItemForm(
+        category: InventoryCategory = InventoryCategory.ALCOHOL,
+        targetPurchaseLineDraftId: String? = null
+    ) {
         if (!ensureOwnerPermission("MANAGE_LOCAL_CATALOG")) return
+        val validCategory = if (category in CreateMasterInventoryItemUseCase.ALLOWED_MASTER_CATEGORIES) {
+            category
+        } else {
+            InventoryCategory.ALCOHOL
+        }
         _uiState.update {
             it.copy(
                 alcoholForm = AlcoholItemFormState(
+                    category = validCategory,
                     targetPurchaseLineDraftId = targetPurchaseLineDraftId
                 )
             )
+        }
+    }
+
+    fun updateMasterItemCategory(category: InventoryCategory) {
+        if (category !in CreateMasterInventoryItemUseCase.ALLOWED_MASTER_CATEGORIES) return
+        _uiState.update { state ->
+            val form = state.alcoholForm ?: return@update state
+            state.copy(alcoholForm = form.copy(category = category, fieldError = null))
         }
     }
 
@@ -274,18 +309,20 @@ class T06InventoryViewModel(
         val state = _uiState.value
         if (state.isSubmitting) return
         val form = state.alcoholForm ?: return
+        val categoryLabel = CreateMasterInventoryItemUseCase.categoryDisplayName(form.category)
         val cleaned = AliasNormalizer.cleanDisplayText(form.nameRaw)
         if (cleaned.isEmpty()) {
             _uiState.update {
-                it.copy(alcoholForm = form.copy(fieldError = "Nama item alkohol wajib diisi."))
+                it.copy(alcoholForm = form.copy(fieldError = "Nama item $categoryLabel wajib diisi."))
             }
             return
         }
-        val useCase = deps.createAlcoholInventoryItemUseCase
-        if (useCase == null) {
+        val masterUseCase = deps.createMasterInventoryItemUseCase
+        val legacyAlcoholUseCase = deps.createAlcoholInventoryItemUseCase
+        if (masterUseCase == null && (form.category != InventoryCategory.ALCOHOL || legacyAlcoholUseCase == null)) {
             _uiState.update {
                 it.copy(
-                    alcoholForm = form.copy(fieldError = "Layanan tambah item alkohol belum tersedia.")
+                    alcoholForm = form.copy(fieldError = "Layanan tambah master item $categoryLabel belum tersedia.")
                 )
             }
             return
@@ -293,17 +330,27 @@ class T06InventoryViewModel(
 
         _uiState.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
-            val result = withContext(ioDispatcher) { useCase.execute(session, cleaned) }
+            val result = withContext(ioDispatcher) {
+                if (masterUseCase != null) {
+                    masterUseCase.execute(session, form.category, cleaned)
+                } else {
+                    legacyAlcoholUseCase!!.execute(session, cleaned)
+                }
+            }
             when (result) {
                 is DomainResult.Success -> {
                     val createdInv = result.data.linkedInventoryItem
+                    val createdUnitShort = createdInv?.let { unitTypeShortLabel(it.unitType) } ?: unitTypeShortLabel(form.lockedUnit)
                     _uiState.update { prev ->
                         val nextPurchaseForm = if (prev.purchaseForm != null && createdInv != null) {
                             val targetDraftId = form.targetPurchaseLineDraftId
+                            val mappedFilter = PurchaseInventoryTypeFilter.fromCategoryOrDefault(createdInv.inventoryCategory)
                             val updatedLines = if (targetDraftId != null && prev.purchaseForm.lines.any { it.draftId == targetDraftId }) {
                                 prev.purchaseForm.lines.map { line ->
                                     if (line.draftId == targetDraftId) {
                                         line.copy(
+                                            inventoryTypeFilter = mappedFilter,
+                                            searchQuery = "",
                                             inventoryItemId = createdInv.id.value,
                                             itemName = createdInv.itemName,
                                             unitType = createdInv.unitType
@@ -319,6 +366,8 @@ class T06InventoryViewModel(
                                 val only = prev.purchaseForm.lines.single()
                                 listOf(
                                     only.copy(
+                                        inventoryTypeFilter = mappedFilter,
+                                        searchQuery = "",
                                         inventoryItemId = createdInv.id.value,
                                         itemName = createdInv.itemName,
                                         unitType = createdInv.unitType
@@ -327,7 +376,12 @@ class T06InventoryViewModel(
                             } else {
                                 prev.purchaseForm.lines
                             }
-                            val rebuilt = prev.purchaseForm.copy(lines = updatedLines)
+                            val rebuilt = prev.purchaseForm.copy(
+                                lines = updatedLines,
+                                fieldErrors = prev.purchaseForm.fieldErrors.filterKeys { key ->
+                                    targetDraftId == null || key != "${targetDraftId}_item"
+                                }
+                            )
                             rebuilt.copy(preview = T06PreviewCalculator.recalculatePurchasePreview(rebuilt))
                         } else {
                             prev.purchaseForm
@@ -346,7 +400,7 @@ class T06InventoryViewModel(
                             purchaseForm = nextPurchaseForm,
                             inventoryCatalogVersion = prev.inventoryCatalogVersion + 1,
                             banner = T05Banner(
-                                "Item alkohol \"${result.data.product.productName}\" berhasil ditambahkan ke inventori (ml).",
+                                "Master item $categoryLabel \"${result.data.product.productName}\" berhasil ditambahkan ($createdUnitShort).",
                                 MessageSeverity.SUCCESS
                             )
                         )
@@ -393,14 +447,50 @@ class T06InventoryViewModel(
     }
 
     fun addPurchaseLine() {
-        val fallback = _uiState.value.activeItems.firstOrNull { it.isActive }
         updatePurchaseForm { form ->
             val next = PurchaseFormLineDraft(
-                inventoryItemId = fallback?.id?.value,
-                itemName = fallback?.itemName.orEmpty(),
-                unitType = fallback?.unitType ?: com.sumberbarokah.posparfumrefill.domain.model.UnitType.ML
+                inventoryTypeFilter = PurchaseInventoryTypeFilter.BIBIT_PARFUM,
+                unitType = PurchaseInventoryTypeFilter.BIBIT_PARFUM.lockedUnit
             )
             form.copy(lines = form.lines + next, showConfirmation = false)
+        }
+    }
+
+    fun selectPurchaseLineType(draftId: String, typeFilter: PurchaseInventoryTypeFilter) {
+        updatePurchaseForm { form ->
+            form.copy(
+                lines = form.lines.map { line ->
+                    if (line.draftId == draftId) {
+                        val sameFilter = line.inventoryTypeFilter == typeFilter
+                        if (sameFilter) {
+                            line
+                        } else {
+                            line.copy(
+                                inventoryTypeFilter = typeFilter,
+                                searchQuery = "",
+                                inventoryItemId = null,
+                                itemName = "",
+                                unitType = typeFilter.lockedUnit,
+                                quantityRaw = ""
+                            )
+                        }
+                    } else {
+                        line
+                    }
+                },
+                fieldErrors = form.fieldErrors.filterKeys { !it.startsWith(draftId) } - "lines",
+                showConfirmation = false
+            )
+        }
+    }
+
+    fun updatePurchaseLineSearch(draftId: String, query: String) {
+        updatePurchaseForm { form ->
+            form.copy(
+                lines = form.lines.map { line ->
+                    if (line.draftId == draftId) line.copy(searchQuery = query) else line
+                }
+            )
         }
     }
 
@@ -419,6 +509,7 @@ class T06InventoryViewModel(
                 lines = form.lines.map { line ->
                     if (line.draftId == draftId) {
                         line.copy(
+                            inventoryTypeFilter = PurchaseInventoryTypeFilter.fromCategoryOrDefault(item.inventoryCategory),
                             inventoryItemId = item.id.value,
                             itemName = item.itemName,
                             unitType = item.unitType
@@ -427,7 +518,7 @@ class T06InventoryViewModel(
                         line
                     }
                 },
-                fieldErrors = form.fieldErrors - "lines"
+                fieldErrors = form.fieldErrors - "${draftId}_item" - "lines"
             )
         }
     }
@@ -734,10 +825,21 @@ class T06InventoryViewModel(
 
     // ---- Stock Adjustment Form ----
 
+    fun openStockAdjustmentPage(forceReset: Boolean = false) {
+        if (!ensureOwnerPermission(InventoryCostConstants.PERMISSION_ADJUST_STOCK)) return
+        if (!forceReset && _uiState.value.adjustmentForm != null) return
+        _uiState.update {
+            it.copy(
+                adjustmentForm = StockAdjustmentFormState(),
+                lastAdjustmentSuccess = if (forceReset) null else it.lastAdjustmentSuccess
+            )
+        }
+    }
+
     fun openStockAdjustmentForm(preselectedItemId: String? = null) {
         if (!ensureOwnerPermission(InventoryCostConstants.PERMISSION_ADJUST_STOCK)) return
         val items = _uiState.value.activeItems.filter { it.isActive }
-        val chosen = preselectedItemId?.let { id -> items.firstOrNull { it.id.value == id } } ?: items.firstOrNull()
+        val chosen = preselectedItemId?.let { id -> items.firstOrNull { it.id.value == id } }
         val remainingQty = chosen?.let { item ->
             _uiState.value.balances.firstOrNull { it.item.id == item.id }?.totalRemainingQuantity ?: 0
         } ?: 0
@@ -760,6 +862,13 @@ class T06InventoryViewModel(
         _uiState.update { it.copy(adjustmentForm = null) }
     }
 
+    fun updateAdjustmentSearchQuery(query: String) {
+        _uiState.update { state ->
+            val form = state.adjustmentForm ?: return@update state
+            state.copy(adjustmentForm = form.copy(searchQuery = query))
+        }
+    }
+
     fun selectAdjustmentItem(item: InventoryItemRecord) {
         val remaining = _uiState.value.balances.firstOrNull { it.item.id == item.id }?.totalRemainingQuantity ?: 0
         _uiState.update { state ->
@@ -770,7 +879,8 @@ class T06InventoryViewModel(
                     itemName = item.itemName,
                     unitType = item.unitType,
                     currentRemainingQuantity = remaining,
-                    fieldErrors = form.fieldErrors - "inventory_item_id"
+                    showConfirmation = false,
+                    fieldErrors = form.fieldErrors - "inventory_item_id" - "quantity"
                 )
             )
         }
@@ -789,7 +899,8 @@ class T06InventoryViewModel(
                     direction = direction,
                     category = nextCategory,
                     acquisitionCostTotalRaw = if (direction == StockAdjustmentDirection.OUT) "" else form.acquisitionCostTotalRaw,
-                    fieldErrors = form.fieldErrors - "acquisition_cost_total" - "direction" - "reason_category"
+                    showConfirmation = false,
+                    fieldErrors = form.fieldErrors - "acquisition_cost_total" - "direction" - "reason_category" - "quantity"
                 )
             )
         }
@@ -802,6 +913,7 @@ class T06InventoryViewModel(
             state.copy(
                 adjustmentForm = form.copy(
                     category = category,
+                    showConfirmation = false,
                     fieldErrors = form.fieldErrors - "reason_category"
                 )
             )
@@ -822,9 +934,50 @@ class T06InventoryViewModel(
                     acquisitionCostTotalRaw = if (form.direction == StockAdjustmentDirection.OUT) "" else (acquisitionCostTotalRaw ?: form.acquisitionCostTotalRaw),
                     reasonDetailRaw = reasonDetailRaw ?: form.reasonDetailRaw,
                     ownerPinRaw = ownerPinRaw ?: form.ownerPinRaw,
+                    showConfirmation = false,
                     fieldErrors = form.fieldErrors - "quantity" - "acquisition_cost_total" - "reason_detail" - "owner_pin"
                 )
             )
+        }
+    }
+
+    private fun validateAdjustmentForm(form: StockAdjustmentFormState): Map<String, String> {
+        val errors = mutableMapOf<String, String>()
+        if (form.inventoryItemId.isNullOrBlank()) errors["inventory_item_id"] = "Pilih item inventori."
+        val qty = form.quantityRaw.trim().toIntOrNull()
+        if (qty == null || qty <= 0) {
+            errors["quantity"] = "Kuantitas harus bilangan bulat > 0."
+        } else if (form.direction == StockAdjustmentDirection.OUT && qty > form.currentRemainingQuantity) {
+            errors["quantity"] = "Stok tidak mencukupi (tersedia ${form.currentRemainingQuantity} ${unitTypeShortLabel(form.unitType)}). Stok tidak boleh negatif."
+        }
+        if (!form.category.supportsDirection(form.direction)) {
+            errors["reason_category"] = "Kategori ${stockCategoryLabel(form.category)} hanya berlaku untuk stok keluar (OUT)."
+        }
+        if (form.direction == StockAdjustmentDirection.IN) {
+            val parsed = form.acquisitionCostTotalRaw.trim().toLongOrNull()
+            if (parsed == null || parsed <= 0L) {
+                errors["acquisition_cost_total"] = "Penyesuaian IN wajib mengisi total nilai modal Rupiah > 0."
+            }
+        }
+        if (form.reasonDetailRaw.trim().isEmpty()) errors["reason_detail"] = "Detail alasan penyesuaian wajib diisi."
+        if (form.ownerPinRaw.trim().length < 6) errors["owner_pin"] = "PIN pemilik minimal 6 digit wajib diisi."
+        return errors
+    }
+
+    fun reviewStockAdjustment() {
+        val form = _uiState.value.adjustmentForm ?: return
+        val errors = validateAdjustmentForm(form)
+        if (errors.isNotEmpty()) {
+            _uiState.update { it.copy(adjustmentForm = form.copy(fieldErrors = errors, showConfirmation = false)) }
+            return
+        }
+        _uiState.update { it.copy(adjustmentForm = form.copy(fieldErrors = emptyMap(), showConfirmation = true)) }
+    }
+
+    fun backFromStockAdjustmentConfirmation() {
+        if (_uiState.value.isSubmitting) return
+        _uiState.update { state ->
+            state.copy(adjustmentForm = state.adjustmentForm?.copy(showConfirmation = false))
         }
     }
 
@@ -832,29 +985,16 @@ class T06InventoryViewModel(
         val state = _uiState.value
         if (state.isSubmitting) return
         val form = state.adjustmentForm ?: return
-        val errors = mutableMapOf<String, String>()
-        if (form.inventoryItemId.isNullOrBlank()) errors["inventory_item_id"] = "Pilih item inventori."
-        val qty = form.quantityRaw.trim().toIntOrNull()
-        if (qty == null || qty <= 0) errors["quantity"] = "Kuantitas harus bilangan bulat > 0."
-        if (!form.category.supportsDirection(form.direction)) {
-            errors["reason_category"] = "Kategori ${stockCategoryLabel(form.category)} hanya berlaku untuk stok keluar (OUT)."
-        }
-        val costForSubmit: Long? = when (form.direction) {
-            StockAdjustmentDirection.IN -> {
-                val parsed = form.acquisitionCostTotalRaw.trim().toLongOrNull()
-                if (parsed == null || parsed <= 0L) {
-                    errors["acquisition_cost_total"] = "Penyesuaian IN wajib mengisi total nilai modal Rupiah > 0."
-                }
-                parsed
-            }
-            StockAdjustmentDirection.OUT -> null
-        }
-        if (form.reasonDetailRaw.trim().isEmpty()) errors["reason_detail"] = "Detail alasan penyesuaian wajib diisi."
-        if (form.ownerPinRaw.trim().length < 6) errors["owner_pin"] = "PIN pemilik minimal 6 digit wajib diisi."
+        val errors = validateAdjustmentForm(form)
 
         if (errors.isNotEmpty()) {
-            _uiState.update { it.copy(adjustmentForm = form.copy(fieldErrors = errors)) }
+            _uiState.update { it.copy(adjustmentForm = form.copy(fieldErrors = errors, showConfirmation = false)) }
             return
+        }
+        val qty = form.quantityRaw.trim().toIntOrNull()
+        val costForSubmit: Long? = when (form.direction) {
+            StockAdjustmentDirection.IN -> form.acquisitionCostTotalRaw.trim().toLongOrNull()
+            StockAdjustmentDirection.OUT -> null
         }
 
         val pinChars = form.ownerPinRaw.trim().toCharArray()

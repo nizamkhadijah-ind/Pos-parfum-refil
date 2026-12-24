@@ -276,9 +276,15 @@ class CreateLocalCatalogItemUseCase(
         }
 
         val expectedUnit = when (inventoryCategory) {
-            InventoryCategory.BOTTLE, InventoryCategory.PERFUME_BAG, InventoryCategory.ACCESSORY -> UnitType.UNIT
-            InventoryCategory.SEED, InventoryCategory.ALCOHOL, InventoryCategory.DPG, InventoryCategory.FIXATIVE, InventoryCategory.METANOL -> UnitType.ML
-            InventoryCategory.OTHER -> unitType
+            InventoryCategory.BOTTLE,
+            InventoryCategory.PERFUME_BAG,
+            InventoryCategory.ACCESSORY,
+            InventoryCategory.OTHER -> UnitType.UNIT
+            InventoryCategory.SEED,
+            InventoryCategory.ALCOHOL,
+            InventoryCategory.DPG,
+            InventoryCategory.FIXATIVE,
+            InventoryCategory.METANOL -> UnitType.ML
         }
         if (unitType != expectedUnit) {
             return DomainResult.Failure(
@@ -555,27 +561,55 @@ class EnsureFixedMaterialItemsUseCase(
     }
 }
 
-class CreateAlcoholInventoryItemUseCase(
+class CreateMasterInventoryItemUseCase(
     private val catalogRepository: CatalogRepository,
     private val clockProvider: ClockProvider,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() }
 ) {
     suspend fun execute(
         session: SessionContext,
-        alcoholNameRaw: String
+        category: InventoryCategory,
+        itemNameRaw: String
     ): DomainResult<CatalogItemDetail> {
         val access = T05AccessPolicy.requireOwnerConfigAccess(session, "MANAGE_LOCAL_CATALOG")
         if (access is DomainResult.Failure) return access
 
-        val cleanedName = AliasNormalizer.cleanDisplayText(alcoholNameRaw)
+        if (category !in ALLOWED_MASTER_CATEGORIES) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Kategori ini tidak mendukung pembuatan Master Item dari form pembelian.",
+                fieldErrors = mapOf("inventory_category" to FieldValidationCode.OUT_OF_RANGE),
+                retryable = false
+            )
+        }
+
+        val cleanedName = AliasNormalizer.cleanDisplayText(itemNameRaw)
         if (cleanedName.isEmpty()) {
             return DomainResult.Failure(
                 code = ErrorCode.FIELD_REQUIRED,
-                safeMessage = "Nama item alkohol wajib diisi.",
+                safeMessage = "Nama item ${categoryDisplayName(category)} wajib diisi.",
                 fieldErrors = mapOf("product_name" to FieldValidationCode.REQUIRED),
                 retryable = false
             )
         }
+
+        val lockedUnit = when (category) {
+            InventoryCategory.ALCOHOL,
+            InventoryCategory.DPG,
+            InventoryCategory.FIXATIVE -> UnitType.ML
+            InventoryCategory.OTHER -> UnitType.UNIT
+            else -> return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Kategori tidak valid untuk Master Item inventori.",
+                fieldErrors = mapOf("inventory_category" to FieldValidationCode.OUT_OF_RANGE),
+                retryable = false
+            )
+        }
+        val isRecipeComponent = category in setOf(
+            InventoryCategory.ALCOHOL,
+            InventoryCategory.DPG,
+            InventoryCategory.FIXATIVE
+        )
 
         val now = clockProvider.nowEpochMillis()
         val productId = ProductId(idGenerator())
@@ -596,9 +630,9 @@ class CreateAlcoholInventoryItemUseCase(
             tenantId = session.tenantId,
             productId = productId,
             itemName = cleanedName,
-            inventoryCategory = InventoryCategory.ALCOHOL,
-            unitType = UnitType.ML,
-            isRecipeComponent = true,
+            inventoryCategory = category,
+            unitType = lockedUnit,
+            isRecipeComponent = isRecipeComponent,
             isActive = true,
             createdAtEpochMillis = now,
             updatedAtEpochMillis = now
@@ -613,4 +647,42 @@ class CreateAlcoholInventoryItemUseCase(
             actorUserId = session.userId
         )
     }
+
+    companion object {
+        val ALLOWED_MASTER_CATEGORIES: Set<InventoryCategory> = setOf(
+            InventoryCategory.ALCOHOL,
+            InventoryCategory.DPG,
+            InventoryCategory.FIXATIVE,
+            InventoryCategory.OTHER
+        )
+
+        fun categoryDisplayName(category: InventoryCategory): String = when (category) {
+            InventoryCategory.ALCOHOL -> "alkohol"
+            InventoryCategory.DPG -> "DPG"
+            InventoryCategory.FIXATIVE -> "fixative"
+            InventoryCategory.OTHER -> "lainnya"
+            else -> category.name.lowercase()
+        }
+    }
+}
+
+class CreateAlcoholInventoryItemUseCase(
+    private val catalogRepository: CatalogRepository,
+    private val clockProvider: ClockProvider,
+    private val idGenerator: () -> String = { UUID.randomUUID().toString() }
+) {
+    private val delegate = CreateMasterInventoryItemUseCase(
+        catalogRepository = catalogRepository,
+        clockProvider = clockProvider,
+        idGenerator = idGenerator
+    )
+
+    suspend fun execute(
+        session: SessionContext,
+        alcoholNameRaw: String
+    ): DomainResult<CatalogItemDetail> = delegate.execute(
+        session = session,
+        category = InventoryCategory.ALCOHOL,
+        itemNameRaw = alcoholNameRaw
+    )
 }

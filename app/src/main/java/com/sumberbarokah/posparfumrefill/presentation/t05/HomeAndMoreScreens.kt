@@ -1043,6 +1043,7 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     totalCashierCount: Int? = null,
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
+    onOpenStockAdjustment: (() -> Unit)? = null,
     onOpenReports: (() -> Unit)? = null,
     onOpenMethanolWashConfig: (() -> Unit)? = null,
     methanolWashConfigSubtitle: String? = null,
@@ -1312,34 +1313,46 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Manajemen Stok: catat nota pembelian multi-item, koreksi append-only, pantau batch FIFO, dan penyesuaian stok."
+                            "Catat nota pembelian, pantau saldo stok/batch/ledger, dan lakukan penyesuaian stok di halaman terpisah."
                         } else {
                             "Akses Manajemen Stok, nilai modal, dan penyesuaian stok hanya tersedia untuk Pemilik Toko (OWNER)."
                         },
                         modifier = Modifier.testTag("t05_lainnya_inventory_group")
                     ) {
                         T05ActionListRow(
-                            title = "Manajemen Stok — Pembelian",
-                            subtitle = "Catat nota masuk multi-item, tambah item alkohol, alokasi biaya, dan koreksi append-only",
+                            title = "Catat Pembelian",
+                            subtitle = "Catat nota masuk multi-item berdasarkan jenis inventori, alokasi biaya, dan koreksi append-only",
                             icon = Icons.Rounded.ShoppingCart,
                             onClick = { onOpenPurchases?.invoke() },
                             accentColor = posSuccessInkColor(),
                             enabled = state.isOwner && onOpenPurchases != null,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Manajemen Stok") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Catat Pembelian") },
                             modifier = Modifier.testTag("t05_lainnya_purchases")
                         )
 
                         T05ActionListRow(
-                            title = "Manajemen Stok — Saldo & Penyesuaian",
-                            subtitle = "Saldo batch FIFO, riwayat ledger, penyesuaian masuk bermodal & keluar FIFO",
-                            icon = Icons.Rounded.Settings,
+                            title = "Manajemen Stok",
+                            subtitle = "Saldo stok, batch FIFO, riwayat ledger append-only, serta informasi modal & HPP",
+                            icon = Icons.Rounded.List,
                             onClick = { onOpenStockInventory?.invoke() },
-                            accentColor = posWarningInkColor(),
+                            accentColor = MaterialTheme.colorScheme.primary,
                             enabled = state.isOwner && onOpenStockInventory != null,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                             onDisabledClick = { onOwnerOnlyLockedClick("Manajemen Stok") },
                             modifier = Modifier.testTag("t05_lainnya_stock_inventory")
+                        )
+
+                        T05ActionListRow(
+                            title = "Penyesuaian Stok",
+                            subtitle = "Koreksi stok masuk (IN) bermodal & keluar (OUT) FIFO dengan ringkasan konfirmasi OWNER",
+                            icon = Icons.Rounded.Settings,
+                            onClick = { onOpenStockAdjustment?.invoke() },
+                            accentColor = posWarningInkColor(),
+                            enabled = state.isOwner && onOpenStockAdjustment != null,
+                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Penyesuaian Stok") },
+                            modifier = Modifier.testTag("t05_lainnya_stock_adjustment")
                         )
                     }
                 }

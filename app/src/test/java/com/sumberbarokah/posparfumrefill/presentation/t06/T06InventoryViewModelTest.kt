@@ -19,6 +19,7 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomStockAdjustmentRepo
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateAlcoholInventoryItemUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.CreateMasterInventoryItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemInput
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.EnsureFixedMaterialItemsUseCase
@@ -157,7 +158,8 @@ class T06InventoryViewModelTest {
             createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(stockAdjRepo),
             getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(stockAdjRepo),
             ensureFixedMaterialItemsUseCase = EnsureFixedMaterialItemsUseCase(catalogRepo, clock),
-            createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogRepo, clock)
+            createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogRepo, clock),
+            createMasterInventoryItemUseCase = CreateMasterInventoryItemUseCase(catalogRepo, clock)
         )
     }
 
@@ -201,11 +203,9 @@ class T06InventoryViewModelTest {
         val vm = T06InventoryViewModel(deps, session(UserRole.OWNER), Dispatchers.Unconfined)
         drainMain(vm)
 
-        // Initially empty purchases & zero stock (Seed + Bottle + auto-initialized DPG & Fixative)
+        // Initially empty purchases & zero stock (Seed + Bottle only; DPG & Fixative are not auto-seeded)
         assertTrue(vm.uiState.value.purchases.isEmpty())
-        assertEquals(4, vm.uiState.value.balances.size)
-        assertTrue(vm.uiState.value.balances.any { it.item.inventoryCategory == InventoryCategory.DPG && it.item.itemName == FixedMaterialItems.DPG_NAME })
-        assertTrue(vm.uiState.value.balances.any { it.item.inventoryCategory == InventoryCategory.FIXATIVE && it.item.itemName == FixedMaterialItems.FIXATIVE_NAME })
+        assertEquals(2, vm.uiState.value.balances.size)
         assertEquals(0, vm.uiState.value.balances.sumOf { it.totalRemainingQuantity })
         assertEquals(1, vm.uiState.value.suppliers.size)
 
@@ -213,9 +213,11 @@ class T06InventoryViewModelTest {
         val form0 = vm.uiState.value.purchaseForm!!
         val line1Id = form0.lines[0].draftId
 
-        // Select supplier, enter additional cost, add second line
+        // Select supplier, enter additional cost, select Seed item, add second line
+        val seedItem = vm.uiState.value.activeItems.first { it.id.value == itemSeedId }
         vm.selectPurchaseSupplier(supplierId)
         vm.updatePurchaseHeader(additionalCost = "30000", notes = "Pengiriman reguler")
+        vm.selectPurchaseLineItem(line1Id, seedItem)
         vm.updatePurchaseLineFields(line1Id, quantity = "100", purchasePriceTotal = "200000")
 
         vm.addPurchaseLine()
@@ -264,6 +266,8 @@ class T06InventoryViewModelTest {
 
         vm.openPurchaseForm()
         val line1Id = vm.uiState.value.purchaseForm!!.lines[0].draftId
+        val seedItem = vm.uiState.value.activeItems.first { it.id.value == itemSeedId }
+        vm.selectPurchaseLineItem(line1Id, seedItem)
         vm.updatePurchaseHeader(additionalCost = "5000")
         vm.updatePurchaseLineFields(line1Id, quantity = "10", purchasePriceTotal = "0")
 
@@ -293,6 +297,8 @@ class T06InventoryViewModelTest {
         // Create purchase: 100 ml @ 200,000 Rp (2,000 Rp/ml)
         vm.openPurchaseForm()
         val line1Id = vm.uiState.value.purchaseForm!!.lines[0].draftId
+        val seedItem = vm.uiState.value.activeItems.first { it.id.value == itemSeedId }
+        vm.selectPurchaseLineItem(line1Id, seedItem)
         vm.updatePurchaseLineFields(line1Id, quantity = "100", purchasePriceTotal = "200000")
         vm.reviewPurchaseForm()
         vm.submitPurchase()
@@ -450,63 +456,57 @@ class T06InventoryViewModelTest {
     }
 
     @Test
-    fun fixedMaterialsAreInitializedIdempotently_andManualDuplicateDpgFixativeRejected() = runBlocking {
+    fun masterItemsAreNotAutoSeeded_allowMultipleDpgFixativeOther_andEnforceLockedUnitsAndNoDuplicates() = runBlocking {
         val owner = session(UserRole.OWNER)
         val vm = T06InventoryViewModel(deps, owner, Dispatchers.Unconfined)
         drainMain(vm)
 
-        val dpgItems = vm.uiState.value.activeItems.filter { it.inventoryCategory == InventoryCategory.DPG }
-        val fixItems = vm.uiState.value.activeItems.filter { it.inventoryCategory == InventoryCategory.FIXATIVE }
-        assertEquals(1, dpgItems.size)
-        assertEquals(1, fixItems.size)
-        assertEquals(FixedMaterialItems.DPG_NAME, dpgItems.single().itemName)
-        assertEquals(UnitType.ML, dpgItems.single().unitType)
-        assertTrue(dpgItems.single().isRecipeComponent)
-        assertEquals(FixedMaterialItems.FIXATIVE_NAME, fixItems.single().itemName)
-        assertEquals(UnitType.ML, fixItems.single().unitType)
-        assertTrue(fixItems.single().isRecipeComponent)
+        // Task 2: No mandatory auto-seeded DPG/Fixative items on loadAll()
+        assertEquals(0, vm.uiState.value.activeItems.count { it.inventoryCategory == InventoryCategory.DPG })
+        assertEquals(0, vm.uiState.value.activeItems.count { it.inventoryCategory == InventoryCategory.FIXATIVE })
 
-        // Calling loadAll() again does not create duplicate DPG or Fixative
-        val versionBefore = vm.uiState.value.inventoryCatalogVersion
-        vm.loadAll()
-        drainMain(vm)
-        assertEquals(versionBefore, vm.uiState.value.inventoryCatalogVersion)
-        assertEquals(1, vm.uiState.value.activeItems.count { it.inventoryCategory == InventoryCategory.DPG })
-        assertEquals(1, vm.uiState.value.activeItems.count { it.inventoryCategory == InventoryCategory.FIXATIVE })
+        val createMaster = deps.createMasterInventoryItemUseCase!!
+        // OWNER creates multiple DPG items (ML)
+        val dpgA = createMaster.execute(owner, InventoryCategory.DPG, "DPG A")
+        val dpgB = createMaster.execute(owner, InventoryCategory.DPG, "DPG B")
+        assertTrue(dpgA is DomainResult.Success)
+        assertTrue(dpgB is DomainResult.Success)
+        assertEquals(UnitType.ML, (dpgA as DomainResult.Success).data.linkedInventoryItem!!.unitType)
+        assertEquals(UnitType.ML, (dpgB as DomainResult.Success).data.linkedInventoryItem!!.unitType)
 
-        // Direct creation via CreateLocalCatalogItemUseCase also rejects duplicate DPG and Fixative
-        val catalogRepo = RoomCatalogPricingRepository(database)
-        val createLocal = CreateLocalCatalogItemUseCase(catalogRepo, clock)
-        val dupDpg = createLocal.execute(
-            owner,
-            CreateLocalCatalogItemInput(
-                productType = ProductType.MATERIAL,
-                productName = "DPG Duplikat",
-                inventoryCategory = InventoryCategory.DPG,
-                unitType = UnitType.ML,
-                isRecipeComponent = true
-            )
-        )
+        // Duplicate DPG (case/whitespace insensitive) rejected
+        val dupDpg = createMaster.execute(owner, InventoryCategory.DPG, "  dpg   a ")
         assertTrue(dupDpg is DomainResult.Failure)
         assertEquals(ErrorCode.VALIDATION_ERROR, (dupDpg as DomainResult.Failure).code)
 
-        val dupFix = createLocal.execute(
+        // OWNER creates Fixative A (ML)
+        val fixA = createMaster.execute(owner, InventoryCategory.FIXATIVE, "Fixative A")
+        assertTrue(fixA is DomainResult.Success)
+        assertEquals(UnitType.ML, (fixA as DomainResult.Success).data.linkedInventoryItem!!.unitType)
+        assertTrue((fixA as DomainResult.Success).data.linkedInventoryItem!!.isRecipeComponent)
+
+        // OWNER creates OTHER item -> strictly locked to UNIT (PCS), non-recipe component
+        val bottle = createMaster.execute(owner, InventoryCategory.OTHER, "Botol 30 ML")
+        assertTrue(bottle is DomainResult.Success)
+        val bottleInv = (bottle as DomainResult.Success).data.linkedInventoryItem!!
+        assertEquals(UnitType.UNIT, bottleInv.unitType)
+        assertEquals(false, bottleInv.isRecipeComponent)
+
+        // CreateLocalCatalogItemUseCase rejects OTHER with ML
+        val catalogRepo = RoomCatalogPricingRepository(database)
+        val createLocal = CreateLocalCatalogItemUseCase(catalogRepo, clock)
+        val invalidOther = createLocal.execute(
             owner,
             CreateLocalCatalogItemInput(
                 productType = ProductType.MATERIAL,
-                productName = "Fixative Duplikat",
-                inventoryCategory = InventoryCategory.FIXATIVE,
+                productName = "Spray Salah Satuan",
+                inventoryCategory = InventoryCategory.OTHER,
                 unitType = UnitType.ML,
-                isRecipeComponent = true
+                isRecipeComponent = false
             )
         )
-        assertTrue(dupFix is DomainResult.Failure)
-        assertEquals(ErrorCode.VALIDATION_ERROR, (dupFix as DomainResult.Failure).code)
-
-        val storedDpg = database.t05CatalogRecipeDao().listInventoryItemsByCategory(tenantId.value, InventoryCategory.DPG.name)
-        val storedFix = database.t05CatalogRecipeDao().listInventoryItemsByCategory(tenantId.value, InventoryCategory.FIXATIVE.name)
-        assertEquals(1, storedDpg.size)
-        assertEquals(1, storedFix.size)
+        assertTrue(invalidOther is DomainResult.Failure)
+        assertEquals(ErrorCode.VALIDATION_ERROR, (invalidOther as DomainResult.Failure).code)
     }
 
     @Test
@@ -538,6 +538,7 @@ class T06InventoryViewModelTest {
         assertTrue(alc96.isRecipeComponent)
         // Auto-selected on line1 without erasing header notes
         assertEquals(alc96.id.value, vm.uiState.value.purchaseForm?.lines?.single()?.inventoryItemId)
+        assertEquals(PurchaseInventoryTypeFilter.ALCOHOL, vm.uiState.value.purchaseForm?.lines?.single()?.inventoryTypeFilter)
         assertEquals("Nota bahan campuran", vm.uiState.value.purchaseForm?.notesRaw)
         // Zero stock before purchase
         assertEquals(0, vm.uiState.value.balances.first { it.item.id == alc96.id }.totalRemainingQuantity)
@@ -550,33 +551,62 @@ class T06InventoryViewModelTest {
         assertNotNull(vm.uiState.value.alcoholForm?.fieldError)
         vm.closeAlcoholForm()
 
-        // Create second custom alcohol item ("Alkohol Premium")
-        vm.openAlcoholForm(null)
-        vm.updateAlcoholName("Alkohol Premium")
+        // Create custom DPG A via master item form (ML)
+        vm.addPurchaseLine()
+        val line2Id = vm.uiState.value.purchaseForm!!.lines[1].draftId
+        vm.selectPurchaseLineType(line2Id, PurchaseInventoryTypeFilter.DPG)
+        assertEquals(UnitType.ML, vm.uiState.value.purchaseForm!!.lines[1].unitType)
+        vm.openMasterItemForm(InventoryCategory.DPG, line2Id)
+        vm.updateAlcoholName("DPG A")
         vm.submitAlcoholForm()
-        drainMain(vm) { it.alcoholForm == null && it.activeItems.any { item -> item.itemName == "Alkohol Premium" } }
+        drainMain(vm) { it.alcoholForm == null && it.activeItems.any { item -> item.itemName == "DPG A" } }
 
-        val alcPremium = vm.uiState.value.activeItems.first { it.itemName == "Alkohol Premium" }
-        assertEquals(2, vm.uiState.value.activeItems.count { it.inventoryCategory == InventoryCategory.ALCOHOL })
+        val dpgItem = vm.uiState.value.activeItems.first { it.itemName == "DPG A" }
+        assertEquals(InventoryCategory.DPG, dpgItem.inventoryCategory)
+        assertEquals(UnitType.ML, dpgItem.unitType)
+        assertEquals(dpgItem.id.value, vm.uiState.value.purchaseForm!!.lines[1].inventoryItemId)
+
+        // Add line 3 for OTHER -> locked to UNIT (PCS)
+        vm.addPurchaseLine()
+        val line3Id = vm.uiState.value.purchaseForm!!.lines[2].draftId
+        vm.selectPurchaseLineType(line3Id, PurchaseInventoryTypeFilter.OTHER)
+        assertEquals(UnitType.UNIT, vm.uiState.value.purchaseForm!!.lines[2].unitType)
+        vm.openMasterItemForm(InventoryCategory.OTHER, line3Id)
+        vm.updateAlcoholName("Botol 30 ML")
+        vm.submitAlcoholForm()
+        drainMain(vm) { it.alcoholForm == null && it.activeItems.any { item -> item.itemName == "Botol 30 ML" } }
+        val bottleItem = vm.uiState.value.activeItems.first { it.itemName == "Botol 30 ML" }
+        assertEquals(UnitType.UNIT, bottleItem.unitType)
 
         // Still 0 stock and 0 ledger entries while purchase form is draft
         assertTrue(vm.uiState.value.ledgerEntries.isEmpty())
         assertEquals(0, vm.uiState.value.balances.sumOf { it.totalRemainingQuantity })
 
-        // Record purchase for Alkohol 96% and DPG
+        // Record purchase for Alkohol 96%, DPG A, and Botol 30 ML
         vm.updatePurchaseLineFields(line1Id, quantity = "500", purchasePriceTotal = "150000")
-        vm.addPurchaseLine()
-        val line2Id = vm.uiState.value.purchaseForm!!.lines[1].draftId
-        val dpgItem = vm.uiState.value.activeItems.first { it.inventoryCategory == InventoryCategory.DPG }
-        vm.selectPurchaseLineItem(line2Id, dpgItem)
         vm.updatePurchaseLineFields(line2Id, quantity = "250", purchasePriceTotal = "100000")
+        vm.updatePurchaseLineFields(line3Id, quantity = "10", purchasePriceTotal = "50000")
         vm.reviewPurchaseForm()
         vm.submitPurchase()
         drainMain(vm) { it.purchaseForm == null && it.purchases.size == 1 }
 
         assertEquals(500, vm.uiState.value.balances.first { it.item.id == alc96.id }.totalRemainingQuantity)
         assertEquals(250, vm.uiState.value.balances.first { it.item.id == dpgItem.id }.totalRemainingQuantity)
-        assertEquals(0, vm.uiState.value.balances.first { it.item.id == alcPremium.id }.totalRemainingQuantity)
+        assertEquals(10, vm.uiState.value.balances.first { it.item.id == bottleItem.id }.totalRemainingQuantity)
+
+        // Verify Task 3: Stock adjustment review rejects OUT > balance, accepts valid review step
+        vm.openStockAdjustmentForm(bottleItem.id.value)
+        vm.selectAdjustmentDirection(StockAdjustmentDirection.OUT)
+        vm.updateAdjustmentFields(quantityRaw = "20", reasonDetailRaw = "Pecah", ownerPinRaw = "123456")
+        vm.reviewStockAdjustment()
+        assertEquals(false, vm.uiState.value.adjustmentForm!!.showConfirmation)
+        assertNotNull(vm.uiState.value.adjustmentForm!!.fieldErrors["quantity"])
+
+        vm.updateAdjustmentFields(quantityRaw = "2", reasonDetailRaw = "Botol pecah", ownerPinRaw = "123456")
+        vm.reviewStockAdjustment()
+        assertEquals(true, vm.uiState.value.adjustmentForm!!.showConfirmation)
+        vm.backFromStockAdjustmentConfirmation()
+        assertEquals(false, vm.uiState.value.adjustmentForm!!.showConfirmation)
     }
 
     @Test
@@ -592,5 +622,8 @@ class T06InventoryViewModelTest {
 
         val createAlcRes = deps.createAlcoholInventoryItemUseCase!!.execute(cashier, "Alkohol 96%")
         assertEquals(ErrorCode.PERMISSION_DENIED, (createAlcRes as DomainResult.Failure).code)
+
+        val createMasterRes = deps.createMasterInventoryItemUseCase!!.execute(cashier, InventoryCategory.DPG, "DPG A")
+        assertEquals(ErrorCode.PERMISSION_DENIED, (createMasterRes as DomainResult.Failure).code)
     }
 }

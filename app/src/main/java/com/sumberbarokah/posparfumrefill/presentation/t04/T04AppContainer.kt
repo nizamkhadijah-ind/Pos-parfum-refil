@@ -92,6 +92,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.IOException
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateAlcoholInventoryItemUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.CreateMasterInventoryItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.EnsureFixedMaterialItemsUseCase
@@ -205,7 +206,8 @@ data class T06InventoryDependencies(
     val createStockAdjustmentUseCase: CreateStockAdjustmentUseCase,
     val getStockAdjustmentHistoryUseCase: GetStockAdjustmentHistoryUseCase,
     val ensureFixedMaterialItemsUseCase: EnsureFixedMaterialItemsUseCase? = null,
-    val createAlcoholInventoryItemUseCase: CreateAlcoholInventoryItemUseCase? = null
+    val createAlcoholInventoryItemUseCase: CreateAlcoholInventoryItemUseCase? = null,
+    val createMasterInventoryItemUseCase: CreateMasterInventoryItemUseCase? = null
 )
 
 /**
@@ -469,7 +471,8 @@ class T04AppContainer(context: Context) {
                 createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(stockAdjustmentRepo),
                 getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(stockAdjustmentRepo),
                 ensureFixedMaterialItemsUseCase = EnsureFixedMaterialItemsUseCase(catalogPricingRepo, clock),
-                createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogPricingRepo, clock)
+                createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogPricingRepo, clock),
+                createMasterInventoryItemUseCase = CreateMasterInventoryItemUseCase(catalogPricingRepo, clock)
             )
         )
     }
