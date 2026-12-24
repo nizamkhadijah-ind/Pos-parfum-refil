@@ -421,6 +421,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Role OWNER/KASIR dan tenant isolation ditegakkan di domain; mutasi saldo poin/reward tidak boleh dilakukan langsung.
 - Migrasi Room eksplisit, tidak destructive; data T08/T11/T16 tetap utuh.
 - Unit/integration tests mencakup benefit terbaik, non-stacking, snapshot, poin setelah diskon, BISI 10:1, refund/reversal, idempotensi, dan otorisasi.
+- Checklist wajib: TC-094, TC-095, TC-096, dan TC-108 sampai TC-112 pada `docs/08-TEST-CHECKLIST.md`.
 
 ### T18 — Stock Opname dan Non-Sale Stock Out
 **Prasyarat:** T14 LULUS.  
