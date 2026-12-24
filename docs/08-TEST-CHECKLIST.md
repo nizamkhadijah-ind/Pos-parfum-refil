@@ -226,9 +226,14 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-091 / T16** — Consent WhatsApp marketing default false; kontak transaksi tidak mengaktifkan consent.
 - [ ] **TC-092 / T16** — Pencarian pelanggan berjalan normal dan duplikasi WhatsApp (setelah normalisasi) ditolak pada tenant yang sama tanpa override OWNER.
 - [ ] **TC-093 / T16** — Pengaitan transaksi Pelanggan Umum oleh OWNER tercatat audit log dan hanya memperbarui `customer_id` tanpa mengubah detail atau snapshot transaksi/struk.
-- [ ] **TC-094 / T17** — Promosi otomatis memilih benefit terbaik/default non-stacking dan menyimpan snapshot.
-- [ ] **TC-095 / T17** — Poin dihitung setelah diskon; transaksi yang sama tidak memberi reward ganda.
-- [ ] **TC-096 / T17** — Refund/pembatalan membuat reversal poin/kunjungan sesuai aturan; ledger tidak dihapus.
+- [ ] **TC-094 / T17** — Promosi otomatis memilih benefit terbaik; default non-stacking; prioritas/kombinasi hanya sesuai konfigurasi OWNER; diskon tidak melebihi subtotal eligible; snapshot rule/kondisi/benefit/hasil tersimpan dan tidak berubah setelah rule diedit.
+- [ ] **TC-095 / T17** — Poin dihitung dari nilai bersih setelah diskon; transaksi qualifying hanya memberi satu kunjungan; idempotency mencegah poin, kunjungan, dan reward ganda; KASIR tidak dapat mengubah konfigurasi atau melakukan koreksi OWNER-only.
+- [ ] **TC-096 / T17** — Refund penuh membalik kunjungan; refund parsial tidak otomatis membalik kunjungan; poin dikoreksi proporsional; reward yang haknya gugur direversal tanpa menghapus histori perolehan/penukaran.
+- [ ] **TC-108 / T17 — BISI** — Member dengan 9 kunjungan qualifying belum memperoleh reward; transaksi refill qualifying ke-10 menghasilkan tepat 1 reward refill gratis.
+- [ ] **TC-109 / T17 — BISI** — Satu transaksi dengan beberapa item/botol refill tetap dihitung satu kunjungan; transaksi tanpa refill dan Pelanggan Umum tidak menambah progres.
+- [ ] **TC-110 / T17 — BISI** — Dua checkout/retry bersamaan atau pengulangan event untuk transaksi yang sama tidak menggandakan kunjungan maupun reward; UNIQUE tenant+transaction dan idempotency key bekerja.
+- [ ] **TC-111 / T17 — BISI** — Refund penuh atas transaksi qualifying membalik kunjungan dan merekonsiliasi reward; refund parsial tidak membalik kunjungan secara otomatis.
+- [ ] **TC-112 / T17 — BISI** — Jika reward sudah ditukar lalu refund membuat hak reward gugur, ledger mencatat reversal/penyesuaian negatif; riwayat earn/redeem tetap utuh dan saldo dihitung dari ledger.
 - [ ] **TC-097 / T18** — Stock opname menyimpan snapshot, fisik, selisih, pemeriksa, approver.
 - [ ] **TC-098 / T18** — Transaksi setelah snapshot tidak tertimpa saat opname disetujui.
 - [ ] **TC-099 / T18** — Non-sale stock out memerlukan alasan/persetujuan OWNER dan membuat ledger.
