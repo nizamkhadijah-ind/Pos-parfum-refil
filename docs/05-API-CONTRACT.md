@@ -31,7 +31,7 @@ Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO bol
 | Keranjang dan transaksi | `cart`, `cart_line`, `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
 | Diskon dan promosi | `discount_policy`, `discount_application`, `promotion_rule`, `promotion_application` |
 | Kas dan refund | `cash_session`, `cash_movement`, `refund`, `refund_line`, `refund_payment` |
-| Pelanggan dan loyalitas | `customer_profile`, `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit` |
+| Pelanggan dan loyalitas | `customer_profile`, `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit`, `loyalty_reward_ledger` |
 | Audit | `audit_log` |
 
 ## 1.2 Identitas Aplikasi Android dan Product ID
@@ -190,6 +190,9 @@ Error tambahan T16:
 - KASIR tidak memilih/mengubah promosi secara manual; evaluasi dan penerapan promosi dilakukan domain saat checkout.
 - Snapshot rule, kondisi, benefit, dan manfaat aktual tersimpan pada `promotion_application`; perubahan rule tidak mengubah snapshot transaksi lama.
 - Poin dihitung dari nilai bersih setelah diskon. Ledger poin append-only dan idempotent.
+- BISI menggunakan `loyalty_visit` (UNIQUE tenant + transaction) dan `loyalty_reward_ledger` (UNIQUE tenant + idempotency_key). Setiap 10 kunjungan refill qualifying aktif menghasilkan satu reward BISI_FREE_REFILL; saldo reward dihitung dari SUM(quantity_delta).
+- Refund penuh mereversal kunjungan; refund parsial tidak otomatis mereversal kunjungan. Reconcile reward dilakukan atomik dan append-only, termasuk saldo negatif jika reward yang sudah ditukar harus dikoreksi.
+- Error stabil: `LOYALTY_REWARD_NOT_AVAILABLE`, `LOYALTY_REWARD_ALREADY_REDEEMED`, `LOYALTY_OPERATION_DUPLICATE`, `PROMOTION_NOT_ELIGIBLE`, `PROMOTION_QUOTA_EXHAUSTED`, `OWNER_PERMISSION_REQUIRED`.
 - BISI berlaku per member/tenant: satu transaksi settled dengan minimal satu item REFILL qualifying memberi satu `loyalty_visit`; satu transaksi dengan banyak item/botol tetap satu kunjungan. Pelanggan Umum dan transaksi tanpa refill tidak dihitung.
 - Setiap 10 kunjungan QUALIFIED aktif menghasilkan satu `BISI_FREE_REFILL`. Reward dicatat di `loyalty_reward_ledger`; saldo berasal dari SUM(quantity_delta), bukan saldo mutable.
 - Penukaran reward mengurangi satu unit secara atomik dan memakai idempotency key stabil. Reward tidak dapat diuangkan.
