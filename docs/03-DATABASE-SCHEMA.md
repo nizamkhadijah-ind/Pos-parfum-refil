@@ -255,9 +255,18 @@
 - `id`, `tenant_id`; `customer_id`; `transaction_id` NULL; `movement_type` TEXT CHECK EARN/REDEEM/REFUND_REVERSAL/MANUAL_ADJUSTMENT/EXPIRY; `points_delta` INTEGER; `reason`; `actor_user_id`; `occurred_at`; `idempotency_key`.
 - Satu transaksi memenuhi syarat menghasilkan satu kontribusi kunjungan, bukan per botol. Poin dihitung setelah diskon. Refund mengoreksi poin proporsional; histori tidak dihapus. Saldo hanya berubah melalui ledger.
 
-### 9.5 loyalty_visit (MVP Lanjutan)
-- `id`, `tenant_id`; `customer_id`; `transaction_id`; `visit_status`; `created_at`; `reversed_at` NULL.
-- UNIQUE tenant + transaction. Satu transaksi lunas yang memenuhi syarat = satu kunjungan; refund penuh membalik kontribusi, refund sebagian tidak otomatis membalik kunjungan.
+### 9.5 loyalty_visit (MVP Lanjutan — T17)
+- `id`, `tenant_id`; `customer_id`; `transaction_id`; `visit_status` TEXT CHECK QUALIFIED/REVERSED; `qualifying_refill_line_count` INTEGER; `created_at`; `reversed_at` NULL; `reversal_reason` NULL.
+- UNIQUE tenant + transaction. Satu transaksi settled dengan minimal satu sale_line REFILL yang memenuhi syarat = tepat satu kunjungan; banyak item/botol dalam transaksi yang sama tetap satu kunjungan.
+- Pelanggan Umum tidak memiliki kunjungan member. Refund penuh membalik kunjungan; refund parsial tidak otomatis membalik kunjungan. Baris historis tidak dihapus; perubahan status dan reversal wajib berada dalam transaksi database atomik dan diaudit.
+- Progres BISI dihitung dari kunjungan QUALIFIED aktif per customer/tenant. Setiap kelipatan 10 kunjungan aktif menghasilkan satu hak reward BISI; evaluasi harus idempotent dan dapat direkonsiliasi setelah refund.
+
+### 9.6 loyalty_reward_ledger (MVP Lanjutan — T17)
+- `id`, `tenant_id`; `customer_id`; `reward_type` TEXT CHECK BISI_FREE_REFILL/POINT_REDEMPTION/MANUAL_ADJUSTMENT; `movement_type` TEXT CHECK EARN/REDEEM/REVERSAL/ADJUSTMENT; `quantity_delta` INTEGER NOT NULL; `source_transaction_id` TEXT NULL; `source_visit_id` TEXT NULL; `reference_reward_id` TEXT NULL; `reason` TEXT; `actor_user_id` TEXT NULL; `occurred_at` INTEGER; `idempotency_key` TEXT NOT NULL.
+- UNIQUE tenant + idempotency_key. `quantity_delta` signed integer: EARN positif, REDEEM negatif, REVERSAL/ADJUSTMENT mengikuti koreksi hak reward. Saldo reward dihitung dari SUM(quantity_delta), bukan kolom saldo yang dapat diubah.
+- BISI menghasilkan satu unit reward `BISI_FREE_REFILL` setiap 10 kunjungan QUALIFIED aktif. Reward harus memiliki referensi siklus/idempotency stabil sehingga satu siklus tidak menghasilkan reward ganda.
+- Penukaran mengurangi saldo reward secara atomik dan wajib memiliki transaksi sumber. Jika refund menyebabkan hak yang sudah diperoleh tidak lagi valid, catat REVERSAL; jika telah ditukar, saldo dapat menjadi negatif sebagai kewajiban koreksi, tanpa menghapus histori.
+- Semua mutasi OWNER-only kecuali penukaran reward otomatis yang divalidasi domain pada checkout; KASIR tidak dapat mengubah konfigurasi atau membuat koreksi manual.
 
 ### 9.6 audit_log
 - `id`, `tenant_id`; `actor_user_id` NULL; `action`; `object_type`; `object_id`; `reason` NULL; `change_summary` NULL; `occurred_at`; `previous_hash`; `entry_hash`.
@@ -278,7 +287,7 @@
 - inventory_batch 1:N stock_batch_allocation; inventory_ledger 1:N stock_batch_allocation.
 - cart 1:N cart_line dan checkout_attempt; checkout_attempt 0..1:1 sale_transaction.
 - sale_transaction 1:N sale_line, payment, discount_application, refund; sale_line 1:N sale_line_component, sale_line_service, refund_line.
-- customer_profile 1:N sale_transaction (opsional), customer_fragrance_preference, loyalty ledger/visit.
+- customer_profile 1:N sale_transaction (opsional), customer_fragrance_preference, loyalty_point_ledger, loyalty_visit, loyalty_reward_ledger.
 - Semua relasi tenant-scoped wajib memakai composite FK. Relasi polimorfik wajib divalidasi domain layer dan memiliki reference type/id yang konsisten.
 
 ## 11. Constraint dan Aturan Operasional
@@ -300,13 +309,14 @@
 15. Harga jual, harga modal, dan HPP merupakan konsep terpisah. HPP memakai biaya aktual FIFO; biaya bahan gratis tetap masuk HPP.
 16. Diskon transaksi dialokasikan ke sale_line dengan Largest Remainder; jumlah alokasi tepat sama dengan total diskon.
 17. Semua transaksi historis menggunakan snapshot; update katalog, harga, resep, atau promosi tidak mengubah histori.
+18. BISI: UNIQUE tenant + transaction pada loyalty_visit dan UNIQUE tenant + idempotency_key pada loyalty_reward_ledger wajib ditegakkan database; perolehan, penukaran, dan reversal reward harus atomik dengan transaksi/refund terkait.
 
 ## 12. Index Minimum
 
 - UNIQUE tenant + transaction_number; tenant + checkout idempotency key; tenant + purchase_number; tenant + member_number.
 - local_fragrance_profile(tenant_id, product_id); UNIQUE partial local_fragrance_profile(tenant_id, central_catalog_item_id) WHERE central_catalog_item_id IS NOT NULL; tenant_central_catalog_selection(tenant_id, central_catalog_item_uuid); tenant_central_catalog_selection(tenant_id, is_selected).
 - inventory_item(tenant_id, inventory_category); inventory_batch(tenant_id, inventory_item_id, received_at); inventory_ledger(tenant_id, inventory_item_id, occurred_at).
-- sale_transaction(tenant_id, settled_at); discount_application(tenant_id, transaction_id); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
+- sale_transaction(tenant_id, settled_at); discount_application(tenant_id, transaction_id); loyalty_visit(tenant_id, transaction_id); loyalty_point_ledger(tenant_id, customer_id, occurred_at); loyalty_reward_ledger(tenant_id, customer_id, occurred_at); sale_line(tenant_id, transaction_id); payment(tenant_id, transaction_id); refund(tenant_id, transaction_id).
 - cash_session(tenant_id, cashier_user_id, status); audit_log(tenant_id, occurred_at); UNIQUE partial customer_profile(tenant_id, phone) WHERE phone IS NOT NULL.
 
 ## 13. Keamanan, Migrasi, Backup, dan Restore
