@@ -245,6 +245,8 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-110 / T17 — BISI** — Dua checkout/retry bersamaan atau pengulangan event untuk transaksi yang sama tidak menggandakan kunjungan maupun reward; UNIQUE tenant+transaction dan idempotency key bekerja.
 - [ ] **TC-111 / T17 — BISI** — Refund penuh atas transaksi qualifying membalik kunjungan dan merekonsiliasi reward; refund parsial tidak membalik kunjungan secara otomatis.
 - [ ] **TC-112 / T17 — BISI** — Jika reward sudah ditukar lalu refund membuat hak reward gugur, ledger mencatat reversal/penyesuaian negatif; riwayat earn/redeem tetap utuh dan saldo dihitung dari ledger.
+- [ ] **TC-113 / T17 — BISI** — OWNER mengatur batas maksimal ml refill gratis per penukaran; nilai NULL/0/negatif menolak penukaran, volume tepat pada batas diterima, volume di atas batas ditolak sebagai gratis dan harus dipisah menjadi refill berbayar.
+- [ ] **TC-114 / T17 — BISI** — Perubahan batas ml oleh OWNER hanya berlaku pada penukaran berikutnya; transaksi/penukaran lama mempertahankan snapshot batas dan volume saat digunakan.
 
 ## 10. Uji Fisik Wajib Sebelum Rilis
 
