@@ -182,15 +182,20 @@ Error tambahan T16:
 - `CUSTOMER_INACTIVE`: profil pelanggan nonaktif tidak dapat dipakai untuk transaksi baru.
 - `TRANSACTION_ALREADY_LINKED`: transaksi sudah terhubung ke profil pelanggan lain.
 
-### 4.7 Promosi dan Loyalitas (MVP Lanjutan)
-**Use cases:** `CreatePromotionRule`, `EvaluatePromotion`, `ApplyPromotion`, `EarnLoyaltyPoints`, `RedeemReward`, `ReverseLoyaltyForRefund`.
+### 4.7 Promosi dan Loyalitas (MVP Lanjutan — T17)
+**Use cases:** `CreatePromotionRule`, `UpdatePromotionRule`, `EvaluatePromotion`, `ApplyPromotion`, `EarnLoyaltyPoints`, `EarnBisiVisitReward`, `RedeemReward`, `ReconcileLoyaltyAfterRefund`, `ReverseLoyaltyForRefund`.
 
 - Promosi per tenant; OWNER mengatur periode, target, syarat, kuota, benefit, prioritas, dan kombinasi.
 - Default tidak menumpuk; sistem memilih satu manfaat terbesar kecuali OWNER secara eksplisit mengatur kombinasi/prioritas.
-- KASIR tidak memilih/mengubah promosi secara manual.
-- Snapshot rule, kondisi, benefit, dan manfaat aktual tersimpan pada `promotion_application`.
-- Poin dihitung dari nilai setelah diskon; setiap transaksi qualifying hanya memberi satu kontribusi kunjungan.
-- Ledger poin append-only dan idempotent. Refund/cancel menghasilkan reversal/adjustment sesuai nilai/aturan PRD; histori penukaran tidak dihapus.
+- KASIR tidak memilih/mengubah promosi secara manual; evaluasi dan penerapan promosi dilakukan domain saat checkout.
+- Snapshot rule, kondisi, benefit, dan manfaat aktual tersimpan pada `promotion_application`; perubahan rule tidak mengubah snapshot transaksi lama.
+- Poin dihitung dari nilai bersih setelah diskon. Ledger poin append-only dan idempotent.
+- BISI berlaku per member/tenant: satu transaksi settled dengan minimal satu item REFILL qualifying memberi satu `loyalty_visit`; satu transaksi dengan banyak item/botol tetap satu kunjungan. Pelanggan Umum dan transaksi tanpa refill tidak dihitung.
+- Setiap 10 kunjungan QUALIFIED aktif menghasilkan satu `BISI_FREE_REFILL`. Reward dicatat di `loyalty_reward_ledger`; saldo berasal dari SUM(quantity_delta), bukan saldo mutable.
+- Penukaran reward mengurangi satu unit secara atomik dan memakai idempotency key stabil. Reward tidak dapat diuangkan.
+- Refund penuh membalik kunjungan; refund parsial tidak otomatis membalik kunjungan. Reconcile menghitung ulang hak reward; bila hak tidak lagi memenuhi syarat, append REVERSAL/ADJUSTMENT. Histori reward yang sudah diperoleh/ditukar tidak dihapus.
+- Checkout, pencatatan kunjungan, perolehan poin/reward, penukaran reward, refund, dan reversal yang terkait harus atomik pada batas transaksi lokal yang sesuai. Kegagalan harus rollback seluruh mutasi terkait.
+- Tenant/customer/transaction ownership diverifikasi di domain dan database; semua idempotency key unik per tenant.
 
 ## 5. Kontrak Keranjang dan Checkout
 
