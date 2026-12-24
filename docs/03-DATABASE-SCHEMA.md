@@ -268,11 +268,11 @@
 - Penukaran mengurangi saldo reward secara atomik dan wajib memiliki transaksi sumber. Jika refund menyebabkan hak yang sudah diperoleh tidak lagi valid, catat REVERSAL; jika telah ditukar, saldo dapat menjadi negatif sebagai kewajiban koreksi, tanpa menghapus histori.
 - Semua mutasi OWNER-only kecuali penukaran reward otomatis yang divalidasi domain pada checkout; KASIR tidak dapat mengubah konfigurasi atau membuat koreksi manual.
 
-### 9.6 audit_log
+### 9.7 audit_log
 - `id`, `tenant_id`; `actor_user_id` NULL; `action`; `object_type`; `object_id`; `reason` NULL; `change_summary` NULL; `occurred_at`; `previous_hash`; `entry_hash`.
 - Append-only hash chain. Catat aksi sensitif, pembatalan, perubahan harga, persetujuan, refund, stok, pembelian, kas, login/lockout. Jangan mencatat rahasia.
 
-### 9.7 app_metadata
+### 9.8 app_metadata
 - `key` TEXT PRIMARY KEY; `value` TEXT/BLOB sesuai kebutuhan; `updated_at`.
 - Metadata lokal nonrahasia: schema_version, migration_state, `customer_member_seq:<tenant_id>` (urutan monotonik nomor member tetap `CST`), installation_identity, license_last_verified, clock_anomaly, backup/restore metadata. Tidak menyimpan konfigurasi format member, private key, PIN, credential secret, atau recovery key.
 
