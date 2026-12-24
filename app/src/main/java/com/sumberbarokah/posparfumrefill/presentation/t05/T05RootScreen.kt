@@ -123,6 +123,12 @@ import com.sumberbarokah.posparfumrefill.presentation.t16.CustomerStatusConfirmD
 import com.sumberbarokah.posparfumrefill.presentation.t16.LinkAnonymousTransactionDialog
 import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerScreen
 import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t17.ManualPointAdjustDialog
+import com.sumberbarokah.posparfumrefill.presentation.t17.PromotionFormDialog
+import com.sumberbarokah.posparfumrefill.presentation.t17.RedeemBisiDialog
+import com.sumberbarokah.posparfumrefill.presentation.t17.RedeemPointsDialog
+import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyScreen
+import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyViewModel
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -172,7 +178,8 @@ fun T05RootScreen(
     t13ViewModel: T13BackupViewModel? = null,
     t14ViewModel: T14ReportViewModel? = null,
     t15ViewModel: T15CentralCatalogViewModel? = null,
-    t16ViewModel: T16CustomerViewModel? = null
+    t16ViewModel: T16CustomerViewModel? = null,
+    t17ViewModel: T17PromotionLoyaltyViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -187,6 +194,16 @@ fun T05RootScreen(
     val t14State = t14ViewModel?.uiState?.collectAsState()?.value
     val t15State = t15ViewModel?.uiState?.collectAsState()?.value
     val t16State = t16ViewModel?.uiState?.collectAsState()?.value
+    val t17State = t17ViewModel?.uiState?.collectAsState()?.value
+
+    LaunchedEffect(t16State?.selectedDetail?.profile?.id, t17ViewModel) {
+        val selectedId = t16State?.selectedDetail?.profile?.id
+        if (selectedId != null && t17ViewModel != null) {
+            t17ViewModel.loadCustomerLoyalty(selectedId)
+        } else {
+            t17ViewModel?.clearCustomerLoyalty()
+        }
+    }
 
     val localContext = LocalContext.current
     val pdfCreateLauncher = rememberLauncherForActivityResult(
@@ -448,7 +465,8 @@ fun T05RootScreen(
                     LainnyaSubScreen.MENU,
                     LainnyaSubScreen.CATEGORY_DETAIL,
                     LainnyaSubScreen.CATALOG,
-                    LainnyaSubScreen.CASH_SESSION -> "Pengaturan Pemilik"
+                    LainnyaSubScreen.CASH_SESSION,
+                    LainnyaSubScreen.PROMOTIONS_LOYALTY -> "Pengaturan Pemilik"
                 }
             )
             return
@@ -484,6 +502,7 @@ fun T05RootScreen(
             LainnyaSubScreen.REPORTS -> t14ViewModel?.loadReport()
             LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
             LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
+            LainnyaSubScreen.PROMOTIONS_LOYALTY -> t17ViewModel?.loadAll()
             else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
         }
     }
@@ -546,6 +565,9 @@ fun T05RootScreen(
             }
             t16ViewModel != null && t16State?.hasOpenDialog == true -> {
                 t16ViewModel.closeTopDialog()
+            }
+            t17ViewModel != null && t17State?.hasOpenDialog == true -> {
+                t17ViewModel.closeTopDialog()
             }
             t11ViewModel != null && t11State?.hasOpenDialog == true -> {
                 t11ViewModel.dismissRefundDialog()
@@ -1074,6 +1096,15 @@ fun T05RootScreen(
                                                 val activeCount = ds.policies.count { it.isActive }
                                                 "$activeCount policy aktif • tanpa stacking"
                                             },
+                                            onOpenPromotionsLoyalty = if (t17ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.PROMOTIONS_LOYALTY, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            promotionsLoyaltySubtitle = t17State?.let { ts ->
+                                                val activeCount = ts.rules.count { it.isActive }
+                                                "$activeCount promo aktif • BISI & poin"
+                                            },
                                             onOpenCashSession = if (t10ViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION, preserveCategory = true) }
                                             } else {
@@ -1308,6 +1339,22 @@ fun T05RootScreen(
                                             onApplyEndDatePresetDays = t08ViewModel::applyEndDatePresetDays,
                                             onSubmitForm = t08ViewModel::submitForm,
                                             onCloseForm = t08ViewModel::closeForm
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.PROMOTIONS_LOYALTY -> {
+                                    if (t17ViewModel != null && t17State != null) {
+                                        T17PromotionLoyaltyScreen(
+                                            state = t17State,
+                                            onSelectTab = t17ViewModel::selectTab,
+                                            onRefresh = t17ViewModel::loadAll,
+                                            onOpenCreatePromotion = t17ViewModel::openCreatePromotionDialog,
+                                            onOpenEditPromotion = t17ViewModel::openEditPromotionDialog,
+                                            onTogglePromotionActive = t17ViewModel::togglePromotionActive,
+                                            onUpdateConfigForm = t17ViewModel::updateConfigForm,
+                                            onSaveConfig = t17ViewModel::saveLoyaltyConfig,
+                                            onDismissBanner = t17ViewModel::clearBanner
                                         )
                                     }
                                 }
@@ -1593,6 +1640,32 @@ fun T05RootScreen(
                                     onOpenReceipt = t12ViewModel?.let { vm ->
                                         { txId -> vm.openReceipt(txId, openedFromHistory = true) }
                                     },
+                                    loyaltySummary = t17State?.customerLoyaltySummary,
+                                    onOpenAdjustPoints = if (t17ViewModel != null && state.isOwner) {
+                                        {
+                                            t16State.selectedDetail?.profile?.let { profile ->
+                                                t17ViewModel.openAdjustPointsDialog(profile.id, profile.name)
+                                            }
+                                        }
+                                    } else null,
+                                    onOpenRedeemPoints = if (t17ViewModel != null && state.isOwner) {
+                                        {
+                                            val profile = t16State.selectedDetail?.profile
+                                            val bal = t17State?.customerLoyaltySummary?.pointBalance ?: 0L
+                                            if (profile != null) {
+                                                t17ViewModel.openRedeemPointsDialog(profile.id, profile.name, bal)
+                                            }
+                                        }
+                                    } else null,
+                                    onOpenRedeemBisi = if (t17ViewModel != null && state.isOwner) {
+                                        {
+                                            val profile = t16State.selectedDetail?.profile
+                                            val bal = t17State?.customerLoyaltySummary?.bisiRewardBalance ?: 0L
+                                            if (profile != null) {
+                                                t17ViewModel.openRedeemBisiDialog(profile.id, profile.name, bal)
+                                            }
+                                        }
+                                    } else null,
                                     onDismissBanner = t16ViewModel::clearBanner
                                 )
                             }
@@ -2070,6 +2143,44 @@ fun T05RootScreen(
             )
         }
     }
+    if (t17ViewModel != null && t17State != null && state.isOwner) {
+        t17State.promotionFormDialog?.let { dlg ->
+            PromotionFormDialog(
+                state = dlg,
+                isSubmitting = t17State.isSubmitting,
+                onUpdate = t17ViewModel::updatePromotionForm,
+                onSubmit = t17ViewModel::submitPromotionForm,
+                onDismiss = t17ViewModel::dismissPromotionDialog
+            )
+        }
+        t17State.adjustPointsDialog?.let { dlg ->
+            ManualPointAdjustDialog(
+                state = dlg,
+                isSubmitting = t17State.isSubmitting,
+                onUpdate = t17ViewModel::updateAdjustPointsDialog,
+                onSubmit = t17ViewModel::submitAdjustPoints,
+                onDismiss = t17ViewModel::dismissAdjustPointsDialog
+            )
+        }
+        t17State.redeemPointsDialog?.let { dlg ->
+            RedeemPointsDialog(
+                state = dlg,
+                isSubmitting = t17State.isSubmitting,
+                onUpdate = t17ViewModel::updateRedeemPointsDialog,
+                onSubmit = t17ViewModel::submitRedeemPoints,
+                onDismiss = t17ViewModel::dismissRedeemPointsDialog
+            )
+        }
+        t17State.redeemBisiDialog?.let { dlg ->
+            RedeemBisiDialog(
+                state = dlg,
+                isSubmitting = t17State.isSubmitting,
+                onUpdate = t17ViewModel::updateRedeemBisiDialog,
+                onSubmit = t17ViewModel::submitRedeemBisi,
+                onDismiss = t17ViewModel::dismissRedeemBisiDialog
+            )
+        }
+    }
 }
 
 private fun mainDestinationLabel(destination: MainWorkspaceDestination): String = when (destination) {
@@ -2119,6 +2230,7 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
     LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
     LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
+    LainnyaSubScreen.PROMOTIONS_LOYALTY -> "Promosi & Loyalitas"
 }
 
 @Composable

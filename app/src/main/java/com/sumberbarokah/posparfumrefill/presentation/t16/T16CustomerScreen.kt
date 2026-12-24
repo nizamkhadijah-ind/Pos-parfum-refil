@@ -52,7 +52,9 @@ import com.sumberbarokah.posparfumrefill.domain.customer.CustomerDetailRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerPhoneNormalizer
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerStatusFilter
+import com.sumberbarokah.posparfumrefill.domain.loyalty.CustomerLoyaltySummary
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
+import com.sumberbarokah.posparfumrefill.presentation.t17.CustomerLoyaltySection
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.t05.formatRupiahId
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
@@ -78,6 +80,10 @@ fun T16CustomerScreen(
     onRequestSetActive: (CustomerProfileRecord, Boolean) -> Unit,
     onOpenLinkAnonymous: (CustomerProfileRecord) -> Unit,
     onOpenReceipt: ((String) -> Unit)? = null,
+    loyaltySummary: CustomerLoyaltySummary? = null,
+    onOpenAdjustPoints: (() -> Unit)? = null,
+    onOpenRedeemPoints: (() -> Unit)? = null,
+    onOpenRedeemBisi: (() -> Unit)? = null,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -163,7 +169,11 @@ fun T16CustomerScreen(
                             onOpenEdit = onOpenEdit,
                             onRequestSetActive = onRequestSetActive,
                             onOpenLinkAnonymous = onOpenLinkAnonymous,
-                            onOpenReceipt = onOpenReceipt
+                            onOpenReceipt = onOpenReceipt,
+                            loyaltySummary = loyaltySummary,
+                            onOpenAdjustPoints = onOpenAdjustPoints,
+                            onOpenRedeemPoints = onOpenRedeemPoints,
+                            onOpenRedeemBisi = onOpenRedeemBisi
                         )
                     } else if (state.isLoadingDetail) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -202,6 +212,10 @@ fun T16CustomerScreen(
                     onRequestSetActive = onRequestSetActive,
                     onOpenLinkAnonymous = onOpenLinkAnonymous,
                     onOpenReceipt = onOpenReceipt,
+                    loyaltySummary = loyaltySummary,
+                    onOpenAdjustPoints = onOpenAdjustPoints,
+                    onOpenRedeemPoints = onOpenRedeemPoints,
+                    onOpenRedeemBisi = onOpenRedeemBisi,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -471,6 +485,10 @@ private fun CustomerDetailPane(
     onRequestSetActive: (CustomerProfileRecord, Boolean) -> Unit,
     onOpenLinkAnonymous: (CustomerProfileRecord) -> Unit,
     onOpenReceipt: ((String) -> Unit)?,
+    loyaltySummary: CustomerLoyaltySummary? = null,
+    onOpenAdjustPoints: (() -> Unit)? = null,
+    onOpenRedeemPoints: (() -> Unit)? = null,
+    onOpenRedeemBisi: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val profile = detail.profile
@@ -569,6 +587,16 @@ private fun CustomerDetailPane(
                     Text("Kaitkan Transaksi Pelanggan Umum")
                 }
             }
+        }
+
+        if (loyaltySummary != null && loyaltySummary.customerId == profile.id) {
+            CustomerLoyaltySection(
+                summary = loyaltySummary,
+                isOwner = isOwner,
+                onOpenAdjustPoints = onOpenAdjustPoints,
+                onOpenRedeemPoints = onOpenRedeemPoints,
+                onOpenRedeemBisi = onOpenRedeemBisi
+            )
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

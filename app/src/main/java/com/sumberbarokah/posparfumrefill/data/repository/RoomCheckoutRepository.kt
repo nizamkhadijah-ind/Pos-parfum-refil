@@ -54,6 +54,8 @@ import com.sumberbarokah.posparfumrefill.domain.discount.DiscountCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountConditionsCodec
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountPolicyRecord
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountType
+import com.sumberbarokah.posparfumrefill.domain.promotion.AppliedPromotionEvaluation
+import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.inventory.FifoAllocationPlan
 import com.sumberbarokah.posparfumrefill.domain.inventory.FifoCostCalculator
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryBatchRecord
@@ -128,6 +130,13 @@ class RoomCheckoutRepository(
     private val onboardingDao get() = database.onboardingLicenseDao()
     private val t05Dao get() = database.t05CatalogRecipeDao()
     private val stockDao get() = database.catalogStockCoreDao()
+    private val promoLoyaltyRepo by lazy {
+        RoomPromotionLoyaltyRepository(
+            database = database,
+            clockProvider = clockProvider,
+            idGenerator = idGenerator
+        )
+    }
     private val discountDao get() = database.discountDao()
     private val cashSessionDao get() = database.cashSessionDao()
 
@@ -675,6 +684,7 @@ class RoomCheckoutRepository(
             val validatedPayments: List<ValidatedPaymentLine>,
             val grossTotal: Long,
             val discountEvaluation: ApplicableDiscountEvaluation?,
+            val promotionEvaluations: List<AppliedPromotionEvaluation>,
             val discountTotal: Long,
             val grandTotal: Long,
             val plannedLines: List<PlannedSaleLine>,
@@ -991,11 +1001,27 @@ class RoomCheckoutRepository(
             null
         }
 
-        val discountTotal = discountEval?.actualDiscount?.amount ?: 0L
+        val promoCartLines = cartLines.mapIndexed { idx, line ->
+            PromotionCartLineInput(
+                cartLineId = line.id,
+                productId = line.productId,
+                itemType = parseSaleItemType(line.itemType) ?: SaleItemType.ACCESSORY,
+                quantity = line.quantity,
+                lineOrder = idx,
+                lineSubtotalRupiah = line.subtotal
+            )
+        }
+        val promoSelection = promoLoyaltyRepo.evaluatePromotionsForCheckoutLocked(
+            tenantId = session.tenantId,
+            cartLines = promoCartLines,
+            customerId = resolvedCustomer?.id,
+            nowEpochMillis = now,
+            selectedT08Discount = discountEval
+        )
+        val effectiveT08Discount = if (promoSelection.useSelectedT08Discount) discountEval else null
+        val discountTotal = promoSelection.totalDiscountRupiah.coerceIn(0L, grossTotal)
         val grandTotal = (grossTotal - discountTotal).coerceAtLeast(0L)
-        val allocatedDiscountByLineId = discountEval?.lineAllocations
-            ?.associate { it.cartLineId to it.allocatedDiscount.amount }
-            .orEmpty()
+        val allocatedDiscountByLineId = promoSelection.lineAllocations
 
         // 5. Strict Payment validation against exact grandTotal
         val validatedPaymentsResult = PaymentValidator.validatePayments(
@@ -1551,7 +1577,8 @@ class RoomCheckoutRepository(
             customerContact = normalizedCustomerContact,
             validatedPayments = validatedPayments,
             grossTotal = grossTotal,
-            discountEvaluation = discountEval,
+            discountEvaluation = effectiveT08Discount,
+            promotionEvaluations = promoSelection.appliedPromotions,
             discountTotal = discountTotal,
             grandTotal = grandTotal,
             plannedLines = plannedLines,
@@ -1871,6 +1898,19 @@ class RoomCheckoutRepository(
                 )
             }
 
+            // T17: Simpan snapshot promosi, poin loyalitas (setelah diskon), kunjungan & reward BISI atomik
+            val loyaltyCommitOutcome = promoLoyaltyRepo.recordCheckoutPromotionAndLoyaltyLocked(
+                tenantId = session.tenantId,
+                transactionId = txId,
+                transactionNumber = trxNumber,
+                customerId = ready.customerId,
+                actorUserId = actor.id,
+                grandTotalRupiah = ready.grandTotal,
+                hasAtLeastOneRefillLine = ready.plannedLines.any { it.itemType == SaleItemType.REFILL },
+                appliedPromotions = ready.promotionEvaluations,
+                nowEpochMillis = now
+            )
+
             // Payments
             val paymentRecords = ArrayList<PaymentRecord>(ready.validatedPayments.size)
             for (pay in ready.validatedPayments) {
@@ -1994,7 +2034,11 @@ class RoomCheckoutRepository(
                     payments = paymentRecords,
                     discountApplication = discountAppRecord,
                     isCostRedacted = !allowCostView,
-                    isIdempotentReplay = false
+                    isIdempotentReplay = false,
+                    promotionApplications = loyaltyCommitOutcome.promotionApplications,
+                    earnedLoyaltyPoints = loyaltyCommitOutcome.earnedLoyaltyPoints,
+                    bisiVisitRecorded = loyaltyCommitOutcome.bisiVisitRecorded,
+                    bisiRewardEarned = loyaltyCommitOutcome.bisiRewardEarned
                 ),
                 operationId = txId
             )
@@ -2289,6 +2333,14 @@ class RoomCheckoutRepository(
             )
         }
 
+        val promoApps = promoLoyaltyRepo.getPromotionApplicationsForTransactionLocked(tenantId, tx.id)
+        val earnedPts = tx.customerId?.let {
+            database.promotionLoyaltyDao().getEarnedPointsForTransaction(tenantId, it, tx.id)
+        } ?: 0L
+        val visitRecorded = tx.customerId?.let {
+            database.promotionLoyaltyDao().getVisitByTransaction(tenantId, tx.id) != null
+        } ?: false
+
         return SettledTransactionSummary(
             transactionId = tx.id,
             tenantId = TenantId(tx.tenantId),
@@ -2313,7 +2365,10 @@ class RoomCheckoutRepository(
             payments = payments,
             discountApplication = discountApp,
             isCostRedacted = !allowCostView,
-            isIdempotentReplay = isIdempotentReplay
+            isIdempotentReplay = isIdempotentReplay,
+            promotionApplications = promoApps,
+            earnedLoyaltyPoints = earnedPts,
+            bisiVisitRecorded = visitRecorded
         )
     }
 

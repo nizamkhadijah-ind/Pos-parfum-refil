@@ -45,6 +45,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t13.T13BackupViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t14.T14ReportViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t15.T15CentralCatalogViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -318,6 +319,19 @@ class MainActivity : ComponentActivity() {
                             )["t16_customer_$sessionKey", T16CustomerViewModel::class.java]
                         }
 
+                        val t17Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
+                            (container.openT17Dependencies() as? DomainResult.Success)?.data
+                        }
+                        val t17ViewModel = t17Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T17PromotionLoyaltyViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t17_promo_loyalty_$sessionKey", T17PromotionLoyaltyViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -347,7 +361,8 @@ class MainActivity : ComponentActivity() {
                             t13ViewModel = t13ViewModel,
                             t14ViewModel = t14ViewModel,
                             t15ViewModel = t15ViewModel,
-                            t16ViewModel = t16ViewModel
+                            t16ViewModel = t16ViewModel,
+                            t17ViewModel = t17ViewModel
                         )
                     } else {
                         T04RootScreen(

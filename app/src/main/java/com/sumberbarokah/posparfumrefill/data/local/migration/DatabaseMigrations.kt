@@ -557,6 +557,174 @@ object DatabaseIntegritySql {
         "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_profile_tenant_id_phone` " +
             "ON `customer_profile` (`tenant_id`, `phone`) WHERE `phone` IS NOT NULL"
 
+    val V9_PROMOTION_LOYALTY_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_promotion_rule_check_insert
+        BEFORE INSERT ON promotion_rule
+        BEGIN
+            SELECT CASE
+                WHEN length(trim(NEW.name)) = 0
+                THEN RAISE(ABORT, 'promotion_rule.name must not be blank')
+            END;
+            SELECT CASE
+                WHEN NEW.promotion_type NOT IN (
+                    'FIXED_DISCOUNT', 'PERCENTAGE_DISCOUNT', 'PRODUCT_DISCOUNT',
+                    'FREE_REFILL', 'BONUS_FRAGRANCE', 'MIN_PURCHASE_GIFT',
+                    'BUNDLING', 'LOYALTY_REWARD'
+                )
+                THEN RAISE(ABORT, 'promotion_rule.promotion_type invalid')
+            END;
+            SELECT CASE
+                WHEN NEW.stacking_policy NOT IN ('NON_STACKABLE', 'STACKABLE')
+                THEN RAISE(ABORT, 'promotion_rule.stacking_policy invalid')
+            END;
+            SELECT CASE
+                WHEN NEW.quota IS NOT NULL AND NEW.quota < 0
+                THEN RAISE(ABORT, 'promotion_rule.quota must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.is_active NOT IN (0, 1)
+                THEN RAISE(ABORT, 'promotion_rule.is_active must be 0 or 1')
+            END;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_promotion_rule_check_update
+        BEFORE UPDATE ON promotion_rule
+        BEGIN
+            SELECT CASE
+                WHEN NEW.tenant_id != OLD.tenant_id
+                THEN RAISE(ABORT, 'promotion_rule.tenant_id is immutable')
+            END;
+            SELECT CASE
+                WHEN length(trim(NEW.name)) = 0
+                THEN RAISE(ABORT, 'promotion_rule.name must not be blank')
+            END;
+            SELECT CASE
+                WHEN NEW.stacking_policy NOT IN ('NON_STACKABLE', 'STACKABLE')
+                THEN RAISE(ABORT, 'promotion_rule.stacking_policy invalid')
+            END;
+            SELECT CASE
+                WHEN NEW.quota IS NOT NULL AND NEW.quota < 0
+                THEN RAISE(ABORT, 'promotion_rule.quota must be >= 0')
+            END;
+            SELECT CASE
+                WHEN NEW.is_active NOT IN (0, 1)
+                THEN RAISE(ABORT, 'promotion_rule.is_active must be 0 or 1')
+            END;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_promotion_application_no_update
+        BEFORE UPDATE ON promotion_application
+        BEGIN
+            SELECT RAISE(ABORT, 'promotion_application is immutable');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_promotion_application_no_delete
+        BEFORE DELETE ON promotion_application
+        BEGIN
+            SELECT RAISE(ABORT, 'promotion_application cannot be deleted');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_point_ledger_check_insert
+        BEFORE INSERT ON loyalty_point_ledger
+        BEGIN
+            SELECT CASE
+                WHEN NEW.movement_type NOT IN ('EARN', 'REDEEM', 'REFUND_REVERSAL', 'MANUAL_ADJUSTMENT', 'EXPIRY')
+                THEN RAISE(ABORT, 'loyalty_point_ledger.movement_type invalid')
+            END;
+            SELECT CASE
+                WHEN NEW.points_delta = 0
+                THEN RAISE(ABORT, 'loyalty_point_ledger.points_delta must not be zero')
+            END;
+            SELECT CASE
+                WHEN length(trim(NEW.reason)) = 0
+                THEN RAISE(ABORT, 'loyalty_point_ledger.reason must not be blank')
+            END;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_point_ledger_no_update
+        BEFORE UPDATE ON loyalty_point_ledger
+        BEGIN
+            SELECT RAISE(ABORT, 'loyalty_point_ledger is append-only');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_point_ledger_no_delete
+        BEFORE DELETE ON loyalty_point_ledger
+        BEGIN
+            SELECT RAISE(ABORT, 'loyalty_point_ledger cannot be deleted');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_visit_check_insert
+        BEFORE INSERT ON loyalty_visit
+        BEGIN
+            SELECT CASE
+                WHEN NEW.visit_status NOT IN ('ACTIVE', 'REVERSED')
+                THEN RAISE(ABORT, 'loyalty_visit.visit_status invalid')
+            END;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_visit_check_update
+        BEFORE UPDATE ON loyalty_visit
+        BEGIN
+            SELECT CASE
+                WHEN NEW.tenant_id != OLD.tenant_id OR NEW.customer_id != OLD.customer_id OR NEW.transaction_id != OLD.transaction_id
+                THEN RAISE(ABORT, 'loyalty_visit identity columns are immutable')
+            END;
+            SELECT CASE
+                WHEN OLD.visit_status = 'REVERSED' OR NEW.visit_status NOT IN ('ACTIVE', 'REVERSED')
+                THEN RAISE(ABORT, 'loyalty_visit cannot be un-reversed')
+            END;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_visit_no_delete
+        BEFORE DELETE ON loyalty_visit
+        BEGIN
+            SELECT RAISE(ABORT, 'loyalty_visit cannot be deleted');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_reward_ledger_check_insert
+        BEFORE INSERT ON loyalty_reward_ledger
+        BEGIN
+            SELECT CASE
+                WHEN NEW.reward_type NOT IN ('EARN', 'REDEEM', 'REFUND_REVERSAL', 'MANUAL_ADJUSTMENT')
+                THEN RAISE(ABORT, 'loyalty_reward_ledger.reward_type invalid')
+            END;
+            SELECT CASE
+                WHEN NEW.reward_delta = 0
+                THEN RAISE(ABORT, 'loyalty_reward_ledger.reward_delta must not be zero')
+            END;
+            SELECT CASE
+                WHEN length(trim(NEW.reason)) = 0
+                THEN RAISE(ABORT, 'loyalty_reward_ledger.reason must not be blank')
+            END;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_reward_ledger_no_update
+        BEFORE UPDATE ON loyalty_reward_ledger
+        BEGIN
+            SELECT RAISE(ABORT, 'loyalty_reward_ledger is append-only');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_loyalty_reward_ledger_no_delete
+        BEFORE DELETE ON loyalty_reward_ledger
+        BEGIN
+            SELECT RAISE(ABORT, 'loyalty_reward_ledger cannot be deleted');
+        END
+        """.trimIndent()
+    )
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
@@ -565,7 +733,8 @@ object DatabaseIntegritySql {
             V5_METHANOL_WASH_CONFIG_TRIGGERS +
             V6_CART_LINE_WASH_TRIGGERS +
             V7_CENTRAL_CATALOG_TRIGGERS +
-            V8_CUSTOMER_TRIGGERS
+            V8_CUSTOMER_TRIGGERS +
+            V9_PROMOTION_LOYALTY_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -626,6 +795,27 @@ object DatabaseIntegritySql {
         db.execSQL(V8_CUSTOMER_PHONE_UNIQUE_INDEX_SQL)
     }
 
+    fun installV9Triggers(db: SupportSQLiteDatabase) {
+        listOf(
+            "trg_promotion_rule_check_insert",
+            "trg_promotion_rule_check_update",
+            "trg_promotion_application_no_update",
+            "trg_promotion_application_no_delete",
+            "trg_loyalty_point_ledger_check_insert",
+            "trg_loyalty_point_ledger_no_update",
+            "trg_loyalty_point_ledger_no_delete",
+            "trg_loyalty_visit_check_insert",
+            "trg_loyalty_visit_check_update",
+            "trg_loyalty_visit_no_delete",
+            "trg_loyalty_reward_ledger_check_insert",
+            "trg_loyalty_reward_ledger_no_update",
+            "trg_loyalty_reward_ledger_no_delete"
+        ).forEach { name -> db.execSQL("DROP TRIGGER IF EXISTS $name") }
+        V9_PROMOTION_LOYALTY_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
@@ -659,7 +849,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_5 = 5
     const val SCHEMA_VERSION_6 = 6
     const val SCHEMA_VERSION_7 = 7
-    const val CURRENT_SCHEMA_VERSION = 8
+    const val SCHEMA_VERSION_8 = 8
+    const val CURRENT_SCHEMA_VERSION = 9
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -1236,9 +1427,9 @@ object DatabaseMigrations {
      * - Memasang trigger CHECK, immutability `member_number`/`tenant_id`, dan larangan DELETE permanen.
      * - Tidak mengubah atau menghapus transaksi, pembayaran, stok, katalog, maupun snapshot historis.
      */
-    val MIGRATION_7_8: Migration = object : Migration(SCHEMA_VERSION_7, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_7_8: Migration = object : Migration(SCHEMA_VERSION_7, SCHEMA_VERSION_8) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_8, MIGRATION_STATE_MIGRATING)
 
             db.execSQL(
                 """
@@ -1285,6 +1476,188 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_8, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 8 -> 9 (T17 Promotion Engine, Poin Loyalitas, dan Program BISI):
+     * - Menambahkan tabel `promotion_rule`, `promotion_application`, `loyalty_config`,
+     *   `loyalty_point_ledger`, `loyalty_visit`, dan `loyalty_reward_ledger`.
+     * - Memasang index tenant-scoped, unique idempotency constraint, dan trigger append-only.
+     * - Tidak mengubah/menghapus transaksi, diskon T08, refund T11, atau profil pelanggan T16.
+     */
+    val MIGRATION_8_9: Migration = object : Migration(SCHEMA_VERSION_8, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `promotion_rule` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `promotion_type` TEXT NOT NULL,
+                    `conditions_json` TEXT NOT NULL,
+                    `benefit_json` TEXT NOT NULL,
+                    `priority` INTEGER NOT NULL DEFAULT 0,
+                    `stacking_policy` TEXT NOT NULL DEFAULT 'NON_STACKABLE',
+                    `quota` INTEGER,
+                    `starts_at` INTEGER NOT NULL,
+                    `ends_at` INTEGER,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `created_by` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_promotion_rule_tenant_id_id` ON `promotion_rule` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotion_rule_tenant_id_is_active_starts_at` ON `promotion_rule` (`tenant_id`, `is_active`, `starts_at`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotion_rule_tenant_id_created_by` ON `promotion_rule` (`tenant_id`, `created_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `promotion_application` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `transaction_id` TEXT NOT NULL,
+                    `promotion_rule_id` TEXT,
+                    `promotion_name_snapshot` TEXT NOT NULL,
+                    `type_snapshot` TEXT NOT NULL,
+                    `conditions_snapshot` TEXT NOT NULL,
+                    `benefit_snapshot` TEXT NOT NULL,
+                    `actual_discount` INTEGER NOT NULL DEFAULT 0,
+                    `reward_reference` TEXT,
+                    `customer_id` TEXT,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `transaction_id`) REFERENCES `sale_transaction`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `promotion_rule_id`) REFERENCES `promotion_rule`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_promotion_application_tenant_id_id` ON `promotion_application` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotion_application_tenant_id_transaction_id` ON `promotion_application` (`tenant_id`, `transaction_id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_promotion_application_tenant_id_transaction_id_promotion_rule_id` ON `promotion_application` (`tenant_id`, `transaction_id`, `promotion_rule_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotion_application_tenant_id_promotion_rule_id_customer_id` ON `promotion_application` (`tenant_id`, `promotion_rule_id`, `customer_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `loyalty_config` (
+                    `tenant_id` TEXT NOT NULL,
+                    `points_enabled` INTEGER NOT NULL DEFAULT 0,
+                    `earn_spend_unit_rupiah` INTEGER NOT NULL DEFAULT 10000,
+                    `points_per_spend_unit` INTEGER NOT NULL DEFAULT 1,
+                    `redeem_point_value_rupiah` INTEGER NOT NULL DEFAULT 0,
+                    `reward_catalog_label` TEXT,
+                    `reward_points_cost` INTEGER NOT NULL DEFAULT 0,
+                    `point_expiry_days` INTEGER,
+                    `bisi_enabled` INTEGER NOT NULL DEFAULT 1,
+                    `bisi_required_visits` INTEGER NOT NULL DEFAULT 10,
+                    `bisi_reward_label` TEXT NOT NULL DEFAULT 'Gratis 1x Refill (BISI)',
+                    `updated_by` TEXT,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`tenant_id`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `loyalty_point_ledger` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `customer_id` TEXT NOT NULL,
+                    `transaction_id` TEXT,
+                    `movement_type` TEXT NOT NULL,
+                    `points_delta` INTEGER NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `actor_user_id` TEXT NOT NULL,
+                    `occurred_at` INTEGER NOT NULL,
+                    `expires_at` INTEGER,
+                    `idempotency_key` TEXT NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `transaction_id`) REFERENCES `sale_transaction`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `actor_user_id`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loyalty_point_ledger_tenant_id_id` ON `loyalty_point_ledger` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loyalty_point_ledger_tenant_id_idempotency_key` ON `loyalty_point_ledger` (`tenant_id`, `idempotency_key`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_loyalty_point_ledger_tenant_id_customer_id_occurred_at` ON `loyalty_point_ledger` (`tenant_id`, `customer_id`, `occurred_at`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_loyalty_point_ledger_tenant_id_transaction_id` ON `loyalty_point_ledger` (`tenant_id`, `transaction_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_loyalty_point_ledger_tenant_id_actor_user_id` ON `loyalty_point_ledger` (`tenant_id`, `actor_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `loyalty_visit` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `customer_id` TEXT NOT NULL,
+                    `transaction_id` TEXT NOT NULL,
+                    `visit_status` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `reversed_at` INTEGER,
+                    `reversal_refund_id` TEXT,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `transaction_id`) REFERENCES `sale_transaction`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loyalty_visit_tenant_id_id` ON `loyalty_visit` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loyalty_visit_tenant_id_transaction_id` ON `loyalty_visit` (`tenant_id`, `transaction_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_loyalty_visit_tenant_id_customer_id_visit_status` ON `loyalty_visit` (`tenant_id`, `customer_id`, `visit_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `loyalty_reward_ledger` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `customer_id` TEXT NOT NULL,
+                    `program_code` TEXT NOT NULL DEFAULT 'BISI',
+                    `reward_type` TEXT NOT NULL,
+                    `reward_delta` INTEGER NOT NULL,
+                    `reward_label_snapshot` TEXT NOT NULL,
+                    `source_transaction_id` TEXT,
+                    `source_refund_id` TEXT,
+                    `cycle_number` INTEGER,
+                    `reason` TEXT NOT NULL,
+                    `actor_user_id` TEXT NOT NULL,
+                    `occurred_at` INTEGER NOT NULL,
+                    `idempotency_key` TEXT NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `source_transaction_id`) REFERENCES `sale_transaction`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `actor_user_id`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loyalty_reward_ledger_tenant_id_id` ON `loyalty_reward_ledger` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loyalty_reward_ledger_tenant_id_idempotency_key` ON `loyalty_reward_ledger` (`tenant_id`, `idempotency_key`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_loyalty_reward_ledger_tenant_id_customer_id_program_code_occurred_at` ON `loyalty_reward_ledger` (`tenant_id`, `customer_id`, `program_code`, `occurred_at`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_loyalty_reward_ledger_tenant_id_source_transaction_id` ON `loyalty_reward_ledger` (`tenant_id`, `source_transaction_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_loyalty_reward_ledger_tenant_id_actor_user_id` ON `loyalty_reward_ledger` (`tenant_id`, `actor_user_id`)")
+
+            DatabaseIntegritySql.installV9Triggers(db)
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_8_9_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
@@ -1296,6 +1669,7 @@ object DatabaseMigrations {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
-        MIGRATION_7_8
+        MIGRATION_7_8,
+        MIGRATION_8_9
     )
 }

@@ -23,7 +23,9 @@ object PermissionCatalog {
         "MANAGE_OWN_CASH_SESSION",
         "RECORD_CASH_MOVEMENT",
         "REQUEST_STOCK_USAGE_APPROVAL",
-        "VIEW_CUSTOMERS"
+        "VIEW_CUSTOMERS",
+        "VIEW_PROMOTIONS",
+        "VIEW_LOYALTY"
     )
 
     val OWNER_ONLY_PERMISSIONS: Set<String> = PermissionPolicy.OWNER_ONLY_PERMISSIONS

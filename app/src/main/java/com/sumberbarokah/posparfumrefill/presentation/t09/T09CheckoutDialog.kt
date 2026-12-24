@@ -727,10 +727,42 @@ private fun SettledTransactionReceiptBody(summary: SettledTransactionSummary) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SummaryAmountRow(label = "Subtotal Kotor", amount = summary.grossTotal)
         if (summary.discountTotal.amount > 0L) {
+            val discountLabel = summary.discountApplication?.policyNameSnapshot
+                ?: summary.promotionApplications.firstOrNull()?.promotionNameSnapshot
+                ?: "Promo"
             SummaryAmountRow(
-                label = "Diskon (${summary.discountApplication?.policyNameSnapshot ?: "Promo"})",
+                label = "Diskon ($discountLabel)",
                 amount = summary.discountTotal,
                 prefix = "-"
+            )
+        }
+        summary.promotionApplications.forEach { promo ->
+            if (!promo.rewardReference.isNullOrBlank()) {
+                Text(
+                    text = "Promo: ${promo.promotionNameSnapshot} (${promo.rewardReference})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = posSuccessInkColor()
+                )
+            }
+        }
+        if (summary.earnedLoyaltyPoints > 0L || summary.bisiVisitRecorded || summary.bisiRewardEarned) {
+            val loyaltyNote = buildString {
+                if (summary.earnedLoyaltyPoints > 0L) {
+                    append("+${summary.earnedLoyaltyPoints} poin loyalitas")
+                }
+                if (summary.bisiVisitRecorded) {
+                    if (isNotEmpty()) append(" • ")
+                    append("+1 kunjungan BISI")
+                }
+                if (summary.bisiRewardEarned) {
+                    if (isNotEmpty()) append(" • ")
+                    append("Reward BISI tercapai!")
+                }
+            }
+            Text(
+                text = loyaltyNote,
+                style = MaterialTheme.typography.labelSmall,
+                color = posSuccessInkColor()
             )
         }
         Row(

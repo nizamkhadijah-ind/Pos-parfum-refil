@@ -14,6 +14,7 @@ import com.sumberbarokah.posparfumrefill.data.local.dao.CustomerDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.DiscountDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.MethanolWashConfigDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.OnboardingLicenseDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.PromotionLoyaltyDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.RefundDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.SalesCoreDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.T05CatalogRecipeDao
@@ -38,10 +39,16 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryLedgerEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ItemPricingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LicenseStateEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LocalFragranceProfileEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.LoyaltyConfigEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.LoyaltyPointLedgerEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.LoyaltyRewardLedgerEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.LoyaltyVisitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.MethanolWashConfigEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PaymentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PromotionApplicationEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PromotionRuleEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseCorrectionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseCorrectionLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PurchaseEntity
@@ -129,7 +136,14 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         AuditLogEntity::class,
         AppMetadataEntity::class,
         // Customer Profile (1 - T16 / schema v8)
-        CustomerProfileEntity::class
+        CustomerProfileEntity::class,
+        // Promotions & Loyalty (6 - T17 / schema v9)
+        PromotionRuleEntity::class,
+        PromotionApplicationEntity::class,
+        LoyaltyConfigEntity::class,
+        LoyaltyPointLedgerEntity::class,
+        LoyaltyVisitEntity::class,
+        LoyaltyRewardLedgerEntity::class
     ],
     version = DatabaseMigrations.CURRENT_SCHEMA_VERSION,
     exportSchema = true
@@ -150,6 +164,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun refundDao(): RefundDao
     abstract fun tenantCentralCatalogSelectionDao(): TenantCentralCatalogSelectionDao
     abstract fun customerDao(): CustomerDao
+    abstract fun promotionLoyaltyDao(): PromotionLoyaltyDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

@@ -74,6 +74,13 @@ class RoomRefundRepository(
     private val stockDao get() = database.catalogStockCoreDao()
     private val tenantDao get() = database.tenantCoreDao()
     private val onboardingDao get() = database.onboardingLicenseDao()
+    private val promoLoyaltyRepo by lazy {
+        RoomPromotionLoyaltyRepository(
+            database = database,
+            clockProvider = clockProvider,
+            idGenerator = idGenerator
+        )
+    }
 
     override suspend fun listSaleTransactions(
         session: SessionContext,
@@ -508,6 +515,18 @@ class RoomRefundRepository(
                         tenantId = tenantId,
                         transactionId = tx.id,
                         status = plan.updatedTransactionStatus.name
+                    )
+
+                    // 8b. T17: Balik poin loyalitas secara proporsional & balik kunjungan/reward BISI pada full refund
+                    promoLoyaltyRepo.reverseLoyaltyForRefundLocked(
+                        tx = tx,
+                        refundId = refundId,
+                        refundAmountRupiah = plan.totalAmount,
+                        previousRefundedTotalRupiah = totalAlreadyRefunded,
+                        isFullRefund = plan.updatedTransactionStatus == SaleTransactionStatus.REFUNDED,
+                        actorUserId = actorUserId,
+                        reason = cleanReason,
+                        nowEpochMillis = now
                     )
 
                     // 9. Append hash-chained audit log

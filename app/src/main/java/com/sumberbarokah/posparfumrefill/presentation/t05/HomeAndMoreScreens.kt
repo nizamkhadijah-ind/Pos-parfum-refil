@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1049,6 +1050,8 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     methanolWashConfigSubtitle: String? = null,
     onOpenDiscounts: (() -> Unit)? = null,
     discountsSubtitle: String? = null,
+    onOpenPromotionsLoyalty: (() -> Unit)? = null,
+    promotionsLoyaltySubtitle: String? = null,
     onOpenCashSession: (() -> Unit)? = null,
     cashSessionSubtitle: String? = null,
     onOpenBackupRestore: (() -> Unit)? = null,
@@ -1276,6 +1279,19 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                                 lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                                 onDisabledClick = { onOwnerOnlyLockedClick("Diskon Dasar (OWNER)") },
                                 modifier = Modifier.testTag("t08_lainnya_discounts")
+                            )
+                        }
+
+                        if (onOpenPromotionsLoyalty != null) {
+                            T05ActionListRow(
+                                title = "Promosi & Loyalitas (T17)",
+                                subtitle = promotionsLoyaltySubtitle
+                                    ?: "Aturan promosi otomatis, poin loyalitas, dan program kunjungan BISI",
+                                icon = Icons.Rounded.Star,
+                                onClick = onOpenPromotionsLoyalty,
+                                accentColor = posBrandAccentColor(),
+                                enabled = true,
+                                modifier = Modifier.testTag("t17_lainnya_promotions_loyalty")
                             )
                         }
 

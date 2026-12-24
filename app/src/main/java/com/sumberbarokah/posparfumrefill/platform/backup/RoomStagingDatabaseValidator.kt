@@ -166,7 +166,9 @@ class RoomStagingDatabaseValidator(
             "product_catalog", "inventory_item", "inventory_batch", "inventory_ledger",
             "stock_batch_allocation", "sale_transaction", "sale_line", "payment",
             "cash_session", "cash_movement", "refund", "refund_payment",
-            "customer_profile", "audit_log"
+            "customer_profile", "promotion_rule", "promotion_application",
+            "loyalty_config", "loyalty_point_ledger", "loyalty_visit",
+            "loyalty_reward_ledger", "audit_log"
         )
         for (table in tables) {
             val mismatchCount = db.query(

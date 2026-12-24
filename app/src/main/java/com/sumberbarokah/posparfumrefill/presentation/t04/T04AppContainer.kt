@@ -79,6 +79,17 @@ import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.SetCustomerActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.UpdateCustomerUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t16.T16Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomPromotionLoyaltyRepository
+import com.sumberbarokah.posparfumrefill.domain.promotion.AdjustLoyaltyPointsUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.GetCustomerLoyaltySummaryUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.GetLoyaltyConfigUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.ListPromotionRulesUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.RedeemBisiRewardUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.RedeemLoyaltyPointsUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.SavePromotionRuleUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.SetPromotionRuleActiveUseCase
+import com.sumberbarokah.posparfumrefill.domain.promotion.UpdateLoyaltyConfigUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t17.T17Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
 import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
@@ -863,6 +874,30 @@ class T04AppContainer(context: Context) {
                 setCustomerActiveUseCase = SetCustomerActiveUseCase(customerRepo),
                 listUnlinkedTransactionsUseCase = ListUnlinkedTransactionsUseCase(customerRepo),
                 linkAnonymousTransactionUseCase = LinkAnonymousTransactionUseCase(customerRepo)
+            )
+        )
+    }
+
+    fun openT17Dependencies(): DomainResult<T17Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val promoLoyaltyRepo = RoomPromotionLoyaltyRepository(
+            database = db,
+            clockProvider = clock
+        )
+        return DomainResult.Success(
+            T17Dependencies(
+                listPromotionRulesUseCase = ListPromotionRulesUseCase(promoLoyaltyRepo),
+                savePromotionRuleUseCase = SavePromotionRuleUseCase(promoLoyaltyRepo),
+                setPromotionRuleActiveUseCase = SetPromotionRuleActiveUseCase(promoLoyaltyRepo),
+                getLoyaltyConfigUseCase = GetLoyaltyConfigUseCase(promoLoyaltyRepo),
+                updateLoyaltyConfigUseCase = UpdateLoyaltyConfigUseCase(promoLoyaltyRepo),
+                getCustomerLoyaltySummaryUseCase = GetCustomerLoyaltySummaryUseCase(promoLoyaltyRepo),
+                adjustLoyaltyPointsUseCase = AdjustLoyaltyPointsUseCase(promoLoyaltyRepo),
+                redeemLoyaltyPointsUseCase = RedeemLoyaltyPointsUseCase(promoLoyaltyRepo),
+                redeemBisiRewardUseCase = RedeemBisiRewardUseCase(promoLoyaltyRepo)
             )
         )
     }

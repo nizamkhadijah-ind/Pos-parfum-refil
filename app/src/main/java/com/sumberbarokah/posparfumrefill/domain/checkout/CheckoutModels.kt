@@ -1,6 +1,7 @@
 package com.sumberbarokah.posparfumrefill.domain.checkout
 
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountApplicationRecord
+import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionApplicationRecord
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.Milliliter
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
@@ -159,7 +160,11 @@ data class SettledTransactionSummary(
     val payments: List<PaymentRecord>,
     val discountApplication: DiscountApplicationRecord?,
     val isCostRedacted: Boolean,
-    val isIdempotentReplay: Boolean = false
+    val isIdempotentReplay: Boolean = false,
+    val promotionApplications: List<PromotionApplicationRecord> = emptyList(),
+    val earnedLoyaltyPoints: Long = 0L,
+    val bisiVisitRecorded: Boolean = false,
+    val bisiRewardEarned: Boolean = false
 )
 
 data class RequestStockUsageApprovalInput(
