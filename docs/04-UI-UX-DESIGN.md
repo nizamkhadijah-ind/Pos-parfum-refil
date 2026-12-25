@@ -569,3 +569,25 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
   - Seluruh daftar, baris, dan chip filter permanen (`Semua`, `Dipilih Toko`, `Belum Dipilih`, gender, waktu pemakaian, musim, keluarga aroma) dihilangkan dari area utama layar Katalog Pusat.
   - Area atas berfokus pada header informasi katalog dan baris pencarian berpasangan dengan tombol **Filter** (`UnifiedSearchFilterRow`). Seluruh kriteria filter Katalog Pusat tetap dipertahankan penuh di dalam modal bottom sheet (`CentralCatalogFilterBottomSheet`) yang hanya terbuka ketika tombol **Filter** ditekan.
 
+
+
+## Addendum — UI CRM Lanjutan T19
+
+### Profil pelanggan
+- Tambahkan bagian/tab `Preferensi Aroma` pada detail profil: daftar preferensi, tipe (disukai/dihindari/keluarga/karakter/intensitas/konteks), pilihan produk opsional, nilai, dan waktu pembaruan.
+- OWNER dapat tambah/ubah/hapus preferensi. KASIR hanya melihat informasi minimum yang relevan; tidak mengelola preferensi.
+- Tambahkan bagian `Segmen`: daftar segmen yang diikuti pelanggan. OWNER dapat menambah/mengeluarkan pelanggan dari segmen.
+
+### Pengelolaan segmen
+- OWNER melihat daftar segmen aktif/nonaktif, membuat/mengubah, membuka anggota, menambah/mengeluarkan anggota, dan menonaktifkan segmen.
+- Segmen kosong menampilkan empty state; tidak ada data dummy. Satu pelanggan boleh masuk beberapa segmen.
+
+### Impor pelanggan
+- OWNER memilih CSV/XLSX lokal → mapping kolom → preview beberapa baris → validasi per baris → konfirmasi impor.
+- Ringkasan hasil menampilkan jumlah berhasil, gagal, dan duplikat. Daftar gagal menampilkan nomor baris, kode/alasan, dan aksi retry hanya untuk baris gagal.
+- Nomor CST tidak dapat dimapping dari file. Consent pemasaran tidak dicentang otomatis.
+- File rusak, format tidak didukung, ukuran/row limit terlampaui, atau permission file ditolak harus menampilkan pesan yang dapat ditindaklanjuti tanpa crash.
+
+### Ekspor dan merge
+- Ekspor tersedia hanya untuk OWNER, menampilkan konfirmasi data yang akan diekspor dan tujuan file melalui Android document picker/share flow.
+- Merge: OWNER memilih profil utama, profil sumber, meninjau ringkasan relasi yang akan dipindah, mengisi alasan wajib, lalu konfirmasi eksplisit. Tampilkan hasil atau alasan penolakan; jangan menampilkan tombol merge kepada KASIR.
