@@ -86,6 +86,7 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.PosThemeMode
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBorderSubtleColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
@@ -1045,6 +1046,10 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     onOpenPurchases: (() -> Unit)? = null,
     onOpenStockInventory: (() -> Unit)? = null,
     onOpenStockAdjustment: (() -> Unit)? = null,
+    onOpenStockOpname: (() -> Unit)? = null,
+    onOpenNonSaleStockOut: (() -> Unit)? = null,
+    canPerformStockOpname: Boolean = false,
+    canRequestNonSaleOut: Boolean = false,
     onOpenReports: (() -> Unit)? = null,
     onOpenMethanolWashConfig: (() -> Unit)? = null,
     methanolWashConfigSubtitle: String? = null,
@@ -1369,6 +1374,32 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                             onDisabledClick = { onOwnerOnlyLockedClick("Penyesuaian Stok") },
                             modifier = Modifier.testTag("t05_lainnya_stock_adjustment")
+                        )
+
+                        val opnameAllowed = state.isOwner || canPerformStockOpname
+                        T05ActionListRow(
+                            title = "Stock Opname",
+                            subtitle = "Snapshot saldo, hitung fisik, rekonsiliasi batas waktu selesai hitung, dan persetujuan OWNER",
+                            icon = Icons.Rounded.List,
+                            onClick = { onOpenStockOpname?.invoke() },
+                            accentColor = posBrandAccentColor(),
+                            enabled = opnameAllowed && onOpenStockOpname != null,
+                            lockedLabel = if (opnameAllowed) null else "Perlu Izin",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Stock Opname") },
+                            modifier = Modifier.testTag("t05_lainnya_stock_opname")
+                        )
+
+                        val nonSaleAllowed = state.isOwner || canRequestNonSaleOut
+                        T05ActionListRow(
+                            title = "Pengeluaran Non-Penjualan",
+                            subtitle = "Rusak/tumpah, operasional, tester, hilang, atau lainnya melalui FIFO & persetujuan OWNER",
+                            icon = Icons.Rounded.Settings,
+                            onClick = { onOpenNonSaleStockOut?.invoke() },
+                            accentColor = posErrorInkColor(),
+                            enabled = nonSaleAllowed && onOpenNonSaleStockOut != null,
+                            lockedLabel = if (nonSaleAllowed) null else "Perlu Izin",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Pengeluaran Non-Penjualan") },
+                            modifier = Modifier.testTag("t05_lainnya_non_sale_out")
                         )
                     }
                 }

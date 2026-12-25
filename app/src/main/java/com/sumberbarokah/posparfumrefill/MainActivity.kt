@@ -46,6 +46,8 @@ import com.sumberbarokah.posparfumrefill.presentation.t14.T14ReportViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t15.T15CentralCatalogViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -332,6 +334,28 @@ class MainActivity : ComponentActivity() {
                             )["t17_promo_loyalty_$sessionKey", T17PromotionLoyaltyViewModel::class.java]
                         }
 
+                        val t18Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
+                            (container.openT18Dependencies() as? DomainResult.Success)?.data
+                        }
+                        val t18OpnameViewModel = t18Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T18StockOpnameViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t18_stock_opname_$sessionKey", T18StockOpnameViewModel::class.java]
+                        }
+                        val t18NonSaleViewModel = t18Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T18NonSaleStockOutViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t18_non_sale_out_$sessionKey", T18NonSaleStockOutViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -362,7 +386,9 @@ class MainActivity : ComponentActivity() {
                             t14ViewModel = t14ViewModel,
                             t15ViewModel = t15ViewModel,
                             t16ViewModel = t16ViewModel,
-                            t17ViewModel = t17ViewModel
+                            t17ViewModel = t17ViewModel,
+                            t18OpnameViewModel = t18OpnameViewModel,
+                            t18NonSaleViewModel = t18NonSaleViewModel
                         )
                     } else {
                         T04RootScreen(

@@ -91,6 +91,22 @@ import com.sumberbarokah.posparfumrefill.domain.promotion.SavePromotionRuleUseCa
 import com.sumberbarokah.posparfumrefill.domain.promotion.SetPromotionRuleActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.promotion.UpdateLoyaltyConfigUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t17.T17Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomNonSaleStockOutRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomStockOpnameRepository
+import com.sumberbarokah.posparfumrefill.domain.inventory.nonsale.ApproveNonSaleStockOutUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.nonsale.ListNonSaleStockOutsUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.nonsale.RecordNonSaleStockOutUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.nonsale.RejectNonSaleStockOutUseCase
+import com.sumberbarokah.posparfumrefill.domain.inventory.nonsale.RequestNonSaleStockOutUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.ApproveStockOpnameUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.CancelStockOpnameUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.CompleteStockOpnameUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.CreateStockOpnameUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.GetStockOpnameDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.ListStockOpnamesUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.RejectStockOpnameUseCase
+import com.sumberbarokah.posparfumrefill.domain.stockopname.SaveStockOpnameCountsUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t18.T18Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
 import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
@@ -908,6 +924,42 @@ class T04AppContainer(context: Context) {
                 redeemLoyaltyPointsUseCase = RedeemLoyaltyPointsUseCase(promoLoyaltyRepo),
                 redeemBisiRewardUseCase = RedeemBisiRewardUseCase(promoLoyaltyRepo),
                 searchCatalogUseCase = SearchCatalogUseCase(catalogPricingRepo)
+            )
+        )
+    }
+
+    fun openT18Dependencies(): DomainResult<T18Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val catalogPricingRepo = RoomCatalogPricingRepository(db)
+        val stockOpnameRepo = RoomStockOpnameRepository(
+            database = db,
+            pinHasher = pinHasher,
+            clockProvider = clock
+        )
+        val nonSaleRepo = RoomNonSaleStockOutRepository(
+            database = db,
+            pinHasher = pinHasher,
+            clockProvider = clock
+        )
+        return DomainResult.Success(
+            T18Dependencies(
+                listInventoryItemsUseCase = ListInventoryItemsUseCase(catalogPricingRepo),
+                createStockOpnameUseCase = CreateStockOpnameUseCase(stockOpnameRepo),
+                saveStockOpnameCountsUseCase = SaveStockOpnameCountsUseCase(stockOpnameRepo),
+                completeStockOpnameUseCase = CompleteStockOpnameUseCase(stockOpnameRepo),
+                approveStockOpnameUseCase = ApproveStockOpnameUseCase(stockOpnameRepo),
+                rejectStockOpnameUseCase = RejectStockOpnameUseCase(stockOpnameRepo),
+                cancelStockOpnameUseCase = CancelStockOpnameUseCase(stockOpnameRepo),
+                getStockOpnameDetailUseCase = GetStockOpnameDetailUseCase(stockOpnameRepo),
+                listStockOpnamesUseCase = ListStockOpnamesUseCase(stockOpnameRepo),
+                requestNonSaleStockOutUseCase = RequestNonSaleStockOutUseCase(nonSaleRepo),
+                approveNonSaleStockOutUseCase = ApproveNonSaleStockOutUseCase(nonSaleRepo),
+                recordNonSaleStockOutUseCase = RecordNonSaleStockOutUseCase(nonSaleRepo),
+                rejectNonSaleStockOutUseCase = RejectNonSaleStockOutUseCase(nonSaleRepo),
+                listNonSaleStockOutsUseCase = ListNonSaleStockOutsUseCase(nonSaleRepo)
             )
         )
     }

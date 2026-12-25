@@ -800,6 +800,121 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    private val V11_T18_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_opname_check_insert
+        BEFORE INSERT ON stock_opname
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.status')
+            WHERE NEW.status NOT IN ('IN_PROGRESS', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.started_at')
+            WHERE NEW.started_at <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.completed_at')
+            WHERE NEW.completed_at IS NOT NULL AND NEW.completed_at < NEW.started_at;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.approved_fields')
+            WHERE (NEW.status = 'APPROVED' AND (NEW.approved_by IS NULL OR NEW.approved_at IS NULL OR NEW.completed_at IS NULL))
+               OR (NEW.status != 'APPROVED' AND NEW.status != 'REJECTED' AND (NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL));
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.reason')
+            WHERE TRIM(NEW.reason) = '';
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_opname_check_update
+        BEFORE UPDATE ON stock_opname
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_VIOLATION: finalized stock_opname cannot be updated')
+            WHERE OLD.status IN ('APPROVED', 'REJECTED', 'CANCELLED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.status')
+            WHERE NEW.status NOT IN ('IN_PROGRESS', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.started_at')
+            WHERE NEW.started_at <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.completed_at')
+            WHERE NEW.completed_at IS NOT NULL AND NEW.completed_at < NEW.started_at;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.approved_fields')
+            WHERE (NEW.status = 'APPROVED' AND (NEW.approved_by IS NULL OR NEW.approved_at IS NULL OR NEW.completed_at IS NULL))
+               OR (NEW.status != 'APPROVED' AND NEW.status != 'REJECTED' AND (NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL));
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname.reason')
+            WHERE TRIM(NEW.reason) = '';
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_opname_no_delete
+        BEFORE DELETE ON stock_opname
+        BEGIN
+            SELECT RAISE(ABORT, 'APPEND_ONLY_VIOLATION: stock_opname history cannot be deleted');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_opname_line_check_insert
+        BEFORE INSERT ON stock_opname_line
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname_line.system_quantity_snapshot')
+            WHERE NEW.system_quantity_snapshot < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname_line.physical_quantity')
+            WHERE NEW.physical_quantity IS NOT NULL AND NEW.physical_quantity < 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_opname_line_check_update
+        BEFORE UPDATE ON stock_opname_line
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_VIOLATION: finalized stock_opname_line cannot be updated')
+            WHERE EXISTS (
+                SELECT 1 FROM stock_opname so
+                WHERE so.tenant_id = OLD.tenant_id
+                  AND so.id = OLD.stock_opname_id
+                  AND so.status IN ('APPROVED', 'REJECTED', 'CANCELLED')
+            );
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname_line.system_quantity_snapshot')
+            WHERE NEW.system_quantity_snapshot != OLD.system_quantity_snapshot;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: stock_opname_line.physical_quantity')
+            WHERE NEW.physical_quantity IS NOT NULL AND NEW.physical_quantity < 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_stock_opname_line_no_delete
+        BEFORE DELETE ON stock_opname_line
+        BEGIN
+            SELECT RAISE(ABORT, 'APPEND_ONLY_VIOLATION: stock_opname_line history cannot be deleted');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_non_sale_stock_out_check_insert
+        BEFORE INSERT ON non_sale_stock_out
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: non_sale_stock_out.quantity')
+            WHERE NEW.quantity <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: non_sale_stock_out.reason_category')
+            WHERE NEW.reason_category NOT IN ('DAMAGED_SPILL', 'OPERATIONAL', 'SAMPLE_TESTER', 'LOST', 'OTHER');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: non_sale_stock_out.reason_detail')
+            WHERE TRIM(NEW.reason_detail) = '';
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: non_sale_stock_out.approval_fields')
+            WHERE (NEW.ledger_id IS NOT NULL AND (NEW.approved_by IS NULL OR NEW.approved_at IS NULL))
+               OR (NEW.ledger_id IS NULL AND (NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL));
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_non_sale_stock_out_check_update
+        BEFORE UPDATE ON non_sale_stock_out
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_VIOLATION: posted non_sale_stock_out cannot be updated')
+            WHERE OLD.ledger_id IS NOT NULL OR OLD.approved_by IS NOT NULL;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: non_sale_stock_out.quantity')
+            WHERE NEW.quantity != OLD.quantity OR NEW.inventory_item_id != OLD.inventory_item_id OR NEW.reason_category != OLD.reason_category OR NEW.reason_detail != OLD.reason_detail OR NEW.requested_by != OLD.requested_by;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: non_sale_stock_out.approval_fields')
+            WHERE (NEW.ledger_id IS NOT NULL AND (NEW.approved_by IS NULL OR NEW.approved_at IS NULL))
+               OR (NEW.ledger_id IS NULL AND (NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL));
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_non_sale_stock_out_no_delete
+        BEFORE DELETE ON non_sale_stock_out
+        BEGIN
+            SELECT RAISE(ABORT, 'APPEND_ONLY_VIOLATION: non_sale_stock_out history cannot be deleted');
+        END
+        """.trimIndent()
+    )
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
@@ -810,7 +925,8 @@ object DatabaseIntegritySql {
             V7_CENTRAL_CATALOG_TRIGGERS +
             V8_CUSTOMER_TRIGGERS +
             V9_PROMOTION_LOYALTY_TRIGGERS +
-            V10_BISI_CONFIG_TRIGGERS
+            V10_BISI_CONFIG_TRIGGERS +
+            V11_T18_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -902,6 +1018,12 @@ object DatabaseIntegritySql {
         }
     }
 
+    fun installV11Triggers(db: SupportSQLiteDatabase) {
+        V11_T18_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
@@ -937,7 +1059,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_7 = 7
     const val SCHEMA_VERSION_8 = 8
     const val SCHEMA_VERSION_9 = 9
-    const val CURRENT_SCHEMA_VERSION = 10
+    const val SCHEMA_VERSION_10 = 10
+    const val CURRENT_SCHEMA_VERSION = 11
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -1755,9 +1878,9 @@ object DatabaseMigrations {
      * - Menambahkan snapshot batas volume & alokasi ml gratis/berbayar pada `loyalty_reward_ledger`.
      * - Memasang trigger CHECK untuk memastikan nilai non-null `bisi_max_free_refill_ml` > 0.
      */
-    val MIGRATION_9_10: Migration = object : Migration(SCHEMA_VERSION_9, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_9_10: Migration = object : Migration(SCHEMA_VERSION_9, SCHEMA_VERSION_10) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_10, MIGRATION_STATE_MIGRATING)
 
             db.execSQL(
                 "ALTER TABLE `loyalty_config` ADD COLUMN `bisi_max_free_refill_ml` INTEGER"
@@ -1788,6 +1911,106 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_10, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 10 -> 11 (T18 Stock Opname & Non-Sale Stock Out):
+     * - Menambahkan tabel `stock_opname`, `stock_opname_line`, dan `non_sale_stock_out`
+     *   persis sesuai docs/03-DATABASE-SCHEMA.md 6.8 & 6.9 dengan composite foreign key tenant-scoped.
+     * - Memasang trigger CHECK, immutability, dan append-only untuk T18.
+     * - Non-destructive: tidak mengubah atau menghapus data historis T01-T17.
+     */
+    val MIGRATION_10_11: Migration = object : Migration(SCHEMA_VERSION_10, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `stock_opname` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `started_at` INTEGER NOT NULL,
+                    `completed_at` INTEGER,
+                    `status` TEXT NOT NULL,
+                    `created_by` TEXT NOT NULL,
+                    `approved_by` TEXT,
+                    `approved_at` INTEGER,
+                    `reason` TEXT NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `approved_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_stock_opname_tenant_id_id` ON `stock_opname` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_stock_opname_tenant_id_status_started_at` ON `stock_opname` (`tenant_id`, `status`, `started_at`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_stock_opname_tenant_id_created_by` ON `stock_opname` (`tenant_id`, `created_by`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_stock_opname_tenant_id_approved_by` ON `stock_opname` (`tenant_id`, `approved_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `stock_opname_line` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `stock_opname_id` TEXT NOT NULL,
+                    `inventory_item_id` TEXT NOT NULL,
+                    `system_quantity_snapshot` INTEGER NOT NULL,
+                    `physical_quantity` INTEGER,
+                    `variance` INTEGER,
+                    `reconciled_quantity` INTEGER,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `stock_opname_id`) REFERENCES `stock_opname`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `inventory_item_id`) REFERENCES `inventory_item`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_stock_opname_line_tenant_id_id` ON `stock_opname_line` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_stock_opname_line_tenant_id_stock_opname_id_inventory_item_id` ON `stock_opname_line` (`tenant_id`, `stock_opname_id`, `inventory_item_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_stock_opname_line_tenant_id_inventory_item_id` ON `stock_opname_line` (`tenant_id`, `inventory_item_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `non_sale_stock_out` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `inventory_item_id` TEXT NOT NULL,
+                    `quantity` INTEGER NOT NULL,
+                    `reason_category` TEXT NOT NULL,
+                    `reason_detail` TEXT NOT NULL,
+                    `requested_by` TEXT NOT NULL,
+                    `approved_by` TEXT,
+                    `approved_at` INTEGER,
+                    `ledger_id` TEXT,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `inventory_item_id`) REFERENCES `inventory_item`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `requested_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `approved_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `ledger_id`) REFERENCES `inventory_ledger`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_non_sale_stock_out_tenant_id_id` ON `non_sale_stock_out` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_non_sale_stock_out_tenant_id_inventory_item_id` ON `non_sale_stock_out` (`tenant_id`, `inventory_item_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_non_sale_stock_out_tenant_id_requested_by` ON `non_sale_stock_out` (`tenant_id`, `requested_by`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_non_sale_stock_out_tenant_id_approved_by` ON `non_sale_stock_out` (`tenant_id`, `approved_by`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_non_sale_stock_out_tenant_id_ledger_id` ON `non_sale_stock_out` (`tenant_id`, `ledger_id`)")
+
+            DatabaseIntegritySql.installV11Triggers(db)
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_10_11_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
@@ -1801,6 +2024,7 @@ object DatabaseMigrations {
         MIGRATION_6_7,
         MIGRATION_7_8,
         MIGRATION_8_9,
-        MIGRATION_9_10
+        MIGRATION_9_10,
+        MIGRATION_10_11
     )
 }

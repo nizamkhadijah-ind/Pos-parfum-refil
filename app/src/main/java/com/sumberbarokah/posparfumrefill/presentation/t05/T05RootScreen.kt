@@ -128,6 +128,15 @@ import com.sumberbarokah.posparfumrefill.presentation.t17.PromotionFormDialog
 import com.sumberbarokah.posparfumrefill.presentation.t17.RedeemPointsDialog
 import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyScreen
 import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t18.ApproveNonSaleStockOutDialog
+import com.sumberbarokah.posparfumrefill.presentation.t18.ApproveStockOpnameDialog
+import com.sumberbarokah.posparfumrefill.presentation.t18.CreateStockOpnameDialog
+import com.sumberbarokah.posparfumrefill.presentation.t18.NonSaleStockOutFormDialog
+import com.sumberbarokah.posparfumrefill.presentation.t18.ReasonInputDialog
+import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutScreen
+import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameScreen
+import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameViewModel
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -178,7 +187,9 @@ fun T05RootScreen(
     t14ViewModel: T14ReportViewModel? = null,
     t15ViewModel: T15CentralCatalogViewModel? = null,
     t16ViewModel: T16CustomerViewModel? = null,
-    t17ViewModel: T17PromotionLoyaltyViewModel? = null
+    t17ViewModel: T17PromotionLoyaltyViewModel? = null,
+    t18OpnameViewModel: T18StockOpnameViewModel? = null,
+    t18NonSaleViewModel: T18NonSaleStockOutViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -194,6 +205,8 @@ fun T05RootScreen(
     val t15State = t15ViewModel?.uiState?.collectAsState()?.value
     val t16State = t16ViewModel?.uiState?.collectAsState()?.value
     val t17State = t17ViewModel?.uiState?.collectAsState()?.value
+    val t18OpnameState = t18OpnameViewModel?.uiState?.collectAsState()?.value
+    val t18NonSaleState = t18NonSaleViewModel?.uiState?.collectAsState()?.value
 
     LaunchedEffect(t16State?.selectedDetail?.profile?.id, t17ViewModel) {
         val selectedId = t16State?.selectedDetail?.profile?.id
@@ -419,6 +432,10 @@ fun T05RootScreen(
             t06State?.selectedPurchaseDetail != null
         ) {
             t06ViewModel.closePurchaseDetail()
+        } else if (lainnyaSubScreen == LainnyaSubScreen.STOCK_OPNAME &&
+            t18OpnameState?.selectedDetail != null
+        ) {
+            t18OpnameViewModel.closeDetail()
         } else if (lainnyaSubScreen == LainnyaSubScreen.CATEGORY_DETAIL) {
             selectedLainnyaCategory = null
             lainnyaSubScreen = LainnyaSubScreen.MENU
@@ -464,10 +481,20 @@ fun T05RootScreen(
                     LainnyaSubScreen.MENU,
                     LainnyaSubScreen.CATEGORY_DETAIL,
                     LainnyaSubScreen.CATALOG,
+                    LainnyaSubScreen.STOCK_OPNAME,
+                    LainnyaSubScreen.NON_SALE_STOCK_OUT,
                     LainnyaSubScreen.CASH_SESSION,
                     LainnyaSubScreen.PROMOTIONS_LOYALTY -> "Pengaturan Pemilik"
                 }
             )
+            return
+        }
+        if (target == LainnyaSubScreen.STOCK_OPNAME && !state.isOwner && t18OpnameState?.canPerform != true) {
+            showOwnerOnlyNotice("Stock Opname")
+            return
+        }
+        if (target == LainnyaSubScreen.NON_SALE_STOCK_OUT && !state.isOwner && t18NonSaleState?.canRequest != true) {
+            showOwnerOnlyNotice("Pengeluaran Non-Penjualan")
             return
         }
         if (!preserveCategory) {
@@ -498,6 +525,8 @@ fun T05RootScreen(
                 t06ViewModel?.loadAll()
                 t06ViewModel?.openStockAdjustmentPage()
             }
+            LainnyaSubScreen.STOCK_OPNAME -> t18OpnameViewModel?.loadList()
+            LainnyaSubScreen.NON_SALE_STOCK_OUT -> t18NonSaleViewModel?.loadAll()
             LainnyaSubScreen.REPORTS -> t14ViewModel?.loadReport()
             LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
             LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
@@ -591,6 +620,9 @@ fun T05RootScreen(
             }
             lainnyaSubScreen == LainnyaSubScreen.STOCK_ADJUSTMENT && t06State?.adjustmentForm?.showConfirmation == true -> {
                 t06ViewModel.backFromStockAdjustmentConfirmation()
+            }
+            lainnyaSubScreen == LainnyaSubScreen.STOCK_OPNAME && t18OpnameState?.selectedDetail != null -> {
+                t18OpnameViewModel.closeDetail()
             }
             destination == MainWorkspaceDestination.LAINNYA && lainnyaSubScreen != LainnyaSubScreen.MENU -> {
                 navigateBackFromLainnyaSubScreen()
@@ -1065,6 +1097,18 @@ fun T05RootScreen(
                                             } else {
                                                 null
                                             },
+                                            onOpenStockOpname = if (t18OpnameViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.STOCK_OPNAME, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenNonSaleStockOut = if (t18NonSaleViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.NON_SALE_STOCK_OUT, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
+                                            canPerformStockOpname = t18OpnameState?.canPerform == true,
+                                            canRequestNonSaleOut = t18NonSaleState?.canRequest == true,
                                             onOpenReports = if (t14ViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.REPORTS, preserveCategory = true) }
                                             } else {
@@ -1436,6 +1480,42 @@ fun T05RootScreen(
                                             onRefresh = t06ViewModel::loadAll,
                                             onDismissBanner = t06ViewModel::clearBanner,
                                             onDismissSuccess = t06ViewModel::dismissLastAdjustmentSuccess
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.STOCK_OPNAME -> {
+                                    if (t18OpnameViewModel != null && t18OpnameState != null) {
+                                        T18StockOpnameScreen(
+                                            state = t18OpnameState,
+                                            isWide = isWide,
+                                            onSelectStatusFilter = t18OpnameViewModel::selectStatusFilter,
+                                            onOpenCreateDialog = t18OpnameViewModel::openCreateDialog,
+                                            onOpenDetail = t18OpnameViewModel::openDetail,
+                                            onCloseDetail = t18OpnameViewModel::closeDetail,
+                                            onUpdateCountInput = t18OpnameViewModel::updateCountInput,
+                                            onSaveDraftCounts = t18OpnameViewModel::saveDraftCounts,
+                                            onCompleteCounting = t18OpnameViewModel::completeCounting,
+                                            onOpenApproveDialog = t18OpnameViewModel::openApproveDialog,
+                                            onOpenRejectDialog = t18OpnameViewModel::openRejectDialog,
+                                            onOpenCancelDialog = t18OpnameViewModel::openCancelDialog,
+                                            onRefresh = t18OpnameViewModel::loadList,
+                                            onDismissBanner = t18OpnameViewModel::clearBanner
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.NON_SALE_STOCK_OUT -> {
+                                    if (t18NonSaleViewModel != null && t18NonSaleState != null) {
+                                        T18NonSaleStockOutScreen(
+                                            state = t18NonSaleState,
+                                            isWide = isWide,
+                                            onSelectStatusFilter = t18NonSaleViewModel::selectStatusFilter,
+                                            onOpenFormDialog = t18NonSaleViewModel::openFormDialog,
+                                            onOpenApproveDialog = t18NonSaleViewModel::openApproveDialog,
+                                            onOpenRejectDialog = t18NonSaleViewModel::openRejectDialog,
+                                            onRefresh = t18NonSaleViewModel::loadAll,
+                                            onDismissBanner = t18NonSaleViewModel::clearBanner
                                         )
                                     }
                                 }
@@ -2166,6 +2246,121 @@ fun T05RootScreen(
             )
         }
     }
+    if (t18OpnameViewModel != null && t18OpnameState != null) {
+        if (t18OpnameState.showCreateDialog) {
+            CreateStockOpnameDialog(
+                reason = t18OpnameState.createReason,
+                isSubmitting = t18OpnameState.isSubmitting,
+                onReasonChange = t18OpnameViewModel::updateCreateReason,
+                onConfirm = t18OpnameViewModel::submitCreateOpname,
+                onDismiss = t18OpnameViewModel::dismissCreateDialog
+            )
+        }
+        val activeDetail = t18OpnameState.selectedDetail
+        if (t18OpnameState.showApproveDialog && activeDetail != null && t18OpnameState.canApprove) {
+            ApproveStockOpnameDialog(
+                detail = activeDetail,
+                positiveCostInputs = t18OpnameState.positiveCostInputs,
+                approvalNote = t18OpnameState.approveNote,
+                ownerPin = t18OpnameState.approveOwnerPin,
+                isSubmitting = t18OpnameState.isSubmitting,
+                onPositiveCostChange = t18OpnameViewModel::updatePositiveCostInput,
+                onNoteChange = t18OpnameViewModel::updateApproveNote,
+                onPinChange = t18OpnameViewModel::updateApproveOwnerPin,
+                onConfirm = {
+                    t18OpnameViewModel.submitApproveOpname()
+                    t06ViewModel?.loadAll()
+                },
+                onDismiss = t18OpnameViewModel::dismissApproveDialog
+            )
+        }
+        if (t18OpnameState.showRejectDialog && t18OpnameState.canApprove) {
+            ReasonInputDialog(
+                title = "Tolak Stock Opname",
+                description = "Hasil hitung tidak akan mengubah saldo stok resmi. Masukkan alasan penolakan.",
+                label = "Alasan Penolakan *",
+                confirmLabel = "Tolak Opname",
+                reason = t18OpnameState.rejectReason,
+                isSubmitting = t18OpnameState.isSubmitting,
+                inputTestTag = "t18_opname_reject_reason_input",
+                confirmTestTag = "t18_opname_reject_confirm_button",
+                dismissTestTag = "t18_opname_reject_cancel_button",
+                onReasonChange = t18OpnameViewModel::updateRejectReason,
+                onConfirm = t18OpnameViewModel::submitRejectOpname,
+                onDismiss = t18OpnameViewModel::dismissRejectDialog
+            )
+        }
+        if (t18OpnameState.showCancelDialog && t18OpnameState.canPerform) {
+            ReasonInputDialog(
+                title = "Batalkan Sesi Opname",
+                description = "Sesi opname yang dibatalkan tidak akan mengubah saldo stok resmi.",
+                label = "Alasan Pembatalan *",
+                confirmLabel = "Batalkan Sesi",
+                reason = t18OpnameState.cancelReason,
+                isSubmitting = t18OpnameState.isSubmitting,
+                inputTestTag = "t18_opname_cancel_reason_input",
+                confirmTestTag = "t18_opname_cancel_confirm_button",
+                dismissTestTag = "t18_opname_cancel_cancel_button",
+                onReasonChange = t18OpnameViewModel::updateCancelReason,
+                onConfirm = t18OpnameViewModel::submitCancelOpname,
+                onDismiss = t18OpnameViewModel::dismissCancelDialog
+            )
+        }
+    }
+    if (t18NonSaleViewModel != null && t18NonSaleState != null) {
+        if (t18NonSaleState.showFormDialog) {
+            NonSaleStockOutFormDialog(
+                items = t18NonSaleState.items,
+                selectedItemId = t18NonSaleState.selectedItemId,
+                quantityInput = t18NonSaleState.quantityInput,
+                selectedCategory = t18NonSaleState.selectedCategory,
+                reasonDetailInput = t18NonSaleState.reasonDetailInput,
+                canApprove = t18NonSaleState.canApprove,
+                directApproveByOwner = t18NonSaleState.directApproveByOwner,
+                directApproveOwnerPin = t18NonSaleState.directApproveOwnerPin,
+                isSubmitting = t18NonSaleState.isSubmitting,
+                onUpdateFields = t18NonSaleViewModel::updateFormFields,
+                onConfirm = {
+                    t18NonSaleViewModel.submitForm()
+                    t06ViewModel?.loadAll()
+                },
+                onDismiss = t18NonSaleViewModel::dismissFormDialog
+            )
+        }
+        t18NonSaleState.approveTarget?.let { target ->
+            if (t18NonSaleState.canApprove) {
+                ApproveNonSaleStockOutDialog(
+                    target = target,
+                    ownerPin = t18NonSaleState.approveOwnerPin,
+                    isSubmitting = t18NonSaleState.isSubmitting,
+                    onPinChange = t18NonSaleViewModel::updateApprovePin,
+                    onConfirm = {
+                        t18NonSaleViewModel.submitApprove()
+                        t06ViewModel?.loadAll()
+                    },
+                    onDismiss = t18NonSaleViewModel::dismissApproveDialog
+                )
+            }
+        }
+        t18NonSaleState.rejectTarget?.let {
+            if (t18NonSaleState.canApprove) {
+                ReasonInputDialog(
+                    title = "Tolak Pengeluaran Non-Sale",
+                    description = "Pengajuan ditolak dan tidak memposting ledger NON_SALE_OUT.",
+                    label = "Alasan Penolakan *",
+                    confirmLabel = "Tolak Pengajuan",
+                    reason = t18NonSaleState.rejectReason,
+                    isSubmitting = t18NonSaleState.isSubmitting,
+                    inputTestTag = "t18_nonsale_reject_reason_input",
+                    confirmTestTag = "t18_nonsale_reject_confirm_button",
+                    dismissTestTag = "t18_nonsale_reject_cancel_button",
+                    onReasonChange = t18NonSaleViewModel::updateRejectReason,
+                    onConfirm = t18NonSaleViewModel::submitReject,
+                    onDismiss = t18NonSaleViewModel::dismissRejectDialog
+                )
+            }
+        }
+    }
 }
 
 private fun mainDestinationLabel(destination: MainWorkspaceDestination): String = when (destination) {
@@ -2210,6 +2405,8 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.PURCHASES -> "Catat Pembelian"
     LainnyaSubScreen.STOCK_INVENTORY -> "Manajemen Stok"
     LainnyaSubScreen.STOCK_ADJUSTMENT -> "Penyesuaian Stok"
+    LainnyaSubScreen.STOCK_OPNAME -> "Stock Opname"
+    LainnyaSubScreen.NON_SALE_STOCK_OUT -> "Pengeluaran Non-Penjualan"
     LainnyaSubScreen.REPORTS -> "Laporan Keuangan & Stok"
     LainnyaSubScreen.CASH_SESSION -> "Sesi Kas Kasir"
     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
