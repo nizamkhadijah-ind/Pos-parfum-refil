@@ -9,7 +9,7 @@
 
 1. `docs/01-PRD.md` adalah sumber kebenaran utama kebutuhan, aturan bisnis, batas MVP, dan user flow. Jika dokumen teknis ini berbeda dengan PRD, PRD yang berlaku dan dokumen teknis harus diperbaiki.
 2. Keputusan teknis Fase 2 yang telah disetujui berlaku sepanjang tidak mengubah aturan bisnis atau scope PRD.
-3. Offline-first, satu tenant dan satu perangkat POS aktif pada MVP Utama. Fondasi relasi disiapkan agar multi-perangkat dapat dikembangkan pada MVP Lanjutan; sinkronisasi belum diimplementasikan pada MVP Utama.
+3. Offline-first, satu tenant dan satu perangkat POS aktif pada MVP. Multi-device/sinkronisasi bukan bagian MVP atau MVP Lanjutan; hanya kandidat V2 opsional paling akhir (T20) setelah kebutuhan dan desain disetujui.
 4. Semua tabel domain tenant memiliki `tenant_id NOT NULL`; relasi tenant-scoped memakai composite foreign key agar data lintas tenant tidak dapat tertaut.
 5. UUID TEXT sebagai primary key. Nomor transaksi/pembelian adalah nomor tampilan terpisah.
 6. Uang transaksi dan total biaya batch/alokasi menggunakan INTEGER Rupiah. Volume cairan menggunakan INTEGER ml bulat; jumlah barang menggunakan INTEGER unit. Biaya modal per ml/per unit boleh disimpan sebagai integer skala tetap dengan faktor eksplisit `COST_SCALE = 1_000_000` mikro-Rupiah per Rupiah; jangan memakai floating point biner untuk nilai finansial.
