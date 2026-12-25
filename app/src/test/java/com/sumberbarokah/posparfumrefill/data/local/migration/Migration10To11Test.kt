@@ -4,6 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import org.json.JSONObject
@@ -34,16 +37,16 @@ class Migration10To11Test {
         dbFile.parentFile?.mkdirs()
         dbFile.delete()
 
-        val v10Db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        val v9Db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
         try {
-            createSchemaFrom10Json(v10Db)
-            v10Db.execSQL("INSERT INTO tenant VALUES ('t1', 'TK-1', 'Toko V10', 'Owner', '08123', 'ACTIVE', 1000, 1000, 1000)")
-            v10Db.execSQL("INSERT INTO tenant VALUES ('t2', 'TK-2', 'Toko V10 B', 'Owner B', '08124', 'ACTIVE', 1000, 1000, 1000)")
-            v10Db.execSQL("INSERT INTO app_user VALUES ('u1', 't1', 'Owner 1', 'OWNER', 1, 1000, 1000)")
-            v10Db.execSQL("INSERT INTO app_user VALUES ('u2', 't2', 'Owner 2', 'OWNER', 1, 1000, 1000)")
-            v10Db.execSQL("INSERT INTO inventory_item VALUES ('inv1', 't1', NULL, 'Bibit Baccarat', 'SEED', 'ML', 1, 1, 1000, 1000)")
-            v10Db.execSQL("INSERT INTO inventory_item VALUES ('inv2', 't2', NULL, 'Bibit Oud', 'SEED', 'ML', 1, 1, 1000, 1000)")
-            v10Db.execSQL(
+            createSchemaFrom9Json(v9Db)
+            v9Db.execSQL("INSERT INTO tenant VALUES ('t1', 'TK-1', 'Toko V10', 'Owner', '08123', 'ACTIVE', 1000, 1000, 1000)")
+            v9Db.execSQL("INSERT INTO tenant VALUES ('t2', 'TK-2', 'Toko V10 B', 'Owner B', '08124', 'ACTIVE', 1000, 1000, 1000)")
+            v9Db.execSQL("INSERT INTO app_user VALUES ('u1', 't1', 'Owner 1', 'OWNER', 1, 1000, 1000)")
+            v9Db.execSQL("INSERT INTO app_user VALUES ('u2', 't2', 'Owner 2', 'OWNER', 1, 1000, 1000)")
+            v9Db.execSQL("INSERT INTO inventory_item VALUES ('inv1', 't1', NULL, 'Bibit Baccarat', 'SEED', 'ML', 1, 1, 1000, 1000)")
+            v9Db.execSQL("INSERT INTO inventory_item VALUES ('inv2', 't2', NULL, 'Bibit Oud', 'SEED', 'ML', 1, 1, 1000, 1000)")
+            v9Db.execSQL(
                 """
                 INSERT INTO inventory_ledger (
                     id, tenant_id, inventory_item_id, batch_id, movement_type, quantity_delta,
@@ -54,11 +57,54 @@ class Migration10To11Test {
                 )
                 """.trimIndent()
             )
-            v10Db.execSQL("INSERT OR REPLACE INTO app_metadata VALUES ('schema_version', '10', 1000)")
-            v10Db.execSQL("INSERT OR REPLACE INTO app_metadata VALUES ('migration_state', 'READY', 1000)")
-            v10Db.version = DatabaseMigrations.SCHEMA_VERSION_10
+            v9Db.execSQL("INSERT OR REPLACE INTO app_metadata VALUES ('schema_version', '9', 1000)")
+            v9Db.execSQL("INSERT OR REPLACE INTO app_metadata VALUES ('migration_state', 'READY', 1000)")
+            v9Db.version = DatabaseMigrations.SCHEMA_VERSION_9
         } finally {
-            v10Db.close()
+            v9Db.close()
+        }
+
+        // Advance the legitimate v9 baseline to v10 using the real MIGRATION_9_10 implementation
+        // (avoids depending on an unversioned 10.json schema artifact).
+        val v10Helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(DatabaseMigrations.SCHEMA_VERSION_10) {
+                        override fun onConfigure(db: SupportSQLiteDatabase) {
+                            db.setForeignKeyConstraintsEnabled(true)
+                        }
+
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            error("Expected existing v9 database fixture for Migration10To11Test.")
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                            check(
+                                oldVersion == DatabaseMigrations.SCHEMA_VERSION_9 &&
+                                    newVersion == DatabaseMigrations.SCHEMA_VERSION_10
+                            ) {
+                                "Unexpected migration range in v10 fixture setup: $oldVersion -> $newVersion"
+                            }
+                            DatabaseMigrations.MIGRATION_9_10.migrate(db)
+                        }
+                    }
+                )
+                .build()
+        )
+        try {
+            val v10Db = v10Helper.writableDatabase
+            assertEquals(DatabaseMigrations.SCHEMA_VERSION_10, v10Db.version)
+            assertEquals(
+                DatabaseMigrations.SCHEMA_VERSION_10.toString(),
+                metadataValue(v10Db, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+            )
+            assertEquals(
+                DatabaseMigrations.MIGRATION_STATE_READY,
+                metadataValue(v10Db, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE)
+            )
+        } finally {
+            v10Helper.close()
         }
 
         val migratedDb = Room.databaseBuilder(context, PosParfumDatabase::class.java, dbName)
@@ -120,6 +166,41 @@ class Migration10To11Test {
                 ),
                 tableColumns(readable, "non_sale_stock_out")
             )
+
+            // Verify T18 indexes and foreign key integrity after 9 -> 10 -> 11
+            assertTrue(
+                tableIndexes(readable, "stock_opname").containsAll(
+                    listOf(
+                        "index_stock_opname_tenant_id_id",
+                        "index_stock_opname_tenant_id_status_started_at",
+                        "index_stock_opname_tenant_id_created_by",
+                        "index_stock_opname_tenant_id_approved_by"
+                    )
+                )
+            )
+            assertTrue(
+                tableIndexes(readable, "stock_opname_line").containsAll(
+                    listOf(
+                        "index_stock_opname_line_tenant_id_id",
+                        "index_stock_opname_line_tenant_id_stock_opname_id_inventory_item_id",
+                        "index_stock_opname_line_tenant_id_inventory_item_id"
+                    )
+                )
+            )
+            assertTrue(
+                tableIndexes(readable, "non_sale_stock_out").containsAll(
+                    listOf(
+                        "index_non_sale_stock_out_tenant_id_id",
+                        "index_non_sale_stock_out_tenant_id_inventory_item_id",
+                        "index_non_sale_stock_out_tenant_id_requested_by",
+                        "index_non_sale_stock_out_tenant_id_approved_by",
+                        "index_non_sale_stock_out_tenant_id_ledger_id"
+                    )
+                )
+            )
+            readable.query("PRAGMA foreign_key_check").use { cursor ->
+                assertTrue("Expected no foreign key violations after migration", !cursor.moveToFirst())
+            }
 
             val writable = migratedDb.openHelper.writableDatabase
 
@@ -231,13 +312,13 @@ class Migration10To11Test {
         }
     }
 
-    private fun createSchemaFrom10Json(db: SQLiteDatabase) {
+    private fun createSchemaFrom9Json(db: SQLiteDatabase) {
         val candidates = listOf(
-            File("schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/10.json"),
-            File("app/schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/10.json")
+            File("schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/9.json"),
+            File("app/schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/9.json")
         )
         val schemaFile = candidates.firstOrNull { it.exists() }
-            ?: error("Schema file 10.json not found.")
+            ?: error("Schema file 9.json not found.")
         val root = JSONObject(schemaFile.readText())
         val database = root.getJSONObject("database")
         val entities = database.getJSONArray("entities")
@@ -258,7 +339,7 @@ class Migration10To11Test {
         }
     }
 
-    private fun tableColumns(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String): List<String> {
+    private fun tableColumns(db: SupportSQLiteDatabase, table: String): List<String> {
         val result = mutableListOf<String>()
         db.query("PRAGMA table_info($table)").use { cursor ->
             val nameIdx = cursor.getColumnIndexOrThrow("name")
@@ -269,7 +350,18 @@ class Migration10To11Test {
         return result
     }
 
-    private fun metadataValue(db: androidx.sqlite.db.SupportSQLiteDatabase, key: String): String? =
+    private fun tableIndexes(db: SupportSQLiteDatabase, table: String): Set<String> {
+        val result = mutableSetOf<String>()
+        db.query("PRAGMA index_list($table)").use { cursor ->
+            val nameIdx = cursor.getColumnIndexOrThrow("name")
+            while (cursor.moveToNext()) {
+                result.add(cursor.getString(nameIdx))
+            }
+        }
+        return result
+    }
+
+    private fun metadataValue(db: SupportSQLiteDatabase, key: String): String? =
         db.query("SELECT value FROM app_metadata WHERE `key` = ?", arrayOf(key)).use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
