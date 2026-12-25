@@ -655,3 +655,13 @@ Ketentuan ini memperjelas Bagian 4.2–4.6 dan menjadi acuan implementasi T15:
 - Selama Demo aktif, OWNER dapat mencari dan memilih katalog pusat, dan KASIR dapat menggunakan item terpilih sesuai validasi harga/status operasional. Akses katalog tersedia offline selama entitlement lokal Demo masih valid.
 - Saat Demo berakhir, entitlement Premium dari Demo berakhir. Akses katalog mengikuti aturan expiry/grace/recovery yang berlaku; jangan memperpanjang akses katalog hanya karena data pilihan masih tersimpan.
 - Demo tidak membuat jalur lisensi, kunci enkripsi, atau simulator terpisah. Enkripsi asset dan verifikasi entitlement tetap sama dengan Premium.
+
+
+## Addendum — Ruang Lingkup CRM Lanjutan (T19)
+
+- OWNER dapat mencatat preferensi aroma pelanggan: aroma/produk tertentu, keluarga atau karakter aroma, intensitas, konteks pemakaian, serta preferensi disukai/dihindari. Satu pelanggan boleh memiliki banyak preferensi; preferensi bukan transaksi dan tidak mengubah katalog.
+- OWNER dapat membuat, mengubah, dan mengarsipkan segmen pelanggan dengan nama/uraian bebas serta menambahkan atau mengeluarkan pelanggan secara manual. Satu pelanggan dapat menjadi anggota beberapa segmen. Segmentasi otomatis/perilaku tetap Backlog V2.
+- Impor CSV/XLSX berjalan offline melalui pemetaan kolom, preview, validasi per baris, deteksi duplikasi, hasil sukses/gagal, dan retry hanya untuk baris gagal. Nomor member CST selalu dibuat oleh aplikasi; nomor dari file tidak diimpor sebagai nomor resmi. Baris duplikat/invalid tidak boleh menimpa profil yang sudah ada secara diam-diam.
+- Ekspor data pelanggan hanya OWNER, dengan konfirmasi eksplisit dan pencatatan audit. Ekspor tidak boleh mengubah data atau consent.
+- Merge hanya OWNER, memerlukan pemilihan profil utama dan profil sumber serta alasan wajib. Semua relasi historis dipindahkan secara atomik; snapshot transaksi tidak ditulis ulang. Profil sumber menjadi nonaktif/merged dan nomor CST-nya tidak pernah digunakan ulang.
+- Consent pemasaran tetap false jika kosong/tidak valid pada impor. Nomor WhatsApp bukan bukti consent. Tidak ada kampanye otomatis pada T19.
