@@ -386,3 +386,22 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] **Form Tambah Pesanan:** Pemilihan item, jenis penjualan (`REFILL`/`PURE_SEED`/satuan), input `ml`/`jumlah`, opsi cuci botol gratis, penambahan ke keranjang, dan checkout berjalan tanpa perubahan aturan bisnis.
 - [ ] **Katalog Pusat:** Tidak ada daftar, baris, atau chip filter permanen (`Semua`, `Dipilih Toko`, `Belum Dipilih`, gender, musim, waktu, keluarga aroma) pada layar utama; menekan tombol **Filter** membuka bottom sheet dengan seluruh kriteria filter tetap lengkap baik pada layar HP maupun tablet.
 
+
+
+## 7. T19 — CRM Lanjutan
+
+- [ ] **TC-132 / T19** — OWNER membuat, membaca, mengubah, dan menghapus preferensi aroma dengan tipe valid; tenant/customer/product mismatch ditolak.
+- [ ] **TC-133 / T19** — Preferensi mendukung LIKES, AVOIDS, FAMILY, CHARACTER, INTENSITY, CONTEXT; data tetap terhubung setelah profil merge.
+- [ ] **TC-134 / T19** — OWNER membuat/mengubah/menonaktifkan segmen; nama duplikat dalam tenant ditolak; satu pelanggan dapat berada di beberapa segmen.
+- [ ] **TC-135 / T19** — Add/remove membership idempoten; pelanggan nonaktif tidak otomatis diaktifkan; CASHIER ditolak dari mutasi segmen.
+- [ ] **TC-136 / T19** — Preview CSV/XLSX memetakan kolom, menampilkan preview dan validasi baris tanpa membuat profil.
+- [ ] **TC-137 / T19** — Commit impor memproses baris valid walau ada baris invalid; hasil per baris dan kode error tersimpan.
+- [ ] **TC-138 / T19** — Nomor CST dibuat oleh generator; nomor dari file diabaikan/ditolak; consent pemasaran tidak pernah aktif otomatis.
+- [ ] **TC-139 / T19** — Duplikat WhatsApp ternormalisasi ditolak per baris tanpa menimpa profil yang ada.
+- [ ] **TC-140 / T19** — Retry hanya memproses baris FAILED; baris IMPORTED/SKIPPED_DUPLICATE dan file identik tidak membuat profil duplikat.
+- [ ] **TC-141 / T19** — File rusak, mapping wajib hilang, format tidak didukung, dan izin file ditolak ditangani tanpa crash atau perubahan parsial.
+- [ ] **TC-142 / T19** — Ekspor CSV/XLSX ditolak untuk CASHIER; OWNER harus konfirmasi; audit tercatat tanpa data pribadi berlebihan.
+- [ ] **TC-143 / T19** — Merge membutuhkan OWNER, dua profil berbeda satu tenant, dan alasan; semua relasi historis berpindah ke primary secara atomik.
+- [ ] **TC-144 / T19** — Merge mempertahankan snapshot transaksi/struk, ledger append-only, audit lama, dan nomor CST; nomor source tidak pernah digunakan ulang.
+- [ ] **TC-145 / T19** — Merge dengan konflik/foreign key gagal rollback seluruh perubahan; tidak ada profil setengah tergabung.
+- [ ] **TC-146 / T19** — Migrasi Room v11→v12 mempertahankan profil, transaksi, loyalty ledger, preferensi/segmen yang sudah ada; tidak destructive.
