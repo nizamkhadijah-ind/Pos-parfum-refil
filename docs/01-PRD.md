@@ -47,8 +47,9 @@ Aktor terpisah dari pemilik toko. Mengelola toko terdaftar, paket/langganan, kat
 - Administrator platform memiliki hak administrasi terpisah dari pemilik toko.
 - MVP Utama: satu perangkat aktif per toko. Sistem harus mencegah dua perangkat mengklaim status perangkat utama aktif secara bersamaan.
 - Jika perangkat utama diganti atau rusak, OWNER dapat memindahkan aktivasi ke perangkat baru melalui proses pemulihan/pergantian perangkat yang terautentikasi dan tercatat. Perangkat lama harus dinonaktifkan atau kehilangan hak sebagai perangkat aktif sebelum perangkat baru diaktifkan.
-- MVP Lanjutan: beberapa perangkat aktif untuk satu toko dengan sinkronisasi data dan penanganan konflik.
-- Fondasi data dan transaksi harus memungkinkan multi-perangkat tanpa membangun ulang sistem; aturan teknis sinkronisasi dan pemulihan ditetapkan pada Fase 2.
+- Batas MVP dan MVP Lanjutan: satu perangkat aktif per toko; operasi POS dirancang offline-first dan tidak mensyaratkan koneksi internet untuk transaksi lokal.
+- Multi-device dan sinkronisasi bukan prasyarat MVP maupun kesiapan produksi offline satu perangkat. Keduanya menjadi pekerjaan opsional paling akhir setelah kebutuhan, backend, API, keamanan, dan kebijakan konflik disetujui secara terpisah.
+- Jangan menambahkan ketergantungan jaringan, backend, atau sinkronisasi ke task lain hanya untuk menyiapkan kemungkinan multi-device.
 
 ### 4.2 Paket Berbayar
 Terdapat dua paket berbayar:
@@ -509,16 +510,21 @@ Aturan integritas:
 11. Jika tidak ada akun CASHIER, OWNER tetap dapat menjalankan operasional toko sendiri.
 
 ## 9. Backlog V2 dan Kandidat yang Belum Menjadi Komitmen
-- Piutang pelanggan: transaksi bayar nanti, pencatatan saldo tagihan terbuka, pembayaran cicilan, dan pelacakan sisa tagihan. Fitur ini tidak termasuk MVP; MVP mewajibkan pelunasan penuh saat checkout.
+
+Seluruh item di bagian ini berada di luar MVP dan tidak boleh menjadi prasyarat rilis MVP offline satu perangkat. Urutan implementasi dan kelayakan teknis dirinci pada `docs/07-TASK-ROADMAP.md`, bagian Roadmap Tambahan V2. Setiap item tetap memerlukan persetujuan scope dan desain sebelum implementasi.
+
+- Pengayaan kamus aroma: normalisasi notes, sinonim, keluarga aroma, dan pemetaan istilah.
+- AI-assisted matching untuk mencocokkan data katalog parfum pusat dengan katalog produsen/refill dari sumber eksternal; hasil hanya kandidat untuk ditinjau manusia, bukan perubahan otomatis pada katalog pusat.
 - Aroma Finder berdasarkan preferensi pelanggan.
-- Aroma Passport/QR pelanggan.
 - Rekomendasi aroma serupa/alternatif.
-- Pengayaan sinonim dan keluarga aroma.
-- Integrasi AI generatif yang lebih luas.
-- Fitur tambahan lain yang belum disepakati.
-
-Daftar ini bukan komitmen implementasi. Setiap usulan baru dievaluasi berdasarkan manfaat, risiko, biaya, dependensi, performa perangkat, dan dampak jadwal.
-
+- Perfume Blend Assistant tingkat lanjut berbantuan AI, di luar eksplorasi notes terstruktur T21.
+- Essential Oil Assistant tingkat lanjut, dengan sumber keselamatan yang dapat ditelusuri dan batas klaim yang ketat.
+- Aroma Passport/QR pelanggan.
+- Segmentasi otomatis dan analisis perilaku pelanggan, melengkapi segmentasi manual T19.
+- Piutang pelanggan: transaksi bayar nanti, pencatatan saldo tagihan terbuka, pembayaran cicilan, dan pelacakan sisa tagihan. Fitur ini tidak termasuk MVP; MVP mewajibkan pelunasan penuh saat checkout.
+- Integrasi AI generatif yang lebih luas, hanya setelah provider, biaya, privasi, keamanan, dan fallback offline disetujui.
+- Multi-device dan sinkronisasi antarperangkat untuk satu toko; opsional dan ditempatkan paling akhir. Tidak boleh mengubah atau menghambat operasi offline-first satu perangkat.
+- Kandidat lain hanya setelah disepakati dan dicatat di dokumen ini.
 ## 10. Risiko dan Validasi
 
 | Risiko | Penanganan |
