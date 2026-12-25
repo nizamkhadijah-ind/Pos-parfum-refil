@@ -33,7 +33,7 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.CashSessionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CheckoutAttemptEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerFragrancePreferenceEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportJobEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportBatchEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportRowEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerProfileEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerSegmentEntity
@@ -163,7 +163,7 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         CustomerFragrancePreferenceEntity::class,
         CustomerSegmentEntity::class,
         CustomerSegmentMemberEntity::class,
-        CustomerImportJobEntity::class,
+        CustomerImportBatchEntity::class,
         CustomerImportRowEntity::class
     ],
     version = DatabaseMigrations.CURRENT_SCHEMA_VERSION,

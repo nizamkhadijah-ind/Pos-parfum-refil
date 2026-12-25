@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteFullException
 import androidx.room.withTransaction
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.local.entity.AppMetadataEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportJobEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportBatchEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportRowEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerProfileEntity
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
@@ -72,7 +72,9 @@ class RoomCustomerImportExportRepository(
         if (guard is DomainResult.Failure) return guard
 
         val tenantId = session.tenantId.value
-        val existingJob = crmDao.getImportJobByFingerprint(tenantId, table.fingerprintSha256)?.toSummary()
+        val existingBatch = crmDao.getImportBatchByFingerprint(tenantId, table.fingerprintSha256)?.let { batch ->
+            batch.toSummary(crmDao.countSkippedRowsForBatch(tenantId, batch.id))
+        }
         val seenPhonesInFile = mutableSetOf<String>()
         val previews = ArrayList<CustomerImportRowPreview>(table.rows.size)
         var validCount = 0
@@ -204,7 +206,7 @@ class RoomCustomerImportExportRepository(
                 fingerprintSha256 = table.fingerprintSha256,
                 headers = table.headers,
                 mapping = mapping,
-                existingJob = existingJob,
+                existingJob = existingBatch,
                 rows = previews,
                 validCount = validCount,
                 duplicateCount = duplicateCount,
@@ -241,47 +243,44 @@ class RoomCustomerImportExportRepository(
             if (guard is DomainResult.Failure) return@withLock guard
 
             val tenantId = session.tenantId.value
-            val existingJob = crmDao.getImportJobByFingerprint(tenantId, table.fingerprintSha256)
-            if (existingJob != null) {
-                // File dengan fingerprint sama sudah pernah diproses -> jalankan retry aman hanya untuk baris FAILED
-                return@withLock retryFailedRowsInternal(session, existingJob.id)
+            val existingBatch = crmDao.getImportBatchByFingerprint(tenantId, table.fingerprintSha256)
+            if (existingBatch != null) {
+                // File dengan fingerprint sama selalu mengacu ke batch yang sama -> retry aman hanya baris FAILED
+                return@withLock retryFailedRowsInternal(session, existingBatch.id, table, mapping)
             }
 
-            val jobId = idGenerator()
-            val initialJob = CustomerImportJobEntity(
-                id = jobId,
+            val batchId = idGenerator()
+            val initialBatch = CustomerImportBatchEntity(
+                id = batchId,
                 tenantId = tenantId,
                 fileFingerprint = table.fingerprintSha256,
-                fileName = table.fileName.take(160),
-                fileFormat = table.format.code,
-                columnMappingJson = mapping.toJson(),
-                status = CustomerImportJobStatus.PARTIAL.code,
+                fileNameSnapshot = table.fileName.take(160).ifBlank { "impor_pelanggan" },
+                status = CustomerImportJobStatus.PROCESSING.code,
                 totalRows = table.rows.size,
-                importedCount = 0,
-                skippedCount = 0,
-                failedCount = 0,
+                successRows = 0,
+                failedRows = 0,
                 createdBy = session.userId.value,
                 createdAt = now,
-                updatedAt = now
+                completedAt = null
             )
-            crmDao.insertImportJob(initialJob)
+            crmDao.insertImportBatch(initialBatch)
 
             val seenPhonesInFile = mutableSetOf<String>()
             val rowResults = mutableListOf<CustomerImportRowEntity>()
-            var importedCount = 0
+            var successRows = 0
             var skippedCount = 0
-            var failedCount = 0
+            var failedRows = 0
 
             table.rows.forEachIndexed { idx, rawRow ->
-                val rowNumber = idx + 1
+                val sourceRowNumber = idx + 1
                 val rawName = mapping.nameColumnIndex?.let { rawRow.getOrNull(it) }?.trim()?.take(200)
                 val rawPhone = mapping.phoneColumnIndex?.let { rawRow.getOrNull(it) }?.trim()?.take(80)
                 val rawAddress = mapping.addressColumnIndex?.let { rawRow.getOrNull(it) }?.trim()?.take(CustomerConstants.MAX_ADDRESS_LENGTH)
 
                 val entity = processSingleNewRow(
                     tenantId = tenantId,
-                    jobId = jobId,
-                    rowNumber = rowNumber,
+                    batchId = batchId,
+                    sourceRowNumber = sourceRowNumber,
                     rawName = rawName,
                     rawPhone = rawPhone,
                     rawAddress = rawAddress,
@@ -289,33 +288,32 @@ class RoomCustomerImportExportRepository(
                     now = clockProvider.nowEpochMillis()
                 )
                 rowResults.add(entity)
-                when (entity.rowState) {
-                    CustomerImportRowState.IMPORTED.code -> importedCount++
+                when (entity.status) {
+                    CustomerImportRowState.IMPORTED.code -> successRows++
                     CustomerImportRowState.SKIPPED_DUPLICATE.code -> skippedCount++
-                    else -> failedCount++
+                    else -> failedRows++
                 }
             }
 
-            val finalStatus = computeJobStatus(table.rows.size, importedCount, skippedCount, failedCount)
+            val finalStatus = computeBatchStatus(failedRows)
             val finishTime = clockProvider.nowEpochMillis()
-            val updatedJob = initialJob.copy(
+            val updatedBatch = initialBatch.copy(
                 status = finalStatus.code,
-                importedCount = importedCount,
-                skippedCount = skippedCount,
-                failedCount = failedCount,
-                updatedAt = finishTime
+                successRows = successRows,
+                failedRows = failedRows,
+                completedAt = finishTime
             )
             database.withTransaction {
-                crmDao.updateImportJob(updatedJob)
+                crmDao.updateImportBatch(updatedBatch)
                 AuditHashChain.append(
                     dao = database.onboardingLicenseDao(),
                     tenantId = tenantId,
                     actorUserId = session.userId.value,
                     action = CustomerImportExportConstants.AUDIT_ACTION_IMPORT_EXECUTED,
                     objectType = CustomerImportExportConstants.AUDIT_OBJECT_IMPORT_JOB,
-                    objectId = jobId,
+                    objectId = batchId,
                     reason = "Impor pelanggan offline (${table.format.code})",
-                    changeSummary = "format=${table.format.code};total=${table.rows.size};imported=$importedCount;skipped=$skippedCount;failed=$failedCount",
+                    changeSummary = "format=${table.format.code};total=${table.rows.size};success=$successRows;skipped=$skippedCount;failed=$failedRows",
                     occurredAt = finishTime,
                     idGenerator = idGenerator
                 )
@@ -323,11 +321,11 @@ class RoomCustomerImportExportRepository(
 
             DomainResult.Success(
                 CustomerImportExecutionResult(
-                    job = updatedJob.toSummary(),
+                    job = updatedBatch.toSummary(skippedCount),
                     rows = rowResults.mapNotNull { it.toDomain() },
                     reusedExistingJob = false
                 ),
-                operationId = jobId
+                operationId = batchId
             )
         } catch (ce: CancellationException) {
             throw ce
@@ -346,7 +344,9 @@ class RoomCustomerImportExportRepository(
 
     override suspend fun retryFailedRows(
         session: SessionContext,
-        jobId: String
+        jobId: String,
+        table: ParsedCustomerTable,
+        mapping: CustomerImportColumnMapping
     ): DomainResult<CustomerImportExecutionResult> = writeMutex.withLock {
         try {
             val guard = LiveAccessGuard.verify(
@@ -359,7 +359,7 @@ class RoomCustomerImportExportRepository(
                 expectedMonotonicWallTimeMillis = monotonicExpectedWallTimeProvider()
             )
             if (guard is DomainResult.Failure) return@withLock guard
-            retryFailedRowsInternal(session, jobId)
+            retryFailedRowsInternal(session, jobId, table, mapping)
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: SQLiteException) {
@@ -372,68 +372,91 @@ class RoomCustomerImportExportRepository(
 
     private suspend fun retryFailedRowsInternal(
         session: SessionContext,
-        jobId: String
+        batchId: String,
+        table: ParsedCustomerTable,
+        mapping: CustomerImportColumnMapping
     ): DomainResult<CustomerImportExecutionResult> {
         val tenantId = session.tenantId.value
-        val job = crmDao.getImportJobById(tenantId, jobId)
+        val batch = crmDao.getImportBatchById(tenantId, batchId)
             ?: return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Riwayat impor tidak ditemukan pada toko aktif."
             )
-
-        val allRows = crmDao.listImportRowsForJob(tenantId, job.id)
-        val failedRows = allRows.filter { it.rowState == CustomerImportRowState.FAILED.code }
-        if (failedRows.isEmpty()) {
-            return DomainResult.Success(
-                CustomerImportExecutionResult(
-                    job = job.toSummary(),
-                    rows = allRows.mapNotNull { it.toDomain() },
-                    reusedExistingJob = true
-                ),
-                operationId = job.id
+        if (table.fingerprintSha256 != batch.fileFingerprint) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "File sumber tidak cocok dengan batch impor yang dipilih."
             )
         }
 
-        // Hanya baris FAILED yang disentuh; IMPORTED dan SKIPPED_DUPLICATE tetap immutable
+        val allRows = crmDao.listImportRowsForBatch(tenantId, batch.id)
+        val retryableRows = allRows.filter {
+            it.status == CustomerImportRowState.FAILED.code ||
+                it.status == CustomerImportRowState.PENDING.code
+        }
+        val existingSkipped = allRows.count { it.status == CustomerImportRowState.SKIPPED_DUPLICATE.code }
+        if (retryableRows.isEmpty()) {
+            return DomainResult.Success(
+                CustomerImportExecutionResult(
+                    job = batch.toSummary(existingSkipped),
+                    rows = allRows.mapNotNull { it.toDomain() },
+                    reusedExistingJob = true
+                ),
+                operationId = batch.id
+            )
+        }
+
+        // Hanya baris FAILED/PENDING yang disentuh; IMPORTED dan SKIPPED_DUPLICATE tetap immutable
         var retriedImported = 0
         var retriedSkipped = 0
         var retriedStillFailed = 0
         val updatedRows = allRows.toMutableList()
 
-        for (row in failedRows) {
+        for (row in retryableRows) {
+            val rawRow = table.rows.getOrNull(row.sourceRowNumber - 1) ?: emptyList()
+            val rawName = mapping.nameColumnIndex?.let { rawRow.getOrNull(it) }?.trim()?.take(200)
+            val rawPhone = mapping.phoneColumnIndex?.let { rawRow.getOrNull(it) }?.trim()?.take(80)
+            val rawAddress = mapping.addressColumnIndex?.let { rawRow.getOrNull(it) }?.trim()?.take(CustomerConstants.MAX_ADDRESS_LENGTH)
+
             val now = clockProvider.nowEpochMillis()
-            val newState = retrySingleFailedRow(tenantId, row, now)
+            val newState = retrySingleFailedRow(
+                tenantId = tenantId,
+                existingRow = row,
+                rawName = rawName,
+                rawPhone = rawPhone,
+                rawAddress = rawAddress,
+                now = now
+            )
             val idx = updatedRows.indexOfFirst { it.id == row.id }
             if (idx >= 0) updatedRows[idx] = newState
-            when (newState.rowState) {
+            when (newState.status) {
                 CustomerImportRowState.IMPORTED.code -> retriedImported++
                 CustomerImportRowState.SKIPPED_DUPLICATE.code -> retriedSkipped++
                 else -> retriedStillFailed++
             }
         }
 
-        val totalImported = updatedRows.count { it.rowState == CustomerImportRowState.IMPORTED.code }
-        val totalSkipped = updatedRows.count { it.rowState == CustomerImportRowState.SKIPPED_DUPLICATE.code }
-        val totalFailed = updatedRows.count { it.rowState == CustomerImportRowState.FAILED.code }
+        val totalSuccess = updatedRows.count { it.status == CustomerImportRowState.IMPORTED.code }
+        val totalSkipped = updatedRows.count { it.status == CustomerImportRowState.SKIPPED_DUPLICATE.code }
+        val totalFailed = updatedRows.count { it.status == CustomerImportRowState.FAILED.code }
         val finishTime = clockProvider.nowEpochMillis()
-        val updatedJob = job.copy(
-            status = computeJobStatus(job.totalRows, totalImported, totalSkipped, totalFailed).code,
-            importedCount = totalImported,
-            skippedCount = totalSkipped,
-            failedCount = totalFailed,
-            updatedAt = finishTime
+        val updatedBatch = batch.copy(
+            status = computeBatchStatus(totalFailed).code,
+            successRows = totalSuccess,
+            failedRows = totalFailed,
+            completedAt = finishTime
         )
         database.withTransaction {
-            crmDao.updateImportJob(updatedJob)
+            crmDao.updateImportBatch(updatedBatch)
             AuditHashChain.append(
                 dao = database.onboardingLicenseDao(),
                 tenantId = tenantId,
                 actorUserId = session.userId.value,
                 action = CustomerImportExportConstants.AUDIT_ACTION_IMPORT_RETRIED,
                 objectType = CustomerImportExportConstants.AUDIT_OBJECT_IMPORT_JOB,
-                objectId = job.id,
+                objectId = batch.id,
                 reason = "Retry baris FAILED impor pelanggan",
-                changeSummary = "retried=${failedRows.size};newly_imported=$retriedImported;newly_skipped=$retriedSkipped;still_failed=$retriedStillFailed",
+                changeSummary = "retried=${retryableRows.size};newly_imported=$retriedImported;newly_skipped=$retriedSkipped;still_failed=$retriedStillFailed",
                 occurredAt = finishTime,
                 idGenerator = idGenerator
             )
@@ -441,18 +464,18 @@ class RoomCustomerImportExportRepository(
 
         return DomainResult.Success(
             CustomerImportExecutionResult(
-                job = updatedJob.toSummary(),
+                job = updatedBatch.toSummary(totalSkipped),
                 rows = updatedRows.mapNotNull { it.toDomain() },
                 reusedExistingJob = true
             ),
-            operationId = job.id
+            operationId = batch.id
         )
     }
 
     private suspend fun processSingleNewRow(
         tenantId: String,
-        jobId: String,
-        rowNumber: Int,
+        batchId: String,
+        sourceRowNumber: Int,
         rawName: String?,
         rawPhone: String?,
         rawAddress: String?,
@@ -460,21 +483,25 @@ class RoomCustomerImportExportRepository(
         now: Long
     ): CustomerImportRowEntity {
         val rowId = idGenerator()
+        val rowFingerprint = CustomerImportExportConstants.computeRowFingerprint(
+            sourceRowNumber = sourceRowNumber,
+            rawName = rawName,
+            rawPhone = rawPhone,
+            rawAddress = rawAddress
+        )
         val validation = validateRowFields(rawName, rawPhone, rawAddress)
         if (validation is RowValidation.Invalid) {
             val failed = CustomerImportRowEntity(
                 id = rowId,
                 tenantId = tenantId,
-                jobId = jobId,
-                rowNumber = rowNumber,
-                rowState = CustomerImportRowState.FAILED.code,
-                rawName = rawName,
-                rawPhone = rawPhone,
-                rawAddress = rawAddress,
-                failureReason = validation.reason,
-                createdCustomerId = null,
-                attemptCount = 1,
-                updatedAt = now
+                batchId = batchId,
+                sourceRowNumber = sourceRowNumber,
+                rowFingerprint = rowFingerprint,
+                customerId = null,
+                status = CustomerImportRowState.FAILED.code,
+                errorCode = CustomerImportExportConstants.ERROR_CODE_ROW_VALIDATION_FAILED,
+                errorSummary = validation.reason,
+                processedAt = now
             )
             crmDao.insertImportRow(failed)
             return failed
@@ -485,16 +512,14 @@ class RoomCustomerImportExportRepository(
             val skipped = CustomerImportRowEntity(
                 id = rowId,
                 tenantId = tenantId,
-                jobId = jobId,
-                rowNumber = rowNumber,
-                rowState = CustomerImportRowState.SKIPPED_DUPLICATE.code,
-                rawName = rawName,
-                rawPhone = rawPhone,
-                rawAddress = rawAddress,
-                failureReason = "Nomor WhatsApp ganda dalam file impor.",
-                createdCustomerId = null,
-                attemptCount = 1,
-                updatedAt = now
+                batchId = batchId,
+                sourceRowNumber = sourceRowNumber,
+                rowFingerprint = rowFingerprint,
+                customerId = null,
+                status = CustomerImportRowState.SKIPPED_DUPLICATE.code,
+                errorCode = CustomerImportExportConstants.ERROR_CODE_DUPLICATE_PHONE,
+                errorSummary = "Nomor WhatsApp ganda dalam file impor.",
+                processedAt = now
             )
             crmDao.insertImportRow(skipped)
             return skipped
@@ -509,16 +534,14 @@ class RoomCustomerImportExportRepository(
                         val skipped = CustomerImportRowEntity(
                             id = rowId,
                             tenantId = tenantId,
-                            jobId = jobId,
-                            rowNumber = rowNumber,
-                            rowState = CustomerImportRowState.SKIPPED_DUPLICATE.code,
-                            rawName = rawName,
-                            rawPhone = rawPhone,
-                            rawAddress = rawAddress,
-                            failureReason = "Nomor WhatsApp sudah terdaftar (${existing.memberNumber}); profil tidak ditimpa.",
-                            createdCustomerId = null,
-                            attemptCount = 1,
-                            updatedAt = now
+                            batchId = batchId,
+                            sourceRowNumber = sourceRowNumber,
+                            rowFingerprint = rowFingerprint,
+                            customerId = null,
+                            status = CustomerImportRowState.SKIPPED_DUPLICATE.code,
+                            errorCode = CustomerImportExportConstants.ERROR_CODE_DUPLICATE_PHONE,
+                            errorSummary = "Nomor WhatsApp sudah terdaftar (${existing.memberNumber}); profil tidak ditimpa.",
+                            processedAt = now
                         )
                         crmDao.insertImportRow(skipped)
                         created = skipped
@@ -546,16 +569,14 @@ class RoomCustomerImportExportRepository(
                 val imported = CustomerImportRowEntity(
                     id = rowId,
                     tenantId = tenantId,
-                    jobId = jobId,
-                    rowNumber = rowNumber,
-                    rowState = CustomerImportRowState.IMPORTED.code,
-                    rawName = rawName,
-                    rawPhone = rawPhone,
-                    rawAddress = rawAddress,
-                    failureReason = null,
-                    createdCustomerId = customerId,
-                    attemptCount = 1,
-                    updatedAt = now
+                    batchId = batchId,
+                    sourceRowNumber = sourceRowNumber,
+                    rowFingerprint = rowFingerprint,
+                    customerId = customerId,
+                    status = CustomerImportRowState.IMPORTED.code,
+                    errorCode = null,
+                    errorSummary = null,
+                    processedAt = now
                 )
                 crmDao.insertImportRow(imported)
                 created = imported
@@ -566,20 +587,22 @@ class RoomCustomerImportExportRepository(
             val fallback = CustomerImportRowEntity(
                 id = rowId,
                 tenantId = tenantId,
-                jobId = jobId,
-                rowNumber = rowNumber,
-                rowState = if (isPhoneDup) CustomerImportRowState.SKIPPED_DUPLICATE.code else CustomerImportRowState.FAILED.code,
-                rawName = rawName,
-                rawPhone = rawPhone,
-                rawAddress = rawAddress,
-                failureReason = if (isPhoneDup) {
+                batchId = batchId,
+                sourceRowNumber = sourceRowNumber,
+                rowFingerprint = rowFingerprint,
+                customerId = null,
+                status = if (isPhoneDup) CustomerImportRowState.SKIPPED_DUPLICATE.code else CustomerImportRowState.FAILED.code,
+                errorCode = if (isPhoneDup) {
+                    CustomerImportExportConstants.ERROR_CODE_DUPLICATE_PHONE
+                } else {
+                    CustomerImportExportConstants.ERROR_CODE_CONSTRAINT_FAILED
+                },
+                errorSummary = if (isPhoneDup) {
                     "Nomor WhatsApp sudah terdaftar; profil tidak ditimpa."
                 } else {
                     "Baris melanggar aturan integritas database."
                 },
-                createdCustomerId = null,
-                attemptCount = 1,
-                updatedAt = now
+                processedAt = now
             )
             crmDao.insertImportRow(fallback)
             fallback
@@ -589,15 +612,25 @@ class RoomCustomerImportExportRepository(
     private suspend fun retrySingleFailedRow(
         tenantId: String,
         existingRow: CustomerImportRowEntity,
+        rawName: String?,
+        rawPhone: String?,
+        rawAddress: String?,
         now: Long
     ): CustomerImportRowEntity {
-        val nextAttempt = existingRow.attemptCount + 1
-        val validation = validateRowFields(existingRow.rawName, existingRow.rawPhone, existingRow.rawAddress)
+        val rowFingerprint = CustomerImportExportConstants.computeRowFingerprint(
+            sourceRowNumber = existingRow.sourceRowNumber,
+            rawName = rawName,
+            rawPhone = rawPhone,
+            rawAddress = rawAddress
+        )
+        val validation = validateRowFields(rawName, rawPhone, rawAddress)
         if (validation is RowValidation.Invalid) {
             val stillFailed = existingRow.copy(
-                failureReason = validation.reason,
-                attemptCount = nextAttempt,
-                updatedAt = now
+                rowFingerprint = rowFingerprint,
+                status = CustomerImportRowState.FAILED.code,
+                errorCode = CustomerImportExportConstants.ERROR_CODE_ROW_VALIDATION_FAILED,
+                errorSummary = validation.reason,
+                processedAt = now
             )
             crmDao.updateImportRow(stillFailed)
             return stillFailed
@@ -611,11 +644,12 @@ class RoomCustomerImportExportRepository(
                     val existing = customerDao.getByNormalizedPhone(tenantId, valid.normalizedPhone)
                     if (existing != null) {
                         val skipped = existingRow.copy(
-                            rowState = CustomerImportRowState.SKIPPED_DUPLICATE.code,
-                            failureReason = "Nomor WhatsApp sudah terdaftar (${existing.memberNumber}); profil tidak ditimpa.",
-                            createdCustomerId = null,
-                            attemptCount = nextAttempt,
-                            updatedAt = now
+                            rowFingerprint = rowFingerprint,
+                            customerId = null,
+                            status = CustomerImportRowState.SKIPPED_DUPLICATE.code,
+                            errorCode = CustomerImportExportConstants.ERROR_CODE_DUPLICATE_PHONE,
+                            errorSummary = "Nomor WhatsApp sudah terdaftar (${existing.memberNumber}); profil tidak ditimpa.",
+                            processedAt = now
                         )
                         crmDao.updateImportRow(skipped)
                         result = skipped
@@ -640,11 +674,12 @@ class RoomCustomerImportExportRepository(
                     )
                 )
                 val imported = existingRow.copy(
-                    rowState = CustomerImportRowState.IMPORTED.code,
-                    failureReason = null,
-                    createdCustomerId = customerId,
-                    attemptCount = nextAttempt,
-                    updatedAt = now
+                    rowFingerprint = rowFingerprint,
+                    customerId = customerId,
+                    status = CustomerImportRowState.IMPORTED.code,
+                    errorCode = null,
+                    errorSummary = null,
+                    processedAt = now
                 )
                 crmDao.updateImportRow(imported)
                 result = imported
@@ -652,9 +687,11 @@ class RoomCustomerImportExportRepository(
             result!!
         } catch (_: SQLiteConstraintException) {
             val stillFailed = existingRow.copy(
-                failureReason = "Gagal menyimpan ulang baris karena konflik data.",
-                attemptCount = nextAttempt,
-                updatedAt = now
+                rowFingerprint = rowFingerprint,
+                status = CustomerImportRowState.FAILED.code,
+                errorCode = CustomerImportExportConstants.ERROR_CODE_CONSTRAINT_FAILED,
+                errorSummary = "Gagal menyimpan ulang baris karena konflik data.",
+                processedAt = now
             )
             crmDao.updateImportRow(stillFailed)
             stillFailed
@@ -676,8 +713,13 @@ class RoomCustomerImportExportRepository(
         )
         if (guard is DomainResult.Failure) return guard
 
-        val jobs = crmDao.listImportJobs(session.tenantId.value, limit.coerceIn(1, 100))
-        DomainResult.Success(jobs.map { it.toSummary() })
+        val tenantId = session.tenantId.value
+        val batches = crmDao.listImportBatches(tenantId, limit.coerceIn(1, 100))
+        DomainResult.Success(
+            batches.map { batch ->
+                batch.toSummary(crmDao.countSkippedRowsForBatch(tenantId, batch.id))
+            }
+        )
     } catch (ce: CancellationException) {
         throw ce
     } catch (_: SQLiteException) {
@@ -703,15 +745,16 @@ class RoomCustomerImportExportRepository(
         if (guard is DomainResult.Failure) return guard
 
         val tenantId = session.tenantId.value
-        val job = crmDao.getImportJobById(tenantId, jobId)
+        val batch = crmDao.getImportBatchById(tenantId, jobId)
             ?: return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Riwayat impor tidak ditemukan pada toko aktif."
             )
-        val rows = crmDao.listImportRowsForJob(tenantId, job.id)
+        val rows = crmDao.listImportRowsForBatch(tenantId, batch.id)
+        val skippedCount = rows.count { it.status == CustomerImportRowState.SKIPPED_DUPLICATE.code }
         DomainResult.Success(
             CustomerImportJobDetail(
-                job = job.toSummary(),
+                job = batch.toSummary(skippedCount),
                 rows = rows.mapNotNull { it.toDomain() }
             )
         )
@@ -760,7 +803,11 @@ class RoomCustomerImportExportRepository(
                     .joinToString(" | ") { it.segmentName }
                 val preferences = crmDao.listPreferencesForCustomer(tenantId, profile.id)
                     .joinToString(" | ") { pref ->
-                        val label = listOfNotNull(pref.productName, pref.preferenceText).joinToString(" - ")
+                        val label = when {
+                            pref.productName != null && !pref.productName.equals(pref.preferenceValue, ignoreCase = true) ->
+                                "${pref.productName} - ${pref.preferenceValue}"
+                            else -> pref.preferenceValue
+                        }
                         "${pref.preferenceType}: $label"
                     }
                 CustomerExportRow(
@@ -872,38 +919,32 @@ class RoomCustomerImportExportRepository(
         return RowValidation.Valid(cleanName, normalizedPhone, cleanAddress)
     }
 
-    private fun computeJobStatus(
-        totalRows: Int,
-        importedCount: Int,
-        skippedCount: Int,
-        failedCount: Int
-    ): CustomerImportJobStatus = when {
-        totalRows == 0 -> CustomerImportJobStatus.COMPLETED
-        failedCount == 0 -> CustomerImportJobStatus.COMPLETED
-        importedCount == 0 && skippedCount == 0 -> CustomerImportJobStatus.FAILED
-        else -> CustomerImportJobStatus.PARTIAL
-    }
+    private fun computeBatchStatus(failedRows: Int): CustomerImportJobStatus =
+        if (failedRows == 0) CustomerImportJobStatus.COMPLETED else CustomerImportJobStatus.PARTIAL
 
-    private fun CustomerImportJobEntity.toSummary(): CustomerImportJobSummary = CustomerImportJobSummary(
-        id = id,
-        fileFingerprint = fileFingerprint,
-        fileName = fileName,
-        fileFormat = if (fileFormat.equals("XLSX", ignoreCase = true)) CustomerFileFormat.XLSX else CustomerFileFormat.CSV,
-        status = when (status) {
-            "COMPLETED" -> CustomerImportJobStatus.COMPLETED
-            "FAILED" -> CustomerImportJobStatus.FAILED
-            else -> CustomerImportJobStatus.PARTIAL
-        },
-        totalRows = totalRows,
-        importedCount = importedCount,
-        skippedCount = skippedCount,
-        failedCount = failedCount,
-        createdAtEpochMillis = createdAt,
-        updatedAtEpochMillis = updatedAt
-    )
+    private fun CustomerImportBatchEntity.toSummary(skippedCount: Int): CustomerImportJobSummary =
+        CustomerImportJobSummary(
+            id = id,
+            fileFingerprint = fileFingerprint,
+            fileNameSnapshot = fileNameSnapshot,
+            status = when (status) {
+                "PREVIEWED" -> CustomerImportJobStatus.PREVIEWED
+                "PROCESSING" -> CustomerImportJobStatus.PROCESSING
+                "COMPLETED" -> CustomerImportJobStatus.COMPLETED
+                else -> CustomerImportJobStatus.PARTIAL
+            },
+            totalRows = totalRows,
+            successRows = successRows,
+            skippedCount = skippedCount,
+            failedRows = failedRows,
+            createdBy = createdBy,
+            createdAtEpochMillis = createdAt,
+            completedAtEpochMillis = completedAt
+        )
 
     private fun CustomerImportRowEntity.toDomain(): CustomerImportRowRecord? {
-        val state = when (rowState) {
+        val rowStatus = when (status) {
+            "PENDING" -> CustomerImportRowState.PENDING
             "IMPORTED" -> CustomerImportRowState.IMPORTED
             "SKIPPED_DUPLICATE" -> CustomerImportRowState.SKIPPED_DUPLICATE
             "FAILED" -> CustomerImportRowState.FAILED
@@ -911,15 +952,14 @@ class RoomCustomerImportExportRepository(
         }
         return CustomerImportRowRecord(
             id = id,
-            rowNumber = rowNumber,
-            rowState = state,
-            rawName = rawName,
-            rawPhone = rawPhone,
-            rawAddress = rawAddress,
-            failureReason = failureReason,
-            createdCustomerId = createdCustomerId,
-            attemptCount = attemptCount,
-            updatedAtEpochMillis = updatedAt
+            batchId = batchId,
+            sourceRowNumber = sourceRowNumber,
+            rowFingerprint = rowFingerprint,
+            customerId = customerId,
+            status = rowStatus,
+            errorCode = errorCode,
+            errorSummary = errorSummary,
+            processedAtEpochMillis = processedAt
         )
     }
 }

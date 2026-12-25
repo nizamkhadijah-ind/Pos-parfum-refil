@@ -71,7 +71,9 @@ class RetryFailedImportRowsUseCase(
 ) {
     suspend fun execute(
         session: SessionContext,
-        jobId: String
+        jobId: String,
+        table: ParsedCustomerTable,
+        mapping: CustomerImportColumnMapping
     ): DomainResult<CustomerImportExecutionResult> {
         val perm = session.requirePermission(CustomerConstants.PERMISSION_MANAGE_CUSTOMERS)
         if (perm is DomainResult.Failure) return perm
@@ -81,7 +83,13 @@ class RetryFailedImportRowsUseCase(
                 safeMessage = "Riwayat impor tidak valid."
             )
         }
-        return repository.retryFailedRows(session, jobId.trim())
+        if (mapping.nameColumnIndex == null || mapping.nameColumnIndex !in table.headers.indices) {
+            return DomainResult.Failure(
+                code = ErrorCode.FIELD_REQUIRED,
+                safeMessage = "Pemetaan kolom Nama Pelanggan wajib dipilih."
+            )
+        }
+        return repository.retryFailedRows(session, jobId.trim(), table, mapping)
     }
 }
 

@@ -83,10 +83,10 @@ class RoomCustomerMergeRepository(
 
         val txCount = crmDao.countTransactionsForCustomer(tenantId, source.id)
         val targetPrefSigs = crmDao.getRawPreferencesForCustomer(tenantId, target.id).map {
-            "${it.preferenceType}|${it.productId.orEmpty()}|${it.preferenceText.orEmpty().trim().lowercase()}"
+            "${it.preferenceType}|${it.productId.orEmpty()}|${it.preferenceValue.trim().lowercase()}"
         }.toSet()
         val prefCount = crmDao.getRawPreferencesForCustomer(tenantId, source.id).count {
-            "${it.preferenceType}|${it.productId.orEmpty()}|${it.preferenceText.orEmpty().trim().lowercase()}" !in targetPrefSigs
+            "${it.preferenceType}|${it.productId.orEmpty()}|${it.preferenceValue.trim().lowercase()}" !in targetPrefSigs
         }
         val targetSegIds = crmDao.listRawMembershipsForCustomer(tenantId, target.id).map { it.segmentId }.toSet()
         val segCount = crmDao.listRawMembershipsForCustomer(tenantId, source.id).count { it.segmentId !in targetSegIds }
@@ -201,13 +201,13 @@ class RoomCustomerMergeRepository(
                 val sourcePrefs = crmDao.getRawPreferencesForCustomer(tenantId, source.id)
                 val targetPrefs = crmDao.getRawPreferencesForCustomer(tenantId, target.id)
                 val targetPrefSignatures = targetPrefs.map {
-                    "${it.preferenceType}|${it.productId.orEmpty()}|${it.preferenceText.orEmpty().trim().lowercase()}"
+                    "${it.preferenceType}|${it.productId.orEmpty()}|${it.preferenceValue.trim().lowercase()}"
                 }.toMutableSet()
                 var prefsMoved = 0
                 for (pref in sourcePrefs) {
-                    val sig = "${pref.preferenceType}|${pref.productId.orEmpty()}|${pref.preferenceText.orEmpty().trim().lowercase()}"
+                    val sig = "${pref.preferenceType}|${pref.productId.orEmpty()}|${pref.preferenceValue.trim().lowercase()}"
                     if (targetPrefSignatures.add(sig)) {
-                        crmDao.reassignPreferenceToCustomer(tenantId, pref.id, target.id)
+                        crmDao.reassignPreferenceToCustomer(tenantId, pref.id, target.id, now)
                         prefsMoved++
                     }
                 }
@@ -227,7 +227,8 @@ class RoomCustomerMergeRepository(
                                 tenantId = tenantId,
                                 segmentId = membership.segmentId,
                                 customerId = target.id,
-                                createdAt = now
+                                createdAt = now,
+                                createdBy = session.userId.value
                             )
                         )
                         if (inserted > 0L) segmentsMoved++ else segmentsSkipped++

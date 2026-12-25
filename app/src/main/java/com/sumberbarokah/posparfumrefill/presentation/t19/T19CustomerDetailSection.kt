@@ -183,9 +183,9 @@ fun T19CustomerDetailSection(
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
                                     )
                                 }
-                                pref.preferenceText?.let { note ->
+                                if (pref.productName == null || !pref.productName.equals(pref.preferenceValue, ignoreCase = true)) {
                                     Text(
-                                        text = note,
+                                        text = pref.preferenceValue,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

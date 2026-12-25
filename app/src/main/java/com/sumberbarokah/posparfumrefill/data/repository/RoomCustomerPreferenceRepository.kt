@@ -160,15 +160,28 @@ class RoomCustomerPreferenceRepository(
                     null
                 }
 
+                val resolvedPreferenceValue = input.preferenceText
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: product?.productName
+                    ?: return@withTransaction run {
+                        outcome = DomainResult.Failure(
+                            code = ErrorCode.VALIDATION_ERROR,
+                            safeMessage = "Nilai preferensi aroma wajib diisi."
+                        )
+                    }
+
                 val prefId = idGenerator()
                 val entity = CustomerFragrancePreferenceEntity(
                     id = prefId,
                     tenantId = tenantId,
                     customerId = customer.id,
                     productId = product?.id,
-                    preferenceText = input.preferenceText,
                     preferenceType = input.preferenceType.code,
-                    createdAt = now
+                    preferenceValue = resolvedPreferenceValue,
+                    createdAt = now,
+                    updatedAt = now,
+                    createdBy = session.userId.value
                 )
                 crmDao.insertPreference(entity)
 
@@ -193,9 +206,11 @@ class RoomCustomerPreferenceRepository(
                         productId = product?.id,
                         productName = product?.productName,
                         productBrand = product?.brand,
-                        preferenceText = entity.preferenceText,
                         preferenceType = input.preferenceType,
-                        createdAtEpochMillis = now
+                        preferenceValue = entity.preferenceValue,
+                        createdAtEpochMillis = now,
+                        updatedAtEpochMillis = now,
+                        createdBy = entity.createdBy
                     ),
                     operationId = prefId
                 )
@@ -294,9 +309,11 @@ class RoomCustomerPreferenceRepository(
             productId = productId,
             productName = productName,
             productBrand = productBrand,
-            preferenceText = preferenceText,
             preferenceType = type,
-            createdAtEpochMillis = createdAt
+            preferenceValue = preferenceValue,
+            createdAtEpochMillis = createdAt,
+            updatedAtEpochMillis = updatedAt,
+            createdBy = createdBy
         )
     }
 }

@@ -489,7 +489,7 @@ private fun ImportTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = detail.job.fileName,
+                        text = detail.job.fileNameSnapshot,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         modifier = Modifier.weight(1f)
                     )
@@ -498,10 +498,10 @@ private fun ImportTabContent(
                     }
                 }
                 Text(
-                    text = "${detail.job.importedCount} berhasil • ${detail.job.skippedCount} duplikat • ${detail.job.failedCount} gagal",
+                    text = "${detail.job.successRows} berhasil • ${detail.job.skippedCount} duplikat • ${detail.job.failedRows} gagal",
                     style = MaterialTheme.typography.bodySmall
                 )
-                if (detail.job.failedCount > 0) {
+                if (detail.job.failedRows > 0) {
                     Button(
                         onClick = { onRetryFailed(detail.job.id) },
                         enabled = !importState.isExecuting,
@@ -511,17 +511,20 @@ private fun ImportTabContent(
                             .heightIn(min = 48.dp)
                             .testTag("t19_retry_failed_rows_button")
                     ) {
-                        Text(if (importState.isExecuting) "Memproses..." else "Retry Hanya Baris Gagal (${detail.job.failedCount})")
+                        Text(if (importState.isExecuting) "Memproses..." else "Retry Hanya Baris Gagal (${detail.job.failedRows})")
                     }
                 }
                 detail.rows.take(25).forEach { r ->
-                    val tint = when (r.rowState) {
+                    val tint = when (r.status) {
                         CustomerImportRowState.IMPORTED -> posSuccessInkColor()
                         CustomerImportRowState.SKIPPED_DUPLICATE -> posWarningInkColor()
+                        CustomerImportRowState.PENDING -> MaterialTheme.colorScheme.onSurfaceVariant
                         CustomerImportRowState.FAILED -> posErrorInkColor()
                     }
+                    val codeSuffix = r.errorCode?.let { " [$it]" }.orEmpty()
+                    val summarySuffix = r.errorSummary?.let { " — $it" }.orEmpty()
                     Text(
-                        text = "Baris ${r.rowNumber}: ${r.rawName ?: "-"} • ${r.rowState.label}${r.failureReason?.let { " — $it" }.orEmpty()}",
+                        text = "Baris ${r.sourceRowNumber}: ${r.status.label}$codeSuffix$summarySuffix",
                         style = MaterialTheme.typography.labelSmall,
                         color = tint
                     )
@@ -549,11 +552,11 @@ private fun ImportTabContent(
             ) {
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${job.fileName} (${job.fileFormat.code})",
+                        text = job.fileNameSnapshot,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
                     )
                     Text(
-                        text = "${job.status.label} • ${job.importedCount} masuk, ${job.skippedCount} duplikat, ${job.failedCount} gagal",
+                        text = "${job.status.label} • ${job.successRows} masuk, ${job.skippedCount} duplikat, ${job.failedRows} gagal",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

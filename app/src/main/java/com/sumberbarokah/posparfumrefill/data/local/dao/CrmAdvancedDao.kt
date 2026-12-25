@@ -7,7 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerFragrancePreferenceEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportJobEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportBatchEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportRowEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerProfileEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerSegmentEntity
@@ -21,9 +21,11 @@ data class PreferenceWithProductRow(
     @ColumnInfo(name = "product_id") val productId: String?,
     @ColumnInfo(name = "product_name") val productName: String?,
     @ColumnInfo(name = "product_brand") val productBrand: String?,
-    @ColumnInfo(name = "preference_text") val preferenceText: String?,
     @ColumnInfo(name = "preference_type") val preferenceType: String,
-    @ColumnInfo(name = "created_at") val createdAt: Long
+    @ColumnInfo(name = "preference_value") val preferenceValue: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "created_by") val createdBy: String
 )
 
 data class SegmentWithCountRow(
@@ -33,6 +35,8 @@ data class SegmentWithCountRow(
     @ColumnInfo(name = "description") val description: String?,
     @ColumnInfo(name = "is_active") val isActive: Int,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "created_by") val createdBy: String,
     @ColumnInfo(name = "member_count") val memberCount: Int
 )
 
@@ -48,7 +52,8 @@ interface CrmAdvancedDao {
         """
         SELECT p.id, p.tenant_id, p.customer_id, p.product_id,
                c.product_name, c.brand AS product_brand,
-               p.preference_text, p.preference_type, p.created_at
+               p.preference_type, p.preference_value,
+               p.created_at, p.updated_at, p.created_by
         FROM customer_fragrance_preference p
         LEFT JOIN product_catalog c
           ON c.tenant_id = p.tenant_id AND c.id = p.product_id
@@ -98,14 +103,15 @@ interface CrmAdvancedDao {
     @Query(
         """
         UPDATE customer_fragrance_preference
-        SET customer_id = :targetCustomerId
+        SET customer_id = :targetCustomerId, updated_at = :updatedAt
         WHERE tenant_id = :tenantId AND id = :preferenceId
         """
     )
     suspend fun reassignPreferenceToCustomer(
         tenantId: String,
         preferenceId: String,
-        targetCustomerId: String
+        targetCustomerId: String,
+        updatedAt: Long
     ): Int
 
     @Query(
@@ -167,7 +173,8 @@ interface CrmAdvancedDao {
 
     @Query(
         """
-        SELECT s.id, s.tenant_id, s.segment_name, s.description, s.is_active, s.created_at,
+        SELECT s.id, s.tenant_id, s.segment_name, s.description, s.is_active,
+               s.created_at, s.updated_at, s.created_by,
                (SELECT COUNT(*) FROM customer_segment_member m
                 WHERE m.tenant_id = s.tenant_id AND m.segment_id = s.id) AS member_count
         FROM customer_segment s
@@ -234,50 +241,50 @@ interface CrmAdvancedDao {
         customerId: String
     ): List<CustomerSegmentMemberEntity>
 
-    // ---------- Import Jobs & Rows ----------
+    // ---------- Import Batches & Rows ----------
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertImportJob(entity: CustomerImportJobEntity)
+    suspend fun insertImportBatch(entity: CustomerImportBatchEntity)
 
     @Update
-    suspend fun updateImportJob(entity: CustomerImportJobEntity): Int
+    suspend fun updateImportBatch(entity: CustomerImportBatchEntity): Int
 
     @Query(
         """
-        SELECT * FROM customer_import_job
+        SELECT * FROM customer_import_batch
         WHERE tenant_id = :tenantId AND file_fingerprint = :fingerprint
         LIMIT 1
         """
     )
-    suspend fun getImportJobByFingerprint(
+    suspend fun getImportBatchByFingerprint(
         tenantId: String,
         fingerprint: String
-    ): CustomerImportJobEntity?
+    ): CustomerImportBatchEntity?
 
     @Query(
         """
-        SELECT * FROM customer_import_job
-        WHERE tenant_id = :tenantId AND id = :jobId
+        SELECT * FROM customer_import_batch
+        WHERE tenant_id = :tenantId AND id = :batchId
         LIMIT 1
         """
     )
-    suspend fun getImportJobById(
+    suspend fun getImportBatchById(
         tenantId: String,
-        jobId: String
-    ): CustomerImportJobEntity?
+        batchId: String
+    ): CustomerImportBatchEntity?
 
     @Query(
         """
-        SELECT * FROM customer_import_job
+        SELECT * FROM customer_import_batch
         WHERE tenant_id = :tenantId
-        ORDER BY updated_at DESC, created_at DESC
+        ORDER BY COALESCE(completed_at, created_at) DESC, created_at DESC
         LIMIT :limit
         """
     )
-    suspend fun listImportJobs(
+    suspend fun listImportBatches(
         tenantId: String,
         limit: Int = 50
-    ): List<CustomerImportJobEntity>
+    ): List<CustomerImportBatchEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertImportRow(entity: CustomerImportRowEntity)
@@ -288,14 +295,25 @@ interface CrmAdvancedDao {
     @Query(
         """
         SELECT * FROM customer_import_row
-        WHERE tenant_id = :tenantId AND job_id = :jobId
-        ORDER BY row_number ASC
+        WHERE tenant_id = :tenantId AND batch_id = :batchId
+        ORDER BY source_row_number ASC
         """
     )
-    suspend fun listImportRowsForJob(
+    suspend fun listImportRowsForBatch(
         tenantId: String,
-        jobId: String
+        batchId: String
     ): List<CustomerImportRowEntity>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM customer_import_row
+        WHERE tenant_id = :tenantId AND batch_id = :batchId AND status = 'SKIPPED_DUPLICATE'
+        """
+    )
+    suspend fun countSkippedRowsForBatch(
+        tenantId: String,
+        batchId: String
+    ): Int
 
     // ---------- Export & Merge helpers ----------
 
@@ -462,19 +480,6 @@ interface CrmAdvancedDao {
     suspend fun countPreferencesForCustomer(
         tenantId: String,
         customerId: String
-    ): Int
-
-    @Query(
-        """
-        UPDATE customer_import_row
-        SET created_customer_id = :targetCustomerId
-        WHERE tenant_id = :tenantId AND created_customer_id = :sourceCustomerId
-        """
-    )
-    suspend fun keepImportRowLinkToSourceSafeCount(
-        tenantId: String,
-        sourceCustomerId: String,
-        targetCustomerId: String
     ): Int
 
     @Query(

@@ -38,9 +38,11 @@ data class CustomerFragrancePreferenceRecord(
     val productId: String?,
     val productName: String?,
     val productBrand: String?,
-    val preferenceText: String?,
     val preferenceType: FragrancePreferenceType,
-    val createdAtEpochMillis: Long
+    val preferenceValue: String,
+    val createdAtEpochMillis: Long,
+    val updatedAtEpochMillis: Long,
+    val createdBy: String
 )
 
 data class AddCustomerPreferenceInput(

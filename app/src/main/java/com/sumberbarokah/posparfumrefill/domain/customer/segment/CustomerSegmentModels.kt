@@ -24,7 +24,9 @@ data class CustomerSegmentRecord(
     val description: String?,
     val isActive: Boolean,
     val memberCount: Int = 0,
-    val createdAtEpochMillis: Long
+    val createdAtEpochMillis: Long,
+    val updatedAtEpochMillis: Long,
+    val createdBy: String
 )
 
 data class CreateCustomerSegmentInput(

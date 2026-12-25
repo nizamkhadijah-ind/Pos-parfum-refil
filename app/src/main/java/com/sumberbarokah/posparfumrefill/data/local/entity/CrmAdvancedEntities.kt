@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Tabel preferensi aroma pelanggan (docs/03-DATABASE-SCHEMA.md §9.2 — schema v12 / T19).
+ * Tabel preferensi aroma pelanggan (docs/03-DATABASE-SCHEMA.md Addendum T19 — schema v12).
  *
  * Tipe yang didukung: LIKES, AVOIDS, FAMILY, CHARACTER, INTENSITY, CONTEXT.
  * Relasi product_id bersifat opsional dan tetap tenant-scoped melalui composite FK.
@@ -32,12 +32,19 @@ import androidx.room.PrimaryKey
             parentColumns = ["tenant_id", "id"],
             childColumns = ["tenant_id", "product_id"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = AppUserEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "created_by"],
+            onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index(value = ["tenant_id", "id"], unique = true),
         Index(value = ["tenant_id", "customer_id", "created_at"]),
-        Index(value = ["tenant_id", "product_id"])
+        Index(value = ["tenant_id", "product_id"]),
+        Index(value = ["tenant_id", "created_by"])
     ]
 )
 data class CustomerFragrancePreferenceEntity(
@@ -50,17 +57,21 @@ data class CustomerFragrancePreferenceEntity(
     val customerId: String,
     @ColumnInfo(name = "product_id")
     val productId: String? = null,
-    @ColumnInfo(name = "preference_text")
-    val preferenceText: String? = null,
     @ColumnInfo(name = "preference_type")
     val preferenceType: String,
+    @ColumnInfo(name = "preference_value")
+    val preferenceValue: String,
     @ColumnInfo(name = "created_at")
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long,
+    @ColumnInfo(name = "created_by")
+    val createdBy: String
 )
 
 /**
- * Tabel segmen pelanggan (docs/03-DATABASE-SCHEMA.md §9.3 — schema v12 / T19).
- * Kolom `is_active` ditambahkan agar segmen dapat dinonaktifkan tanpa menghapus histori keanggotaan.
+ * Tabel segmen pelanggan (docs/03-DATABASE-SCHEMA.md Addendum T19 — schema v12).
+ * Kolom `is_active` memungkinkan penonaktifan tanpa menghapus histori keanggotaan.
  */
 @Entity(
     tableName = "customer_segment",
@@ -70,11 +81,18 @@ data class CustomerFragrancePreferenceEntity(
             parentColumns = ["id"],
             childColumns = ["tenant_id"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = AppUserEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "created_by"],
+            onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index(value = ["tenant_id", "id"], unique = true),
-        Index(value = ["tenant_id", "segment_name"], unique = true)
+        Index(value = ["tenant_id", "segment_name"], unique = true),
+        Index(value = ["tenant_id", "created_by"])
     ]
 )
 data class CustomerSegmentEntity(
@@ -90,11 +108,15 @@ data class CustomerSegmentEntity(
     @ColumnInfo(name = "is_active", defaultValue = "1")
     val isActive: Int = 1,
     @ColumnInfo(name = "created_at")
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long,
+    @ColumnInfo(name = "created_by")
+    val createdBy: String
 )
 
 /**
- * Tabel keanggotaan segmen pelanggan (docs/03-DATABASE-SCHEMA.md §9.3 — schema v12 / T19).
+ * Tabel keanggotaan segmen pelanggan (docs/03-DATABASE-SCHEMA.md Addendum T19 — schema v12).
  * UNIQUE(tenant_id, segment_id, customer_id) menjamin keanggotaan idempoten.
  */
 @Entity(
@@ -111,12 +133,19 @@ data class CustomerSegmentEntity(
             parentColumns = ["tenant_id", "id"],
             childColumns = ["tenant_id", "customer_id"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = AppUserEntity::class,
+            parentColumns = ["tenant_id", "id"],
+            childColumns = ["tenant_id", "created_by"],
+            onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index(value = ["tenant_id", "id"], unique = true),
         Index(value = ["tenant_id", "segment_id", "customer_id"], unique = true),
-        Index(value = ["tenant_id", "customer_id"])
+        Index(value = ["tenant_id", "customer_id"]),
+        Index(value = ["tenant_id", "created_by"])
     ]
 )
 data class CustomerSegmentMemberEntity(
@@ -130,16 +159,18 @@ data class CustomerSegmentMemberEntity(
     @ColumnInfo(name = "customer_id")
     val customerId: String,
     @ColumnInfo(name = "created_at")
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(name = "created_by")
+    val createdBy: String
 )
 
 /**
- * Riwayat impor CSV/XLSX pelanggan per file fingerprint (T19 offline idempotent retry).
- * UNIQUE(tenant_id, file_fingerprint) memastikan retry hanya memproses ulang baris FAILED
- * tanpa menggandakan profil yang sudah diimpor.
+ * Metadata batch impor CSV/XLSX pelanggan per file fingerprint
+ * (docs/03-DATABASE-SCHEMA.md Addendum T19 — schema v12).
+ * Hanya menyimpan metadata proses, bukan salinan isi data pribadi file.
  */
 @Entity(
-    tableName = "customer_import_job",
+    tableName = "customer_import_batch",
     foreignKeys = [
         ForeignKey(
             entity = TenantEntity::class,
@@ -161,7 +192,7 @@ data class CustomerSegmentMemberEntity(
         Index(value = ["tenant_id", "created_at"])
     ]
 )
-data class CustomerImportJobEntity(
+data class CustomerImportBatchEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")
     val id: String,
@@ -169,55 +200,50 @@ data class CustomerImportJobEntity(
     val tenantId: String,
     @ColumnInfo(name = "file_fingerprint")
     val fileFingerprint: String,
-    @ColumnInfo(name = "file_name")
-    val fileName: String,
-    @ColumnInfo(name = "file_format")
-    val fileFormat: String,
-    @ColumnInfo(name = "column_mapping_json")
-    val columnMappingJson: String,
+    @ColumnInfo(name = "file_name_snapshot")
+    val fileNameSnapshot: String,
     @ColumnInfo(name = "status")
     val status: String,
     @ColumnInfo(name = "total_rows")
     val totalRows: Int,
-    @ColumnInfo(name = "imported_count")
-    val importedCount: Int,
-    @ColumnInfo(name = "skipped_count")
-    val skippedCount: Int,
-    @ColumnInfo(name = "failed_count")
-    val failedCount: Int,
+    @ColumnInfo(name = "success_rows", defaultValue = "0")
+    val successRows: Int = 0,
+    @ColumnInfo(name = "failed_rows", defaultValue = "0")
+    val failedRows: Int = 0,
     @ColumnInfo(name = "created_by")
     val createdBy: String,
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
-    @ColumnInfo(name = "updated_at")
-    val updatedAt: Long
+    @ColumnInfo(name = "completed_at")
+    val completedAt: Long? = null
 )
 
 /**
- * Status & hasil impor tiap baris CSV/XLSX (T19).
- * Retry hanya memproses baris berstatus FAILED; baris IMPORTED dan SKIPPED_DUPLICATE dilewati.
+ * Metadata status & hasil impor tiap baris CSV/XLSX
+ * (docs/03-DATABASE-SCHEMA.md Addendum T19 — schema v12).
+ * Tidak menyimpan salinan raw PII (nama/telepon/alamat) dari file sumber.
  */
 @Entity(
     tableName = "customer_import_row",
     foreignKeys = [
         ForeignKey(
-            entity = CustomerImportJobEntity::class,
+            entity = CustomerImportBatchEntity::class,
             parentColumns = ["tenant_id", "id"],
-            childColumns = ["tenant_id", "job_id"],
+            childColumns = ["tenant_id", "batch_id"],
             onDelete = ForeignKey.RESTRICT
         ),
         ForeignKey(
             entity = CustomerProfileEntity::class,
             parentColumns = ["tenant_id", "id"],
-            childColumns = ["tenant_id", "created_customer_id"],
+            childColumns = ["tenant_id", "customer_id"],
             onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index(value = ["tenant_id", "id"], unique = true),
-        Index(value = ["tenant_id", "job_id", "row_number"], unique = true),
-        Index(value = ["tenant_id", "job_id", "row_state"]),
-        Index(value = ["tenant_id", "created_customer_id"])
+        Index(value = ["tenant_id", "batch_id", "source_row_number"], unique = true),
+        Index(value = ["tenant_id", "batch_id", "status"]),
+        Index(value = ["tenant_id", "customer_id"])
     ]
 )
 data class CustomerImportRowEntity(
@@ -226,24 +252,20 @@ data class CustomerImportRowEntity(
     val id: String,
     @ColumnInfo(name = "tenant_id")
     val tenantId: String,
-    @ColumnInfo(name = "job_id")
-    val jobId: String,
-    @ColumnInfo(name = "row_number")
-    val rowNumber: Int,
-    @ColumnInfo(name = "row_state")
-    val rowState: String,
-    @ColumnInfo(name = "raw_name")
-    val rawName: String? = null,
-    @ColumnInfo(name = "raw_phone")
-    val rawPhone: String? = null,
-    @ColumnInfo(name = "raw_address")
-    val rawAddress: String? = null,
-    @ColumnInfo(name = "failure_reason")
-    val failureReason: String? = null,
-    @ColumnInfo(name = "created_customer_id")
-    val createdCustomerId: String? = null,
-    @ColumnInfo(name = "attempt_count", defaultValue = "1")
-    val attemptCount: Int = 1,
-    @ColumnInfo(name = "updated_at")
-    val updatedAt: Long
+    @ColumnInfo(name = "batch_id")
+    val batchId: String,
+    @ColumnInfo(name = "source_row_number")
+    val sourceRowNumber: Int,
+    @ColumnInfo(name = "row_fingerprint")
+    val rowFingerprint: String,
+    @ColumnInfo(name = "customer_id")
+    val customerId: String? = null,
+    @ColumnInfo(name = "status")
+    val status: String,
+    @ColumnInfo(name = "error_code")
+    val errorCode: String? = null,
+    @ColumnInfo(name = "error_summary")
+    val errorSummary: String? = null,
+    @ColumnInfo(name = "processed_at")
+    val processedAt: Long? = null
 )

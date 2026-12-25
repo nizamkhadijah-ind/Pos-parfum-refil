@@ -135,7 +135,9 @@ class RoomCustomerSegmentRepository(
                     segmentName = input.segmentName,
                     description = input.description,
                     isActive = 1,
-                    createdAt = now
+                    createdAt = now,
+                    updatedAt = now,
+                    createdBy = session.userId.value
                 )
                 crmDao.insertSegment(entity)
 
@@ -220,7 +222,8 @@ class RoomCustomerSegmentRepository(
 
                 val updated = existing.copy(
                     segmentName = input.segmentName,
-                    description = input.description
+                    description = input.description,
+                    updatedAt = now
                 )
                 crmDao.updateSegment(updated)
 
@@ -298,7 +301,10 @@ class RoomCustomerSegmentRepository(
                     return@withTransaction
                 }
 
-                val updated = existing.copy(isActive = targetActive)
+                val updated = existing.copy(
+                    isActive = targetActive,
+                    updatedAt = now
+                )
                 crmDao.updateSegment(updated)
 
                 AuditHashChain.append(
@@ -403,7 +409,8 @@ class RoomCustomerSegmentRepository(
                         tenantId = tenantId,
                         segmentId = segment.id,
                         customerId = customer.id,
-                        createdAt = now
+                        createdAt = now,
+                        createdBy = session.userId.value
                     )
                 )
                 if (inserted > 0L) {
@@ -524,7 +531,9 @@ class RoomCustomerSegmentRepository(
         description = description,
         isActive = isActive == 1,
         memberCount = memberCount,
-        createdAtEpochMillis = createdAt
+        createdAtEpochMillis = createdAt,
+        updatedAtEpochMillis = updatedAt,
+        createdBy = createdBy
     )
 
     private fun CustomerSegmentEntity.toDomain(memberCount: Int = 0): CustomerSegmentRecord =
@@ -535,6 +544,8 @@ class RoomCustomerSegmentRepository(
             description = description,
             isActive = isActive == 1,
             memberCount = memberCount,
-            createdAtEpochMillis = createdAt
+            createdAtEpochMillis = createdAt,
+            updatedAtEpochMillis = updatedAt,
+            createdBy = createdBy
         )
 }

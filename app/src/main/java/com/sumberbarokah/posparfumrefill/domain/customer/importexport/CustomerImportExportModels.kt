@@ -6,11 +6,15 @@ import java.security.MessageDigest
 
 object CustomerImportExportConstants {
     const val PERMISSION_EXPORT_CUSTOMERS = "EXPORT_CUSTOMERS"
-    const val AUDIT_OBJECT_IMPORT_JOB = "customer_import_job"
+    const val AUDIT_OBJECT_IMPORT_JOB = "customer_import_batch"
     const val AUDIT_OBJECT_EXPORT = "customer_export"
     const val AUDIT_ACTION_IMPORT_EXECUTED = "CUSTOMER_IMPORT_EXECUTED"
     const val AUDIT_ACTION_IMPORT_RETRIED = "CUSTOMER_IMPORT_RETRIED"
     const val AUDIT_ACTION_CUSTOMERS_EXPORTED = "CUSTOMERS_EXPORTED"
+
+    const val ERROR_CODE_DUPLICATE_PHONE = "DUPLICATE_CUSTOMER_PHONE"
+    const val ERROR_CODE_ROW_VALIDATION_FAILED = "IMPORT_ROW_VALIDATION_FAILED"
+    const val ERROR_CODE_CONSTRAINT_FAILED = "IMPORT_ROW_CONSTRAINT_FAILED"
 
     const val MAX_FILE_BYTES = 5 * 1024 * 1024 // 5 MB
     const val MAX_ROWS = 5_000
@@ -29,6 +33,21 @@ object CustomerImportExportConstants {
             chars[i * 2 + 1] = hex[v and 0x0F]
         }
         return String(chars)
+    }
+
+    fun computeRowFingerprint(
+        sourceRowNumber: Int,
+        rawName: String?,
+        rawPhone: String?,
+        rawAddress: String?
+    ): String {
+        val canonical = listOf(
+            sourceRowNumber.toString(),
+            rawName.orEmpty().trim().lowercase(),
+            rawPhone.orEmpty().trim(),
+            rawAddress.orEmpty().trim().lowercase()
+        ).joinToString("\u001F")
+        return sha256Hex(canonical.toByteArray(Charsets.UTF_8))
     }
 
     /** Mencegah formula injection (CSV/XLSX) saat diekspor ke spreadsheet. */
@@ -125,15 +144,17 @@ data class ParsedCustomerTable(
 )
 
 enum class CustomerImportRowState(val code: String, val label: String) {
+    PENDING("PENDING", "Menunggu"),
     IMPORTED("IMPORTED", "Berhasil"),
     SKIPPED_DUPLICATE("SKIPPED_DUPLICATE", "Duplikat Dilewati"),
     FAILED("FAILED", "Gagal")
 }
 
 enum class CustomerImportJobStatus(val code: String, val label: String) {
+    PREVIEWED("PREVIEWED", "Preview"),
+    PROCESSING("PROCESSING", "Diproses"),
     COMPLETED("COMPLETED", "Selesai"),
-    PARTIAL("PARTIAL", "Sebagian Berhasil"),
-    FAILED("FAILED", "Gagal")
+    PARTIAL("PARTIAL", "Sebagian Berhasil")
 }
 
 data class CustomerImportRowPreview(
@@ -151,28 +172,27 @@ data class CustomerImportRowPreview(
 data class CustomerImportJobSummary(
     val id: String,
     val fileFingerprint: String,
-    val fileName: String,
-    val fileFormat: CustomerFileFormat,
+    val fileNameSnapshot: String,
     val status: CustomerImportJobStatus,
     val totalRows: Int,
-    val importedCount: Int,
+    val successRows: Int,
     val skippedCount: Int,
-    val failedCount: Int,
+    val failedRows: Int,
+    val createdBy: String,
     val createdAtEpochMillis: Long,
-    val updatedAtEpochMillis: Long
+    val completedAtEpochMillis: Long?
 )
 
 data class CustomerImportRowRecord(
     val id: String,
-    val rowNumber: Int,
-    val rowState: CustomerImportRowState,
-    val rawName: String?,
-    val rawPhone: String?,
-    val rawAddress: String?,
-    val failureReason: String?,
-    val createdCustomerId: String?,
-    val attemptCount: Int,
-    val updatedAtEpochMillis: Long
+    val batchId: String,
+    val sourceRowNumber: Int,
+    val rowFingerprint: String,
+    val customerId: String?,
+    val status: CustomerImportRowState,
+    val errorCode: String?,
+    val errorSummary: String?,
+    val processedAtEpochMillis: Long?
 )
 
 data class CustomerImportJobDetail(
@@ -256,7 +276,9 @@ interface CustomerImportExportRepository {
 
     suspend fun retryFailedRows(
         session: SessionContext,
-        jobId: String
+        jobId: String,
+        table: ParsedCustomerTable,
+        mapping: CustomerImportColumnMapping
     ): DomainResult<CustomerImportExecutionResult>
 
     suspend fun listImportJobs(

@@ -20,6 +20,7 @@ import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerCs
 import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerFileFormat
 import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerImportColumnMapping
 import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerImportExportConstants
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerImportJobStatus
 import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerImportRowState
 import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerXlsxCodec
 import com.sumberbarokah.posparfumrefill.domain.customer.importexport.ExportCustomersUseCase
@@ -114,7 +115,7 @@ class RoomCrmAdvancedRepositoryTest {
         dbFile.delete()
     }
 
-    // TC-100: Preferensi aroma (6 tipe, produk opsional, validasi tenant, OWNER-only write, CASHIER read-only)
+    // TC-132..TC-133: Preferensi aroma (6 tipe, preference_value NOT NULL, updated_at, created_by, produk opsional, RBAC & tenant)
     @Test
     fun preferences_supportAllTypesOptionalProductRbacAndTenantIsolation() = runBlocking {
         val owner = ownerSession(tenantA, ownerA, deviceA)
@@ -132,10 +133,18 @@ class RoomCrmAdvancedRepositoryTest {
                     customerId = cA.id,
                     preferenceType = type,
                     productId = if (type == FragrancePreferenceType.LIKES) "prod-a1" else null,
-                    preferenceText = "Catatan ${type.code}"
+                    preferenceText = if (type == FragrancePreferenceType.LIKES) null else "Catatan ${type.code}"
                 )
             )
             assertTrue("Expected success for $type but got $res", res is DomainResult.Success)
+            val saved = (res as DomainResult.Success).data
+            assertEquals(ownerA.value, saved.createdBy)
+            assertTrue(saved.updatedAtEpochMillis >= saved.createdAtEpochMillis)
+            if (type == FragrancePreferenceType.LIKES) {
+                assertEquals("Baccarat", saved.preferenceValue)
+            } else {
+                assertEquals("Catatan ${type.code}", saved.preferenceValue)
+            }
         }
 
         // Empty product and empty text rejected
@@ -171,7 +180,7 @@ class RoomCrmAdvancedRepositoryTest {
         assertEquals(5, (prefRepo.listPreferences(owner, cA.id) as DomainResult.Success).data.size)
     }
 
-    // TC-101: Segmentasi pelanggan (CRUD, unik case-insensitive per tenant, multi-segmen, idempoten, nonaktif)
+    // TC-134..TC-136: Segmentasi pelanggan (updated_at, created_by, unik case-insensitive, multi-segmen, idempoten, nonaktif)
     @Test
     fun segments_crudUniqueMultiMembershipIdempotentAndDeactivate() = runBlocking {
         val owner = ownerSession(tenantA, ownerA, deviceA)
@@ -181,23 +190,30 @@ class RoomCrmAdvancedRepositoryTest {
         val cA = (customerRepo.createCustomer(owner, CreateCustomerInput("Dina", "081211110002")) as DomainResult.Success).data
         val s1 = (segRepo.createSegment(owner, CreateCustomerSegmentInput("VIP", "Belanja rutin")) as DomainResult.Success).data
         val s2 = (segRepo.createSegment(owner, CreateCustomerSegmentInput("Kantor", "Aroma lembut")) as DomainResult.Success).data
+        assertEquals(ownerA.value, s1.createdBy)
+        assertTrue(s1.updatedAtEpochMillis >= s1.createdAtEpochMillis)
 
         // Case-insensitive duplicate in same tenant rejected
-        val dupRes = segRepo.createSegment(owner, CreateCustomerSegmentInput("vip", "Duplikat"))
+        val dupRes = segRepo.createSegment(owner, CreateCustomerSegmentInput("  vip  ", "Duplikat"))
         assertTrue(dupRes is DomainResult.Failure)
 
         // Same name in different tenant allowed
         val bSeg = segRepo.createSegment(otherOwner, CreateCustomerSegmentInput("VIP", "Tenant B"))
         assertTrue(bSeg is DomainResult.Success)
 
-        // Update name
+        // Update name updates updated_at
         val updated = (segRepo.updateSegment(owner, UpdateCustomerSegmentInput(s1.id, "VIP Utama", "Prioritas")) as DomainResult.Success).data
         assertEquals("VIP Utama", updated.segmentName)
+        assertTrue(updated.updatedAtEpochMillis > s1.updatedAtEpochMillis)
+        assertEquals(ownerA.value, updated.createdBy)
 
-        // Multiple segments per customer & idempotent add/remove
+        // Multiple segments per customer & idempotent add/remove; created_by stored
         assertTrue(segRepo.addCustomerToSegment(owner, SegmentMembershipInput(s1.id, cA.id)) is DomainResult.Success)
         assertTrue(segRepo.addCustomerToSegment(owner, SegmentMembershipInput(s1.id, cA.id)) is DomainResult.Success)
         assertTrue(segRepo.addCustomerToSegment(owner, SegmentMembershipInput(s2.id, cA.id)) is DomainResult.Success)
+        val memberRow = database.crmAdvancedDao().getSegmentMember(tenantA.value, s1.id, cA.id)
+        assertNotNull(memberRow)
+        assertEquals(ownerA.value, memberRow!!.createdBy)
         val assigned = (segRepo.listSegmentsForCustomer(cashier, cA.id) as DomainResult.Success).data
         assertEquals(2, assigned.size)
 
@@ -217,14 +233,12 @@ class RoomCrmAdvancedRepositoryTest {
         assertTrue(cashierCreate is DomainResult.Failure && cashierCreate.code == ErrorCode.PERMISSION_DENIED)
     }
 
-    // TC-102: Impor CSV/XLSX offline, mapping, preview, ignore CST & consent, partial failure, retry FAILED-only, fingerprint
+    // TC-137..TC-141: Impor CSV/XLSX offline, batch/row schema contract, zero raw PII, partial failure, idempotent retry FAILED-only
     @Test
     fun import_csvAndXlsxOfflinePartialRetryIdempotencyAndSecurity() = runBlocking {
         val owner = ownerSession(tenantA, ownerA, deviceA)
         val existing = (customerRepo.createCustomer(owner, CreateCustomerInput("Lama", "081299990001")) as DomainResult.Success).data
 
-        // CSV with BOM, semicolon delimiter, CST column (must be ignored), consent column (must remain false),
-        // valid row, duplicate normalized WhatsApp row, invalid phone row, empty name row.
         val csvContent = "\uFEFFmember_number;Nama;No WA;Alamat;whatsapp_marketing_consent\n" +
             "CST999999;Budi;0812-3333-4444;Jl. Kenanga;true\n" +
             "CST888888;Duplikat Lama;+62 812 9999 0001;Jl. Baru;1\n" +
@@ -236,7 +250,6 @@ class RoomCrmAdvancedRepositoryTest {
         val parsed = (parseUseCase.execute(owner, "pelanggan.csv", csvBytes) as DomainResult.Success).data
         assertTrue(parsed.detectedMemberNumberColumn)
         assertTrue(parsed.detectedConsentColumn)
-        assertNull(parsed.suggestedMapping.let { m -> if (m.nameColumnIndex == 0) 0 else null })
 
         val mapping = CustomerImportColumnMapping(nameColumnIndex = 1, phoneColumnIndex = 2, addressColumnIndex = 3)
         val preview = (importExportRepo.previewImport(owner, parsed, mapping) as DomainResult.Success).data
@@ -246,9 +259,37 @@ class RoomCrmAdvancedRepositoryTest {
 
         val exec = (importExportRepo.executeImport(owner, parsed, mapping) as DomainResult.Success).data
         assertFalse(exec.reusedExistingJob)
-        assertEquals(1, exec.job.importedCount)
+        assertEquals(CustomerImportJobStatus.PARTIAL, exec.job.status)
+        assertEquals("pelanggan.csv", exec.job.fileNameSnapshot)
+        assertEquals(1, exec.job.successRows)
         assertEquals(1, exec.job.skippedCount)
-        assertEquals(2, exec.job.failedCount)
+        assertEquals(2, exec.job.failedRows)
+        assertEquals(ownerA.value, exec.job.createdBy)
+        assertNotNull(exec.job.completedAtEpochMillis)
+
+        // Verify error_code & row_fingerprint contracts
+        val importedRow = exec.rows.first { it.sourceRowNumber == 1 }
+        val dupRow = exec.rows.first { it.sourceRowNumber == 2 }
+        val badPhoneRow = exec.rows.first { it.sourceRowNumber == 3 }
+        val emptyNameRow = exec.rows.first { it.sourceRowNumber == 4 }
+        assertEquals(CustomerImportRowState.IMPORTED, importedRow.status)
+        assertNotNull(importedRow.customerId)
+        assertEquals(CustomerImportRowState.SKIPPED_DUPLICATE, dupRow.status)
+        assertEquals(CustomerImportExportConstants.ERROR_CODE_DUPLICATE_PHONE, dupRow.errorCode)
+        assertEquals(CustomerImportRowState.FAILED, badPhoneRow.status)
+        assertEquals(CustomerImportExportConstants.ERROR_CODE_ROW_VALIDATION_FAILED, badPhoneRow.errorCode)
+        assertEquals(CustomerImportRowState.FAILED, emptyNameRow.status)
+        assertEquals(CustomerImportExportConstants.ERROR_CODE_ROW_VALIDATION_FAILED, emptyNameRow.errorCode)
+        assertTrue(exec.rows.all { it.rowFingerprint.length == 64 && it.processedAtEpochMillis != null })
+
+        // Verify NO raw PII columns exist in customer_import_row
+        val rowColumns = mutableSetOf<String>()
+        database.openHelper.readableDatabase.query("PRAGMA table_info(customer_import_row)").use { c ->
+            while (c.moveToNext()) rowColumns.add(c.getString(c.getColumnIndexOrThrow("name")))
+        }
+        assertFalse(rowColumns.contains("raw_name"))
+        assertFalse(rowColumns.contains("raw_phone"))
+        assertFalse(rowColumns.contains("raw_address"))
 
         // Imported customer got auto-generated CST000002 (NOT CST999999) and consent=false
         val budi = database.customerDao().getByNormalizedPhone(tenantA.value, "6281233334444")
@@ -260,27 +301,53 @@ class RoomCrmAdvancedRepositoryTest {
         val existingAfter = database.customerDao().getById(tenantA.value, existing.id)!!
         assertEquals("Lama", existingAfter.name)
 
-        // Re-importing exact same file fingerprint reuses job without duplicates
+        // Re-importing exact same file fingerprint reuses batch without creating duplicate customers
         val replay = (importExportRepo.executeImport(owner, parsed, mapping) as DomainResult.Success).data
         assertTrue(replay.reusedExistingJob)
         assertEquals(exec.job.id, replay.job.id)
-        assertEquals(1, replay.job.importedCount)
+        assertEquals(1, replay.job.successRows)
+        val replayImportedRow = replay.rows.first { it.sourceRowNumber == 1 }
+        assertEquals(importedRow.customerId, replayImportedRow.customerId)
+        assertEquals(importedRow.processedAtEpochMillis, replayImportedRow.processedAtEpochMillis)
 
-        // Retry FAILED-only: simulate owner fixing the raw_phone on the failed row in DB, then retry
-        val failedPhoneRow = exec.rows.first { it.rowState == CustomerImportRowState.FAILED && it.rawName == "Telepon Buruk" }
-        database.openHelper.writableDatabase.execSQL(
-            "UPDATE customer_import_row SET raw_phone = '081277778888' WHERE id = ?",
-            arrayOf(failedPhoneRow.id)
+        // Retry with mismatched file fingerprint must be rejected
+        val otherParsed = (parseUseCase.execute(
+            owner,
+            "lain.csv",
+            "Nama;No WA\nOrang Lain;081200009999\n".toByteArray(StandardCharsets.UTF_8)
+        ) as DomainResult.Success).data
+        val mismatchRes = importExportRepo.retryFailedRows(
+            owner,
+            exec.job.id,
+            otherParsed,
+            CustomerImportColumnMapping(0, 1, null)
         )
-        val retried = (importExportRepo.retryFailedRows(owner, exec.job.id) as DomainResult.Success).data
-        assertEquals(2, retried.job.importedCount)
+        assertTrue(mismatchRes is DomainResult.Failure)
+
+        // Retry FAILED-only using matching batch fingerprint and corrected row #3 payload in memory
+        val correctedRows = parsed.rows.toMutableList().apply {
+            val row3 = this[2].toMutableList()
+            row3[2] = "081277778888"
+            this[2] = row3
+        }
+        val correctedTable = parsed.copy(rows = correctedRows)
+        val retried = (importExportRepo.retryFailedRows(owner, exec.job.id, correctedTable, mapping) as DomainResult.Success).data
+        assertEquals(2, retried.job.successRows)
         assertEquals(1, retried.job.skippedCount)
-        assertEquals(1, retried.job.failedCount) // Empty name still failed
-        val fixedRow = retried.rows.first { it.id == failedPhoneRow.id }
-        assertEquals(CustomerImportRowState.IMPORTED, fixedRow.rowState)
-        assertEquals(3, fixedRow.attemptCount) // 1 (initial) + 1 (fingerprint replay) + 1 (explicit retry)
-        val alreadyImported = retried.rows.first { it.rawName == "Budi" }
-        assertEquals(1, alreadyImported.attemptCount) // IMPORTED row was never re-executed
+        assertEquals(1, retried.job.failedRows)
+        assertEquals(CustomerImportJobStatus.PARTIAL, retried.job.status)
+
+        val fixedRow = retried.rows.first { it.sourceRowNumber == 3 }
+        assertEquals(CustomerImportRowState.IMPORTED, fixedRow.status)
+        assertNull(fixedRow.errorCode)
+        assertNotNull(fixedRow.customerId)
+
+        // Previously IMPORTED and SKIPPED_DUPLICATE rows were untouched
+        val untouchedImported = retried.rows.first { it.sourceRowNumber == 1 }
+        val untouchedSkipped = retried.rows.first { it.sourceRowNumber == 2 }
+        assertEquals(importedRow.customerId, untouchedImported.customerId)
+        assertEquals(importedRow.processedAtEpochMillis, untouchedImported.processedAtEpochMillis)
+        assertEquals(dupRow.processedAtEpochMillis, untouchedSkipped.processedAtEpochMillis)
 
         // Formula injection neutralization
         assertEquals("'=SUM(A1:A2)", CustomerImportExportConstants.sanitizeSpreadsheetCell("=SUM(A1:A2)"))
@@ -294,7 +361,7 @@ class RoomCrmAdvancedRepositoryTest {
         assertTrue(CustomerCsvCodec.parse("empty.csv", ByteArray(0)) is DomainResult.Failure)
     }
 
-    // TC-102 (Ekspor): OWNER-only, konfirmasi wajib, round-trip CSV & XLSX, audit log tanpa PII berlebih
+    // TC-142: Ekspor OWNER-only, konfirmasi wajib, round-trip CSV & XLSX, audit log tanpa PII berlebih
     @Test
     fun export_requiresOwnerConfirmationRoundTripsXlsxAndAuditsWithoutPii() = runBlocking {
         val owner = ownerSession(tenantA, ownerA, deviceA)
@@ -332,36 +399,30 @@ class RoomCrmAdvancedRepositoryTest {
         }
     }
 
-    // TC-103: Merge profil atomik (OWNER-only, alasan wajib, snapshot utuh, preferensi/segmen/poin/BISI pindah, visit immutable, CST tidak dipakai ulang, rollback)
+    // TC-143..TC-146: Merge profil atomik (OWNER-only, alasan wajib, snapshot utuh, preferensi/segmen/poin/BISI pindah, visit immutable, CST tidak dipakai ulang, rollback)
     @Test
     fun merge_reassignsRelationsPreservesSnapshotsAndRollsBackOnFailure() = runBlocking {
         val owner = ownerSession(tenantA, ownerA, deviceA)
         val cashier = cashierSession(tenantA, cashierA, deviceA)
 
-        // Target has NO phone, consent = false
         val target = (customerRepo.createCustomer(owner, CreateCustomerInput("Sari Utama", null, "Jl. Utama")) as DomainResult.Success).data
-        // Source has phone, consent = true
         val source = (customerRepo.createCustomer(
             owner,
             CreateCustomerInput("Sari Duplikat", "081288889999", "Jl. Lama", whatsappMarketingConsent = true)
         ) as DomainResult.Success).data
 
-        // Add preferences (1 unique to source, 1 duplicate of target)
         prefRepo.addPreference(owner, AddCustomerPreferenceInput(target.id, FragrancePreferenceType.LIKES, "prod-a1", "Manis"))
         prefRepo.addPreference(owner, AddCustomerPreferenceInput(source.id, FragrancePreferenceType.LIKES, "prod-a1", "Manis"))
         prefRepo.addPreference(owner, AddCustomerPreferenceInput(source.id, FragrancePreferenceType.AVOIDS, null, "Terlalu menyengat"))
 
-        // Add segments (1 shared, 1 unique to source)
         val segShared = (segRepo.createSegment(owner, CreateCustomerSegmentInput("Loyal")) as DomainResult.Success).data
         val segSourceOnly = (segRepo.createSegment(owner, CreateCustomerSegmentInput("Promo")) as DomainResult.Success).data
         segRepo.addCustomerToSegment(owner, SegmentMembershipInput(segShared.id, target.id))
         segRepo.addCustomerToSegment(owner, SegmentMembershipInput(segShared.id, source.id))
         segRepo.addCustomerToSegment(owner, SegmentMembershipInput(segSourceOnly.id, source.id))
 
-        // Insert a historical transaction belonging to source with immutable receipt snapshot
         insertSaleTransaction("tx-src-1", tenantA.value, source.id, source.memberNumber, source.name)
 
-        // Seed loyalty points (50), BISI reward (1), and immutable visit on source
         database.promotionLoyaltyDao().insertPointLedgerIgnore(
             LoyaltyPointLedgerEntity(
                 id = "pt-src-1",

@@ -526,7 +526,7 @@ class T19CrmViewModel(
                     val msg = if (data.reusedExistingJob) {
                         "File yang sama sudah pernah diproses. Tidak ada duplikasi dibuat."
                     } else {
-                        "Impor selesai: ${data.job.importedCount} berhasil, ${data.job.skippedCount} duplikat, ${data.job.failedCount} gagal."
+                        "Impor selesai: ${data.job.successRows} berhasil, ${data.job.skippedCount} duplikat, ${data.job.failedRows} gagal."
                     }
                     _uiState.update {
                         it.copy(
@@ -537,7 +537,7 @@ class T19CrmViewModel(
                             ),
                             banner = T19Banner(
                                 msg,
-                                if (data.job.failedCount > 0) MessageSeverity.WARNING else MessageSeverity.SUCCESS
+                                if (data.job.failedRows > 0) MessageSeverity.WARNING else MessageSeverity.SUCCESS
                             )
                         )
                     }
@@ -620,11 +620,26 @@ class T19CrmViewModel(
 
     fun retryFailedRows(jobId: String, onCustomersChanged: () -> Unit) {
         if (!_uiState.value.isOwner) return
+        val importState = _uiState.value.importState
+        val table = importState.parsedTable
+        val mapping = importState.mapping
+        val expectedFingerprint = importState.selectedJobDetail?.job?.fileFingerprint
+            ?: importState.jobs.firstOrNull { it.id == jobId }?.fileFingerprint
+        if (table == null || mapping == null || (expectedFingerprint != null && table.fingerprintSha256 != expectedFingerprint)) {
+            _uiState.update {
+                it.copy(
+                    importState = it.importState.copy(
+                        errorMessage = "Karena data pribadi file tidak disimpan di database, pilih kembali file sumber CSV/XLSX yang sama untuk mengulang baris gagal."
+                    )
+                )
+            }
+            return
+        }
         _uiState.update {
             it.copy(importState = it.importState.copy(isExecuting = true, errorMessage = null))
         }
         viewModelScope.launch {
-            val res = deps.retryFailedImportRowsUseCase.execute(session, jobId)
+            val res = deps.retryFailedImportRowsUseCase.execute(session, jobId, table, mapping)
             when (res) {
                 is DomainResult.Success -> {
                     val data = res.data
@@ -636,8 +651,8 @@ class T19CrmViewModel(
                                 errorMessage = null
                             ),
                             banner = T19Banner(
-                                "Retry selesai: ${data.job.importedCount} berhasil, ${data.job.skippedCount} duplikat, ${data.job.failedCount} gagal.",
-                                if (data.job.failedCount > 0) MessageSeverity.WARNING else MessageSeverity.SUCCESS
+                                "Retry selesai: ${data.job.successRows} berhasil, ${data.job.skippedCount} duplikat, ${data.job.failedRows} gagal.",
+                                if (data.job.failedRows > 0) MessageSeverity.WARNING else MessageSeverity.SUCCESS
                             )
                         )
                     }

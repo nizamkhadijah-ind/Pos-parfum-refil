@@ -922,20 +922,22 @@ object DatabaseIntegritySql {
         BEGIN
             SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.preference_type')
             WHERE NEW.preference_type NOT IN ('LIKES', 'AVOIDS', 'FAMILY', 'CHARACTER', 'INTENSITY', 'CONTEXT');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.content_required')
-            WHERE NEW.product_id IS NULL AND (NEW.preference_text IS NULL OR LENGTH(TRIM(NEW.preference_text)) = 0);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.preference_value_empty')
+            WHERE LENGTH(TRIM(NEW.preference_value)) = 0;
         END
         """.trimIndent(),
         """
         CREATE TRIGGER IF NOT EXISTS trg_customer_fragrance_preference_check_update
         BEFORE UPDATE ON customer_fragrance_preference
         BEGIN
-            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_fragrance_preference.tenant_id')
-            WHERE NEW.tenant_id != OLD.tenant_id;
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_fragrance_preference.identity')
+            WHERE NEW.tenant_id != OLD.tenant_id
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
             SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.preference_type')
             WHERE NEW.preference_type NOT IN ('LIKES', 'AVOIDS', 'FAMILY', 'CHARACTER', 'INTENSITY', 'CONTEXT');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.content_required')
-            WHERE NEW.product_id IS NULL AND (NEW.preference_text IS NULL OR LENGTH(TRIM(NEW.preference_text)) = 0);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.preference_value_empty')
+            WHERE LENGTH(TRIM(NEW.preference_value)) = 0;
         END
         """.trimIndent(),
         """
@@ -958,8 +960,10 @@ object DatabaseIntegritySql {
         CREATE TRIGGER IF NOT EXISTS trg_customer_segment_check_update
         BEFORE UPDATE ON customer_segment
         BEGIN
-            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_segment.tenant_id')
-            WHERE NEW.tenant_id != OLD.tenant_id;
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_segment.identity')
+            WHERE NEW.tenant_id != OLD.tenant_id
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
             SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_segment.segment_name_empty')
             WHERE LENGTH(TRIM(NEW.segment_name)) = 0;
             SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_segment.is_active')
@@ -987,54 +991,57 @@ object DatabaseIntegritySql {
             SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_segment_member')
             WHERE NEW.tenant_id != OLD.tenant_id
                OR NEW.segment_id != OLD.segment_id
-               OR NEW.customer_id != OLD.customer_id;
+               OR NEW.customer_id != OLD.customer_id
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
         END
         """.trimIndent(),
         """
-        CREATE TRIGGER IF NOT EXISTS trg_customer_import_job_check_insert
-        BEFORE INSERT ON customer_import_job
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_batch_check_insert
+        BEFORE INSERT ON customer_import_batch
         BEGIN
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.file_format')
-            WHERE NEW.file_format NOT IN ('CSV', 'XLSX');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.status')
-            WHERE NEW.status NOT IN ('COMPLETED', 'PARTIAL', 'FAILED');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.counts')
-            WHERE NEW.total_rows < 0 OR NEW.imported_count < 0 OR NEW.skipped_count < 0 OR NEW.failed_count < 0;
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.fingerprint_empty')
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_batch.status')
+            WHERE NEW.status NOT IN ('PREVIEWED', 'PROCESSING', 'COMPLETED', 'PARTIAL');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_batch.counts')
+            WHERE NEW.total_rows < 0 OR NEW.success_rows < 0 OR NEW.failed_rows < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_batch.fingerprint_empty')
             WHERE LENGTH(TRIM(NEW.file_fingerprint)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_batch.file_name_snapshot_empty')
+            WHERE LENGTH(TRIM(NEW.file_name_snapshot)) = 0;
         END
         """.trimIndent(),
         """
-        CREATE TRIGGER IF NOT EXISTS trg_customer_import_job_check_update
-        BEFORE UPDATE ON customer_import_job
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_batch_check_update
+        BEFORE UPDATE ON customer_import_batch
         BEGIN
-            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_import_job.identity')
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_import_batch.identity')
             WHERE NEW.tenant_id != OLD.tenant_id
                OR NEW.file_fingerprint != OLD.file_fingerprint
-               OR NEW.file_format != OLD.file_format;
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.status')
-            WHERE NEW.status NOT IN ('COMPLETED', 'PARTIAL', 'FAILED');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.counts')
-            WHERE NEW.total_rows < 0 OR NEW.imported_count < 0 OR NEW.skipped_count < 0 OR NEW.failed_count < 0;
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_batch.status')
+            WHERE NEW.status NOT IN ('PREVIEWED', 'PROCESSING', 'COMPLETED', 'PARTIAL');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_batch.counts')
+            WHERE NEW.total_rows < 0 OR NEW.success_rows < 0 OR NEW.failed_rows < 0;
         END
         """.trimIndent(),
         """
-        CREATE TRIGGER IF NOT EXISTS trg_customer_import_job_no_delete
-        BEFORE DELETE ON customer_import_job
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_batch_no_delete
+        BEFORE DELETE ON customer_import_batch
         BEGIN
-            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: customer_import_job');
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: customer_import_batch');
         END
         """.trimIndent(),
         """
         CREATE TRIGGER IF NOT EXISTS trg_customer_import_row_check_insert
         BEFORE INSERT ON customer_import_row
         BEGIN
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_state')
-            WHERE NEW.row_state NOT IN ('IMPORTED', 'SKIPPED_DUPLICATE', 'FAILED');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_number')
-            WHERE NEW.row_number <= 0;
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.attempt_count')
-            WHERE NEW.attempt_count <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.status')
+            WHERE NEW.status NOT IN ('PENDING', 'IMPORTED', 'FAILED', 'SKIPPED_DUPLICATE');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.source_row_number')
+            WHERE NEW.source_row_number <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_fingerprint_empty')
+            WHERE LENGTH(TRIM(NEW.row_fingerprint)) = 0;
         END
         """.trimIndent(),
         """
@@ -1043,14 +1050,14 @@ object DatabaseIntegritySql {
         BEGIN
             SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_import_row.identity')
             WHERE NEW.tenant_id != OLD.tenant_id
-               OR NEW.job_id != OLD.job_id
-               OR NEW.row_number != OLD.row_number;
+               OR NEW.batch_id != OLD.batch_id
+               OR NEW.source_row_number != OLD.source_row_number;
             SELECT RAISE(ABORT, 'IMMUTABLE_ROW: customer_import_row already finalized')
-            WHERE OLD.row_state IN ('IMPORTED', 'SKIPPED_DUPLICATE');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_state')
-            WHERE NEW.row_state NOT IN ('IMPORTED', 'SKIPPED_DUPLICATE', 'FAILED');
-            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.attempt_count')
-            WHERE NEW.attempt_count < OLD.attempt_count;
+            WHERE OLD.status IN ('IMPORTED', 'SKIPPED_DUPLICATE');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.status')
+            WHERE NEW.status NOT IN ('PENDING', 'IMPORTED', 'FAILED', 'SKIPPED_DUPLICATE');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_fingerprint_empty')
+            WHERE LENGTH(TRIM(NEW.row_fingerprint)) = 0;
         END
         """.trimIndent(),
         """
@@ -1183,6 +1190,9 @@ object DatabaseIntegritySql {
             "trg_customer_import_job_check_insert",
             "trg_customer_import_job_check_update",
             "trg_customer_import_job_no_delete",
+            "trg_customer_import_batch_check_insert",
+            "trg_customer_import_batch_check_update",
+            "trg_customer_import_batch_no_delete",
             "trg_customer_import_row_check_insert",
             "trg_customer_import_row_check_update",
             "trg_customer_import_row_no_delete"
@@ -2187,8 +2197,8 @@ object DatabaseMigrations {
     /**
      * Migrasi eksplisit 11 -> 12 (T19 CRM Lanjutan):
      * - Menambahkan `customer_fragrance_preference`, `customer_segment` (dengan `is_active`),
-     *   `customer_segment_member`, serta pelacakan impor offline idempoten
-     *   `customer_import_job` & `customer_import_row`.
+     *   `customer_segment_member`, serta metadata batch impor offline
+     *   `customer_import_batch` & `customer_import_row` sesuai docs/03-DATABASE-SCHEMA.md Addendum T19.
      * - Tidak mengubah tabel T16/T17/T18 dan tidak menghapus/mengubah data historis.
      */
     val MIGRATION_11_12: Migration = object : Migration(SCHEMA_VERSION_11, CURRENT_SCHEMA_VERSION) {
@@ -2202,19 +2212,23 @@ object DatabaseMigrations {
                     `tenant_id` TEXT NOT NULL,
                     `customer_id` TEXT NOT NULL,
                     `product_id` TEXT,
-                    `preference_text` TEXT,
                     `preference_type` TEXT NOT NULL,
+                    `preference_value` TEXT NOT NULL,
                     `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    `created_by` TEXT NOT NULL,
                     PRIMARY KEY(`id`),
                     FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
                     FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_id` ON `customer_fragrance_preference` (`tenant_id`, `id`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_customer_id_created_at` ON `customer_fragrance_preference` (`tenant_id`, `customer_id`, `created_at`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_product_id` ON `customer_fragrance_preference` (`tenant_id`, `product_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_created_by` ON `customer_fragrance_preference` (`tenant_id`, `created_by`)")
 
             db.execSQL(
                 """
@@ -2225,13 +2239,17 @@ object DatabaseMigrations {
                     `description` TEXT,
                     `is_active` INTEGER NOT NULL DEFAULT 1,
                     `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    `created_by` TEXT NOT NULL,
                     PRIMARY KEY(`id`),
-                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_id` ON `customer_segment` (`tenant_id`, `id`)")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_segment_name` ON `customer_segment` (`tenant_id`, `segment_name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_created_by` ON `customer_segment` (`tenant_id`, `created_by`)")
 
             db.execSQL(
                 """
@@ -2241,69 +2259,67 @@ object DatabaseMigrations {
                     `segment_id` TEXT NOT NULL,
                     `customer_id` TEXT NOT NULL,
                     `created_at` INTEGER NOT NULL,
+                    `created_by` TEXT NOT NULL,
                     PRIMARY KEY(`id`),
                     FOREIGN KEY(`tenant_id`, `segment_id`) REFERENCES `customer_segment`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_id` ON `customer_segment_member` (`tenant_id`, `id`)")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_segment_id_customer_id` ON `customer_segment_member` (`tenant_id`, `segment_id`, `customer_id`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_customer_id` ON `customer_segment_member` (`tenant_id`, `customer_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_created_by` ON `customer_segment_member` (`tenant_id`, `created_by`)")
 
             db.execSQL(
                 """
-                CREATE TABLE IF NOT EXISTS `customer_import_job` (
+                CREATE TABLE IF NOT EXISTS `customer_import_batch` (
                     `id` TEXT NOT NULL,
                     `tenant_id` TEXT NOT NULL,
                     `file_fingerprint` TEXT NOT NULL,
-                    `file_name` TEXT NOT NULL,
-                    `file_format` TEXT NOT NULL,
-                    `column_mapping_json` TEXT NOT NULL,
+                    `file_name_snapshot` TEXT NOT NULL,
                     `status` TEXT NOT NULL,
                     `total_rows` INTEGER NOT NULL,
-                    `imported_count` INTEGER NOT NULL,
-                    `skipped_count` INTEGER NOT NULL,
-                    `failed_count` INTEGER NOT NULL,
+                    `success_rows` INTEGER NOT NULL DEFAULT 0,
+                    `failed_rows` INTEGER NOT NULL DEFAULT 0,
                     `created_by` TEXT NOT NULL,
                     `created_at` INTEGER NOT NULL,
-                    `updated_at` INTEGER NOT NULL,
+                    `completed_at` INTEGER,
                     PRIMARY KEY(`id`),
                     FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
                     FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_id` ON `customer_import_job` (`tenant_id`, `id`)")
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_file_fingerprint` ON `customer_import_job` (`tenant_id`, `file_fingerprint`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_created_by` ON `customer_import_job` (`tenant_id`, `created_by`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_created_at` ON `customer_import_job` (`tenant_id`, `created_at`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_id` ON `customer_import_batch` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_file_fingerprint` ON `customer_import_batch` (`tenant_id`, `file_fingerprint`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_by` ON `customer_import_batch` (`tenant_id`, `created_by`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_at` ON `customer_import_batch` (`tenant_id`, `created_at`)")
 
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS `customer_import_row` (
                     `id` TEXT NOT NULL,
                     `tenant_id` TEXT NOT NULL,
-                    `job_id` TEXT NOT NULL,
-                    `row_number` INTEGER NOT NULL,
-                    `row_state` TEXT NOT NULL,
-                    `raw_name` TEXT,
-                    `raw_phone` TEXT,
-                    `raw_address` TEXT,
-                    `failure_reason` TEXT,
-                    `created_customer_id` TEXT,
-                    `attempt_count` INTEGER NOT NULL DEFAULT 1,
-                    `updated_at` INTEGER NOT NULL,
+                    `batch_id` TEXT NOT NULL,
+                    `source_row_number` INTEGER NOT NULL,
+                    `row_fingerprint` TEXT NOT NULL,
+                    `customer_id` TEXT,
+                    `status` TEXT NOT NULL,
+                    `error_code` TEXT,
+                    `error_summary` TEXT,
+                    `processed_at` INTEGER,
                     PRIMARY KEY(`id`),
-                    FOREIGN KEY(`tenant_id`, `job_id`) REFERENCES `customer_import_job`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `created_customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`, `batch_id`) REFERENCES `customer_import_batch`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_id` ON `customer_import_row` (`tenant_id`, `id`)")
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_job_id_row_number` ON `customer_import_row` (`tenant_id`, `job_id`, `row_number`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_job_id_row_state` ON `customer_import_row` (`tenant_id`, `job_id`, `row_state`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_created_customer_id` ON `customer_import_row` (`tenant_id`, `created_customer_id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_source_row_number` ON `customer_import_row` (`tenant_id`, `batch_id`, `source_row_number`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_status` ON `customer_import_row` (`tenant_id`, `batch_id`, `status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_customer_id` ON `customer_import_row` (`tenant_id`, `customer_id`)")
 
             DatabaseIntegritySql.installV12Triggers(db)
 

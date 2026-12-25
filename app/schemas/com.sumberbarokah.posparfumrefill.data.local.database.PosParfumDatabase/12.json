@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 12,
-    "identityHash": "9b215d51b9c2f058738bd7cc7a1fa7e3",
+    "identityHash": "01b56dbc16d9ff48ea2bf90f952f88ab",
     "entities": [
       {
         "tableName": "tenant",
@@ -7439,7 +7439,7 @@
       },
       {
         "tableName": "customer_fragrance_preference",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `customer_id` TEXT NOT NULL, `product_id` TEXT, `preference_text` TEXT, `preference_type` TEXT NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `customer_id` TEXT NOT NULL, `product_id` TEXT, `preference_type` TEXT NOT NULL, `preference_value` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -7465,13 +7465,14 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "preferenceText",
-            "columnName": "preference_text",
-            "affinity": "TEXT"
-          },
-          {
             "fieldPath": "preferenceType",
             "columnName": "preference_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "preferenceValue",
+            "columnName": "preference_value",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -7479,6 +7480,18 @@
             "fieldPath": "createdAt",
             "columnName": "created_at",
             "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdBy",
+            "columnName": "created_by",
+            "affinity": "TEXT",
             "notNull": true
           }
         ],
@@ -7519,6 +7532,16 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_product_id` ON `${TABLE_NAME}` (`tenant_id`, `product_id`)"
+          },
+          {
+            "name": "index_customer_fragrance_preference_tenant_id_created_by",
+            "unique": false,
+            "columnNames": [
+              "tenant_id",
+              "created_by"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_created_by` ON `${TABLE_NAME}` (`tenant_id`, `created_by`)"
           }
         ],
         "foreignKeys": [
@@ -7558,12 +7581,25 @@
               "tenant_id",
               "id"
             ]
+          },
+          {
+            "table": "app_user",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tenant_id",
+              "created_by"
+            ],
+            "referencedColumns": [
+              "tenant_id",
+              "id"
+            ]
           }
         ]
       },
       {
         "tableName": "customer_segment",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `segment_name` TEXT NOT NULL, `description` TEXT, `is_active` INTEGER NOT NULL DEFAULT 1, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `segment_name` TEXT NOT NULL, `description` TEXT, `is_active` INTEGER NOT NULL DEFAULT 1, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -7600,6 +7636,18 @@
             "columnName": "created_at",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdBy",
+            "columnName": "created_by",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -7628,6 +7676,16 @@
             ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_segment_name` ON `${TABLE_NAME}` (`tenant_id`, `segment_name`)"
+          },
+          {
+            "name": "index_customer_segment_tenant_id_created_by",
+            "unique": false,
+            "columnNames": [
+              "tenant_id",
+              "created_by"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_created_by` ON `${TABLE_NAME}` (`tenant_id`, `created_by`)"
           }
         ],
         "foreignKeys": [
@@ -7641,12 +7699,25 @@
             "referencedColumns": [
               "id"
             ]
+          },
+          {
+            "table": "app_user",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tenant_id",
+              "created_by"
+            ],
+            "referencedColumns": [
+              "tenant_id",
+              "id"
+            ]
           }
         ]
       },
       {
         "tableName": "customer_segment_member",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `segment_id` TEXT NOT NULL, `customer_id` TEXT NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `segment_id`) REFERENCES `customer_segment`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `segment_id` TEXT NOT NULL, `customer_id` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `segment_id`) REFERENCES `customer_segment`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -7676,6 +7747,12 @@
             "fieldPath": "createdAt",
             "columnName": "created_at",
             "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdBy",
+            "columnName": "created_by",
+            "affinity": "TEXT",
             "notNull": true
           }
         ],
@@ -7716,6 +7793,16 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_customer_id` ON `${TABLE_NAME}` (`tenant_id`, `customer_id`)"
+          },
+          {
+            "name": "index_customer_segment_member_tenant_id_created_by",
+            "unique": false,
+            "columnNames": [
+              "tenant_id",
+              "created_by"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_created_by` ON `${TABLE_NAME}` (`tenant_id`, `created_by`)"
           }
         ],
         "foreignKeys": [
@@ -7744,12 +7831,25 @@
               "tenant_id",
               "id"
             ]
+          },
+          {
+            "table": "app_user",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tenant_id",
+              "created_by"
+            ],
+            "referencedColumns": [
+              "tenant_id",
+              "id"
+            ]
           }
         ]
       },
       {
-        "tableName": "customer_import_job",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `file_fingerprint` TEXT NOT NULL, `file_name` TEXT NOT NULL, `file_format` TEXT NOT NULL, `column_mapping_json` TEXT NOT NULL, `status` TEXT NOT NULL, `total_rows` INTEGER NOT NULL, `imported_count` INTEGER NOT NULL, `skipped_count` INTEGER NOT NULL, `failed_count` INTEGER NOT NULL, `created_by` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "tableName": "customer_import_batch",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `file_fingerprint` TEXT NOT NULL, `file_name_snapshot` TEXT NOT NULL, `status` TEXT NOT NULL, `total_rows` INTEGER NOT NULL, `success_rows` INTEGER NOT NULL DEFAULT 0, `failed_rows` INTEGER NOT NULL DEFAULT 0, `created_by` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `completed_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -7770,20 +7870,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "fileName",
-            "columnName": "file_name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "fileFormat",
-            "columnName": "file_format",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "columnMappingJson",
-            "columnName": "column_mapping_json",
+            "fieldPath": "fileNameSnapshot",
+            "columnName": "file_name_snapshot",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -7800,22 +7888,18 @@
             "notNull": true
           },
           {
-            "fieldPath": "importedCount",
-            "columnName": "imported_count",
+            "fieldPath": "successRows",
+            "columnName": "success_rows",
             "affinity": "INTEGER",
-            "notNull": true
+            "notNull": true,
+            "defaultValue": "0"
           },
           {
-            "fieldPath": "skippedCount",
-            "columnName": "skipped_count",
+            "fieldPath": "failedRows",
+            "columnName": "failed_rows",
             "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "failedCount",
-            "columnName": "failed_count",
-            "affinity": "INTEGER",
-            "notNull": true
+            "notNull": true,
+            "defaultValue": "0"
           },
           {
             "fieldPath": "createdBy",
@@ -7830,10 +7914,9 @@
             "notNull": true
           },
           {
-            "fieldPath": "updatedAt",
-            "columnName": "updated_at",
-            "affinity": "INTEGER",
-            "notNull": true
+            "fieldPath": "completedAt",
+            "columnName": "completed_at",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -7844,44 +7927,44 @@
         },
         "indices": [
           {
-            "name": "index_customer_import_job_tenant_id_id",
+            "name": "index_customer_import_batch_tenant_id_id",
             "unique": true,
             "columnNames": [
               "tenant_id",
               "id"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_id` ON `${TABLE_NAME}` (`tenant_id`, `id`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_id` ON `${TABLE_NAME}` (`tenant_id`, `id`)"
           },
           {
-            "name": "index_customer_import_job_tenant_id_file_fingerprint",
+            "name": "index_customer_import_batch_tenant_id_file_fingerprint",
             "unique": true,
             "columnNames": [
               "tenant_id",
               "file_fingerprint"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_file_fingerprint` ON `${TABLE_NAME}` (`tenant_id`, `file_fingerprint`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_file_fingerprint` ON `${TABLE_NAME}` (`tenant_id`, `file_fingerprint`)"
           },
           {
-            "name": "index_customer_import_job_tenant_id_created_by",
+            "name": "index_customer_import_batch_tenant_id_created_by",
             "unique": false,
             "columnNames": [
               "tenant_id",
               "created_by"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_created_by` ON `${TABLE_NAME}` (`tenant_id`, `created_by`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_by` ON `${TABLE_NAME}` (`tenant_id`, `created_by`)"
           },
           {
-            "name": "index_customer_import_job_tenant_id_created_at",
+            "name": "index_customer_import_batch_tenant_id_created_at",
             "unique": false,
             "columnNames": [
               "tenant_id",
               "created_at"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_created_at` ON `${TABLE_NAME}` (`tenant_id`, `created_at`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_at` ON `${TABLE_NAME}` (`tenant_id`, `created_at`)"
           }
         ],
         "foreignKeys": [
@@ -7913,7 +7996,7 @@
       },
       {
         "tableName": "customer_import_row",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `job_id` TEXT NOT NULL, `row_number` INTEGER NOT NULL, `row_state` TEXT NOT NULL, `raw_name` TEXT, `raw_phone` TEXT, `raw_address` TEXT, `failure_reason` TEXT, `created_customer_id` TEXT, `attempt_count` INTEGER NOT NULL DEFAULT 1, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `job_id`) REFERENCES `customer_import_job`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `created_customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `batch_id` TEXT NOT NULL, `source_row_number` INTEGER NOT NULL, `row_fingerprint` TEXT NOT NULL, `customer_id` TEXT, `status` TEXT NOT NULL, `error_code` TEXT, `error_summary` TEXT, `processed_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`tenant_id`, `batch_id`) REFERENCES `customer_import_batch`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -7928,60 +8011,48 @@
             "notNull": true
           },
           {
-            "fieldPath": "jobId",
-            "columnName": "job_id",
+            "fieldPath": "batchId",
+            "columnName": "batch_id",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "rowNumber",
-            "columnName": "row_number",
+            "fieldPath": "sourceRowNumber",
+            "columnName": "source_row_number",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "rowState",
-            "columnName": "row_state",
+            "fieldPath": "rowFingerprint",
+            "columnName": "row_fingerprint",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "rawName",
-            "columnName": "raw_name",
+            "fieldPath": "customerId",
+            "columnName": "customer_id",
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "rawPhone",
-            "columnName": "raw_phone",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "rawAddress",
-            "columnName": "raw_address",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "failureReason",
-            "columnName": "failure_reason",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "createdCustomerId",
-            "columnName": "created_customer_id",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "attemptCount",
-            "columnName": "attempt_count",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "1"
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updated_at",
-            "affinity": "INTEGER",
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "errorCode",
+            "columnName": "error_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "errorSummary",
+            "columnName": "error_summary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "processedAt",
+            "columnName": "processed_at",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -8002,46 +8073,46 @@
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_id` ON `${TABLE_NAME}` (`tenant_id`, `id`)"
           },
           {
-            "name": "index_customer_import_row_tenant_id_job_id_row_number",
+            "name": "index_customer_import_row_tenant_id_batch_id_source_row_number",
             "unique": true,
             "columnNames": [
               "tenant_id",
-              "job_id",
-              "row_number"
+              "batch_id",
+              "source_row_number"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_job_id_row_number` ON `${TABLE_NAME}` (`tenant_id`, `job_id`, `row_number`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_source_row_number` ON `${TABLE_NAME}` (`tenant_id`, `batch_id`, `source_row_number`)"
           },
           {
-            "name": "index_customer_import_row_tenant_id_job_id_row_state",
+            "name": "index_customer_import_row_tenant_id_batch_id_status",
             "unique": false,
             "columnNames": [
               "tenant_id",
-              "job_id",
-              "row_state"
+              "batch_id",
+              "status"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_job_id_row_state` ON `${TABLE_NAME}` (`tenant_id`, `job_id`, `row_state`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_status` ON `${TABLE_NAME}` (`tenant_id`, `batch_id`, `status`)"
           },
           {
-            "name": "index_customer_import_row_tenant_id_created_customer_id",
+            "name": "index_customer_import_row_tenant_id_customer_id",
             "unique": false,
             "columnNames": [
               "tenant_id",
-              "created_customer_id"
+              "customer_id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_created_customer_id` ON `${TABLE_NAME}` (`tenant_id`, `created_customer_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_customer_id` ON `${TABLE_NAME}` (`tenant_id`, `customer_id`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "customer_import_job",
+            "table": "customer_import_batch",
             "onDelete": "RESTRICT",
             "onUpdate": "NO ACTION",
             "columns": [
               "tenant_id",
-              "job_id"
+              "batch_id"
             ],
             "referencedColumns": [
               "tenant_id",
@@ -8054,7 +8125,7 @@
             "onUpdate": "NO ACTION",
             "columns": [
               "tenant_id",
-              "created_customer_id"
+              "customer_id"
             ],
             "referencedColumns": [
               "tenant_id",
@@ -8066,7 +8137,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9b215d51b9c2f058738bd7cc7a1fa7e3')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '01b56dbc16d9ff48ea2bf90f952f88ab')"
     ]
   }
 }
