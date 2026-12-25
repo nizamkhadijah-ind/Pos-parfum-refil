@@ -549,3 +549,23 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - **Form Tambah Pesanan (T07):** Mengubah `AddCartItemDialog` menjadi pola *search-first* tanpa menampilkan daftar parfum saat baru dibuka, menambah tombol **Filter** tersendiri dengan kriteria relevan (`Urutkan`, `Jenis Produk`, `Gender`, `Keluarga Aroma`), serta memastikan pencarian mencakup seluruh item toko aktif berharga termasuk parfum lokal tanpa mengubah perhitungan harga maupun checkout.
 - **Katalog Pusat (T15):** Menghilangkan baris/chip filter permanen dari layar utama Katalog Pusat dan memindahkan seluruh kriteria filter (`Status Pilihan`, `Gender`, `Waktu Pemakaian`, `Rekomendasi Musim`, `Keluarga Aroma`) ke `ModalBottomSheet` yang dibuka melalui tombol **Filter** berpasangan dengan kolom pencarian.
 
+
+
+### Revisi Detail T19 — CRM Lanjutan
+
+**Target tabel:** `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `customer_import_batch`, `customer_import_row`, dan `customer_profile` beserta relasi historis yang benar-benar ada. Migrasi Room eksplisit v11→v12.
+
+**Prasyarat:** T16 dan T17 LULUS; skema v11 aktif; seluruh repository customer/loyalty dan audit yang ada telah dipetakan sebelum perubahan.
+
+**Target file:** entity/DAO/migration customer, preference, segment, import; repository/use case/domain validator; OWNER customer/segment/import-export UI; audit integration; unit/integration migration tests. Jangan membuat module Gradle baru.
+
+**Acceptance Criteria tambahan:**
+- Preferensi CRUD memakai enam tipe yang ditentukan API Contract; tenant/customer/product FK tervalidasi; mutasi OWNER-only dan audit.
+- Segmen manual OWNER-only; nama unik per tenant; satu pelanggan dapat menjadi anggota beberapa segmen; membership add/remove idempoten.
+- Impor CSV dan XLSX offline: preview/mapping, validasi per baris, commit parsial, laporan gagal/duplikat, retry hanya row FAILED, file fingerprint dan row state mencegah penggandaan saat retry.
+- Import tidak mengimpor/mengubah nomor CST, tidak menimpa profil existing, dan tidak pernah mengaktifkan consent pemasaran secara otomatis. Duplikat WhatsApp dinormalisasi ditolak per baris.
+- Ekspor CSV/XLSX hanya OWNER, memerlukan konfirmasi, dan menulis audit ringkas.
+- Merge OWNER-only dengan primary/source dan alasan wajib; semua relasi historis yang relevan dipindahkan atomik; snapshot transaksi, ledger append-only, audit lama, dan nomor CST tidak diubah/digunakan ulang; konflik menyebabkan rollback penuh.
+- Migrasi v11→v12 mempertahankan semua data T16/T17; tidak ada destructive migration.
+- Unit test mencakup tenant isolation, role, idempotensi, file rusak, format/kolom salah, baris valid+invalid campuran, duplicate phone, retry, export permission, merge, rollback, dan snapshot histori.
+- Uji perangkat fisik tetap ditunda ke verifikasi akhir.
