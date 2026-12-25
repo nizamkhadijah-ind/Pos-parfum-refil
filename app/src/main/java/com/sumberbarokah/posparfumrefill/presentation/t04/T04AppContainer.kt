@@ -107,6 +107,32 @@ import com.sumberbarokah.posparfumrefill.domain.stockopname.ListStockOpnamesUseC
 import com.sumberbarokah.posparfumrefill.domain.stockopname.RejectStockOpnameUseCase
 import com.sumberbarokah.posparfumrefill.domain.stockopname.SaveStockOpnameCountsUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCustomerImportExportRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCustomerMergeRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCustomerPreferenceRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomCustomerSegmentRepository
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.ExecuteCustomerImportUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.ExportCustomersUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.GetCustomerImportJobDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.ListCustomerImportJobsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.ParseCustomerImportFileUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.PreviewCustomerImportUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.RetryFailedImportRowsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.merge.GetCustomerMergedIntoUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.merge.MergeCustomersUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.merge.PreviewCustomerMergeUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.preference.AddCustomerPreferenceUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.preference.DeleteCustomerPreferenceUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.preference.ListCustomerPreferenceProductOptionsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.preference.ListCustomerPreferencesUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.segment.AddCustomerToSegmentUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.segment.CreateCustomerSegmentUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.segment.ListCustomerAssignedSegmentsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.segment.ListCustomerSegmentsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.segment.RemoveCustomerFromSegmentUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.segment.SetCustomerSegmentActiveUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.segment.UpdateCustomerSegmentUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
 import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
@@ -960,6 +986,59 @@ class T04AppContainer(context: Context) {
                 recordNonSaleStockOutUseCase = RecordNonSaleStockOutUseCase(nonSaleRepo),
                 rejectNonSaleStockOutUseCase = RejectNonSaleStockOutUseCase(nonSaleRepo),
                 listNonSaleStockOutsUseCase = ListNonSaleStockOutsUseCase(nonSaleRepo)
+            )
+        )
+    }
+
+    fun openT19Dependencies(): DomainResult<T19Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val monotonicWallTime = { clock.expectedWallTimeFromMonotonic() }
+        val preferenceRepo = RoomCustomerPreferenceRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = monotonicWallTime
+        )
+        val segmentRepo = RoomCustomerSegmentRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = monotonicWallTime
+        )
+        val importExportRepo = RoomCustomerImportExportRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = monotonicWallTime
+        )
+        val mergeRepo = RoomCustomerMergeRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = monotonicWallTime
+        )
+        return DomainResult.Success(
+            T19Dependencies(
+                listPreferencesUseCase = ListCustomerPreferencesUseCase(preferenceRepo),
+                listProductOptionsUseCase = ListCustomerPreferenceProductOptionsUseCase(preferenceRepo),
+                addPreferenceUseCase = AddCustomerPreferenceUseCase(preferenceRepo),
+                deletePreferenceUseCase = DeleteCustomerPreferenceUseCase(preferenceRepo),
+                listSegmentsUseCase = ListCustomerSegmentsUseCase(segmentRepo),
+                listAssignedSegmentsUseCase = ListCustomerAssignedSegmentsUseCase(segmentRepo),
+                createSegmentUseCase = CreateCustomerSegmentUseCase(segmentRepo),
+                updateSegmentUseCase = UpdateCustomerSegmentUseCase(segmentRepo),
+                setSegmentActiveUseCase = SetCustomerSegmentActiveUseCase(segmentRepo),
+                addCustomerToSegmentUseCase = AddCustomerToSegmentUseCase(segmentRepo),
+                removeCustomerFromSegmentUseCase = RemoveCustomerFromSegmentUseCase(segmentRepo),
+                parseImportFileUseCase = ParseCustomerImportFileUseCase(),
+                previewImportUseCase = PreviewCustomerImportUseCase(importExportRepo),
+                executeImportUseCase = ExecuteCustomerImportUseCase(importExportRepo),
+                retryFailedImportRowsUseCase = RetryFailedImportRowsUseCase(importExportRepo),
+                listImportJobsUseCase = ListCustomerImportJobsUseCase(importExportRepo),
+                getImportJobDetailUseCase = GetCustomerImportJobDetailUseCase(importExportRepo),
+                exportCustomersUseCase = ExportCustomersUseCase(importExportRepo),
+                previewMergeUseCase = PreviewCustomerMergeUseCase(mergeRepo),
+                mergeCustomersUseCase = MergeCustomersUseCase(mergeRepo),
+                getMergedIntoUseCase = GetCustomerMergedIntoUseCase(mergeRepo)
             )
         )
     }

@@ -48,6 +48,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t16.T16CustomerViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -356,6 +357,19 @@ class MainActivity : ComponentActivity() {
                             )["t18_non_sale_out_$sessionKey", T18NonSaleStockOutViewModel::class.java]
                         }
 
+                        val t19Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
+                            (container.openT19Dependencies() as? DomainResult.Success)?.data
+                        }
+                        val t19ViewModel = t19Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T19CrmViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t19_crm_$sessionKey", T19CrmViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -388,7 +402,8 @@ class MainActivity : ComponentActivity() {
                             t16ViewModel = t16ViewModel,
                             t17ViewModel = t17ViewModel,
                             t18OpnameViewModel = t18OpnameViewModel,
-                            t18NonSaleViewModel = t18NonSaleViewModel
+                            t18NonSaleViewModel = t18NonSaleViewModel,
+                            t19ViewModel = t19ViewModel
                         )
                     } else {
                         T04RootScreen(

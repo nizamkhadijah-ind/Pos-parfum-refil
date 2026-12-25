@@ -10,6 +10,7 @@ import com.sumberbarokah.posparfumrefill.data.local.dao.CartDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CashSessionDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CatalogStockCoreDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CheckoutDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.CrmAdvancedDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CustomerDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.DiscountDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.MethanolWashConfigDao
@@ -31,7 +32,12 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.CashMovementEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CashSessionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CheckoutAttemptEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerFragrancePreferenceEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportJobEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerImportRowEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerProfileEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerSegmentEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerSegmentMemberEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DeviceBindingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountApplicationEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountPolicyEntity
@@ -152,7 +158,13 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         // Stock Opname & Non-Sale Stock Out (3 - T18 / schema v11)
         StockOpnameEntity::class,
         StockOpnameLineEntity::class,
-        NonSaleStockOutEntity::class
+        NonSaleStockOutEntity::class,
+        // CRM Advanced (5 - T19 / schema v12)
+        CustomerFragrancePreferenceEntity::class,
+        CustomerSegmentEntity::class,
+        CustomerSegmentMemberEntity::class,
+        CustomerImportJobEntity::class,
+        CustomerImportRowEntity::class
     ],
     version = DatabaseMigrations.CURRENT_SCHEMA_VERSION,
     exportSchema = true
@@ -176,6 +188,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun promotionLoyaltyDao(): PromotionLoyaltyDao
     abstract fun stockOpnameDao(): StockOpnameDao
     abstract fun nonSaleStockOutDao(): NonSaleStockOutDao
+    abstract fun crmAdvancedDao(): CrmAdvancedDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

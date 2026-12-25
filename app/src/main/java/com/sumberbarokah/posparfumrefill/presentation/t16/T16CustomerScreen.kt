@@ -84,6 +84,8 @@ fun T16CustomerScreen(
     onOpenAdjustPoints: (() -> Unit)? = null,
     onOpenRedeemPoints: (() -> Unit)? = null,
     onOpenRedeemBisi: (() -> Unit)? = null,
+    onOpenCrmHub: (() -> Unit)? = null,
+    crmDetailContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -147,6 +149,7 @@ fun T16CustomerScreen(
                     onSelectFilter = onSelectFilter,
                     onRefresh = onRefresh,
                     onOpenCreate = onOpenCreate,
+                    onOpenCrmHub = onOpenCrmHub,
                     onSelectCustomer = onSelectCustomer,
                     modifier = Modifier
                         .weight(0.48f)
@@ -173,7 +176,8 @@ fun T16CustomerScreen(
                             loyaltySummary = loyaltySummary,
                             onOpenAdjustPoints = onOpenAdjustPoints,
                             onOpenRedeemPoints = onOpenRedeemPoints,
-                            onOpenRedeemBisi = onOpenRedeemBisi
+                            onOpenRedeemBisi = onOpenRedeemBisi,
+                            crmDetailContent = crmDetailContent
                         )
                     } else if (state.isLoadingDetail) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -216,6 +220,7 @@ fun T16CustomerScreen(
                     onOpenAdjustPoints = onOpenAdjustPoints,
                     onOpenRedeemPoints = onOpenRedeemPoints,
                     onOpenRedeemBisi = onOpenRedeemBisi,
+                    crmDetailContent = crmDetailContent,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -225,6 +230,7 @@ fun T16CustomerScreen(
                     onSelectFilter = onSelectFilter,
                     onRefresh = onRefresh,
                     onOpenCreate = onOpenCreate,
+                    onOpenCrmHub = onOpenCrmHub,
                     onSelectCustomer = onSelectCustomer,
                     modifier = Modifier
                         .fillMaxSize()
@@ -242,6 +248,7 @@ private fun CustomerListPane(
     onSelectFilter: (CustomerStatusFilter) -> Unit,
     onRefresh: () -> Unit,
     onOpenCreate: () -> Unit,
+    onOpenCrmHub: (() -> Unit)? = null,
     onSelectCustomer: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -343,7 +350,8 @@ private fun CustomerListPane(
         if (state.isOwner) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf(
                     CustomerStatusFilter.ALL to "Semua",
@@ -361,6 +369,17 @@ private fun CustomerListPane(
                             .heightIn(min = 48.dp)
                             .testTag("t16_filter_${filter.name.lowercase()}")
                     )
+                }
+            }
+            if (onOpenCrmHub != null) {
+                OutlinedButton(
+                    onClick = onOpenCrmHub,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("t19_open_crm_hub_button")
+                ) {
+                    Text("Kelola CRM (Segmen • Impor • Ekspor)")
                 }
             }
         }
@@ -489,6 +508,7 @@ private fun CustomerDetailPane(
     onOpenAdjustPoints: (() -> Unit)? = null,
     onOpenRedeemPoints: (() -> Unit)? = null,
     onOpenRedeemBisi: (() -> Unit)? = null,
+    crmDetailContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val profile = detail.profile
@@ -597,6 +617,10 @@ private fun CustomerDetailPane(
                 onOpenRedeemPoints = onOpenRedeemPoints,
                 onOpenRedeemBisi = onOpenRedeemBisi
             )
+        }
+
+        if (crmDetailContent != null) {
+            crmDetailContent(profile)
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

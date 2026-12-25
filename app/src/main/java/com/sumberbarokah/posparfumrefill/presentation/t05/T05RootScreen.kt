@@ -137,6 +137,16 @@ import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutScre
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameScreen
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameViewModel
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerExportResult
+import com.sumberbarokah.posparfumrefill.domain.customer.importexport.CustomerImportExportConstants
+import com.sumberbarokah.posparfumrefill.presentation.t19.AddPreferenceDialog
+import com.sumberbarokah.posparfumrefill.presentation.t19.ExportConfirmDialog
+import com.sumberbarokah.posparfumrefill.presentation.t19.ManageCustomerSegmentsDialog
+import com.sumberbarokah.posparfumrefill.presentation.t19.MergeCustomerDialog
+import com.sumberbarokah.posparfumrefill.presentation.t19.SegmentFormDialog
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmHubDialog
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19CustomerDetailSection
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -144,6 +154,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -159,7 +170,10 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.posShellChromeColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posShellContentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posShellDisabledContentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posShellSelectedIndicatorColor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -189,7 +203,8 @@ fun T05RootScreen(
     t16ViewModel: T16CustomerViewModel? = null,
     t17ViewModel: T17PromotionLoyaltyViewModel? = null,
     t18OpnameViewModel: T18StockOpnameViewModel? = null,
-    t18NonSaleViewModel: T18NonSaleStockOutViewModel? = null
+    t18NonSaleViewModel: T18NonSaleStockOutViewModel? = null,
+    t19ViewModel: T19CrmViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -207,17 +222,108 @@ fun T05RootScreen(
     val t17State = t17ViewModel?.uiState?.collectAsState()?.value
     val t18OpnameState = t18OpnameViewModel?.uiState?.collectAsState()?.value
     val t18NonSaleState = t18NonSaleViewModel?.uiState?.collectAsState()?.value
+    val t19State = t19ViewModel?.uiState?.collectAsState()?.value
+    val ioScope = rememberCoroutineScope()
 
-    LaunchedEffect(t16State?.selectedDetail?.profile?.id, t17ViewModel) {
+    LaunchedEffect(t16State?.selectedDetail?.profile?.id, t17ViewModel, t19ViewModel) {
         val selectedId = t16State?.selectedDetail?.profile?.id
-        if (selectedId != null && t17ViewModel != null) {
-            t17ViewModel.loadCustomerLoyalty(selectedId)
+        if (selectedId != null) {
+            t17ViewModel?.loadCustomerLoyalty(selectedId)
+            t19ViewModel?.loadCustomerCrm(selectedId)
         } else {
             t17ViewModel?.clearCustomerLoyalty()
+            t19ViewModel?.clearCustomerCrm()
         }
     }
 
     val localContext = LocalContext.current
+    var pendingCustomerExport by remember { mutableStateOf<CustomerExportResult?>(null) }
+    val customerImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null || t19ViewModel == null) return@rememberLauncherForActivityResult
+        ioScope.launch {
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = localContext.contentResolver
+                    var fileName = "impor_pelanggan.csv"
+                    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (idx >= 0) {
+                                c.getString(idx)?.takeIf { it.isNotBlank() }?.let { fileName = it }
+                            }
+                        }
+                    }
+                    val maxBytes = CustomerImportExportConstants.MAX_FILE_BYTES
+                    val out = ByteArrayOutputStream()
+                    resolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                            if (total > maxBytes) {
+                                throw IllegalStateException("Ukuran file melebihi batas maksimal 5 MB.")
+                            }
+                            out.write(buffer, 0, read)
+                        }
+                    } ?: throw IllegalStateException("Tidak dapat membuka file yang dipilih.")
+                    fileName to out.toByteArray()
+                }
+            }
+            readResult.onSuccess { (fileName, bytes) ->
+                t19ViewModel.onImportFilePicked(fileName, bytes)
+            }.onFailure { err ->
+                t19ViewModel.onImportFileReadError(
+                    err.message?.takeIf { it.isNotBlank() } ?: "Gagal membaca file impor."
+                )
+            }
+        }
+    }
+    val customerExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        val payload = pendingCustomerExport
+        pendingCustomerExport = null
+        if (uri == null || payload == null) return@rememberLauncherForActivityResult
+        ioScope.launch {
+            val writeResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    localContext.contentResolver.openOutputStream(uri)?.use { os ->
+                        os.write(payload.bytes)
+                        os.flush()
+                    } ?: throw IllegalStateException("Gagal membuka lokasi tujuan file.")
+                }
+            }
+            writeResult.onSuccess {
+                t19ViewModel?.onExportSavedToUri(
+                    success = true,
+                    message = "Ekspor ${payload.rowCount} pelanggan (${payload.format.code}) berhasil disimpan."
+                )
+            }.onFailure {
+                t19ViewModel?.onExportSavedToUri(
+                    success = false,
+                    message = "Gagal menyimpan file ekspor pelanggan."
+                )
+            }
+        }
+    }
+    LaunchedEffect(t19State?.pendingExportFile) {
+        val payload = t19State?.pendingExportFile ?: return@LaunchedEffect
+        pendingCustomerExport = payload
+        t19ViewModel?.onPendingExportConsumed()
+        try {
+            customerExportLauncher.launch(payload.fileName)
+        } catch (_: ActivityNotFoundException) {
+            pendingCustomerExport = null
+            t19ViewModel?.onExportSavedToUri(
+                success = false,
+                message = "Tidak ada aplikasi penyimpan file (SAF) yang tersedia di perangkat."
+            )
+        }
+    }
     val pdfCreateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
@@ -590,6 +696,9 @@ fun T05RootScreen(
             }
             t13ViewModel != null && t13State?.hasOpenDialog == true -> {
                 t13ViewModel.closeTopDialog()
+            }
+            t19ViewModel != null && t19State?.hasOpenDialog == true -> {
+                t19ViewModel.closeTopDialog()
             }
             t16ViewModel != null && t16State?.hasOpenDialog == true -> {
                 t16ViewModel.closeTopDialog()
@@ -1704,41 +1813,89 @@ fun T05RootScreen(
 
                         MainWorkspaceDestination.PELANGGAN -> {
                             if (t16ViewModel != null && t16State != null) {
-                                T16CustomerScreen(
-                                    state = t16State,
-                                    isWide = isWide,
-                                    onSearchChange = t16ViewModel::updateSearchQuery,
-                                    onSelectFilter = t16ViewModel::selectStatusFilter,
-                                    onRefresh = t16ViewModel::loadCustomers,
-                                    onOpenCreate = t16ViewModel::openCreateForm,
-                                    onSelectCustomer = t16ViewModel::openCustomerDetail,
-                                    onCloseDetail = t16ViewModel::closeCustomerDetail,
-                                    onOpenEdit = t16ViewModel::openEditForm,
-                                    onRequestSetActive = t16ViewModel::requestSetCustomerActive,
-                                    onOpenLinkAnonymous = t16ViewModel::openLinkAnonymousDialog,
-                                    onOpenReceipt = t12ViewModel?.let { vm ->
-                                        { txId -> vm.openReceipt(txId, openedFromHistory = true) }
-                                    },
-                                    loyaltySummary = t17State?.customerLoyaltySummary,
-                                    onOpenAdjustPoints = if (t17ViewModel != null && state.isOwner) {
-                                        {
-                                            t16State.selectedDetail?.profile?.let { profile ->
-                                                t17ViewModel.openAdjustPointsDialog(profile.id, profile.name)
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    t19State?.banner?.let { crmBanner ->
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                                .testTag("t19_crm_banner")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = crmBanner.message,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                TextButton(onClick = { t19ViewModel?.clearBanner() }) {
+                                                    Text("Tutup")
+                                                }
                                             }
                                         }
-                                    } else null,
-                                    onOpenRedeemPoints = if (t17ViewModel != null && state.isOwner) {
-                                        {
-                                            val profile = t16State.selectedDetail?.profile
-                                            val bal = t17State?.customerLoyaltySummary?.pointBalance ?: 0L
-                                            if (profile != null) {
-                                                t17ViewModel.openRedeemPointsDialog(profile.id, profile.name, bal)
+                                    }
+                                    T16CustomerScreen(
+                                        state = t16State,
+                                        isWide = isWide,
+                                        onSearchChange = t16ViewModel::updateSearchQuery,
+                                        onSelectFilter = t16ViewModel::selectStatusFilter,
+                                        onRefresh = t16ViewModel::loadCustomers,
+                                        onOpenCreate = t16ViewModel::openCreateForm,
+                                        onSelectCustomer = t16ViewModel::openCustomerDetail,
+                                        onCloseDetail = t16ViewModel::closeCustomerDetail,
+                                        onOpenEdit = t16ViewModel::openEditForm,
+                                        onRequestSetActive = t16ViewModel::requestSetCustomerActive,
+                                        onOpenLinkAnonymous = t16ViewModel::openLinkAnonymousDialog,
+                                        onOpenReceipt = t12ViewModel?.let { vm ->
+                                            { txId -> vm.openReceipt(txId, openedFromHistory = true) }
+                                        },
+                                        loyaltySummary = t17State?.customerLoyaltySummary,
+                                        onOpenAdjustPoints = if (t17ViewModel != null && state.isOwner) {
+                                            {
+                                                t16State.selectedDetail?.profile?.let { profile ->
+                                                    t17ViewModel.openAdjustPointsDialog(profile.id, profile.name)
+                                                }
                                             }
-                                        }
-                                    } else null,
-                                    onOpenRedeemBisi = null,
-                                    onDismissBanner = t16ViewModel::clearBanner
-                                )
+                                        } else null,
+                                        onOpenRedeemPoints = if (t17ViewModel != null && state.isOwner) {
+                                            {
+                                                val profile = t16State.selectedDetail?.profile
+                                                val bal = t17State?.customerLoyaltySummary?.pointBalance ?: 0L
+                                                if (profile != null) {
+                                                    t17ViewModel.openRedeemPointsDialog(profile.id, profile.name, bal)
+                                                }
+                                            }
+                                        } else null,
+                                        onOpenRedeemBisi = null,
+                                        onOpenCrmHub = if (t19ViewModel != null && state.isOwner) {
+                                            { t19ViewModel.openCrmHub() }
+                                        } else null,
+                                        crmDetailContent = if (t19ViewModel != null && t19State != null) {
+                                            { profile ->
+                                                T19CustomerDetailSection(
+                                                    profile = profile,
+                                                    isOwner = state.isOwner,
+                                                    isLoading = t19State.isLoadingCustomerCrm,
+                                                    preferences = if (t19State.selectedCustomerId == profile.id) t19State.preferences else emptyList(),
+                                                    assignedSegments = if (t19State.selectedCustomerId == profile.id) t19State.assignedSegments else emptyList(),
+                                                    mergedIntoInfo = if (t19State.selectedCustomerId == profile.id) t19State.mergedIntoInfo else null,
+                                                    onOpenAddPreference = { t19ViewModel.openAddPreferenceDialog(profile.id, profile.name) },
+                                                    onDeletePreference = { prefId -> t19ViewModel.deletePreference(prefId, profile.id) },
+                                                    onOpenManageSegments = { t19ViewModel.openManageCustomerSegmentsDialog(profile.id, profile.name) },
+                                                    onOpenMergeCustomer = { t19ViewModel.openMergeDialog(profile, t16State.customers) },
+                                                    onOpenTargetProfile = { targetId -> t16ViewModel.openCustomerDetail(targetId) }
+                                                )
+                                            }
+                                        } else null,
+                                        onDismissBanner = t16ViewModel::clearBanner,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -2213,6 +2370,113 @@ fun T05RootScreen(
                     )
                 },
                 onDismiss = t16ViewModel::dismissLinkAnonymousDialog
+            )
+        }
+    }
+    if (t19ViewModel != null && t19State != null && state.isOwner) {
+        if (t19State.showCrmHub) {
+            T19CrmHubDialog(
+                state = t19State,
+                onSelectTab = t19ViewModel::selectHubTab,
+                onDismiss = t19ViewModel::closeCrmHub,
+                onOpenCreateSegment = t19ViewModel::openCreateSegmentDialog,
+                onOpenEditSegment = t19ViewModel::openEditSegmentDialog,
+                onToggleSegmentActive = t19ViewModel::toggleSegmentActive,
+                onPickImportFile = {
+                    try {
+                        customerImportLauncher.launch(
+                            arrayOf(
+                                "text/csv",
+                                "text/comma-separated-values",
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                "*/*"
+                            )
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        t19ViewModel.onImportFileReadError("Tidak ada pemilih file (SAF) yang tersedia di perangkat.")
+                    }
+                },
+                onUpdateMapping = t19ViewModel::updateColumnMapping,
+                onRefreshPreview = t19ViewModel::refreshImportPreview,
+                onExecuteImport = {
+                    t19ViewModel.executeImport(
+                        onCustomersChanged = { t16ViewModel?.loadCustomers() }
+                    )
+                },
+                onClearImportDraft = t19ViewModel::clearImportDraft,
+                onRefreshJobs = t19ViewModel::loadImportJobs,
+                onOpenJobDetail = t19ViewModel::openImportJobDetail,
+                onCloseJobDetail = t19ViewModel::closeImportJobDetail,
+                onRetryFailedRows = { jobId ->
+                    t19ViewModel.retryFailedRows(
+                        jobId = jobId,
+                        onCustomersChanged = { t16ViewModel?.loadCustomers() }
+                    )
+                },
+                onUpdateExportFormat = t19ViewModel::updateExportFormat,
+                onUpdateExportActiveOnly = t19ViewModel::updateExportActiveOnly,
+                onRequestExport = t19ViewModel::openExportConfirmDialog
+            )
+        }
+        t19State.preferenceDialog?.let { dlg ->
+            AddPreferenceDialog(
+                state = dlg,
+                productOptions = t19State.productOptions,
+                isSubmitting = t19State.isSubmitting,
+                onUpdate = t19ViewModel::updatePreferenceDialog,
+                onSubmit = t19ViewModel::submitAddPreference,
+                onDismiss = t19ViewModel::dismissPreferenceDialog
+            )
+        }
+        t19State.segmentFormDialog?.let { dlg ->
+            SegmentFormDialog(
+                state = dlg,
+                isSubmitting = t19State.isSubmitting,
+                onUpdate = t19ViewModel::updateSegmentForm,
+                onSubmit = t19ViewModel::submitSegmentForm,
+                onDismiss = t19ViewModel::dismissSegmentFormDialog
+            )
+        }
+        t19State.manageSegmentsDialog?.let { dlg ->
+            ManageCustomerSegmentsDialog(
+                state = dlg,
+                allSegments = t19State.segments,
+                assignedSegments = t19State.assignedSegments,
+                isSubmitting = t19State.isSubmitting,
+                onToggleMembership = { seg, assigned ->
+                    t19ViewModel.toggleCustomerSegmentMembership(seg, dlg.customerId, assigned)
+                },
+                onOpenCreateSegment = t19ViewModel::openCreateSegmentDialog,
+                onDismiss = t19ViewModel::dismissManageCustomerSegmentsDialog
+            )
+        }
+        t19State.mergeDialog?.let { dlg ->
+            MergeCustomerDialog(
+                state = dlg,
+                isSubmitting = t19State.isSubmitting,
+                onSearchChange = t19ViewModel::updateMergeSearchQuery,
+                onSelectSource = t19ViewModel::selectMergeSource,
+                onReasonChange = t19ViewModel::updateMergeReason,
+                onAdoptPhoneChange = t19ViewModel::updateMergeAdoptPhone,
+                onSubmit = {
+                    t19ViewModel.submitMerge(
+                        onMergeCompleted = { res ->
+                            t16ViewModel?.loadCustomers()
+                            t16ViewModel?.openCustomerDetail(res.targetCustomerId)
+                            t17ViewModel?.loadCustomerLoyalty(res.targetCustomerId)
+                            t11ViewModel?.loadTransactions(forceRefresh = true)
+                        }
+                    )
+                },
+                onDismiss = t19ViewModel::dismissMergeDialog
+            )
+        }
+        if (t19State.showExportConfirmDialog) {
+            ExportConfirmDialog(
+                format = t19State.exportState.format,
+                activeOnly = t19State.exportState.activeOnly,
+                onConfirm = t19ViewModel::confirmExport,
+                onDismiss = t19ViewModel::dismissExportConfirmDialog
             )
         }
     }
