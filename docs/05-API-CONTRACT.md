@@ -531,3 +531,30 @@ Model ini menggantikan endpoint/use case download dan import katalog pusat pada 
 - Entitlement Demo aktif 14 hari harus menghasilkan capability Premium yang sama dengan langganan Premium berbayar.
 - Payload/otorisasi lokal tetap mengikat tenant, device, product, expiry, dan versi asset sesuai kontrak lisensi; sumber entitlement Demo tidak boleh menjadi alasan melewati signature, challenge, anti-replay, atau AES-GCM.
 - Setelah Demo berakhir, keputusan akses mengikuti evaluator dan kebijakan expiry/grace/recovery yang sudah ada.
+
+
+## Addendum — Kontrak Domain CRM Lanjutan T19
+
+Semua use case lokal/offline; tidak ada endpoint jaringan.
+
+### Preferensi
+- `ListCustomerPreferences(customerId)`, `SaveCustomerPreference(customerId, type, value, productId?)`, `DeleteCustomerPreference(preferenceId)`.
+- Tipe valid: `LIKES`, `AVOIDS`, `FAMILY`, `CHARACTER`, `INTENSITY`, `CONTEXT`. OWNER-only untuk mutasi; tenant/customer/product harus tervalidasi. Catat audit.
+
+### Segmen
+- `CreateCustomerSegment`, `UpdateCustomerSegment`, `ListCustomerSegments`, `SetCustomerSegmentActive`, `AddCustomerToSegment`, `RemoveCustomerFromSegment`, `ListSegmentMembers`.
+- OWNER-only. Nama segmen wajib dan unik per tenant tanpa membedakan kapitalisasi/spasi tepi. Membership idempoten; pelanggan nonaktif tidak otomatis diaktifkan.
+
+### Impor/ekspor
+- `PreviewCustomerImport(file)` menghasilkan fingerprint file, header, mapping, preview, dan validasi per baris tanpa menulis profil.
+- `CommitCustomerImport(batchId, mapping)` membuat profil untuk baris valid dan menyimpan hasil per baris. Baris invalid/duplikat tidak menggagalkan baris valid lain.
+- `RetryFailedCustomerImportRows(batchId)` hanya mengulang baris FAILED; row IMPORTED/SKIPPED_DUPLICATE tidak diproses ulang. File fingerprint yang sama mengacu pada batch yang sama.
+- Mapping minimum: nama wajib; WhatsApp, alamat, catatan opsional. Nomor CST diabaikan/ditolak sebagai field sumber. Consent pemasaran selalu false kecuali ada proses consent terpisah yang sah; impor T19 tidak boleh mengaktifkannya.
+- Duplikasi WhatsApp ternormalisasi menghasilkan `DUPLICATE_CUSTOMER_PHONE`; tidak ada overwrite/merge otomatis.
+- `ExportCustomers(format, filters)` OWNER-only, memerlukan konfirmasi, menghasilkan CSV/XLSX melalui penyimpanan lokal/share sheet dan menulis audit ringkas tanpa menyalin data pribadi ke log.
+
+### Merge
+- `MergeCustomers(primaryCustomerId, sourceCustomerId, reason)` OWNER-only; ID harus berbeda, satu tenant, profil valid, reason wajib.
+- Validasi semua FK/unique conflict sebelum mutasi. Pindahkan relasi aktual ke profil utama secara atomik; deduplikasi membership segmen/preferensi yang sama secara aman. Profil sumber ditandai nonaktif dan `merged_into_customer_id` menunjuk profil utama.
+- Jangan mengubah snapshot transaksi/struk, ledger append-only, nomor CST, atau membuat ulang transaksi. Audit merekam aktor, waktu, kedua ID, dan alasan.
+- Error: `CUSTOMER_NOT_FOUND`, `CROSS_TENANT_ACCESS_DENIED`, `MERGE_SAME_CUSTOMER`, `MERGE_CONFLICT`, `MERGE_NOT_ALLOWED`, `DUPLICATE_CUSTOMER_PHONE`, `IMPORT_FILE_INVALID`, `IMPORT_MAPPING_INVALID`, `IMPORT_ROW_VALIDATION_FAILED`, `EXPORT_PERMISSION_DENIED`.
