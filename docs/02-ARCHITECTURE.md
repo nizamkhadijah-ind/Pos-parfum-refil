@@ -186,7 +186,7 @@ Ketentuan:
 - Query dan operasi repository harus dibatasi ke tenant aktif.
 - Pergantian tenant tidak boleh sekadar mengganti label UI; konteks database dan sesi harus dibersihkan/dikunci dengan aman.
 - Identitas transaksi harus stabil dan tidak bergantung pada nomor urut lokal saja.
-- Fondasi record harus siap untuk sinkronisasi multi-perangkat di MVP Lanjutan.
+- Identitas record stabil boleh mendukung ekspansi masa depan, tetapi sinkronisasi multi-perangkat bukan kebutuhan MVP dan hanya dipertimbangkan sebagai V2 opsional paling akhir.
 - Tidak boleh ada query lintas tenant tanpa otorisasi eksplisit.
 
 ### 3.6 Hak akses pengguna toko
@@ -328,7 +328,7 @@ Contoh di atas adalah pola identitas, bukan perintah untuk menggunakan nama ters
 - Lisensi terikat pada device identity yang didaftarkan.
 - Reset data/reinstall dapat mengubah identitas instalasi dan memerlukan prosedur pemindahan/pemulihan.
 - Satu tenant POS Parfum hanya memiliki satu perangkat aktif pada MVP Utama.
-- Dukungan beberapa perangkat per tenant masuk MVP Lanjutan; skema dan kontrak tidak boleh menghalangi ekspansi tersebut.
+- Dukungan beberapa perangkat per tenant berada di V2 opsional (T20), bukan MVP Lanjutan. Tidak boleh menambah kompleksitas atau ketergantungan sinkronisasi ke implementasi saat ini.
 
 ### 5.5 Product Adapter
 
@@ -645,10 +645,10 @@ Penambahan server tidak boleh mengharuskan desain ulang total aplikasi, tetapi t
 - QR offline tetap dapat menjadi fallback sesuai kebijakan.
 - Data transaksi produk tetap berada dalam domain produk.
 
-**Tahap C — Multi-device dan multi-product scale**
-- Sinkronisasi beberapa perangkat per tenant.
-- Konflik data ditangani berdasarkan aturan domain.
-- Monitoring, backup server, observability, dan kapasitas ditingkatkan.
+**Tahap C — Ekspansi multi-device (opsional, V2/T20 paling akhir)**
+- Hanya dijalankan jika kebutuhan multi-device benar-benar disetujui.
+- Sinkronisasi beberapa perangkat per tenant dan konflik data memerlukan backend, kontrak, serta kebijakan keamanan tersendiri.
+- Tidak menjadi prasyarat MVP offline satu perangkat atau fitur V2 lainnya.
 - Batas domain tetap dijaga.
 
 ### 11.3 Rekomendasi backend masa depan
@@ -1273,7 +1273,7 @@ Tipe penjualan ditentukan oleh konfigurasi katalog, bukan ditebak dari nama bara
 - Laporan penjualan/keuangan/operasional yang lebih lengkap dan dashboard analitik.
 - Manajemen pelanggan/member dan riwayat pembelian yang lebih lengkap.
 - Katalog parfum pusat skala besar dan pencarian lanjutan.
-- Multi-perangkat satu tenant beserta sinkronisasi dan resolusi konflik.
+- Multi-perangkat satu tenant beserta sinkronisasi dan resolusi konflik (V2 opsional, T20 paling akhir).
 - Promosi/loyalitas dan assistant eksplorasi aroma/essential oil sesuai batas keselamatan serta validasi data.
 - Produksi batch parfum jadi/BOM produksi tetap di luar MVP.
 
@@ -1638,7 +1638,7 @@ Bagian ini adalah baseline normatif untuk arsitektur POS Parfum dan menjadi acua
 2. Jika bagian 1–32 dokumen ini bertentangan dengan PRD terbaru atau Bagian 33, gunakan PRD/Bagian 33. Ketidaksesuaian lama harus diperbaiki saat penyelarasan akhir dokumen, bukan diteruskan ke implementasi.
 3. Aplikasi POS dan Platform Administrator App adalah dua aplikasi Android, dua codebase/build, serta dua database lokal yang terpisah. POS tidak memegang private signing key platform.
 4. Tahap MVP berjalan tanpa backend/VPS wajib. Operasional POS menggunakan database lokal; pertukaran lisensi dengan Platform Administrator App melalui QR bertanda tangan.
-5. Satu tenant toko independen, bukan cabang. MVP Utama membatasi satu perangkat aktif per tenant. Multi-device/sinkronisasi cloud masuk MVP Lanjutan.
+5. Satu tenant toko independen, bukan cabang. MVP membatasi satu perangkat aktif per tenant. Multi-device/sinkronisasi cloud adalah V2 opsional (T20 paling akhir), bukan bagian MVP Lanjutan.
 
 ### 33.2 Stack POS dan struktur aplikasi
 - Kotlin + Android native + Jetpack Compose.
