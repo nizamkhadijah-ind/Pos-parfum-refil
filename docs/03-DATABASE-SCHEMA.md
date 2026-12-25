@@ -407,3 +407,33 @@ Bagian ini menggantikan model lama central_catalog_item sebagai cache/download t
 - Harga Belum Diatur adalah query item pusat terpilih yang tidak memiliki harga jual/ml valid.
 - Query POS wajib menggabungkan: tenant selection aktif + Premium entitlement aktif + status operasional aktif + harga jual/ml valid.
 - Katalog lokal toko tetap berada di jalur/tabel lokal dan tidak terkena penguncian katalog pusat.
+
+
+## Addendum — Skema CRM Lanjutan T19 (Room schema v12)
+
+### customer_fragrance_preference
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `customer_id` TEXT NOT NULL; `product_id` TEXT NULL; `preference_type` TEXT NOT NULL; `preference_value` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `updated_at` INTEGER NOT NULL; `created_by` TEXT NOT NULL.
+- `preference_type` dibatasi pada `LIKES`, `AVOIDS`, `FAMILY`, `CHARACTER`, `INTENSITY`, `CONTEXT`. `product_id` opsional untuk preferensi aroma/produk tertentu; `preference_value` menyimpan nilai teks terstruktur yang ditampilkan pada UI.
+- Composite FK tenant-scoped ke `customer_profile`, dan FK produk tenant-scoped bila `product_id` terisi. Preferensi ikut dipindahkan saat merge; tidak dihapus.
+
+### customer_segment
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `segment_name` TEXT NOT NULL; `description` TEXT NULL; `is_active` INTEGER NOT NULL DEFAULT 1; `created_at` INTEGER NOT NULL; `updated_at` INTEGER NOT NULL; `created_by` TEXT NOT NULL.
+- UNIQUE nama segmen per tenant (normalisasi trim + case-insensitive). Segmen yang sudah memiliki anggota/histori dinonaktifkan, bukan dihapus.
+
+### customer_segment_member
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `segment_id` TEXT NOT NULL; `customer_id` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `created_by` TEXT NOT NULL.
+- UNIQUE(`tenant_id`, `segment_id`, `customer_id`); composite FK tenant-scoped ke segmen dan pelanggan. Keanggotaan pelanggan nonaktif tidak membuatnya aktif kembali.
+
+### customer_import_batch
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `file_fingerprint` TEXT NOT NULL; `file_name_snapshot` TEXT NOT NULL; `status` TEXT NOT NULL; `total_rows` INTEGER NOT NULL; `success_rows` INTEGER NOT NULL DEFAULT 0; `failed_rows` INTEGER NOT NULL DEFAULT 0; `created_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `completed_at` INTEGER NULL.
+- UNIQUE(`tenant_id`, `file_fingerprint`) mencegah file identik diproses ulang sebagai batch baru. Status: `PREVIEWED`, `PROCESSING`, `COMPLETED`, `PARTIAL`.
+
+### customer_import_row
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `batch_id` TEXT NOT NULL; `source_row_number` INTEGER NOT NULL; `row_fingerprint` TEXT NOT NULL; `customer_id` TEXT NULL; `status` TEXT NOT NULL; `error_code` TEXT NULL; `error_summary` TEXT NULL; `processed_at` INTEGER NULL.
+- UNIQUE(`tenant_id`, `batch_id`, `source_row_number`). Status: `PENDING`, `IMPORTED`, `FAILED`, `SKIPPED_DUPLICATE`. Retry hanya memproses row `FAILED`; row `IMPORTED` tidak dibuat ulang.
+- Tabel batch/row menyimpan metadata proses, bukan salinan seluruh data pribadi dari file. File sumber tidak disimpan permanen oleh database.
+
+### Migrasi dan merge
+- T19 menambah migrasi Room eksplisit schema v11→v12; dilarang destructive migration.
+- Merge mengubah foreign key relasional pada transaksi/loyalty/preference/segment membership sesuai daftar dependensi aktual. Snapshot transaksi, ledger append-only, audit, dan nomor member tidak diubah atau digunakan ulang.
+- Merge dan penulisan audit wajib satu transaksi database; jika konflik unique/foreign key tidak dapat diselesaikan aman, seluruh merge rollback.
