@@ -443,26 +443,18 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Data historis tetap terhubung saat merge; nomor member tidak digunakan ulang.
 - Persetujuan pemasaran dihormati dan tidak diaktifkan otomatis.
 
-### T20 — Multi-Device dan Sinkronisasi
-**Prasyarat:** T14–T19 LULUS; backend, API, kebijakan konflik, dan keamanan sinkronisasi telah disetujui terpisah.  
-**Target file:** adapter remote/outbox, sync domain/data, backend contract, conflict tests.  
-**Acceptance Criteria:**
-- Tidak mengubah operasi offline-first.
-- Tenant isolation dan device binding tetap ditegakkan.
-- Idempotensi, retry, conflict resolution, audit, dan pemulihan diuji.
-- Task tidak dimulai sebelum desain backend dan kebijakan konflik disetujui; ini bukan bagian MVP Utama.
-
-### T21 — Perfume Blend Assistant
+### T21 — Perfume Blend Assistant (Fondasi Terstruktur)
 **Prasyarat:** T15–T16 LULUS; data notes cukup dan aturan formula disetujui.  
 **Target file:** `domain/blendassistant/**`, formula entities/repository, UI, tests.  
 **Acceptance Criteria:**
-- Eksplorasi dua atau lebih aroma berbasis notes terstruktur.
-- Formula dapat disimpan per pelanggan, berversi, dan direproduksi.
+- Eksplorasi kombinasi dua atau lebih aroma berbasis notes terstruktur.
+- Formula dapat disimpan per pelanggan, memiliki versi, dan dapat direproduksi.
+- Beberapa formula dapat disimpan untuk satu pelanggan tanpa menimpa formula lain.
 - Saran tidak diklaim menjamin hasil atau keselamatan.
 - Tidak menambah AI generatif bebas di luar PRD.
 
-### T22 — Essential Oil Assistant
-**Prasyarat:** T15 LULUS; sumber data keselamatan dan aturan penggunaan telah tersedia/ditinjau.  
+### T22 — Essential Oil Assistant (Fondasi Terstruktur)
+**Prasyarat:** T15 LULUS; sumber data keselamatan dan aturan penggunaan tersedia serta ditinjau.  
 **Target file:** `domain/essentialoil/**`, safety data/formula entities, UI, tests.  
 **Acceptance Criteria:**
 - Modul dapat diaktif/nonaktifkan OWNER.
@@ -472,15 +464,133 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Tidak mengklaim formula aman/terapeutik tanpa dasar; AI generatif bebas bukan scope.
 
 ### T23 — Laporan Lanjutan dan Kesiapan Produksi
-**Prasyarat:** T14–T22 yang termasuk rilis telah LULUS.  
+**Prasyarat:** T14–T19, T21, dan T22 yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
 **Target file:** `domain/report/advanced/**`, dashboard/report UI, performance/security tests, release configuration.  
 **Acceptance Criteria:**
-- Laporan stok, produk/aroma terlaris/lambat, kedaluwarsa, pembelian ulang, nilai modal tertahan sesuai fitur yang disepakati.
+- Laporan stok, produk/aroma terlaris/lambat, kedaluwarsa, pembelian ulang, dan nilai modal tertahan sesuai fitur yang disepakati.
 - HPP dan laba direkonsiliasi dengan FIFO, diskon, refund, dan biaya operasional.
 - Tidak ada data dummy atau angka yang tidak dapat ditelusuri.
-- Semua checklist E2E, keamanan, offline, migrasi, backup/restore, dan uji perangkat fisik lulus.
-- Status siap produksi hanya setelah verifikasi rilis disetujui; komersialisasi tidak dilakukan sebelum seluruh MVP Lanjutan yang disepakati selesai.
+- Seluruh checklist E2E, keamanan, operasi offline, migrasi, backup/restore, dan uji perangkat fisik lulus.
+- Status siap produksi hanya setelah verifikasi rilis disetujui; komersialisasi tidak dilakukan sebelum seluruh fitur MVP Lanjutan yang disepakati selesai.
+- Aplikasi tetap dapat menjalankan operasi lokal yang diizinkan tanpa internet; tidak ada backend/sinkronisasi sebagai syarat lulus.
 
+## 5. Roadmap Tambahan V2 (Di Luar MVP)
+
+**Aturan umum V2:**
+- Semua task V2 bersifat opsional dan tidak menghambat penyelesaian, pengujian, atau rilis MVP offline satu perangkat.
+- Tidak ada implementasi V2 sebelum T23 dan persetujuan scope V2. Urutan di bawah adalah urutan dependensi yang disarankan, bukan komitmen otomatis untuk mengerjakan semuanya.
+- Setiap integrasi AI eksternal wajib memiliki persetujuan provider, biaya, privasi data, keamanan, batas penggunaan, dan fallback. Jangan mengirim data pelanggan/transaksi ke layanan AI tanpa persetujuan dan desain privasi.
+- Fitur pencarian/pengelolaan data inti harus tetap memiliki jalur lokal/offline. Fitur yang benar-benar memerlukan layanan eksternal harus menyatakan keterbatasan saat offline, bukan memblokir POS.
+- Tidak boleh mengubah data katalog pusat secara otomatis. Hasil AI hanya rekomendasi/kandidat yang harus ditinjau dan disetujui manusia.
+- Skema database baru ditetapkan pada desain task terkait; jangan membuat tabel lebih awal hanya untuk mengantisipasi V2.
+
+### V2-01 — Kamus Aroma dan Normalisasi Data
+**Prasyarat:** T15 LULUS; struktur 11 kolom katalog pusat dan data notes final tersedia.  
+**Target file:** dokumen pemetaan kamus data pada PRD/Schema/API Contract yang relevan, modul domain kamus aroma, asset data terkurasi, importer/validator, tests.  
+**Acceptance Criteria:**
+- Menetapkan bentuk kanonis untuk notes, sinonim, keluarga aroma, ejaan alternatif, dan istilah multibahasa.
+- Satu istilah dapat dipetakan ke istilah kanonis tanpa mengubah teks sumber asli.
+- Pemetaan memiliki sumber, status verifikasi, dan versi dataset.
+- Konflik sinonim/ambiguitas ditandai untuk tinjauan manusia.
+- Dataset dapat dibundel dan dicari offline; tidak membutuhkan layanan AI saat runtime.
+- Perubahan data tidak mengubah UUID, identitas, transaksi, atau histori katalog yang sudah dipakai.
+
+### V2-02 — AI-Assisted Matching Katalog Produsen/Refill
+**Prasyarat:** V2-01 LULUS; sumber katalog eksternal yang sah tersedia; aturan pencocokan dan tinjauan manusia disetujui.  
+**Target file:** pipeline/tooling pencocokan data, format staging hasil kandidat, laporan confidence/evidence, tests; perubahan aplikasi hanya jika kemudian disetujui.  
+**Acceptance Criteria:**
+- Mencocokkan record katalog pusat dengan record katalog produsen/refill berdasarkan nama, brand, notes, dan atribut yang benar-benar tersedia.
+- Setiap kandidat menampilkan sumber, bukti atribut yang cocok/tidak cocok, tingkat keyakinan, dan alasan.
+- Kandidat tidak otomatis mengubah, menghapus, atau menggabungkan record katalog pusat.
+- Reviewer dapat menerima, menolak, atau menandai perlu pemeriksaan; keputusan dan versi sumber tercatat.
+- Kegagalan sumber eksternal, format berubah, duplikasi, dan hasil ambigu ditangani tanpa merusak dataset aktif.
+- Tidak mengirim data pelanggan atau transaksi untuk tugas pencocokan katalog.
+- AI/provider berbayar atau layanan online tidak diasumsikan tersedia gratis; biaya dan kebijakan penggunaan harus disetujui sebelum eksekusi.
+
+### V2-03 — Aroma Finder dan Rekomendasi Alternatif
+**Prasyarat:** V2-01 LULUS; T16 dan T19 LULUS; preferensi pelanggan tersedia dan tervalidasi.  
+**Target file:** `domain/aromafinder/**`, recommendation rules/index, customer preference integration, UI, tests.  
+**Acceptance Criteria:**
+- Pencarian dapat memakai preferensi, notes, keluarga aroma, karakter, dan konteks yang dipilih pengguna.
+- Menampilkan alasan kecocokan serta alternatif yang relevan; bukan sekadar skor tanpa penjelasan.
+- Hasil tidak mengarang atribut yang tidak ada pada katalog.
+- Mesin pencarian dasar berjalan offline menggunakan data lokal.
+- Rekomendasi tidak mengubah profil pelanggan atau katalog tanpa tindakan eksplisit OWNER.
+
+### V2-04 — Perfume Blend Assistant Berbantuan AI
+**Prasyarat:** T21 LULUS; V2-01 LULUS; aturan formula, batas konsentrasi, dan sumber referensi yang digunakan disetujui.  
+**Target file:** perluasan `domain/blendassistant/**`, AI provider adapter bila disetujui, prompt/config versioning, formula provenance, UI, tests.  
+**Acceptance Criteria:**
+- AI membantu menyarankan kombinasi dua atau lebih aroma berdasarkan notes dan tujuan yang dinyatakan pengguna.
+- Pengguna dapat mengubah, membandingkan, menyimpan beberapa formula per pelanggan, dan mengakses versi sebelumnya.
+- Setiap saran menunjukkan dasar notes/sumber dan membedakan data katalog dari inferensi AI.
+- Formula hanya menjadi data tersimpan setelah dikonfirmasi pengguna.
+- Kegagalan, timeout, kuota habis, atau layanan offline tidak menghilangkan formula tersimpan; fungsi dasar T21 tetap tersedia.
+- Tidak membuat klaim keamanan, kualitas hasil, atau kesesuaian kulit tanpa dasar yang sah.
+
+### V2-05 — Essential Oil Assistant Lanjutan
+**Prasyarat:** T22 LULUS; sumber keselamatan yang dapat ditelusuri tersedia; peninjauan ahli dan batas klaim disetujui.  
+**Target file:** perluasan `domain/essentialoil/**`, safety reference dataset, rule engine, AI adapter bila disetujui, UI, tests.  
+**Acceptance Criteria:**
+- Mengelola referensi bahan, konsentrasi, tujuan penggunaan, peringatan, kontraindikasi, dan sumber dengan versi serta tanggal tinjau.
+- AI hanya membantu pencarian/ringkasan sumber dan penyusunan draft; aturan keselamatan deterministik tetap menjadi gerbang.
+- Informasi yang tidak lengkap atau konflik sumber menghasilkan status perlu ditinjau, bukan rekomendasi aman.
+- Tidak membuat diagnosis, klaim terapeutik, atau jaminan aman.
+- Fungsi data/formula tersimpan tetap dapat dibaca offline; layanan AI eksternal bukan ketergantungan POS.
+
+### V2-06 — Aroma Passport dan QR Pelanggan
+**Prasyarat:** T16 dan T19 LULUS; kebijakan consent, privasi, kepemilikan, dan pemulihan identitas disetujui.  
+**Target file:** `domain/aromapassport/**`, token/QR model, customer UI, export/share flow, tests.  
+**Acceptance Criteria:**
+- QR memakai token acak/opaque, bukan nomor telepon atau data pribadi terbuka.
+- Pemindaian hanya membuka data yang diizinkan setelah validasi hak akses.
+- Pelanggan dapat melihat atau membagikan riwayat/preferensi sesuai consent.
+- Token dapat dicabut/diperbarui; QR lama yang dicabut ditolak.
+- Tidak ada data pelanggan yang bocor melalui screenshot/URL/log atau QR statis yang dapat ditebak.
+- Alur dasar yang tersedia di perangkat tetap bekerja offline; berbagi lintas perangkat dapat memiliki batasan yang dijelaskan.
+
+### V2-07 — Segmentasi Otomatis dan Analisis Perilaku Pelanggan
+**Prasyarat:** T19 LULUS; definisi metrik, periode, consent, dan batas penggunaan data disetujui.  
+**Target file:** `domain/customer/analytics/**`, segment scoring/rules, UI OWNER, tests.  
+**Acceptance Criteria:**
+- Segmentasi dihitung dari transaksi dan preferensi lokal yang sah, dengan aturan yang transparan dan dapat dijelaskan.
+- Segmen manual T19 tidak ditimpa; segmen otomatis dibedakan dan dapat diperbarui ulang.
+- OWNER dapat melihat alasan masuk/keluar segmen dan rentang data yang dipakai.
+- Data pelanggan tidak digunakan untuk keputusan otomatis yang merugikan pelanggan.
+- Perhitungan berjalan lokal/offline dan dapat diulang secara deterministik.
+
+### V2-08 — Piutang dan Pembayaran Bertahap
+**Prasyarat:** T09, T10, T11, T16, dan T19 LULUS; kebijakan kredit, batas piutang, otorisasi, dan rekonsiliasi kas disetujui.  
+**Target file:** `domain/receivable/**`, receivable/payment entities and DAO, ledger, OWNER/KASIR UI sesuai hak akses, reports, tests.  
+**Acceptance Criteria:**
+- Checkout kredit hanya tersedia jika diaktifkan OWNER dan pelanggan terdaftar dipilih.
+- Sistem menyimpan nilai piutang, pembayaran bertahap, saldo tersisa, jatuh tempo bila digunakan, dan histori perubahan.
+- Pembayaran piutang dicatat sebagai ledger append-only dan masuk rekonsiliasi kas tanpa menggandakan pendapatan penjualan.
+- Refund, pembatalan, kelebihan bayar, dan pembayaran parsial ditangani konsisten.
+- Batas kredit, otorisasi, dan tenant isolation ditegakkan di domain.
+- Transaksi tunai/lunas MVP tidak berubah perilakunya.
+
+### V2-09 — Integrasi AI Generatif yang Lebih Luas
+**Prasyarat:** V2-02 sampai V2-05 dievaluasi; use case spesifik, provider, anggaran, privasi, keamanan, dan manfaat terukur disetujui.  
+**Target file:** AI provider abstraction, consent/privacy controls, usage/cost limits, observability tanpa data sensitif, fallback, tests; hanya modul yang disetujui.  
+**Acceptance Criteria:**
+- Tidak ada integrasi AI generatif umum tanpa use case dan batas yang jelas.
+- Provider, model, biaya per penggunaan, kuota, retensi data, dan pemrosesan data dinyatakan secara eksplisit.
+- Pengiriman data pelanggan/transaksi default nonaktif dan memerlukan persetujuan serta minimisasi data.
+- Timeout, offline, kuota habis, dan provider gagal tidak mengganggu transaksi POS atau merusak data tersimpan.
+- Pengguna diberi label bahwa hasil AI adalah saran dan dapat keliru.
+- Fitur dapat dinonaktifkan tanpa mengganggu fungsi inti aplikasi.
+
+### T20 — Multi-Device dan Sinkronisasi (Opsional, Paling Akhir)
+**Prasyarat:** T23 LULUS; kebutuhan multi-device benar-benar disetujui; backend, API, model identitas perangkat, keamanan, dan kebijakan konflik dirancang serta disetujui terpisah. Tidak menjadi prasyarat task MVP atau V2 lainnya.  
+**Target file:** adapter remote/outbox, sync domain/data, backend contract, conflict tests; perubahan database hanya setelah desain disetujui.  
+**Acceptance Criteria:**
+- Penambahan multi-device tidak mengubah perilaku offline-first satu perangkat yang sudah lulus.
+- POS tetap dapat bertransaksi lokal tanpa internet; sinkronisasi hanya berjalan saat koneksi tersedia dan tidak menjadi syarat checkout.
+- Tenant isolation, device binding, autentikasi, otorisasi, dan pencabutan perangkat tetap ditegakkan.
+- Idempotensi, retry, urutan event, konflik edit, konflik stok/transaksi, audit, dan pemulihan diuji dengan kebijakan eksplisit.
+- Kegagalan sinkronisasi tidak menghapus, menggandakan, atau menimpa transaksi lokal.
+- Task tidak dimulai hanya karena roadmap mencantumkannya; perlu keputusan implementasi dan desain backend yang disetujui.
 ## 5. Aturan Penutupan Task
 
 - Status `[LULUS]` hanya jika seluruh acceptance criteria task terpenuhi.
