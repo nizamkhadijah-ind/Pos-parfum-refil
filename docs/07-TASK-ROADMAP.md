@@ -477,6 +477,26 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Offline/local; tanpa AI generatif, remote API, internet, inventory, harga, HPP, refill_recipe, cart, checkout, atau transaksi.
 - Migrasi eksplisit v13→v14 (atau versi aktual→berikutnya), non-destructive, schema export, dan migration test.
 
+### T21/T22-KB — Dataset IFF dan Local Fragrance Knowledge Engine
+**Prasyarat:** T15 selesai; keputusan sumber utama IFF disetujui; hak penggunaan/distribusi dataset telah diperiksa sebelum data dimasukkan ke asset rilis.
+**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; schema/asset version metadata; unit, migration/asset, performance tests; update terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, `docs/05-API-CONTRACT.md`.
+**Acceptance Criteria:**
+- IFF 14th Edition menjadi satu-satunya sumber utama compendium fragrance/perfumery untuk MVP.
+- Data yang diekstrak dinormalisasi, ditinjau manusia, memiliki provenance (publisher, edition, locator, verification status, rights status), dan hanya field yang legal untuk distribusi yang masuk asset.
+- Tidak ada PDF mentah atau salinan konten berhak cipta tanpa izin di APK/repository.
+- Dataset adalah referensi bahan baku fragrance, bukan katalog parfum jadi dan bukan safety database essential oil.
+- Lookup/retrieval lokal berjalan offline, read-only, terbatas, terindeks seperlunya, dan lazy; tidak memuat seluruh dataset ke RAM.
+- T21 product notes tetap berasal dari katalog produk; missing notes tidak diisi dari IFF atau AI.
+- Pengukuran ukuran asset, cold-start, query latency, dan peak memory pada perangkat Android target RAM 4 GB tersedia; optimasi hanya bila hasil menunjukkan masalah.
+
+**Ketergantungan integrasi AI:** T21/T22-KB dan T21/T22-GW harus lulus sebelum analisis cloud T21/T22 diaktifkan. Formula lokal dan POS tidak menunggu Gateway.
+
+### Revisi batas task T21/T22
+- T21 fondasi formula tetap lokal/offline; analisis AI dua item adalah fitur MVP Lanjutan yang membutuhkan Gateway.
+- T22 fondasi bahan/referensi/formula tetap lokal/offline; analisis AI blending membutuhkan Gateway.
+- T21/T22 AI tidak boleh mengubah katalog, stok, HPP, resep refill, keranjang, checkout, atau transaksi.
+- Free tier Gemini hanya untuk development/pilot sesuai terms; biaya produksi dan usage cap harus disetujui sebelum rilis komersial.
+
 ### T23 — Laporan Lanjutan dan Kesiapan Produksi
 **Prasyarat:** T14–T19, T21, dan T22 yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
 **Target file:** `domain/report/advanced/**`, dashboard/report UI, performance/security tests, release configuration.  
@@ -739,25 +759,3 @@ Acceptance Criteria tambahan:
 - Simulasi provider timeout, quota exhausted, malformed response, invalid tenant, entitlement denied, dan abuse rate limit lulus.
 - Gateway tidak dipanggil pada startup, login, transaksi, atau checkout POS; kegagalannya tidak mengganggu fungsi lokal/offline.
 - Free tier hanya digunakan sesuai ketentuan provider untuk development/pilot; konfigurasi produksi memiliki usage cap dan keputusan biaya yang disetujui.
-
-## Addendum Roadmap — IFF Local Fragrance Knowledge Engine — 2026-12-26
-
-### T21/T22-KB — Dataset IFF dan Local Fragrance Knowledge Engine
-**Prasyarat:** T15 selesai; keputusan sumber utama IFF disetujui; hak penggunaan/distribusi dataset telah diperiksa sebelum data dimasukkan ke asset rilis.
-**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; schema/asset version metadata; unit, migration/asset, performance tests; update terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, `docs/05-API-CONTRACT.md`.
-**Acceptance Criteria:**
-- IFF 14th Edition menjadi satu-satunya sumber utama compendium fragrance/perfumery untuk MVP.
-- Data yang diekstrak dinormalisasi, ditinjau manusia, memiliki provenance (publisher, edition, locator, verification status, rights status), dan hanya field yang legal untuk distribusi yang masuk asset.
-- Tidak ada PDF mentah atau salinan konten berhak cipta tanpa izin di APK/repository.
-- Dataset adalah referensi bahan baku fragrance, bukan katalog parfum jadi dan bukan safety database essential oil.
-- Lookup/retrieval lokal berjalan offline, read-only, terbatas, terindeks seperlunya, dan lazy; tidak memuat seluruh dataset ke RAM.
-- T21 product notes tetap berasal dari katalog produk; missing notes tidak diisi dari IFF atau AI.
-- Pengukuran ukuran asset, cold-start, query latency, dan peak memory pada perangkat Android target RAM 4 GB tersedia; optimasi hanya bila hasil menunjukkan masalah.
-
-**Ketergantungan integrasi AI:** T21/T22-KB dan T21/T22-GW harus lulus sebelum analisis cloud T21/T22 diaktifkan. Formula lokal dan POS tidak menunggu Gateway.
-
-### Revisi batas task T21/T22
-- T21 fondasi formula tetap lokal/offline; analisis AI dua item adalah fitur MVP Lanjutan yang membutuhkan Gateway.
-- T22 fondasi bahan/referensi/formula tetap lokal/offline; analisis AI blending membutuhkan Gateway.
-- T21/T22 AI tidak boleh mengubah katalog, stok, HPP, resep refill, keranjang, checkout, atau transaksi.
-- Free tier Gemini hanya untuk development/pilot sesuai terms; biaya produksi dan usage cap harus disetujui sebelum rilis komersial.
