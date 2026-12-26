@@ -619,9 +619,10 @@ Request minimum:
 - tenant_id dan device/session identity melalui mekanisme autentikasi (tenant tidak dipercaya hanya dari body)
 - perfume_a dan perfume_b: source_type, source_id, brand/name, notes yang tersedia (top/middle/base/overall)
 - optional desired_character / user_preference
+- optional fragrance_knowledge_context[]: hanya record IFF terpilih yang legal untuk digunakan, masing-masing menyertakan source_id, edition, locator, verification_status, dan field fakta yang relevan
 
 Rules:
-- Tepat dua bibit parfum berbeda dan keduanya harus tersedia/berhak digunakan tenant.
+- Tepat dua bibit parfum berbeda dan keduanya harus tersedia/berhak digunakan tenant. Analisis tidak menerima satu atau lebih dari dua item.
 - Notes kosong dikirim sebagai kosong/null; Gateway melarang model mengisi sebagai fakta.
 - Tidak mengirim customer ID, nomor telepon, transaksi, harga, stok, atau HPP.
 
@@ -633,6 +634,7 @@ Response JSON internal:
 Request minimum:
 - request_id
 - ingredients[] hanya dari bahan yang dipilih pengguna, beserta metadata dan safety-reference status yang tersedia
+- optional fragrance_knowledge_context[] hanya jika relevan, legal untuk digunakan, dan provenance lengkap; konteks ini bukan sumber keselamatan
 - desired_aroma / experiment_context; tidak ada PII.
 Rules:
 - Gateway tidak boleh menambahkan bahan yang tidak dikirim pengguna kecuali ditandai jelas sebagai saran alternatif dan pengguna menyetujuinya; untuk MVP, batasi usulan pada daftar bahan terpilih.
@@ -648,3 +650,11 @@ Response JSON internal:
 - Gateway memetakan error provider ke kode internal; jangan mengirim pesan/stack trace provider atau secret ke client.
 - Timeout/retry terbatas; retry tidak boleh membuat formula tersimpan ganda. Respons AI tidak disimpan otomatis.
 - Provider/model dipilih dari konfigurasi server. Client tidak dapat mengirim nama provider, API key, atau model arbitrer.
+
+## Addendum Kontrak Retrieval IFF Local Fragrance Knowledge — 2026-12-26
+
+- Android melakukan retrieval lokal dari dataset IFF yang telah dikurasi dan lolos pemeriksaan hak distribusi. Hanya record relevan yang dikirim ke Gateway; Gateway tidak dapat meminta dump seluruh database lokal.
+- Setiap knowledge context membawa source publisher, edition, source locator, verification status, dan rights status. Gateway menolak konteks tanpa provenance/izin yang valid.
+- Konteks IFF dipakai sebagai informasi fragrance/perfumery bahan baku, bukan sebagai katalog parfum jadi dan bukan referensi keselamatan essential oil.
+- Notes produk T21 tetap berasal dari record produk yang dipilih. Missing notes tidak boleh diisi oleh pencocokan IFF atau AI.
+- T22 safety warning hanya berasal dari metadata referensi keselamatan yang disediakan. IFF tidak boleh digunakan untuk menghasilkan safe-dose, batas paparan, atau klaim keselamatan.
