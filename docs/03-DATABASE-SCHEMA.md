@@ -468,3 +468,40 @@ T21 menambah penyimpanan formula terstruktur per pelanggan. Modul ini terpisah d
 - T19 menggunakan Room schema v12. T21 menambah migrasi eksplisit v12→v13 (verifikasi versi aktual repository sebelum implementasi; jika sudah lebih tinggi, naikkan satu versi dari versi aktual).
 - Migrasi hanya membuat tiga tabel T21, index/constraint terkait, dan tidak mengubah atau menghapus data T01–T19.
 - Dilarang destructive migration. Tambahkan schema export dan migration test dari database v12 yang berisi data representatif.
+
+
+## Addendum T22 — Essential Oil Assistant (MVP Lanjutan)
+
+T22 menggunakan lima tabel domain khusus. Tidak ada FK atau mutasi terhadap tabel POS/inventori.
+
+### 9.10 essential_oil_ingredient
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `common_name` TEXT NOT NULL; `botanical_name` TEXT NULL; `inci_name` TEXT NULL; `plant_part` TEXT NULL; `extraction_method` TEXT NULL; `supplier_name` TEXT NULL; `brand_name` TEXT NULL; `ingredient_notes` TEXT NULL; `status` TEXT NOT NULL DEFAULT 'ACTIVE'; `created_by` TEXT NOT NULL; `updated_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `updated_at` INTEGER NOT NULL.
+- UNIQUE `(tenant_id,id)`; index `(tenant_id,common_name)`; FK tenant dan actor memakai pola tenant-scoped yang berlaku; ON DELETE RESTRICT.
+- Nama umum wajib; field botani/INCI/asal/ekstraksi yang tidak diketahui boleh NULL. Tidak ada auto-enrichment atau inferensi nama botani.
+
+### 9.11 essential_oil_safety_reference
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `ingredient_id` TEXT NOT NULL; `source_type` TEXT NOT NULL CHECK IN ('SUPPLIER_SDS','SUPPLIER_TECHNICAL','OFFICIAL_STANDARD','OTHER'); `publisher_name` TEXT NOT NULL; `document_title` TEXT NOT NULL; `document_version` TEXT NULL; `published_at` INTEGER NULL; `reviewed_at` INTEGER NULL; `reference_locator` TEXT NULL; `source_url` TEXT NULL; `review_status` TEXT NOT NULL CHECK IN ('INCOMPLETE','UNREVIEWED','REVIEWED','CONFLICT'); `review_notes` TEXT NULL; `created_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `updated_at` INTEGER NOT NULL.
+- FK `(tenant_id,ingredient_id)` → `essential_oil_ingredient(tenant_id,id)`; FK actor ke `app_user`; ON DELETE RESTRICT. Index tenant/ingredient/status.
+- `REVIEWED` hanya berarti dokumen ditinjau/dicatat, bukan penilaian atau sertifikasi keselamatan bahan/formula. Simpan metadata sumber dan locator, bukan salinan standar berhak cipta atau tabel batas konsentrasi.
+- Setiap versi formula merujuk ID referensi yang dipakai dan menyimpan snapshot metadata relevan; perubahan referensi tidak mengubah versi lama.
+
+### 9.12 essential_oil_formula
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `formula_name` TEXT NOT NULL; `formula_type` TEXT NOT NULL CHECK IN ('BLENDING','LAYERING'); `intended_purpose` TEXT NULL; `exposure_context` TEXT NOT NULL CHECK IN ('TOPICAL','INHALATION','DIFFUSION','OTHER','UNSPECIFIED'); `status` TEXT NOT NULL DEFAULT 'ACTIVE'; `latest_version_number` INTEGER NOT NULL CHECK > 0; `created_by` TEXT NOT NULL; `updated_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `updated_at` INTEGER NOT NULL.
+- UNIQUE `(tenant_id,id)`; index `(tenant_id,status,updated_at)`; FK tenant/actor mengikuti pola schema aktif.
+- Formula tidak terikat pada profil pelanggan dan bukan resep refill POS. Modul tidak mengubah inventory atau transaksi.
+
+### 9.13 essential_oil_formula_version
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `formula_id` TEXT NOT NULL; `version_number` INTEGER NOT NULL CHECK > 0; `formula_name_snapshot` TEXT NOT NULL; `formula_type_snapshot` TEXT NOT NULL; `intended_purpose_snapshot` TEXT NULL; `exposure_context_snapshot` TEXT NOT NULL; `target_total_ml` INTEGER NULL CHECK NULL OR > 0; `formula_notes` TEXT NULL; `test_notes` TEXT NULL; `safety_notice_snapshot` TEXT NOT NULL; `created_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL.
+- UNIQUE `(tenant_id,id)`; UNIQUE `(tenant_id,formula_id,version_number)`; FK tenant/formula dan actor; ON DELETE RESTRICT.
+- Versi immutable/append-only. Blending boleh memiliki target volume; layering wajib NULL. Snapshot notice memuat peringatan data yang belum lengkap/konflik saat versi disimpan.
+
+### 9.14 essential_oil_formula_component
+- Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `formula_version_id` TEXT NOT NULL; `ingredient_id` TEXT NOT NULL; `component_order` INTEGER NOT NULL; `common_name_snapshot` TEXT NOT NULL; `botanical_name_snapshot` TEXT NULL; `inci_name_snapshot` TEXT NULL; `percentage` INTEGER NULL CHECK NULL OR BETWEEN 1 AND 100; `calculated_volume_ml` INTEGER NULL CHECK NULL OR >= 0; `safety_status_snapshot` TEXT NOT NULL; `safety_reference_snapshot` TEXT NULL; `created_at` INTEGER NOT NULL.
+- UNIQUE `(tenant_id,id)`; UNIQUE `(tenant_id,formula_version_id,component_order)`; UNIQUE `(tenant_id,formula_version_id,ingredient_id)`; FK tenant/version dan tenant/ingredient; ON DELETE RESTRICT.
+- Untuk `BLENDING`: minimal dua bahan berbeda, persentase seluruh komponen integer 1–100 total tepat 100; target volume opsional, bila ada kalkulasi Largest Remainder dan jumlah ml tepat sama target. Untuk `LAYERING`: minimal satu bahan, `percentage` dan `calculated_volume_ml` harus NULL; urutan komponen adalah urutan pemakaian.
+- Snapshot keselamatan dan sumber disimpan sebagai teks ringkas/metadata terstruktur yang tidak mengandung klaim baru; versi lama tidak berubah setelah master bahan/referensi diperbarui.
+
+### Migrasi T22
+- Baseline setelah T21 adalah Room schema v13. Tambahkan migrasi eksplisit v13→v14 (atau versi aktual repository→versi berikutnya setelah memeriksa versi aktual).
+- Buat lima tabel, index, FK, CHECK, serta trigger append-only untuk version/component; tidak mengubah atau menghapus data T01–T21.
+- Dilarang destructive migration. Tambahkan schema export dan migration test dari database versi sebelumnya yang berisi data representatif. Migrasi harus memeriksa `PRAGMA foreign_key_check`.
