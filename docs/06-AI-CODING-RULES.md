@@ -332,15 +332,19 @@ Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi l
 - Jangan mengubah tabel katalog pusat, transaksi, harga, stok, HPP, cart, checkout, atau refill_recipe dari alur AI.
 - Provider/model dipilih server-side; jangan izinkan client memilih endpoint/model bebas. Jangan aktifkan provider cadangan otomatis tanpa persetujuan privasi/biaya.
 
-## Addendum Aturan Implementasi IFF Knowledge Engine dan AI T21/T22 — 2026-12-26
+## Addendum Aturan Implementasi Local Fragrance Knowledge Engine — Multi-Source — 2026-12-26
 
-- Sumber utama fragrance/perfumery adalah IFF 14th Edition Fragrance Ingredients Perfumer’s Compendium; jangan menambahkan penerbit compendium kedua tanpa persetujuan.
-- Compendium adalah sumber bahan baku, bukan sumber notes parfum jadi dan bukan sumber keselamatan essential oil.
-- Setiap record knowledge wajib mempertahankan publisher, edition/version, locator halaman/bagian, status verifikasi, dan hak penggunaan. Jangan memasukkan konten ke asset/APK sebelum izin distribusi jelas.
-- Jangan membundel PDF mentah, menyalin teks berhak cipta secara massal, atau menganggap dokumen yang dapat diakses publik otomatis bebas didistribusikan.
-- Gunakan SQLite/Room read-only, index secukupnya, query terbatas, dan lazy loading. Dilarang memuat seluruh dataset ke RAM atau menambah vector database/embedding besar pada MVP tanpa bukti kebutuhan.
-- T21 AI hanya menganalisis tepat dua item berbeda. Notes kosong tetap kosong; IFF context tidak boleh mengisi missing notes produk.
-- T22 AI hanya menggunakan bahan yang dipilih OWNER. IFF tidak boleh diperlakukan sebagai safety source; warning dari SDS/standar resmi tetap dipertahankan.
-- AI result harus menampilkan provenance, missing data, uncertainty, dan label inferensi. Konfirmasi eksplisit OWNER diperlukan sebelum menyimpan versi.
-- Data lokal, formula tersimpan, dan POS tetap offline; hanya request analisis AI yang membutuhkan Gateway/internet. Gateway failure tidak boleh mengunci startup/login/checkout.
-- Jangan mengklaim ukuran dataset pasti 10–35 MB atau batas RAM tertentu sebelum pengukuran. Ukur APK/asset size, cold-start, query latency, dan peak memory pada perangkat target 4 GB.
+- IFF 14th Edition Fragrance Ingredients Perfumer’s Compendium bukan sumber data utama dan tidak boleh disalin/diekstrak ke dataset aplikasi.
+- IFF hanya boleh menjadi referensi cakupan internal (`SCOPE_REFERENCE`). Dilarang bulk extraction, scraping, menyalin daftar kandidat terkurasi, deskripsi, tabel, ilustrasi, atau struktur/seleksi khas IFF ke repository, asset, APK, maupun payload Gateway.
+- Kandidat bahan harus ditemukan/diverifikasi secara independen melalui sumber yang sah. Pencantuman nama di IFF tidak boleh menjadi satu-satunya bukti/provenance record.
+- PubChem dapat digunakan untuk identitas kimia/identifier; jangan gunakan PubChem sebagai bukti deskripsi aroma. Klaim olfaktori harus memiliki sumber olfaktori/ilmiah yang sesuai.
+- TGSC atau database komersial lain tidak boleh di-scrape/disalin tanpa izin eksplisit. Periksa lisensi, provenance kontributor, penggunaan komersial, dan redistribusi offline per sumber/dataset.
+- Jangan parafrasa dekat deskripsi sumber. Deskripsi aplikasi harus ditulis independen dari beberapa bukti yang sah. Jangan mengarang fakta atau mengisi field kosong dengan AI/fuzzy match.
+- Simpan provenance dan hak penggunaan per sumber serta per klaim. Satu sumber tidak otomatis mendukung seluruh field suatu bahan. Tandai CONFLICT/INCOMPLETE jika bukti berbeda/tidak cukup.
+- Sumber berstatus PENDING_REVIEW, METADATA_ONLY, atau NOT_ALLOWED tidak boleh menyumbang konten deskriptif ke asset produksi. Bila hak redistribusi tidak jelas, tahan record dari rilis.
+- Fragrance knowledge adalah referensi bahan baku, bukan katalog parfum jadi dan bukan database keselamatan essential oil.
+- T21 product notes tetap berasal dari katalog produk. Knowledge bahan baku tidak boleh mengisi missing notes.
+- T22 safety hanya dari sumber keselamatan terpisah yang relevan; jangan menghasilkan dosis/batas aman dari fragrance knowledge.
+- Gunakan database read-only, query terbatas/lazy, dan jangan memuat seluruh dataset ke RAM atau menambah vector database besar pada MVP.
+- AI Gateway hanya menerima konteks terpilih yang diizinkan dengan provenance. Jangan mengirim dump dataset atau konten yang hak pemrosesannya tidak jelas.
+- Ukur asset size, cold-start, query latency, dan peak memory pada perangkat target 4 GB; jangan mengarang estimasi performa.
