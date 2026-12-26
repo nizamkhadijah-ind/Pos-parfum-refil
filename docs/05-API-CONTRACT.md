@@ -580,3 +580,30 @@ Semua use case lokal/offline; tidak ada endpoint jaringan.
 - Versi lama read-only dan tetap dapat dibuka setelah data katalog sumber berubah/dinonaktifkan.
 - Error code minimum: `BLEND_CUSTOMER_REQUIRED`, `BLEND_CUSTOMER_NOT_FOUND`, `BLEND_COMPONENT_COUNT_INVALID`, `BLEND_DUPLICATE_COMPONENT`, `BLEND_PERCENTAGE_INVALID`, `BLEND_PERCENTAGE_TOTAL_INVALID`, `BLEND_VOLUME_INVALID`, `BLEND_CATALOG_ITEM_UNAVAILABLE`, `BLEND_ENTITLEMENT_REQUIRED`, `BLEND_VERSION_CONFLICT`, `BLEND_FORMULA_NOT_FOUND`.
 - Pesan error harus aman dan dapat ditindaklanjuti; kegagalan penyimpanan tidak boleh meninggalkan header formula tanpa versi/komponen atau menghasilkan versi parsial.
+
+
+## Addendum T22 — Essential Oil Assistant Contract
+
+Semua use case berjalan lokal/offline; tidak ada endpoint HTTP atau remote API.
+
+### Use cases
+- `SetEssentialOilModuleEnabled(enabled)` — OWNER-only; toggle modul.
+- `CreateEssentialOilIngredient(input)`, `UpdateEssentialOilIngredient(input)`, `ListEssentialOilIngredients(query,status)`, `GetEssentialOilIngredientDetail(ingredientId)`.
+- `AddEssentialOilSafetyReference(input)`, `UpdateEssentialOilSafetyReference(input)`, `ListEssentialOilSafetyReferences(ingredientId)`.
+- `CreateEssentialOilFormulaDraft(input)`, `ValidateEssentialOilFormula(input)`, `SaveEssentialOilFormula(input)`, `CreateEssentialOilFormulaVersion(input)`, `ListEssentialOilFormulas(query,status)`, `GetEssentialOilFormulaDetail(formulaId)`, `SetEssentialOilFormulaStatus(formulaId,status)`.
+
+### Validasi domain
+- Seluruh use case dan data T22 OWNER-only; periksa tenant, sesi, role, module-enabled flag, dan permission di domain/repository, bukan hanya menyembunyikan UI.
+- Nama umum bahan wajib; nama botani/INCI dan metadata lain boleh kosong dan tidak boleh ditebak.
+- Referensi wajib memiliki source type, publisher, document title, serta review status valid. Tanggal/versi/locator boleh kosong tetapi memicu warning kelengkapan.
+- `REVIEWED` tidak berarti aman/tersertifikasi. `CONFLICT` dan `INCOMPLETE` selalu menghasilkan warning.
+- Formula `BLENDING`: minimal dua bahan unik; persentase integer 1–100 dan total tepat 100%; target volume opsional integer > 0; bila ada, hitung ml komponen dengan Largest Remainder.
+- Formula `LAYERING`: minimal satu bahan unik; urutan wajib unik dan stabil; percentage/target volume/calculated volume wajib NULL. Jangan perlakukan layering sebagai campuran.
+- Simpan formula/version/components atomik. Versi tersimpan immutable; edit membuat versi baru. Snapshot nama bahan, identitas, referensi dan status keselamatan diambil saat penyimpanan.
+- Formula tanpa sumber lengkap tetap boleh disimpan sebagai catatan eksperimen, tetapi selalu diberi status/peringatan BELUM DITINJAU / PERLU VERIFIKASI. Jangan menghasilkan kesimpulan keselamatan.
+- Modul tidak mengakses inventory, harga, HPP, cart, checkout, refill_recipe, atau transaksi.
+
+### Error code minimum
+`ESSENTIAL_OIL_MODULE_DISABLED`, `ESSENTIAL_OIL_PERMISSION_DENIED`, `ESSENTIAL_OIL_INGREDIENT_REQUIRED`, `ESSENTIAL_OIL_INGREDIENT_NOT_FOUND`, `ESSENTIAL_OIL_REFERENCE_INVALID`, `ESSENTIAL_OIL_REFERENCE_CONFLICT`, `ESSENTIAL_OIL_FORMULA_NOT_FOUND`, `ESSENTIAL_OIL_COMPONENT_COUNT_INVALID`, `ESSENTIAL_OIL_DUPLICATE_COMPONENT`, `ESSENTIAL_OIL_PERCENTAGE_INVALID`, `ESSENTIAL_OIL_PERCENTAGE_TOTAL_INVALID`, `ESSENTIAL_OIL_VOLUME_INVALID`, `ESSENTIAL_OIL_LAYERING_COMPOSITION_INVALID`, `ESSENTIAL_OIL_VERSION_CONFLICT`.
+
+Setiap error harus aman, tidak memuat data tenant lain, dan tidak meninggalkan formula/version/component parsial. Retry penyimpanan harus idempoten.
