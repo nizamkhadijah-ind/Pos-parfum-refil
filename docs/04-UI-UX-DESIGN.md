@@ -603,3 +603,17 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
 - Detail formula menampilkan versi dan snapshot komposisi. Mengedit versi tersimpan menghasilkan versi baru; versi sebelumnya dapat dibuka.
 - Loading, empty, validation, error, dan success state mengikuti komponen serta pola UI aplikasi yang sudah ada. Layout adaptif untuk HP/tablet dan target sentuh minimal 48 dp.
 - Jangan menampilkan tombol checkout, harga, stok, pengurangan stok, klaim keselamatan, atau tombol AI generatif pada modul ini.
+
+
+### 4.22 Essential Oil Assistant — Detail T22
+
+1. **Pengaturan modul (OWNER-only):** toggle aktif/nonaktif. Saat nonaktif, entry point disembunyikan dan deep link/use case tetap ditolak.
+2. **Daftar Bahan:** pencarian nama umum/botani/INCI, status aktif, indikator referensi (Lengkap, Belum Ditinjau, Konflik). Detail bahan menampilkan identitas yang benar-benar diinput.
+3. **Detail Bahan & Referensi:** form identitas bahan dan daftar referensi keselamatan. Form referensi memuat jenis sumber, penerbit, judul, versi/tanggal terbit, tanggal ditinjau, locator halaman/bagian, URL opsional, status, dan catatan tinjau. Tampilkan label jelas bahwa status tinjau bukan sertifikasi aman.
+4. **Daftar Formula:** nama, tipe (Blending/Layering), tujuan metadata, konteks paparan, status, versi terbaru, dan indikator peringatan.
+5. **Editor Blending:** pilih minimal dua bahan berbeda; input persentase integer; total persentase terlihat dan harus tepat 100%. Volume target ml opsional; hasil kalkulasi komponen memakai Largest Remainder.
+6. **Editor Layering:** pilih satu atau lebih bahan dan atur urutan lapisan. Jangan tampilkan input persentase atau kalkulasi volume campuran.
+7. **Detail/riwayat versi:** tampilkan snapshot komposisi, urutan, metadata, sumber keselamatan, catatan, dan peringatan pada saat versi dibuat. Versi lama read-only.
+8. **Peringatan:** banner non-dismissable saat bahan tanpa referensi, referensi belum ditinjau, metadata wajib tidak lengkap, atau ada konflik sumber. Jangan tampilkan label "Aman", "Direkomendasikan untuk kulit", atau klaim terapeutik.
+9. **Empty/loading/error state:** daftar kosong menampilkan instruksi menambah bahan/formula; loading tidak mengunci navigasi; error database menampilkan pesan aman dan opsi coba lagi.
+10. **Hak akses:** semua layar dan mutasi T22 OWNER-only pada MVP. KASIR tidak melihat menu, data, maupun detail formula.
