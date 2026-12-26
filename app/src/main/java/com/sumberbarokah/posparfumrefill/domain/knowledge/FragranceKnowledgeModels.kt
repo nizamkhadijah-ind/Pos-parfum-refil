@@ -25,7 +25,7 @@ enum class KnowledgeRightsStatus {
         get() = this == LICENSED_FOR_DISTRIBUTION || this == PUBLIC_FACTS_ONLY || this == METADATA_ONLY
 
     val allowsDescriptiveText: Boolean
-        get() = this == LICENSED_FOR_DISTRIBUTION || this == PUBLIC_FACTS_ONLY
+        get() = this == LICENSED_FOR_DISTRIBUTION
 
     companion object {
         fun fromDb(raw: String): KnowledgeRightsStatus? =

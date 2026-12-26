@@ -44,7 +44,6 @@ DISTRIBUTION_ALLOWED_RIGHTS = {
 }
 PROSE_ALLOWED_RIGHTS = {
     "LICENSED_FOR_DISTRIBUTION",
-    "PUBLIC_FACTS_ONLY",
 }
 VALID_VERIFICATION_STATUSES = {
     "UNREVIEWED",
@@ -382,7 +381,7 @@ def validate_and_normalize_items(
             note_impact = normalize_nullable_text(raw.get("note_impact"), max_len=240)
             chemical_identity = normalize_nullable_text(raw.get("chemical_identity"), max_len=320)
 
-            if source.rights_status == "METADATA_ONLY":
+            if source.rights_status not in PROSE_ALLOWED_RIGHTS:
                 has_prose = any(x is not None for x in (olfactive_desc, perfumery_usage, note_impact))
                 if has_prose:
                     if strip_protected_prose_for_metadata_only:
@@ -390,11 +389,12 @@ def validate_and_normalize_items(
                         perfumery_usage = None
                         note_impact = None
                         report.warnings.append(
-                            f"{row_label} ('{ingredient_name}'): stripped prose fields due to METADATA_ONLY rights."
+                            f"{row_label} ('{ingredient_name}'): stripped descriptive fields under {source.rights_status} rights."
                         )
                     else:
                         raise KnowledgeImportError(
-                            f"{row_label} ('{ingredient_name}') contains descriptive prose under METADATA_ONLY rights."
+                            f"{row_label} ('{ingredient_name}') contains descriptive prose under {source.rights_status} rights; "
+                            f"only LICENSED_FOR_DISTRIBUTION allows descriptive text."
                         )
 
             seen_ids.add(item_id)

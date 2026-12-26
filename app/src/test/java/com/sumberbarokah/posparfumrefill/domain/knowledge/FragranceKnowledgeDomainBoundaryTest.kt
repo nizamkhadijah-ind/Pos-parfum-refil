@@ -6,11 +6,80 @@ import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FragranceKnowledgeDomainBoundaryTest {
+
+    @Test
+    fun rightsStatus_onlyLicensedForDistributionAllowsDescriptiveText() {
+        assertTrue(KnowledgeRightsStatus.LICENSED_FOR_DISTRIBUTION.allowsDescriptiveText)
+        assertFalse(KnowledgeRightsStatus.PUBLIC_FACTS_ONLY.allowsDescriptiveText)
+        assertFalse(KnowledgeRightsStatus.METADATA_ONLY.allowsDescriptiveText)
+        assertFalse(KnowledgeRightsStatus.PENDING_REVIEW.allowsDescriptiveText)
+        assertFalse(KnowledgeRightsStatus.NOT_ALLOWED.allowsDescriptiveText)
+
+        assertTrue(KnowledgeRightsStatus.LICENSED_FOR_DISTRIBUTION.isDistributableInAsset)
+        assertTrue(KnowledgeRightsStatus.PUBLIC_FACTS_ONLY.isDistributableInAsset)
+        assertTrue(KnowledgeRightsStatus.METADATA_ONLY.isDistributableInAsset)
+        assertFalse(KnowledgeRightsStatus.PENDING_REVIEW.isDistributableInAsset)
+        assertFalse(KnowledgeRightsStatus.NOT_ALLOWED.isDistributableInAsset)
+    }
+
+    @Test
+    fun domainBoundary_stripsDescriptiveTextForPublicFactsOnlyAndPreservesForLicensed() {
+        val publicRecord = FragranceKnowledgeItemRecord(
+            id = "rec-pub",
+            ingredientName = "Linalool",
+            synonyms = listOf("Licareol"),
+            olfactiveDescription = "Should be masked",
+            odorFamily = "Floral",
+            perfumeryUsage = "Should be masked",
+            noteImpact = "Top",
+            chemicalIdentity = "CAS 78-70-6",
+            recordVersion = 1,
+            provenance = KnowledgeProvenance(
+                sourceId = "src-pub",
+                publisher = "IFF",
+                documentTitle = "Fragrance Ingredients Perfumer’s Compendium",
+                edition = "14th Edition",
+                sourceVersion = "14",
+                sourceLocator = "Sec I",
+                itemLocator = "p. 101",
+                datasetVersion = "iff-14th-1.0",
+                reviewedAtEpochMillis = 1800000000000L,
+                rightsStatus = KnowledgeRightsStatus.PUBLIC_FACTS_ONLY,
+                verificationStatus = KnowledgeVerificationStatus.VERIFIED
+            )
+        )
+        val publicCtx = FragranceKnowledgeDomainBoundary.toContextItem(publicRecord)!!
+        assertNull(publicCtx.olfactiveDescription)
+        assertNull(publicCtx.perfumeryUsage)
+        assertNull(publicCtx.noteImpact)
+        assertEquals("Floral", publicCtx.odorFamily)
+        assertEquals("CAS 78-70-6", publicCtx.chemicalIdentity)
+
+        val licensedRecord = publicRecord.copy(
+            id = "rec-lic",
+            provenance = publicRecord.provenance.copy(rightsStatus = KnowledgeRightsStatus.LICENSED_FOR_DISTRIBUTION)
+        )
+        val licensedCtx = FragranceKnowledgeDomainBoundary.toContextItem(licensedRecord)!!
+        assertEquals("Should be masked", licensedCtx.olfactiveDescription)
+        assertEquals("Should be masked", licensedCtx.perfumeryUsage)
+        assertEquals("Top", licensedCtx.noteImpact)
+
+        val notAllowedCtx = FragranceKnowledgeDomainBoundary.toContextItem(
+            publicRecord.copy(provenance = publicRecord.provenance.copy(rightsStatus = KnowledgeRightsStatus.NOT_ALLOWED))
+        )
+        assertNull(notAllowedCtx)
+
+        val pendingCtx = FragranceKnowledgeDomainBoundary.toContextItem(
+            publicRecord.copy(provenance = publicRecord.provenance.copy(rightsStatus = KnowledgeRightsStatus.PENDING_REVIEW))
+        )
+        assertNull(pendingCtx)
+    }
 
     @Test
     fun t21BoundaryPreservesMissingProductNotesWhenAttachingIffContext() = runBlocking {
@@ -60,7 +129,7 @@ class FragranceKnowledgeDomainBoundaryTest {
                                 ingredientName = "Linalool",
                                 odorFamily = "Floral",
                                 olfactiveDescription = "Fresh floral",
-                                perfumeryUsage = null,
+                                perfumeryUsage = "Usage prose",
                                 noteImpact = "Top",
                                 chemicalIdentity = "CAS 78-70-6"
                             )
@@ -98,6 +167,9 @@ class FragranceKnowledgeDomainBoundaryTest {
         assertNull(attachment.product.baseNotes)
         assertNull(attachment.product.overallNotes)
         assertEquals(1, attachment.rawMaterialContexts.size)
+        assertNull(attachment.rawMaterialContexts.single().olfactiveDescription)
+        assertNull(attachment.rawMaterialContexts.single().perfumeryUsage)
+        assertNull(attachment.rawMaterialContexts.single().noteImpact)
         assertTrue(attachment.rawMaterialContexts.single().notFinishedPerfumeNote)
         assertTrue(attachment.rawMaterialContexts.single().notSafetySource)
     }
@@ -147,6 +219,23 @@ class FragranceKnowledgeDomainBoundaryTest {
                 verificationStatus = KnowledgeVerificationStatus.VERIFIED,
                 rightsStatus = KnowledgeRightsStatus.NOT_ALLOWED,
                 ingredientName = "Amber",
+                odorFamily = "Amber",
+                olfactiveDescription = null,
+                perfumeryUsage = null,
+                noteImpact = null,
+                chemicalIdentity = null
+            ),
+            FragranceKnowledgeContextItem(
+                itemId = "pending-rights",
+                sourceId = "s-1",
+                publisher = "IFF",
+                documentTitle = "Compendium",
+                edition = "14th Edition",
+                datasetVersion = "v1",
+                locator = "p.2b",
+                verificationStatus = KnowledgeVerificationStatus.VERIFIED,
+                rightsStatus = KnowledgeRightsStatus.PENDING_REVIEW,
+                ingredientName = "Labdanum",
                 odorFamily = "Amber",
                 olfactiveDescription = null,
                 perfumeryUsage = null,

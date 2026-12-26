@@ -101,10 +101,10 @@ class FragranceKnowledgeDatabaseAndRepositoryTest {
         val status = repo.getAvailabilityStatus()
         assertEquals(KnowledgeAvailabilityStatus.READY, status.availability)
         assertEquals("iff-14th-2026.12", status.datasetVersion)
-        // Excludes NOT_ALLOWED, PENDING_REVIEW, second-publisher, and UNREVIEWED => 4 queryable items (VERIFIED x2, CONFLICT x1, INCOMPLETE x1)
-        assertEquals(4, status.distributableItemCount)
+        // Excludes NOT_ALLOWED, PENDING_REVIEW, second-publisher, and UNREVIEWED => 5 queryable items
+        assertEquals(5, status.distributableItemCount)
 
-        // 1. Lookup by exact name
+        // 1. Lookup by exact name (PUBLIC_FACTS_ONLY must strip all descriptive fields like METADATA_ONLY)
         val byName = repo.searchIngredients(query = "linalool") as DomainResult.Success
         assertEquals(1, byName.data.items.size)
         val linalool = byName.data.items.single()
@@ -115,7 +115,27 @@ class FragranceKnowledgeDatabaseAndRepositoryTest {
         assertEquals(KnowledgeVerificationStatus.VERIFIED, linalool.provenance.verificationStatus)
         assertEquals(KnowledgeRightsStatus.PUBLIC_FACTS_ONLY, linalool.provenance.rightsStatus)
         assertEquals(listOf("3,7-dimethylocta-1,6-dien-3-ol", "Licareol"), linalool.synonyms)
-        assertNull(linalool.perfumeryUsage) // preserved as NULL, never fabricated
+        assertEquals("Floral", linalool.odorFamily)
+        assertEquals("CAS 78-70-6", linalool.chemicalIdentity)
+        assertNull(linalool.olfactiveDescription)
+        assertNull(linalool.perfumeryUsage)
+        assertNull(linalool.noteImpact)
+
+        // 1b. LICENSED_FOR_DISTRIBUTION preserves descriptive fields
+        val licensedSearch = repo.searchIngredients(query = "Licensed Bergamot") as DomainResult.Success
+        val licensedItem = licensedSearch.data.items.single()
+        assertEquals(KnowledgeRightsStatus.LICENSED_FOR_DISTRIBUTION, licensedItem.provenance.rightsStatus)
+        assertEquals("Bright citrus-floral top", licensedItem.olfactiveDescription)
+        assertEquals("Up to 2% in fine fragrance", licensedItem.perfumeryUsage)
+        assertEquals("Top", licensedItem.noteImpact)
+
+        val licensedDetail = repo.getIngredientDetail("id-licensed") as DomainResult.Success
+        assertEquals("Bright citrus-floral top", licensedDetail.data?.olfactiveDescription)
+
+        val publicDetail = repo.getIngredientDetail("id-linalool") as DomainResult.Success
+        assertNull(publicDetail.data?.olfactiveDescription)
+        assertNull(publicDetail.data?.perfumeryUsage)
+        assertNull(publicDetail.data?.noteImpact)
 
         // 2. Lookup by recorded synonym
         val bySynonym = repo.searchIngredients(query = "Licareol") as DomainResult.Success
@@ -127,12 +147,15 @@ class FragranceKnowledgeDatabaseAndRepositoryTest {
         assertEquals(KnowledgeRightsStatus.METADATA_ONLY, ambroxMetadataOnly.provenance.rightsStatus)
         assertNull(ambroxMetadataOnly.olfactiveDescription) // masked for METADATA_ONLY
         assertNull(ambroxMetadataOnly.perfumeryUsage)
+        assertNull(ambroxMetadataOnly.noteImpact)
 
-        // 4. CONFLICT & INCOMPLETE preserved transparently
+        // 4. CONFLICT & INCOMPLETE preserved transparently (with PUBLIC_FACTS_ONLY descriptive fields still masked)
         val conflictSearch = repo.searchIngredients(query = "Beta Ionone") as DomainResult.Success
         val conflictItem = conflictSearch.data.items.single()
         assertTrue(conflictItem.hasConflict)
         assertEquals(KnowledgeVerificationStatus.CONFLICT, conflictItem.provenance.verificationStatus)
+        assertNull(conflictItem.olfactiveDescription)
+        assertNull(conflictItem.noteImpact)
 
         val incompleteSearch = repo.searchIngredients(query = "Hedione") as DomainResult.Success
         val incompleteItem = incompleteSearch.data.items.single()
@@ -143,13 +166,27 @@ class FragranceKnowledgeDatabaseAndRepositoryTest {
         val page1 = repo.searchIngredients(query = "", limit = 2, offset = 0) as DomainResult.Success
         assertEquals(2, page1.data.items.size)
         assertTrue(page1.data.hasMore)
-        val page2 = repo.searchIngredients(query = "", limit = 2, offset = 2) as DomainResult.Success
-        assertEquals(2, page2.data.items.size)
+        val page2 = repo.searchIngredients(query = "", limit = 3, offset = 2) as DomainResult.Success
+        assertEquals(3, page2.data.items.size)
         assertFalse(page2.data.hasMore)
 
-        // 6. Retrieve context excludes NOT_ALLOWED, second publisher, UNREVIEWED
-        val ctxRes = repo.retrieveContextForTerms(listOf("Linalool", "Forbidden", "OtherPub", "DraftOnly")) as DomainResult.Success
-        assertEquals(listOf("Linalool"), ctxRes.data.contexts.map { it.ingredientName })
+        // 6. Retrieve context excludes NOT_ALLOWED, PENDING_REVIEW, second publisher, UNREVIEWED, and masks PUBLIC_FACTS_ONLY prose
+        val ctxRes = repo.retrieveContextForTerms(
+            listOf("Linalool", "Licensed Bergamot", "Forbidden", "Pending Item", "OtherPub", "DraftOnly")
+        ) as DomainResult.Success
+        assertEquals(listOf("Linalool", "Licensed Bergamot"), ctxRes.data.contexts.map { it.ingredientName })
+        val linaloolCtx = ctxRes.data.contexts.first { it.ingredientName == "Linalool" }
+        assertNull(linaloolCtx.olfactiveDescription)
+        assertNull(linaloolCtx.perfumeryUsage)
+        assertNull(linaloolCtx.noteImpact)
+        val licensedCtx = ctxRes.data.contexts.first { it.ingredientName == "Licensed Bergamot" }
+        assertEquals("Bright citrus-floral top", licensedCtx.olfactiveDescription)
+        assertEquals("Up to 2% in fine fragrance", licensedCtx.perfumeryUsage)
+        assertEquals("Top", licensedCtx.noteImpact)
+
+        // Direct detail lookup for NOT_ALLOWED & PENDING_REVIEW returns null
+        assertNull((repo.getIngredientDetail("id-forbidden") as DomainResult.Success).data)
+        assertNull((repo.getIngredientDetail("id-pending") as DomainResult.Success).data)
 
         // 7. Runtime DB enforces read-only (PRAGMA query_only = ON)
         val readyOutcome = opener.openIfAvailable() as KnowledgeOpenOutcome.Ready
@@ -297,10 +334,16 @@ class FragranceKnowledgeDatabaseAndRepositoryTest {
                 "INSERT INTO fragrance_knowledge_source VALUES ('src-meta', 'IFF', 'Fragrance Ingredients Perfumer’s Compendium', '14th Edition', '14', 'METADATA_ONLY', 'Section II', 1800000000000, '$datasetVersion')"
             )
             db.execSQL(
-                "INSERT INTO fragrance_knowledge_item VALUES ('id-linalool', 'src-pub', 'Linalool', '3,7-dimethylocta-1,6-dien-3-ol; Licareol', 'Fresh floral woody', 'Floral', NULL, 'Top', 'CAS 78-70-6', 'p. 101', 'VERIFIED', 1)"
+                "INSERT INTO fragrance_knowledge_source VALUES ('src-licensed', 'IFF', 'Fragrance Ingredients Perfumer’s Compendium', '14th Edition', '14', 'LICENSED_FOR_DISTRIBUTION', 'Section III', 1800000000000, '$datasetVersion')"
+            )
+            db.execSQL(
+                "INSERT INTO fragrance_knowledge_item VALUES ('id-linalool', 'src-pub', 'Linalool', '3,7-dimethylocta-1,6-dien-3-ol; Licareol', 'SHOULD_BE_MASKED_PUBLIC', 'Floral', 'SHOULD_BE_MASKED_PUBLIC', 'Top', 'CAS 78-70-6', 'p. 101', 'VERIFIED', 1)"
             )
             db.execSQL(
                 "INSERT INTO fragrance_knowledge_item VALUES ('id-cedar', 'src-meta', 'Cedarwood Isolate', NULL, 'SHOULD_BE_MASKED', 'Woody', 'SHOULD_BE_MASKED', 'Base', NULL, 'p. 55', 'VERIFIED', 1)"
+            )
+            db.execSQL(
+                "INSERT INTO fragrance_knowledge_item VALUES ('id-licensed', 'src-licensed', 'Licensed Bergamot', NULL, 'Bright citrus-floral top', 'Citrus', 'Up to 2% in fine fragrance', 'Top', 'CAS 8007-75-8', 'p. 22', 'VERIFIED', 1)"
             )
             db.execSQL(
                 "INSERT INTO fragrance_knowledge_item VALUES ('id-ionone', 'src-pub', 'Beta Ionone', NULL, 'Violet woody', 'Floral', NULL, 'Heart', 'CAS 14901-07-6', 'p. 72', 'CONFLICT', 1)"
@@ -314,10 +357,16 @@ class FragranceKnowledgeDatabaseAndRepositoryTest {
                     "INSERT INTO fragrance_knowledge_source VALUES ('src-denied', 'IFF', 'Fragrance Ingredients Perfumer’s Compendium', '14th Edition', '14', 'NOT_ALLOWED', 'Sec X', NULL, '$datasetVersion')"
                 )
                 db.execSQL(
+                    "INSERT INTO fragrance_knowledge_source VALUES ('src-pending', 'IFF', 'Fragrance Ingredients Perfumer’s Compendium', '14th Edition', '14', 'PENDING_REVIEW', 'Sec P', NULL, '$datasetVersion')"
+                )
+                db.execSQL(
                     "INSERT INTO fragrance_knowledge_source VALUES ('src-other', 'OtherPublisher', 'Other Book', '2nd Edition', '2', 'PUBLIC_FACTS_ONLY', 'Sec Y', NULL, '$datasetVersion')"
                 )
                 db.execSQL(
                     "INSERT INTO fragrance_knowledge_item VALUES ('id-forbidden', 'src-denied', 'Forbidden Item', NULL, NULL, 'Woody', NULL, NULL, NULL, 'p. 1', 'VERIFIED', 1)"
+                )
+                db.execSQL(
+                    "INSERT INTO fragrance_knowledge_item VALUES ('id-pending', 'src-pending', 'Pending Item', NULL, NULL, 'Woody', NULL, NULL, NULL, 'p. 3', 'VERIFIED', 1)"
                 )
                 db.execSQL(
                     "INSERT INTO fragrance_knowledge_item VALUES ('id-other-pub', 'src-other', 'OtherPub Item', NULL, NULL, 'Woody', NULL, NULL, NULL, 'p. 1', 'VERIFIED', 1)"

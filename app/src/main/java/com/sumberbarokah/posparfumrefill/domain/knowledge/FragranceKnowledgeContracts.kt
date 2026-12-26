@@ -69,6 +69,16 @@ object FragranceKnowledgeDomainBoundary {
                 ctx.edition.trim().contains(FragranceKnowledgeConstants.APPROVED_EDITION_TOKEN, ignoreCase = true) &&
                 ctx.rightsStatus.isDistributableInAsset &&
                 ctx.verificationStatus != KnowledgeVerificationStatus.UNREVIEWED
+        }.map { ctx ->
+            if (ctx.rightsStatus.allowsDescriptiveText) {
+                ctx
+            } else {
+                ctx.copy(
+                    olfactiveDescription = null,
+                    perfumeryUsage = null,
+                    noteImpact = null
+                )
+            }
         }
         return T21RawMaterialKnowledgeAttachment(
             product = product,

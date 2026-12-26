@@ -69,7 +69,7 @@ class IffKnowledgePipelineTest(unittest.TestCase):
                     "",
                     "Floral",
                     "",
-                    "Top",
+                    "",
                     "CAS 78-70-6",
                     "p. 101",
                     "VERIFIED",
@@ -127,17 +127,18 @@ class IffKnowledgePipelineTest(unittest.TestCase):
         with self.assertRaises(imp.KnowledgeImportError):
             imp.run_import(self.sources_json, self.items_csv, self.out_db, self.out_meta)
 
-        src_id = self._write_sources(rights="NOT_ALLOWED", publisher="IFF")
-        self._write_csv_items([[ "", src_id, "Bergamot", "", "", "Citrus", "", "", "", "p. 1", "VERIFIED", "1" ]])
-        with self.assertRaises(imp.KnowledgeImportError):
-            imp.run_import(
-                self.sources_json,
-                self.items_csv,
-                self.out_db,
-                self.out_meta,
-                mode="distribution",
-                confirm_distribution_rights=True,
-            )
+        for blocked_rights in ("NOT_ALLOWED", "PENDING_REVIEW"):
+            src_id = self._write_sources(rights=blocked_rights, publisher="IFF")
+            self._write_csv_items([["", src_id, "Bergamot", "", "", "Citrus", "", "", "", "p. 1", "VERIFIED", "1"]])
+            with self.assertRaises(imp.KnowledgeImportError):
+                imp.run_import(
+                    self.sources_json,
+                    self.items_csv,
+                    self.out_db,
+                    self.out_meta,
+                    mode="distribution",
+                    confirm_distribution_rights=True,
+                )
 
         fake_pdf = self.tmp / "compendium.pdf"
         fake_pdf.write_bytes(b"%PDF-1.4")
@@ -145,24 +146,93 @@ class IffKnowledgePipelineTest(unittest.TestCase):
         with self.assertRaises(imp.KnowledgeImportError):
             imp.run_import(self.sources_json, fake_pdf, self.out_db, self.out_meta)
 
-    def test_rejects_duplicate_unless_conflict_and_enforces_metadata_only_prose_rule(self) -> None:
-        src_id = self._write_sources(rights="METADATA_ONLY")
+    def test_rejects_and_strips_descriptive_fields_for_public_facts_only_and_metadata_only(self) -> None:
+        for restricted_rights in ("PUBLIC_FACTS_ONLY", "METADATA_ONLY"):
+            src_id = self._write_sources(rights=restricted_rights)
+            for idx, (olf_desc, perf_usage, note_imp) in enumerate(
+                [
+                    ("Protected compendium prose", "", ""),
+                    ("", "Typical usage prose 1-5%", ""),
+                    ("", "", "Top note impact"),
+                    ("Full prose", "Full usage", "Heart"),
+                ]
+            ):
+                self._write_csv_items(
+                    [
+                        [
+                            "",
+                            src_id,
+                            f"Ambrox_{idx}",
+                            "ambroxide",
+                            olf_desc,
+                            "Amber",
+                            perf_usage,
+                            note_imp,
+                            "CAS 6790-58-5",
+                            f"p. {10 + idx}",
+                            "VERIFIED",
+                            "1",
+                        ]
+                    ]
+                )
+                # Without stripping, any descriptive field under PUBLIC_FACTS_ONLY or METADATA_ONLY must be rejected
+                with self.assertRaises(imp.KnowledgeImportError):
+                    imp.run_import(
+                        self.sources_json,
+                        self.items_csv,
+                        self.out_db,
+                        self.out_meta,
+                        mode="distribution",
+                        confirm_distribution_rights=True,
+                    )
+
+                # With stripping enabled, all three descriptive fields become NULL while facts/metadata remain
+                res = imp.run_import(
+                    self.sources_json,
+                    self.items_csv,
+                    self.out_db,
+                    self.out_meta,
+                    mode="distribution",
+                    confirm_distribution_rights=True,
+                    strip_protected_prose_for_metadata_only=True,
+                )
+                self.assertEqual(1, res["meta"]["item_count"])
+                conn = sqlite3.connect(str(self.out_db))
+                try:
+                    row = conn.execute(
+                        """
+                        SELECT olfactive_description, perfumery_usage, note_impact, odor_family, chemical_identity
+                        FROM fragrance_knowledge_item
+                        """
+                    ).fetchone()
+                    self.assertIsNone(row[0])
+                    self.assertIsNone(row[1])
+                    self.assertIsNone(row[2])
+                    self.assertEqual("Amber", row[3])
+                    self.assertEqual("CAS 6790-58-5", row[4])
+                finally:
+                    conn.close()
+
+    def test_licensed_for_distribution_allows_descriptive_fields_and_rejects_non_conflict_duplicates(self) -> None:
+        src_id = self._write_sources(rights="LICENSED_FOR_DISTRIBUTION")
         self._write_csv_items(
             [
-                ["", src_id, "Ambrox", "", "Protected verbatim prose", "Amber", "", "", "", "p. 10", "VERIFIED", "1"]
+                [
+                    "",
+                    src_id,
+                    "Licensed Bergamot",
+                    "bergamot oil free",
+                    "Bright citrus-floral top profile",
+                    "Citrus",
+                    "Use up to 2% in fine fragrance",
+                    "Top",
+                    "CAS 8007-75-8",
+                    "p. 22",
+                    "VERIFIED",
+                    "1",
+                ]
             ]
         )
-        with self.assertRaises(imp.KnowledgeImportError):
-            imp.run_import(
-                self.sources_json,
-                self.items_csv,
-                self.out_db,
-                self.out_meta,
-                mode="distribution",
-                confirm_distribution_rights=True,
-            )
-
-        # Stripping prose under METADATA_ONLY leaves only metadata + NULL prose
         res = imp.run_import(
             self.sources_json,
             self.items_csv,
@@ -170,13 +240,16 @@ class IffKnowledgePipelineTest(unittest.TestCase):
             self.out_meta,
             mode="distribution",
             confirm_distribution_rights=True,
-            strip_protected_prose_for_metadata_only=True,
         )
         self.assertEqual(1, res["meta"]["item_count"])
         conn = sqlite3.connect(str(self.out_db))
         try:
-            prose = conn.execute("SELECT olfactive_description FROM fragrance_knowledge_item").fetchone()[0]
-            self.assertIsNone(prose)
+            row = conn.execute(
+                "SELECT olfactive_description, perfumery_usage, note_impact FROM fragrance_knowledge_item"
+            ).fetchone()
+            self.assertEqual("Bright citrus-floral top profile", row[0])
+            self.assertEqual("Use up to 2% in fine fragrance", row[1])
+            self.assertEqual("Top", row[2])
         finally:
             conn.close()
 
