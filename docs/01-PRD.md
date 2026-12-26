@@ -522,7 +522,7 @@ Seluruh item di bagian ini berada di luar MVP dan tidak boleh menjadi prasyarat 
 - AI-assisted matching untuk mencocokkan data katalog parfum pusat dengan katalog produsen/refill dari sumber eksternal; hasil hanya kandidat untuk ditinjau manusia, bukan perubahan otomatis pada katalog pusat.
 - Aroma Finder berdasarkan preferensi pelanggan.
 - Rekomendasi aroma serupa/alternatif.
-- Pengayaan lanjutan Local Fragrance Knowledge Engine di luar dataset IFF terkurasi untuk MVP.
+- Pengayaan lanjutan Local Fragrance Knowledge Engine di luar dataset fragrance independen MVP.
 - Dukungan provider AI tambahan selain Gemini, setelah evaluasi biaya, privasi, dan kualitas.
 - Aroma Passport/QR pelanggan.
 - Segmentasi otomatis dan analisis perilaku pelanggan, melengkapi segmentasi manual T19.
@@ -722,26 +722,14 @@ Keputusan ini menjadi acuan terbaru dan mengesampingkan kalimat terdahulu yang m
 ### D. Privasi dan komersialisasi
 Sebelum rilis komersial, wajib ada peninjauan ketentuan penggunaan komersial provider, pemrosesan/retensi data, lokasi pemrosesan, consent/pemberitahuan pengguna, batas biaya per tenant, rate limit, monitoring penggunaan agregat tanpa prompt sensitif, serta mekanisme mematikan AI. Free tier hanya untuk pengembangan/pilot sesuai syarat penyedia.
 
-## Addendum PRD — IFF Local Fragrance Knowledge Engine dan AI T21/T22 — 2026-12-26
+## Addendum PRD — Local Fragrance Knowledge Engine Multi-Source Independen — 2026-12-26
 
-### Sumber pengetahuan fragrance utama
-- Sumber utama pengetahuan bahan fragrance/perfumery adalah **IFF, 14th Edition Fragrance Ingredients Perfumer’s Compendium**.
-- Sumber ini dipakai untuk membangun dataset lokal terstruktur mengenai bahan fragrance, deskripsi olfaktif, keluarga aroma, informasi penggunaan perfumery, dan dampak Top/Heart/Base bila tersedia pada sumber.
-- Compendium bahan baku tidak boleh diperlakukan sebagai katalog parfum jadi. Data IFF tidak boleh digunakan untuk mengarang Top/Middle/Base/Overall Notes produk parfum jadi yang kosong pada katalog T21.
-- Setiap fakta yang diekstrak wajib memiliki provenance: nama penerbit/sumber, edisi/versi, locator halaman/bagian, tanggal ekstraksi/kurasi, status verifikasi, dan status hak penggunaan.
-- Dataset hanya boleh didistribusikan di dalam APK setelah hak cipta/lisensi dan izin penggunaan/distribusi diperiksa. Jangan menyalin teks/deskripsi berhak cipta secara massal tanpa izin. Jika hak distribusi tidak jelas, tahan data tersebut dari asset rilis.
-- Gunakan satu penerbit utama untuk mengurangi variasi terminologi. Sumber IFF adalah pilihan utama fragrance; data keselamatan essential oil tetap berasal dari sumber keselamatan terpisah dan tidak disimpulkan dari IFF.
-
-### Local Fragrance Knowledge Engine
-- MVP memakai database pengetahuan lokal yang ringkas dan terstruktur, dibaca secara lazy melalui SQLite/Room; jangan memuat seluruh dataset ke RAM.
-- Engine melakukan pencarian/retrieval dan aturan deterministik untuk menghubungkan identitas bahan, keluarga aroma, deskripsi olfaktif, dan dampak note yang benar-benar tercatat. Engine bukan AI generatif dan tidak menjamin harmoni aroma.
-- Gemini cloud menjadi lapisan generatif opsional untuk menjelaskan/mengevaluasi kandidat berdasarkan data terpilih dan konteks lokal yang memiliki provenance.
-- T21 AI wajib menganalisis tepat dua bibit parfum berbeda berdasarkan notes produk yang benar-benar tersedia. Pengetahuan IFF dapat memberi konteks bahan/keluarga aroma yang cocok dan terlacak, tetapi tidak boleh mengisi notes produk jadi yang hilang.
-- T22 AI hanya memakai essential oil yang dipilih OWNER dan metadata/referensi yang tersedia. Sumber IFF tidak menggantikan SDS, IFRA, atau sumber keselamatan resmi.
-- POS, katalog, formula tersimpan, dan kalkulasi lokal tetap berfungsi offline. Hanya analisis AI cloud yang membutuhkan internet.
-- Anggaran ukuran dataset harus diukur, bukan diasumsikan. Estimasi ukuran awal bukan batas teknis; prioritaskan database on-disk, index seperlunya, lazy query, dan pengujian cold-start/RAM pada perangkat target 4 GB.
-
-### Provider dan batas komersial AI
-- Provider awal adalah Google Gemini API melalui AI Gateway. Model dipilih server-side; Flash-Lite menjadi kandidat default hemat biaya dan Flash hanya jika diperlukan serta diizinkan konfigurasi biaya.
-- Free tier hanya untuk development/pilot sesuai ketentuan provider; tidak ada janji gratis atau tanpa batas untuk produksi.
-- Sebelum komersialisasi, tinjau ketentuan provider, privasi, retensi data, consent, biaya, dan usage cap.
+### Prinsip sumber dan kepemilikan dataset
+- Dataset Local Fragrance Knowledge Engine disusun independen dari beberapa sumber yang hak penggunaannya telah diperiksa; tidak ada satu compendium komersial yang menjadi sumber data utama.
+- IFF 14th Edition Fragrance Ingredients Perfumer’s Compendium hanya boleh menjadi referensi cakupan internal untuk memahami kategori/jenis bahan perfumery. IFF bukan feed impor, bukan provenance konten aplikasi, dan tidak boleh disalin/diekstrak secara massal ke repository, asset, atau APK.
+- Kandidat bahan harus ditemukan dan diverifikasi secara independen melalui sumber yang sah. Daftar kandidat tidak diterima hanya karena nama tersebut muncul di IFF.
+- PubChem dapat digunakan untuk identitas kimia dan identifier; bukan sebagai bukti karakter aroma.
+- Literatur ilmiah, sumber olfaktori yang mengizinkan penggunaan komersial, serta dokumen supplier digunakan sesuai fungsi dan hak penggunaannya. TGSC/sumber komersial lain tidak boleh di-scrape/disalin tanpa izin eksplisit.
+- Setiap sumber dan klaim wajib memiliki provenance, locator, lisensi/hak penggunaan, status verifikasi, serta tanggal review. Deskripsi olfaktori ditulis independen berdasarkan bukti yang sah, bukan parafrasa dekat dari sumber.
+- Jika hak komersial dan redistribusi offline tidak jelas, data tidak boleh masuk asset rilis.
+- Dataset bahan baku tidak boleh dianggap sebagai katalog parfum jadi atau sumber keselamatan essential oil. T21 notes tetap dari katalog produk; T22 safety tetap dari sumber keselamatan terpisah.
