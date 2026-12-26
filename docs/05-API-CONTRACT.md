@@ -32,6 +32,7 @@ Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO bol
 | Diskon dan promosi | `discount_policy`, `discount_application`, `promotion_rule`, `promotion_application` |
 | Kas dan refund | `cash_session`, `cash_movement`, `refund`, `refund_line`, `refund_payment` |
 | Pelanggan dan loyalitas | `customer_profile`, `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `loyalty_point_ledger`, `loyalty_visit`, `loyalty_reward_ledger` |
+| Perfume Blend Assistant | `perfume_blend_formula`, `perfume_blend_formula_version`, `perfume_blend_formula_component` |
 | Audit | `audit_log` |
 
 ## 1.2 Identitas Aplikasi Android dan Product ID
@@ -558,3 +559,24 @@ Semua use case lokal/offline; tidak ada endpoint jaringan.
 - Validasi semua FK/unique conflict sebelum mutasi. Pindahkan relasi aktual ke profil utama secara atomik; deduplikasi membership segmen/preferensi yang sama secara aman. Profil sumber ditandai nonaktif dan `merged_into_customer_id` menunjuk profil utama.
 - Jangan mengubah snapshot transaksi/struk, ledger append-only, nomor CST, atau membuat ulang transaksi. Audit merekam aktor, waktu, kedua ID, dan alasan.
 - Error: `CUSTOMER_NOT_FOUND`, `CROSS_TENANT_ACCESS_DENIED`, `MERGE_SAME_CUSTOMER`, `MERGE_CONFLICT`, `MERGE_NOT_ALLOWED`, `DUPLICATE_CUSTOMER_PHONE`, `IMPORT_FILE_INVALID`, `IMPORT_MAPPING_INVALID`, `IMPORT_ROW_VALIDATION_FAILED`, `EXPORT_PERMISSION_DENIED`.
+
+## Addendum T21 — Perfume Blend Assistant Contract
+
+**Use cases:** `SearchBlendFragrances`, `CreateBlendDraft`, `ValidateBlendComposition`, `SaveBlendFormula`, `GetCustomerBlendFormulas`, `GetBlendFormulaDetail`, `CreateBlendFormulaVersion`.
+
+### Input dan validasi
+- Komponen aroma memakai referensi katalog bertipe `LOCAL_PRODUCT` atau `CENTRAL_CATALOG` dengan ID stabil. Domain memvalidasi tenant, status aktif/pilihan, dan entitlement sebelum membuat versi baru.
+- Minimal dua aroma berbeda dalam satu versi; satu aroma tidak boleh dimasukkan dua kali.
+- Persentase setiap komponen integer 1–100 dan total wajib tepat 100.
+- `referenceTotalVolumeMl` opsional; jika diisi harus integer > 0. Volume komponen dihitung integer dengan Largest Remainder dan total wajib sama dengan volume target.
+- Formula tersimpan wajib memiliki `customerId` profil aktif. Draft tanpa pelanggan tidak dipersistenkan.
+- Snapshot nama/brand/notes diambil saat formula disimpan. Field notes kosong tetap NULL/kosong; jangan diinferensikan.
+- Versi baru memakai nomor berurutan per formula; operasi penyimpanan harus atomik dan mencegah dua versi bernomor sama.
+
+### Hak akses dan perilaku
+- Gunakan konteks tenant, sesi, role, dan entitlement sesuai kontrak umum. Jangan membuat jalur bypass lisensi atau permission.
+- Modul tidak memanggil remote API, generative AI, atau internet. Pencarian menggunakan katalog lokal yang sudah tersedia.
+- Formula tidak membuat transaksi, tidak mengubah refill_recipe, tidak mengurangi stok, dan tidak menghitung harga/HPP.
+- Versi lama read-only dan tetap dapat dibuka setelah data katalog sumber berubah/dinonaktifkan.
+- Error code minimum: `BLEND_CUSTOMER_REQUIRED`, `BLEND_CUSTOMER_NOT_FOUND`, `BLEND_COMPONENT_COUNT_INVALID`, `BLEND_DUPLICATE_COMPONENT`, `BLEND_PERCENTAGE_INVALID`, `BLEND_PERCENTAGE_TOTAL_INVALID`, `BLEND_VOLUME_INVALID`, `BLEND_CATALOG_ITEM_UNAVAILABLE`, `BLEND_ENTITLEMENT_REQUIRED`, `BLEND_VERSION_CONFLICT`, `BLEND_FORMULA_NOT_FOUND`.
+- Pesan error harus aman dan dapat ditindaklanjuti; kegagalan penyimpanan tidak boleh meninggalkan header formula tanpa versi/komponen atau menghasilkan versi parsial.
