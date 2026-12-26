@@ -693,3 +693,31 @@ T22 adalah modul pencatatan dan kalkulasi lokal/offline, bukan mesin pemberi rek
 - T22 tidak menghitung dosis aman, batas dermal, batas inhalasi, kontraindikasi medis, atau efektivitas terapi. Tidak ada diagnosis, klaim medis/terapeutik, rekomendasi untuk anak/ibu hamil/kondisi kesehatan, atau klaim aman untuk kulit.
 - Tidak ada AI generatif, remote API, internet, integrasi stok/inventori, transaksi, harga, HPP, atau pengurangan stok. Data dan kalkulasi yang sudah tersimpan dapat dibaca offline.
 - Sumber keselamatan wajib berasal dari dokumen yang benar-benar dimasukkan/ditinjau oleh OWNER; aplikasi tidak membuat sumber, kutipan, atau hasil verifikasi palsu.
+
+ 
+## Addendum Keputusan AI Fragrance Intelligence — 2026-12-26 (Menggantikan batas AI T21/T22 sebelumnya)
+
+Keputusan ini menjadi acuan terbaru dan mengesampingkan kalimat terdahulu yang menyatakan T21/T22 tidak menggunakan AI generatif atau menempatkan AI keduanya hanya di Backlog V2.
+
+### A. Dua fitur AI dalam MVP Lanjutan
+1. **AI Perfume Blend (T21):** pengguna memilih tepat dua bibit parfum dari katalog toko/katalog pusat yang boleh diakses tenant. Sistem mengirim nama, brand, serta Top/Middle/Base/Overall Notes yang memang tersedia. AI menganalisis hubungan notes dan mengusulkan beberapa rasio campuran beserta prediksi karakter aroma dan alasan. Notes kosong tidak boleh dilengkapi dengan tebakan. AI tidak mengubah master katalog.
+2. **AI Essential Oil Blend (T22):** OWNER memilih bahan essential oil yang tersedia dan memasukkan preferensi/tujuan aroma. AI menganalisis karakter bahan berdasarkan metadata dan referensi yang tersedia, lalu menyusun beberapa usulan formula eksperimen, rasio, alasan, dan hal yang belum diketahui. AI bukan alat diagnosis, terapi, atau sertifikasi keselamatan.
+
+### B. Provider dan arsitektur
+- Provider awal: **Google Gemini API**, model Flash-Lite sebagai pilihan biaya rendah default; model Flash dapat dipilih untuk permintaan lebih kompleks bila kuota/biaya mengizinkan. Nama model harus dikonfigurasi di server, bukan ditanam di APK.
+- Aplikasi Android memanggil **AI Gateway backend** milik platform melalui HTTPS. Gateway menyimpan API key/provider secret di server, melakukan autentikasi tenant/perangkat, entitlement, rate limit, validasi payload, pemilihan model, timeout, dan normalisasi respons.
+- API key tidak boleh berada di APK, source Android, resource, BuildConfig, .env client, log, atau database lokal.
+- OpenRouter hanya kandidat provider cadangan masa depan; jangan aktifkan fallback otomatis atau mengirim data ke provider kedua tanpa konfigurasi, evaluasi privasi, dan persetujuan.
+- Free tier dapat dipakai untuk pengembangan/pilot jika ketentuan provider mengizinkan. Gratis tidak dijamin untuk produksi/komersial; kuota, harga, retensi, dan penggunaan data harus diverifikasi sebelum rilis. Jangan menjanjikan layanan AI tanpa batas/gratis.
+- Tidak mengirim nama/nomor pelanggan, transaksi, pembayaran, stok, harga modal, HPP, atau data sensitif POS. Kirim hanya data aroma minimum yang diperlukan.
+
+### C. Offline-first dan batas kegagalan
+- POS, katalog lokal, formula tersimpan, riwayat, dan kalkulasi deterministik tetap dapat dipakai offline.
+- Pembuatan analisis AI baru membutuhkan internet dan entitlement fitur; saat offline, kuota habis, timeout, atau provider gagal, tampilkan status yang jelas dan sediakan jalur manual/lokal tanpa menghapus draft/formula.
+- Hasil AI adalah usulan eksperimen, bukan fakta terverifikasi. UI membedakan data sumber katalog/referensi, inferensi AI, dan input pengguna.
+- Respons AI harus tervalidasi terhadap skema, daftar bahan yang dikirim, batas jumlah komponen, angka persentase, dan total 100% untuk formula blending. Respons invalid ditolak, tidak disimpan, dan dapat dicoba ulang.
+- Formula hanya disimpan setelah konfirmasi OWNER/pengguna sesuai hak akses. AI tidak pernah menulis otomatis ke katalog pusat, resep refill POS, harga, stok, HPP, keranjang, checkout, atau transaksi.
+- Untuk essential oil, jangan mengeluarkan dosis/batas aman, klaim aman untuk kulit/rute paparan, kontraindikasi medis, klaim terapi, atau rekomendasi bagi anak/ibu hamil/kondisi kesehatan. Bila referensi keselamatan tidak cukup/bertentangan, tampilkan peringatan dan batasi hasil menjadi ide aroma eksperimen tanpa klaim keselamatan.
+
+### D. Privasi dan komersialisasi
+Sebelum rilis komersial, wajib ada peninjauan ketentuan penggunaan komersial provider, pemrosesan/retensi data, lokasi pemrosesan, consent/pemberitahuan pengguna, batas biaya per tenant, rate limit, monitoring penggunaan agregat tanpa prompt sensitif, serta mekanisme mematikan AI. Free tier hanya untuk pengembangan/pilot sesuai syarat penyedia.
