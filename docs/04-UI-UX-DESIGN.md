@@ -640,3 +640,26 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
 - Tampilkan pesan yang dapat ditindaklanjuti; jangan tampilkan stack trace, API key, token, atau respons mentah provider.
 - Offline: tombol AI dinonaktifkan dengan penjelasan; pengguna tetap dapat membuka/mengedit formula tersimpan dan menggunakan kalkulasi lokal.
 - AI result tidak boleh tampak seperti fakta katalog terverifikasi; pisahkan "Data sumber" dari "Interpretasi AI".
+
+## Addendum UI/UX — AI Blend Assistant dan Local Fragrance Knowledge — 2026-12-26
+
+### 4.19 Perfume Blend Assistant — revisi AI
+- OWNER memilih tepat dua parfum berbeda dari katalog yang berhak diakses tenant.
+- Tampilkan ringkasan nama, brand, dan notes yang benar-benar tersedia; field kosong ditandai "Data notes belum tersedia", tidak diisi otomatis.
+- Aksi primer "Analisis dengan AI" hanya aktif saat dua item valid dipilih dan koneksi tersedia. Tampilkan state offline/Gateway gagal/kuota/timeout dengan tombol coba lagi; draft dan formula tersimpan tidak hilang.
+- Hasil menampilkan ringkasan interaksi notes, opsi rasio dua bahan (total 100%), alasan, prediksi karakter sebagai inferensi, data yang kurang, ketidakpastian, dan disclaimer eksperimen.
+- Jika Local Fragrance Knowledge Engine menemukan referensi IFF yang relevan dan legal untuk ditampilkan, tampilkan ringkasan sumber serta locator; bedakan jelas data referensi dari inferensi AI.
+- Pengguna memilih dan mengonfirmasi satu opsi sebelum menyimpan versi formula. Tidak ada auto-save, perubahan katalog, atau efek ke POS.
+
+### 4.20 Essential Oil Assistant — revisi AI
+- OWNER memilih bahan essential oil yang akan dipertimbangkan; AI tidak boleh menambahkan bahan di luar pilihan.
+- Tampilkan metadata dan status referensi keselamatan setiap bahan. Status INCOMPLETE/UNREVIEWED/CONFLICT memunculkan warning yang tidak disamarkan.
+- Aksi "Analisis dengan AI" memerlukan internet; pencatatan bahan, referensi, formula dan riwayat tetap lokal/offline.
+- Hasil menampilkan opsi blending, persentase integer total 100%, profil aroma, alasan, missing data, uncertainty, warning keselamatan, dan disclaimer eksperimen.
+- Jangan tampilkan angka safe-dose, batas dermal/inhalasi, klaim aman, kontraindikasi, diagnosis, atau klaim terapi. UI tidak boleh memberi kesan bahwa formula telah dinyatakan aman.
+- OWNER wajib mengonfirmasi sebelum menyimpan versi formula; hasil AI tidak otomatis menjadi formula.
+
+### 4.22 Local Fragrance Knowledge
+- Tidak perlu layar pengelolaan compendium untuk OWNER/KASIR pada MVP. Dataset IFF dibundel sebagai referensi lokal read-only setelah pemeriksaan hak distribusi.
+- Jika detail sumber ditampilkan, gunakan label IFF 14th Edition, locator yang tersedia, dan status verifikasi. Jangan tampilkan kutipan panjang atau isi yang hak distribusinya belum jelas.
+- Tidak ada PDF viewer atau unduhan compendium di alur POS. Query dilakukan lokal secara lazy dan tidak boleh menahan startup/checkout.
