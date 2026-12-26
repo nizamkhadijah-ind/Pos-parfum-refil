@@ -651,10 +651,14 @@ Response JSON internal:
 - Timeout/retry terbatas; retry tidak boleh membuat formula tersimpan ganda. Respons AI tidak disimpan otomatis.
 - Provider/model dipilih dari konfigurasi server. Client tidak dapat mengirim nama provider, API key, atau model arbitrer.
 
-## Addendum Kontrak Retrieval IFF Local Fragrance Knowledge — 2026-12-26
+## Addendum Kontrak Retrieval Local Fragrance Knowledge — Multi-Source — 2026-12-26
 
-- Android melakukan retrieval lokal dari dataset IFF yang telah dikurasi dan lolos pemeriksaan hak distribusi. Hanya record relevan yang dikirim ke Gateway; Gateway tidak dapat meminta dump seluruh database lokal.
-- Setiap knowledge context membawa source publisher, edition, source locator, verification status, dan rights status. Gateway menolak konteks tanpa provenance/izin yang valid.
-- Konteks IFF dipakai sebagai informasi fragrance/perfumery bahan baku, bukan sebagai katalog parfum jadi dan bukan referensi keselamatan essential oil.
-- Notes produk T21 tetap berasal dari record produk yang dipilih. Missing notes tidak boleh diisi oleh pencocokan IFF atau AI.
-- T22 safety warning hanya berasal dari metadata referensi keselamatan yang disediakan. IFF tidak boleh digunakan untuk menghasilkan safe-dose, batas paparan, atau klaim keselamatan.
+- Android melakukan retrieval lokal dari dataset fragrance independen yang telah diverifikasi dan lolos pemeriksaan hak penggunaan. IFF bukan sumber data runtime dan tidak boleh dikirim sebagai provenance konten.
+- IFF hanya boleh menjadi referensi cakupan internal (`SCOPE_REFERENCE`). Tidak ada bulk extraction, salinan daftar terkurasi, deskripsi, tabel, atau struktur koleksi IFF pada payload maupun asset aplikasi.
+- Setiap knowledge context yang dikirim ke Gateway harus membawa item identifier, claim field, publisher, source title/version, source URL/identifier, locator, verification status, rights status, dan dataset version sesuai field yang tersedia.
+- Gateway hanya menerima konteks terpilih yang diperlukan. Gateway menolak konteks yang tidak memiliki provenance minimum, berstatus UNREVIEWED/CONFLICT/NOT_ALLOWED, atau tidak memiliki hak penggunaan yang sesuai untuk pemrosesan yang diminta.
+- Identitas kimia dapat menggunakan PubChem sebagai salah satu rujukan; PubChem bukan bukti karakter olfaktori. Deskripsi aroma harus memiliki evidence olfaktori terpisah yang sah.
+- Teks deskriptif yang dikirim ke Gateway harus merupakan konten yang boleh diproses dan didistribusikan sesuai lisensi sumber. Jangan mengirim salinan teks berhak cipta atau konten sumber yang hanya boleh digunakan untuk riset internal.
+- Konteks fragrance bahan baku bukan katalog parfum jadi dan bukan referensi keselamatan essential oil.
+- Notes produk T21 tetap berasal dari record produk yang dipilih. Missing notes tidak boleh diisi oleh pencocokan IFF, dataset bahan baku, atau AI.
+- T22 safety warning hanya berasal dari metadata referensi keselamatan yang disediakan. Fragrance knowledge tidak boleh digunakan untuk menghasilkan safe-dose, batas paparan, atau klaim keselamatan.
