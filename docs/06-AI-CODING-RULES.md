@@ -315,3 +315,19 @@ Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi l
 - Demo 14 hari yang masih aktif wajib dianggap memiliki capability Premium untuk katalog pusat.
 - Jangan membuat key, asset, simulator, atau jalur verifikasi khusus Demo. Gunakan mekanisme entitlement dan enkripsi yang sama dengan Premium berbayar.
 - Tambahkan test untuk Demo aktif, Demo expired, offline selama Demo aktif, dan isolasi tenant. Jangan mengubah durasi Demo atau grace period.
+
+ 
+## Addendum Aturan Integrasi AI Cloud — 2026-12-26
+
+- Dilarang memanggil Gemini/OpenRouter/provider langsung dari Android. Android hanya memanggil AI Gateway HTTPS.
+- Dilarang menanam provider API key/secret di source, APK, resources, BuildConfig, local properties, .env client, database, test fixture release, atau log. Jangan meminta pengguna toko memasukkan API key pribadi.
+- Gateway wajib memverifikasi autentikasi, tenant/device binding, role, entitlement, input schema, ukuran request, rate limit dan usage cap sebelum memanggil provider.
+- Jangan mengirim PII pelanggan, data transaksi, pembayaran, stok, harga modal, HPP, backup, atau data yang tidak diperlukan.
+- Notes hanya boleh berasal dari katalog/database/referensi yang dikirim. AI tidak boleh mengarang notes yang hilang; tandai missing_data.
+- Respons harus JSON sesuai kontrak; parse dan validasi tipe, daftar ID bahan, jumlah komponen, rasio integer, total 100%, panjang teks, dan disclaimer. Tolak respons malformed, bahan asing, angka di luar rentang, atau total tidak valid. Jangan simpan respons mentah yang gagal.
+- Semua hasil ditandai sebagai saran AI/inferensi; wajib ada persetujuan eksplisit sebelum penyimpanan formula.
+- T22 dilarang menghasilkan batas dosis aman, klaim aman untuk kulit/rute paparan, kontraindikasi, diagnosis, atau klaim terapi. Warning sumber tidak lengkap/konflik selalu dipertahankan.
+- Timeout, offline, quota, rate limit, provider error, invalid response, dan entitlement failure harus memiliki state/error yang jelas; tidak boleh crash atau memblokir POS.
+- Jangan menambah dependency/backend call pada startup, login, transaksi, checkout, atau fungsi POS lain.
+- Jangan mengubah tabel katalog pusat, transaksi, harga, stok, HPP, cart, checkout, atau refill_recipe dari alur AI.
+- Provider/model dipilih server-side; jangan izinkan client memilih endpoint/model bebas. Jangan aktifkan provider cadangan otomatis tanpa persetujuan privasi/biaya.
