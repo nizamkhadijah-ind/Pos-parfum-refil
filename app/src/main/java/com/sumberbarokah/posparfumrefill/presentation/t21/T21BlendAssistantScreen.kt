@@ -63,6 +63,8 @@ import com.sumberbarokah.posparfumrefill.domain.blendassistant.BlendFormulaVersi
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.BlendSourceType
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerPhoneNormalizer
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
+import com.sumberbarokah.posparfumrefill.domain.knowledge.FragranceKnowledgeContextItem
+import com.sumberbarokah.posparfumrefill.domain.knowledge.KnowledgeVerificationStatus
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05BannerView
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
@@ -525,6 +527,7 @@ private fun BlendComposerPane(
                             index = index,
                             item = item,
                             allocatedMl = state.liveAllocationsByKey[item.identityKey],
+                            rawMaterialContexts = state.rawMaterialContextByKey[item.identityKey].orEmpty(),
                             onPercentageChange = { raw -> onUpdateComponentPercentage(item.identityKey, raw) },
                             onRemove = { onRemoveComponent(item.identityKey) }
                         )
@@ -691,6 +694,7 @@ private fun DraftComponentRowCard(
     index: Int,
     item: T21DraftComponentUi,
     allocatedMl: Int?,
+    rawMaterialContexts: List<FragranceKnowledgeContextItem>,
     onPercentageChange: (String) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -760,6 +764,46 @@ private fun DraftComponentRowCard(
 
             if (candidate.hasAnyNotes) {
                 AromaNotesBlock(candidate = candidate)
+            }
+
+            if (rawMaterialContexts.isNotEmpty()) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("t21_iff_context_$index")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Konteks Bahan Baku (IFF 14th Edition • bukan notes produk)",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        rawMaterialContexts.forEach { ctx ->
+                            val meta = listOfNotNull(
+                                ctx.ingredientName,
+                                ctx.odorFamily,
+                                ctx.locator?.let { "Loc: $it" },
+                                if (ctx.verificationStatus == KnowledgeVerificationStatus.CONFLICT) {
+                                    "KONFLIK"
+                                } else if (ctx.verificationStatus == KnowledgeVerificationStatus.INCOMPLETE) {
+                                    "TIDAK LENGKAP"
+                                } else {
+                                    ctx.verificationStatus.name
+                                }
+                            ).joinToString(" • ")
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
 
             OutlinedTextField(

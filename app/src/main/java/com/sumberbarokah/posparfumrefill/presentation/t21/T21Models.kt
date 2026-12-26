@@ -12,6 +12,8 @@ import com.sumberbarokah.posparfumrefill.domain.blendassistant.SearchBlendAromas
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.SetBlendFormulaStatusUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
+import com.sumberbarokah.posparfumrefill.domain.knowledge.FragranceKnowledgeContextItem
+import com.sumberbarokah.posparfumrefill.domain.knowledge.RetrieveT21RawMaterialContextUseCase
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05Banner
 import java.util.UUID
@@ -23,7 +25,8 @@ data class T21Dependencies(
     val createBlendFormulaUseCase: CreateBlendFormulaUseCase,
     val saveBlendFormulaVersionUseCase: SaveBlendFormulaVersionUseCase,
     val setBlendFormulaStatusUseCase: SetBlendFormulaStatusUseCase,
-    val searchCustomersUseCase: SearchCustomersUseCase
+    val searchCustomersUseCase: SearchCustomersUseCase,
+    val retrieveT21RawMaterialContextUseCase: RetrieveT21RawMaterialContextUseCase? = null
 )
 
 enum class T21SectionTab {
@@ -64,6 +67,7 @@ data class T21BlendAssistantUiState(
     val targetTotalMlRaw: String = "",
     val testNotesInput: String = "",
     val draftComponents: List<T21DraftComponentUi> = emptyList(),
+    val rawMaterialContextByKey: Map<String, List<FragranceKnowledgeContextItem>> = emptyMap(),
     val liveTotalPercentage: Int = 0,
     val liveAllocationsByKey: Map<String, Int?> = emptyMap(),
     val compositionValidationMessage: String? = null,

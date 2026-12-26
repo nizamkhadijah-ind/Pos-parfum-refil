@@ -1,0 +1,234 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "4dab50625b5fa7d9af44d1c3df93fdfc",
+    "entities": [
+      {
+        "tableName": "fragrance_knowledge_source",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `publisher` TEXT NOT NULL, `document_title` TEXT NOT NULL, `edition` TEXT NOT NULL, `source_version` TEXT, `rights_status` TEXT NOT NULL, `source_locator` TEXT, `reviewed_at` INTEGER, `dataset_version` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "publisher",
+            "columnName": "publisher",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentTitle",
+            "columnName": "document_title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "edition",
+            "columnName": "edition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceVersion",
+            "columnName": "source_version",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rightsStatus",
+            "columnName": "rights_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLocator",
+            "columnName": "source_locator",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reviewedAt",
+            "columnName": "reviewed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "datasetVersion",
+            "columnName": "dataset_version",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_fragrance_knowledge_source_publisher_edition",
+            "unique": false,
+            "columnNames": [
+              "publisher",
+              "edition"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fragrance_knowledge_source_publisher_edition` ON `${TABLE_NAME}` (`publisher`, `edition`)"
+          },
+          {
+            "name": "index_fragrance_knowledge_source_rights_status",
+            "unique": false,
+            "columnNames": [
+              "rights_status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fragrance_knowledge_source_rights_status` ON `${TABLE_NAME}` (`rights_status`)"
+          },
+          {
+            "name": "index_fragrance_knowledge_source_dataset_version",
+            "unique": false,
+            "columnNames": [
+              "dataset_version"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fragrance_knowledge_source_dataset_version` ON `${TABLE_NAME}` (`dataset_version`)"
+          }
+        ]
+      },
+      {
+        "tableName": "fragrance_knowledge_item",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source_id` TEXT NOT NULL, `ingredient_name` TEXT NOT NULL COLLATE NOCASE, `synonyms` TEXT COLLATE NOCASE, `olfactive_description` TEXT, `odor_family` TEXT COLLATE NOCASE, `perfumery_usage` TEXT, `note_impact` TEXT, `chemical_identity` TEXT, `source_locator` TEXT, `verification_status` TEXT NOT NULL, `record_version` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`source_id`) REFERENCES `fragrance_knowledge_source`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceId",
+            "columnName": "source_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ingredientName",
+            "columnName": "ingredient_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "synonyms",
+            "columnName": "synonyms",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "olfactiveDescription",
+            "columnName": "olfactive_description",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "odorFamily",
+            "columnName": "odor_family",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "perfumeryUsage",
+            "columnName": "perfumery_usage",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "noteImpact",
+            "columnName": "note_impact",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "chemicalIdentity",
+            "columnName": "chemical_identity",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceLocator",
+            "columnName": "source_locator",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "verificationStatus",
+            "columnName": "verification_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordVersion",
+            "columnName": "record_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_fragrance_knowledge_item_source_id",
+            "unique": false,
+            "columnNames": [
+              "source_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fragrance_knowledge_item_source_id` ON `${TABLE_NAME}` (`source_id`)"
+          },
+          {
+            "name": "index_fragrance_knowledge_item_ingredient_name",
+            "unique": false,
+            "columnNames": [
+              "ingredient_name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fragrance_knowledge_item_ingredient_name` ON `${TABLE_NAME}` (`ingredient_name`)"
+          },
+          {
+            "name": "index_fragrance_knowledge_item_odor_family",
+            "unique": false,
+            "columnNames": [
+              "odor_family"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fragrance_knowledge_item_odor_family` ON `${TABLE_NAME}` (`odor_family`)"
+          },
+          {
+            "name": "index_fragrance_knowledge_item_verification_status",
+            "unique": false,
+            "columnNames": [
+              "verification_status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fragrance_knowledge_item_verification_status` ON `${TABLE_NAME}` (`verification_status`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "fragrance_knowledge_source",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "source_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4dab50625b5fa7d9af44d1c3df93fdfc')"
+    ]
+  }
+}

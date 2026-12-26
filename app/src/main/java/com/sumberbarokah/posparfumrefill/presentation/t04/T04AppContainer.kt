@@ -133,13 +133,17 @@ import com.sumberbarokah.posparfumrefill.domain.customer.segment.RemoveCustomerF
 import com.sumberbarokah.posparfumrefill.domain.customer.segment.SetCustomerSegmentActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.segment.UpdateCustomerSegmentUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19Dependencies
+import com.sumberbarokah.posparfumrefill.data.local.knowledge.FragranceKnowledgeDatabaseOpener
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBlendAssistantRepository
+import com.sumberbarokah.posparfumrefill.data.repository.RoomFragranceKnowledgeRepository
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.CreateBlendFormulaUseCase
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.GetBlendFormulaDetailUseCase
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.ListCustomerBlendFormulasUseCase
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.SaveBlendFormulaVersionUseCase
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.SearchBlendAromasUseCase
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.SetBlendFormulaStatusUseCase
+import com.sumberbarokah.posparfumrefill.domain.knowledge.FragranceKnowledgeRepository
+import com.sumberbarokah.posparfumrefill.domain.knowledge.RetrieveT21RawMaterialContextUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
@@ -312,6 +316,10 @@ class T04AppContainer(context: Context) {
         keyStore = centralCatalogKeyStore,
         decryptor = centralCatalogDecryptor
     )
+    private val knowledgeDbOpener by lazy { FragranceKnowledgeDatabaseOpener(appContext) }
+    private val fragranceKnowledgeRepo: FragranceKnowledgeRepository by lazy {
+        RoomFragranceKnowledgeRepository(opener = knowledgeDbOpener)
+    }
 
     @Volatile
     private var openDatabase: PosParfumDatabase? = null
@@ -1076,13 +1084,17 @@ class T04AppContainer(context: Context) {
                 createBlendFormulaUseCase = CreateBlendFormulaUseCase(blendRepo),
                 saveBlendFormulaVersionUseCase = SaveBlendFormulaVersionUseCase(blendRepo),
                 setBlendFormulaStatusUseCase = SetBlendFormulaStatusUseCase(blendRepo),
-                searchCustomersUseCase = SearchCustomersUseCase(customerRepo)
+                searchCustomersUseCase = SearchCustomersUseCase(customerRepo),
+                retrieveT21RawMaterialContextUseCase = RetrieveT21RawMaterialContextUseCase(fragranceKnowledgeRepo)
             )
         )
     }
 
+    fun openFragranceKnowledgeRepository(): FragranceKnowledgeRepository = fragranceKnowledgeRepo
+
     fun close() {
         centralCatalogRepo.clearMemoryCache()
+        fragranceKnowledgeRepo.close()
         openDatabase?.close()
         openDatabase = null
     }

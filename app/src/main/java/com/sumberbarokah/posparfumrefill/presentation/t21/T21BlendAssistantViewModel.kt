@@ -41,6 +41,7 @@ class T21BlendAssistantViewModel(
     private var customerSearchJob: Job? = null
     private var formulaListJob: Job? = null
     private var formulaDetailJob: Job? = null
+    private var rawMaterialContextJob: Job? = null
 
     init {
         loadAll()
@@ -324,6 +325,7 @@ class T21BlendAssistantViewModel(
                 )
             )
         }
+        refreshRawMaterialContextForDraft()
     }
 
     fun removeComponent(identityKey: String) {
@@ -332,6 +334,7 @@ class T21BlendAssistantViewModel(
             recomputeLiveState(
                 state.copy(
                     draftComponents = updated,
+                    rawMaterialContextByKey = state.rawMaterialContextByKey - identityKey,
                     activeIdempotencyKey = UUID.randomUUID().toString()
                 )
             )
@@ -391,6 +394,7 @@ class T21BlendAssistantViewModel(
                     targetTotalMlRaw = "",
                     testNotesInput = "",
                     draftComponents = emptyList(),
+                    rawMaterialContextByKey = emptyMap(),
                     showSaveRequiresCustomerNotice = false,
                     selectedPhoneTab = T21SectionTab.COMPOSER,
                     activeIdempotencyKey = UUID.randomUUID().toString(),
@@ -398,6 +402,7 @@ class T21BlendAssistantViewModel(
                 )
             )
         }
+        rawMaterialContextJob?.cancel()
     }
 
     fun loadVersionIntoDraft(version: BlendFormulaVersionRecord) {
@@ -438,6 +443,27 @@ class T21BlendAssistantViewModel(
                     )
                 )
             )
+        }
+        refreshRawMaterialContextForDraft()
+    }
+
+    private fun refreshRawMaterialContextForDraft() {
+        val useCase = deps.retrieveT21RawMaterialContextUseCase ?: return
+        val components = _uiState.value.draftComponents
+        if (components.isEmpty()) {
+            _uiState.update { it.copy(rawMaterialContextByKey = emptyMap()) }
+            return
+        }
+        rawMaterialContextJob?.cancel()
+        rawMaterialContextJob = viewModelScope.launch {
+            val map = linkedMapOf<String, List<com.sumberbarokah.posparfumrefill.domain.knowledge.FragranceKnowledgeContextItem>>()
+            for (draft in components) {
+                val res = useCase(draft.candidate)
+                if (res is DomainResult.Success && res.data.rawMaterialContexts.isNotEmpty()) {
+                    map[draft.identityKey] = res.data.rawMaterialContexts
+                }
+            }
+            _uiState.update { it.copy(rawMaterialContextByKey = map) }
         }
     }
 
