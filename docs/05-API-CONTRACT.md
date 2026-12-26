@@ -607,3 +607,44 @@ Semua use case berjalan lokal/offline; tidak ada endpoint HTTP atau remote API.
 `ESSENTIAL_OIL_MODULE_DISABLED`, `ESSENTIAL_OIL_PERMISSION_DENIED`, `ESSENTIAL_OIL_INGREDIENT_REQUIRED`, `ESSENTIAL_OIL_INGREDIENT_NOT_FOUND`, `ESSENTIAL_OIL_REFERENCE_INVALID`, `ESSENTIAL_OIL_REFERENCE_CONFLICT`, `ESSENTIAL_OIL_FORMULA_NOT_FOUND`, `ESSENTIAL_OIL_COMPONENT_COUNT_INVALID`, `ESSENTIAL_OIL_DUPLICATE_COMPONENT`, `ESSENTIAL_OIL_PERCENTAGE_INVALID`, `ESSENTIAL_OIL_PERCENTAGE_TOTAL_INVALID`, `ESSENTIAL_OIL_VOLUME_INVALID`, `ESSENTIAL_OIL_LAYERING_COMPOSITION_INVALID`, `ESSENTIAL_OIL_VERSION_CONFLICT`.
 
 Setiap error harus aman, tidak memuat data tenant lain, dan tidak meninggalkan formula/version/component parsial. Retry penyimpanan harus idempoten.
+
+ 
+## Addendum API AI Gateway — 2026-12-26
+
+Endpoint HTTPS berikut adalah kontrak aplikasi-ke-AI-Gateway, bukan panggilan langsung Android-ke-Gemini. Base URL dan versi final ditetapkan saat deployment Gateway; tidak boleh mengarang URL produksi sebelum tersedia.
+
+### POST /v1/ai/perfume-blend/analyze
+Request minimum:
+- request_id (UUID/idempotency correlation)
+- tenant_id dan device/session identity melalui mekanisme autentikasi (tenant tidak dipercaya hanya dari body)
+- perfume_a dan perfume_b: source_type, source_id, brand/name, notes yang tersedia (top/middle/base/overall)
+- optional desired_character / user_preference
+
+Rules:
+- Tepat dua bibit parfum berbeda dan keduanya harus tersedia/berhak digunakan tenant.
+- Notes kosong dikirim sebagai kosong/null; Gateway melarang model mengisi sebagai fakta.
+- Tidak mengirim customer ID, nomor telepon, transaksi, harga, stok, atau HPP.
+
+Response JSON internal:
+- request_id, provider/model label, compatibility_summary, note_interactions[], proposed_ratios[] (rasio dua bahan; total tepat 100), predicted_character, rationale[], missing_data[], uncertainty[], disclaimer.
+- Rasio adalah usulan eksperimen, bukan jaminan hasil penciuman atau keamanan.
+
+### POST /v1/ai/essential-oil/blend
+Request minimum:
+- request_id
+- ingredients[] hanya dari bahan yang dipilih pengguna, beserta metadata dan safety-reference status yang tersedia
+- desired_aroma / experiment_context; tidak ada PII.
+Rules:
+- Gateway tidak boleh menambahkan bahan yang tidak dikirim pengguna kecuali ditandai jelas sebagai saran alternatif dan pengguna menyetujuinya; untuk MVP, batasi usulan pada daftar bahan terpilih.
+- Jangan membuat safe-dose, dermal/inhalation limit, kontraindikasi, klaim medis/terapeutik, atau klaim aman.
+- Referensi tidak lengkap/konflik harus diteruskan sebagai uncertainty/warning; AI tidak boleh mengubah status REVIEWED atau menyatakan aman.
+
+Response JSON internal:
+- request_id, provider/model label, formula_options[] (ingredient_id, proposed_percentage), total_percentage, aroma_profile, rationale[], missing_data[], safety_warnings[], uncertainty[], disclaimer.
+- Setiap formula blending wajib berisi bahan terpilih yang valid, persentase integer 1–100, total tepat 100. Rasio tidak boleh ditafsirkan sebagai konsentrasi aman untuk pemakaian manusia.
+
+### Error contract
+- AI_GATEWAY_UNAVAILABLE, AI_PROVIDER_TIMEOUT, AI_PROVIDER_ERROR, AI_QUOTA_EXCEEDED, AI_RATE_LIMITED, AI_INVALID_REQUEST, AI_INVALID_RESPONSE, AI_ENTITLEMENT_DENIED, AI_ROLE_DENIED, AI_OFFLINE, AI_COST_LIMIT_REACHED.
+- Gateway memetakan error provider ke kode internal; jangan mengirim pesan/stack trace provider atau secret ke client.
+- Timeout/retry terbatas; retry tidak boleh membuat formula tersimpan ganda. Respons AI tidak disimpan otomatis.
+- Provider/model dipilih dari konfigurasi server. Client tidak dapat mengirim nama provider, API key, atau model arbitrer.
