@@ -587,7 +587,7 @@ Semua use case lokal/offline; tidak ada endpoint jaringan.
 Semua use case berjalan lokal/offline; tidak ada endpoint HTTP atau remote API.
 
 ### Use cases
-- `SetEssentialOilModuleEnabled(enabled)` — OWNER-only; toggle modul.
+- `SetEssentialOilModuleEnabled(enabled)` — OWNER-only; simpan status tenant pada `app_metadata` key `essential_oil_module_enabled:<tenant_id>` secara atomik. Key tenant lain tidak boleh dibaca/ditimpa.
 - `CreateEssentialOilIngredient(input)`, `UpdateEssentialOilIngredient(input)`, `ListEssentialOilIngredients(query,status)`, `GetEssentialOilIngredientDetail(ingredientId)`.
 - `AddEssentialOilSafetyReference(input)`, `UpdateEssentialOilSafetyReference(input)`, `ListEssentialOilSafetyReferences(ingredientId)`.
 - `CreateEssentialOilFormulaDraft(input)`, `ValidateEssentialOilFormula(input)`, `SaveEssentialOilFormula(input)`, `CreateEssentialOilFormulaVersion(input)`, `ListEssentialOilFormulas(query,status)`, `GetEssentialOilFormulaDetail(formulaId)`, `SetEssentialOilFormulaStatus(formulaId,status)`.
