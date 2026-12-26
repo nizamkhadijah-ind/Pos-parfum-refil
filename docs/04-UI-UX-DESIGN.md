@@ -617,3 +617,26 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
 8. **Peringatan:** banner non-dismissable saat bahan tanpa referensi, referensi belum ditinjau, metadata wajib tidak lengkap, atau ada konflik sumber. Jangan tampilkan label "Aman", "Direkomendasikan untuk kulit", atau klaim terapeutik.
 9. **Empty/loading/error state:** daftar kosong menampilkan instruksi menambah bahan/formula; loading tidak mengunci navigasi; error database menampilkan pesan aman dan opsi coba lagi.
 10. **Hak akses:** semua layar dan mutasi T22 OWNER-only pada MVP. KASIR tidak melihat menu, data, maupun detail formula.
+
+ 
+## Addendum UI AI Fragrance Intelligence — 2026-12-26
+
+### AI Perfume Blend (T21)
+- Entry point dari Perfume Blend Assistant. Pengguna memilih tepat dua bibit parfum yang tersedia/berhak diakses.
+- Tampilkan panel ringkas masing-masing parfum beserta notes asli yang tersedia (Top, Middle, Base, Overall). Field kosong ditandai "Data notes tidak tersedia", bukan diisi AI sebagai fakta.
+- Input preferensi/karakter hasil yang diinginkan bersifat opsional.
+- Tombol "Analisis dengan AI" hanya aktif jika dua parfum valid dipilih dan koneksi tersedia.
+- Hasil memuat ringkasan kecocokan, beberapa opsi rasio, prediksi karakter aroma, alasan berbasis notes yang dikirim, dan keterbatasan data. Label jelas "Saran AI — perlu uji sampel".
+- Pengguna memilih satu usulan untuk mengedit/menyimpan sebagai versi formula; tidak ada auto-save.
+
+### AI Essential Oil Blend (T22)
+- OWNER memilih bahan essential oil dari master lokal dan memasukkan preferensi aroma/tujuan eksperimen.
+- Hasil AI memuat opsi formula, rasio, alasan berdasarkan metadata yang tersedia, informasi yang belum diketahui, dan peringatan referensi.
+- Label "Saran eksperimen AI — bukan penilaian keamanan". Peringatan keselamatan tidak boleh disembunyikan/dismiss bila referensi tidak lengkap/konflik.
+- Pengguna meninjau dan mengonfirmasi sebelum formula disimpan.
+
+### State dan aksesibilitas
+- State wajib tersedia: idle, validating, loading, success, empty/insufficient-data, offline, quota-exhausted, timeout, provider-error, invalid-response, entitlement-denied.
+- Tampilkan pesan yang dapat ditindaklanjuti; jangan tampilkan stack trace, API key, token, atau respons mentah provider.
+- Offline: tombol AI dinonaktifkan dengan penjelasan; pengguna tetap dapat membuka/mengedit formula tersimpan dan menggunakan kalkulasi lokal.
+- AI result tidak boleh tampak seperti fakta katalog terverifikasi; pisahkan "Data sumber" dari "Interpretasi AI".
