@@ -450,7 +450,7 @@ T21 menambah penyimpanan formula terstruktur per pelanggan. Modul ini terpisah d
 - Formula tidak dihapus permanen. Pengubahan nama/catatan/komposisi dilakukan melalui versi baru, bukan menimpa versi lama.
 
 ### 9.8 perfume_blend_formula_version
-- `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `formula_id` TEXT NOT NULL; `version_number` INTEGER NOT NULL CHECK `version_number > 0`; `reference_total_volume_ml` INTEGER NULL CHECK `reference_total_volume_ml IS NULL OR reference_total_volume_ml > 0`; `formula_notes` TEXT NULL; `test_notes` TEXT NULL; `created_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL.
+- `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `formula_id` TEXT NOT NULL; `version_number` INTEGER NOT NULL CHECK `version_number > 0`; `formula_name_snapshot` TEXT NOT NULL; `reference_total_volume_ml` INTEGER NULL CHECK `reference_total_volume_ml IS NULL OR reference_total_volume_ml > 0`; `formula_notes` TEXT NULL; `test_notes` TEXT NULL; `created_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL.
 - UNIQUE `(tenant_id,id)`; UNIQUE `(tenant_id,formula_id,version_number)`.
 - FK tenant/formula → `perfume_blend_formula(tenant_id,id)`; FK tenant/actor → `app_user(tenant_id,id)`; ON DELETE RESTRICT.
 - Version immutable setelah tersimpan. Perubahan apa pun menghasilkan `version_number` berikutnya. Versi lama tetap dapat dibaca walau formula induk tidak lagi aktif atau katalog berubah.
