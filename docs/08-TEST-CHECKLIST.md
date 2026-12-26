@@ -470,26 +470,20 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] AI-11 — Usage cap per tenant dan batas biaya Gateway bekerja; satu tenant tidak dapat menghabiskan kuota tenant lain.
 - [ ] AI-12 — Mematikan AI Gateway/entitlement AI tidak mengunci POS, login, transaksi, katalog lokal, atau formula tersimpan.
 
-## Addendum Pengujian IFF Local Fragrance Knowledge Engine — 2026-12-26
+## Addendum Pengujian Local Fragrance Knowledge Engine — Multi-Source — 2026-12-26
 
-- [ ] IFF-KB-01 — Hanya IFF 14th Edition digunakan sebagai sumber utama compendium fragrance/perfumery MVP; tidak ada sumber compendium kedua yang masuk tanpa persetujuan.
-- [ ] IFF-KB-02 — Setiap record memiliki publisher, edition/version, locator halaman/bagian, verification status, rights status, dan dataset version.
-- [ ] IFF-KB-03 — Record yang rights status-nya tidak mengizinkan distribusi tidak masuk asset/APK rilis.
-- [ ] IFF-KB-04 — Tidak ada PDF mentah atau salinan teks berhak cipta massal di APK/repository tanpa lisensi.
-- [ ] IFF-KB-05 — Data IFF hanya digunakan sebagai knowledge bahan baku fragrance; tidak ditampilkan sebagai katalog parfum jadi atau sumber keselamatan essential oil.
-- [ ] IFF-KB-06 — Notes produk T21 yang kosong tetap kosong; retrieval IFF maupun AI tidak mengubah/mengisi record katalog.
-- [ ] IFF-KB-07 — Database knowledge read-only, query terbatas/lazy, dan tidak memuat seluruh dataset ke RAM.
-- [ ] IFF-KB-08 — Asset size, cold-start, query latency, dan peak memory diuji pada perangkat target RAM 4 GB; tidak ada klaim ukuran sebelum pengukuran.
-- [ ] IFF-KB-09 — Dataset update/version mismatch ditangani tanpa merusak katalog, formula, atau data tenant yang tersimpan.
-- [ ] IFF-KB-10 — Source locator dan status verifikasi dapat ditelusuri dari hasil retrieval yang dikirim ke AI Gateway.
-
-## Addendum Pengujian Perubahan AI T21/T22 — 2026-12-26
-
-- [ ] T21-AI-05 — Gateway menolak request dengan jumlah parfum bukan tepat dua, source ID tidak tersedia, atau tenant mismatch.
-- [ ] T21-AI-06 — IFF context hanya memuat record berizin dan provenance lengkap; tidak mengisi notes produk yang kosong.
-- [ ] T21-AI-07 — UI membedakan fakta katalog, fakta knowledge IFF, dan inferensi AI.
-- [ ] T22-AI-06 — IFF tidak dipakai sebagai referensi keselamatan; safety warning berasal dari referensi keselamatan yang tercatat.
-- [ ] T22-AI-07 — AI tidak menambahkan bahan di luar pilihan OWNER dan tidak mengeluarkan angka dosis/batas aman atau klaim keselamatan.
-- [ ] AI-13 — Matikan Gateway saat POS sedang dipakai; login, transaksi, checkout, katalog lokal, dan formula tersimpan tetap berfungsi.
-- [ ] AI-14 — Simulasikan usage cap/biaya tenant; tenant lain tetap dapat memakai kuota sesuai batasnya.
-- [ ] AI-15 — Provider/model tidak dapat dipilih atau diubah oleh client dan tidak ada provider secret pada seluruh artefak Android.
+- [ ] KB-01 — IFF hanya dicatat sebagai referensi cakupan internal (`SCOPE_REFERENCE`); tidak menjadi sumber data/provenance runtime.
+- [ ] KB-02 — Repository dan asset tidak memuat hasil bulk extraction/scraping, salinan daftar terkurasi, deskripsi, tabel, atau struktur khas IFF.
+- [ ] KB-03 — Setiap bahan memiliki bukti independen; nama kandidat tidak diterima hanya karena tercantum di IFF.
+- [ ] KB-04 — PubChem digunakan untuk identitas/identifier yang tersedia, bukan dianggap sebagai bukti karakter aroma.
+- [ ] KB-05 — Klaim identitas kimia, deskripsi olfaktori, odor family, dan perfumery usage masing-masing memiliki evidence sumber yang sesuai.
+- [ ] KB-06 — Lisensi, hak komersial, dan redistribusi offline diperiksa per sumber/dataset; sumber PENDING_REVIEW/METADATA_ONLY/NOT_ALLOWED tidak menyumbang konten deskriptif ke asset rilis.
+- [ ] KB-07 — Tidak ada scraping/penyalinan TGSC atau sumber komersial tanpa izin eksplisit.
+- [ ] KB-08 — Deskripsi ditulis independen; tidak ada parafrasa dekat, teks sumber terlindungi, atau fakta yang diada-adakan.
+- [ ] KB-09 — Satu bahan dapat memiliki banyak evidence per claim; konflik ditandai CONFLICT dan bukti tidak cukup ditandai INCOMPLETE/NULL.
+- [ ] KB-10 — IFF/Scent knowledge tidak digunakan untuk mengisi missing notes parfum jadi T21.
+- [ ] KB-11 — Fragrance knowledge tidak dipakai sebagai sumber keselamatan T22 atau menghasilkan safe-dose/batas paparan.
+- [ ] KB-12 — Gateway hanya menerima konteks terpilih dengan provenance dan rights status yang memenuhi syarat; tidak menerima dump dataset.
+- [ ] KB-13 — Database read-only, query terbatas/lazy, dan tidak memuat seluruh dataset ke RAM.
+- [ ] KB-14 — Asset size, cold-start, query latency, dan peak memory diukur pada perangkat target RAM 4 GB.
+- [ ] KB-15 — Pembaruan dataset/version mismatch tidak merusak katalog, formula, atau data tenant.
