@@ -54,7 +54,7 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | T19 | `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `customer_profile` |
 | T20 | Tidak menambah tabel sebelum desain backend/conflict policy disetujui; opsional paling akhir. |
 | T21 | `perfume_blend_formula`, `perfume_blend_formula_version`, `perfume_blend_formula_component` (MVP Lanjutan). |
-| T22–T23 | Tabel tambahan hanya setelah desain modul terkait dan perubahan PRD disetujui. |
+| T22 | `essential_oil_ingredient`, `essential_oil_safety_reference`, `essential_oil_formula`, `essential_oil_formula_version`, `essential_oil_formula_component`. |
 
 ### 2.2 Kolom Kunci yang Tidak Boleh Dinamai Ulang
 
