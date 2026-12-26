@@ -725,3 +725,17 @@ Acceptance Criteria tambahan:
 - Free tier Gemini hanya untuk development/pilot jika sesuai terms; bukan asumsi produksi gratis/tanpa batas.
 - Gateway deployment/AI cloud bukan prasyarat operasi POS offline, transaksi, startup, atau login.
 - T23 acceptance mencakup verifikasi AI gateway failure isolation, privacy, usage cap, dan fallback offline.
+
+ 
+### T21/T22-GW — Fondasi AI Gateway (Prasyarat integrasi AI cloud)
+**Prasyarat:** Kontrak AI pada T21/T22 disetujui; deployment backend platform tersedia atau secara eksplisit dijadwalkan. Tidak menjadi prasyarat operasi POS offline.
+**Target file:** repository/backend platform yang disetujui (bukan repo Android POS untuk secret server); konfigurasi deployment/secret manager; dokumentasi endpoint pada `05-API-CONTRACT.md`; contract/integration/security tests.
+**Acceptance Criteria:**
+- Gateway menyediakan endpoint analisis T21 dan T22 sesuai kontrak API.
+- HTTPS, autentikasi perangkat/tenant, role dan entitlement check, tenant isolation, request schema validation, payload/token limits, rate limit, usage cap, timeout, dan error mapping berjalan.
+- Provider Gemini dikonfigurasi server-side; API key hanya berada di secret manager/environment server dan tidak muncul di APK, Git, client config, atau log.
+- Response JSON dinormalisasi dan divalidasi; provider/model tidak dapat dipilih bebas oleh client.
+- Tidak menyimpan prompt/response lengkap atau PII secara default; usage metadata minimum cukup untuk kontrol kuota/biaya.
+- Simulasi provider timeout, quota exhausted, malformed response, invalid tenant, entitlement denied, dan abuse rate limit lulus.
+- Gateway tidak dipanggil pada startup, login, transaksi, atau checkout POS; kegagalannya tidak mengganggu fungsi lokal/offline.
+- Free tier hanya digunakan sesuai ketentuan provider untuk development/pilot; konfigurasi produksi memiliki usage cap dan keputusan biaya yang disetujui.
