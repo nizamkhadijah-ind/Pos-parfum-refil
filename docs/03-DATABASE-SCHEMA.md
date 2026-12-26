@@ -505,3 +505,13 @@ T22 menggunakan lima tabel domain khusus. Status aktif/nonaktif modul per tenant
 - Baseline setelah T21 adalah Room schema v13. Tambahkan migrasi eksplisit v13→v14 (atau versi aktual repository→versi berikutnya setelah memeriksa versi aktual).
 - Buat lima tabel, index, FK, CHECK, serta trigger append-only untuk version/component; tidak mengubah atau menghapus data T01–T21.
 - Dilarang destructive migration. Tambahkan schema export dan migration test dari database versi sebelumnya yang berisi data representatif. Migrasi harus memeriksa `PRAGMA foreign_key_check`.
+
+ 
+## Addendum Skema AI Cloud — 2026-12-26
+
+- MVP tidak menambahkan tabel Room hanya untuk menyimpan prompt atau respons AI. Request/response AI tidak disimpan otomatis.
+- Formula yang secara eksplisit dikonfirmasi pengguna disimpan menggunakan tabel dan mekanisme versioning T21/T22 yang sudah ditetapkan; snapshot mencatat sumber notes/metadata input, rasio, hasil usulan, label bahwa komposisi berasal dari saran AI, model/provider identifier yang tidak sensitif, dan waktu pembuatan bila struktur versi yang ada mendukungnya. Jika kolom snapshot belum tersedia, perluasan schema hanya boleh dilakukan sebagai bagian task terkait dan harus dimigrasikan non-destructively.
+- Jangan menyimpan API key, provider secret, access token Gateway, prompt lengkap, PII, atau data transaksi dalam tabel lokal.
+- Konfigurasi provider, model aktif, quota/rate limit, dan usage aggregation merupakan konfigurasi/data server AI Gateway, bukan tabel Room POS.
+- Gateway boleh menyimpan usage metadata minimum untuk pengendalian biaya dan audit keamanan; jangan menyimpan prompt/response lengkap secara default. Retensi dan penghapusan metadata ditentukan sebelum produksi.
+- T21 menggunakan data katalog yang sudah ada; T22 menggunakan tabel essential oil yang sudah ditetapkan. Tidak ada duplikasi dataset aroma khusus untuk AI.
