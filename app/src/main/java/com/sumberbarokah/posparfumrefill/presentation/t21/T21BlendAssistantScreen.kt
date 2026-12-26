@@ -536,7 +536,7 @@ private fun BlendComposerPane(
 
                 Button(
                     onClick = onSaveFormula,
-                    enabled = !state.isSubmitting,
+                    enabled = !state.isSubmitting && state.isCompositionValid,
                     colors = posPrimaryButtonColors(),
                     modifier = Modifier
                         .fillMaxWidth()

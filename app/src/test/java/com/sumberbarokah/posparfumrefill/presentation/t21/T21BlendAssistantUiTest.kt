@@ -3,6 +3,8 @@ package com.sumberbarokah.posparfumrefill.presentation.t21
 import android.content.Context
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -268,5 +270,98 @@ class T21BlendAssistantUiTest {
 
         composeRule.onNodeWithTag("t21_version_card_2").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("t21_version_card_1").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w960dp-h900dp")
+    fun saveButtonValidationDuplicateAromaRejectionAndRapidDoubleTapSaveGuard() {
+        composeRule.setContent {
+            PosParfumTheme {
+                val state by viewModel.uiState.collectAsState()
+                T21BlendAssistantScreen(
+                    state = state,
+                    isWide = true,
+                    onSelectPhoneTab = viewModel::selectPhoneTab,
+                    onAromaQueryChange = viewModel::updateAromaQuery,
+                    onSelectAromaFilter = viewModel::selectAromaFilter,
+                    onAddAroma = viewModel::addAromaCandidate,
+                    onRemoveComponent = viewModel::removeComponent,
+                    onUpdateComponentPercentage = viewModel::updateComponentPercentage,
+                    onUpdateFormulaName = viewModel::updateFormulaName,
+                    onUpdateTargetTotalMl = viewModel::updateTargetTotalMl,
+                    onUpdateTestNotes = viewModel::updateTestNotes,
+                    onStartNewDraft = viewModel::startNewFormulaDraft,
+                    onSaveFormula = viewModel::saveFormula,
+                    onOpenCustomerPicker = viewModel::openCustomerPickerDialog,
+                    onDismissCustomerPicker = viewModel::dismissCustomerPickerDialog,
+                    onCustomerSearchChange = viewModel::updateCustomerSearchQuery,
+                    onSelectCustomer = viewModel::selectCustomer,
+                    onToggleIncludeArchived = viewModel::toggleIncludeArchivedFormulas,
+                    onRefreshFormulas = {
+                        state.selectedCustomer?.let { viewModel.loadCustomerFormulas(it.id) }
+                    },
+                    onSelectFormula = viewModel::openFormulaDetail,
+                    onLoadVersionIntoDraft = viewModel::loadVersionIntoDraft,
+                    onSetFormulaStatus = viewModel::setFormulaStatus,
+                    onRefreshAromas = viewModel::searchAromas,
+                    onDismissBanner = viewModel::clearBanner
+                )
+            }
+        }
+        waitUntilState { !it.isLoadingAromas && it.aromaCandidates.size >= 2 }
+
+        // 0 aromas -> save disabled
+        composeRule.onNodeWithTag("t21_save_formula_button").performScrollTo().assertIsNotEnabled()
+
+        // Add first aroma -> add button disabled ("Dipilih"), save still disabled
+        composeRule.onNodeWithTag("t21_add_aroma_0").performScrollTo().performClick()
+        drainMain()
+        composeRule.onNodeWithTag("t21_add_aroma_0").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("t21_save_formula_button").performScrollTo().assertIsNotEnabled()
+
+        // Direct duplicate ViewModel call rejected with warning and keeps 1 component
+        val firstCandidate = viewModel.uiState.value.aromaCandidates.first()
+        viewModel.addAromaCandidate(firstCandidate)
+        drainMain()
+        assertEquals(1, viewModel.uiState.value.draftComponents.size)
+
+        // Add second distinct aroma -> 99% and 101% keep save disabled; 100% enables save
+        composeRule.onNodeWithTag("t21_add_aroma_1").performScrollTo().performClick()
+        drainMain()
+        composeRule.onNodeWithTag("t21_component_pct_0").performScrollTo().performTextReplacement("50")
+        composeRule.onNodeWithTag("t21_component_pct_1").performScrollTo().performTextReplacement("49")
+        drainMain()
+        composeRule.onNodeWithTag("t21_live_total_percentage").performScrollTo().assertTextContains("Total: 99%")
+        composeRule.onNodeWithTag("t21_save_formula_button").performScrollTo().assertIsNotEnabled()
+
+        composeRule.onNodeWithTag("t21_component_pct_1").performScrollTo().performTextReplacement("51")
+        drainMain()
+        composeRule.onNodeWithTag("t21_live_total_percentage").performScrollTo().assertTextContains("Total: 101%")
+        composeRule.onNodeWithTag("t21_save_formula_button").performScrollTo().assertIsNotEnabled()
+
+        composeRule.onNodeWithTag("t21_component_pct_1").performScrollTo().performTextReplacement("50")
+        drainMain()
+        composeRule.onNodeWithTag("t21_live_total_percentage").performScrollTo().assertTextContains("Total: 100%")
+        composeRule.onNodeWithTag("t21_save_formula_button").performScrollTo().assertIsEnabled()
+
+        // Pick active customer and double-tap saveFormula rapidly -> only 1 formula and 1 version created
+        composeRule.onNodeWithTag("t21_formula_name_input").performScrollTo().performTextInput("Double Tap Guard")
+        composeRule.onNodeWithTag("t21_pick_customer_button").performClick()
+        waitUntilState { !it.isLoadingCustomers && it.customerOptions.isNotEmpty() }
+        composeRule.onNodeWithTag("t21_customer_pick_CST000001").performClick()
+        waitUntilState { it.selectedCustomer?.memberNumber == "CST000001" && !it.showCustomerPickerDialog }
+
+        viewModel.saveFormula()
+        viewModel.saveFormula()
+        waitUntilState { !it.isSubmitting && it.selectedFormulaDetail != null }
+
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM perfume_blend_formula").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+        }
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM perfume_blend_formula_version").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+        }
     }
 }

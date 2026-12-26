@@ -51,6 +51,19 @@ class Migration12To13Test {
             v12Db.execSQL(
                 "INSERT INTO customer_profile VALUES ('c2', 't2', 'CST000001', 'Sari T2', '6281999999999', NULL, 0, 1, NULL, 1000, 1000)"
             )
+            v12Db.execSQL("INSERT INTO refill_recipe VALUES ('r1', 't1', 'Standar 50%', 1, 1, 'u1', 1000)")
+            v12Db.execSQL(
+                "INSERT INTO loyalty_config VALUES ('t1', 1, 10000, 1, 500, 'Potongan', 10, 90, 1, 5, 'Gratis 15ml', 15, 'u1', 1000)"
+            )
+            v12Db.execSQL(
+                "INSERT INTO customer_fragrance_preference VALUES ('pref1', 't1', 'c1', 'p1', 'LIKES', 'Bergamot Segar', 1000, 1000, 'u1')"
+            )
+            v12Db.execSQL(
+                "INSERT INTO customer_segment VALUES ('seg1', 't1', 'VIP Fresh', 'Pelanggan aroma segar', 1, 1000, 1000, 'u1')"
+            )
+            v12Db.execSQL(
+                "INSERT INTO customer_segment_member VALUES ('sm1', 't1', 'seg1', 'c1', 1000, 'u1')"
+            )
             v12Db.execSQL("INSERT OR REPLACE INTO app_metadata VALUES ('schema_version', '12', 1000)")
             v12Db.execSQL("INSERT OR REPLACE INTO app_metadata VALUES ('migration_state', 'READY', 1000)")
             v12Db.version = DatabaseMigrations.SCHEMA_VERSION_12
@@ -74,10 +87,30 @@ class Migration12To13Test {
                 metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE)
             )
 
-            // Existing v12 data preserved
+            // Existing v12 T01-T19 data preserved untouched
             readable.query("SELECT name FROM customer_profile WHERE id = 'c1'").use { c ->
                 assertTrue(c.moveToFirst())
                 assertEquals("Rina", c.getString(0))
+            }
+            readable.query("SELECT recipe_name FROM refill_recipe WHERE id = 'r1'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Standar 50%", c.getString(0))
+            }
+            readable.query("SELECT bisi_max_free_refill_ml FROM loyalty_config WHERE tenant_id = 't1'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(15, c.getInt(0))
+            }
+            readable.query("SELECT preference_value FROM customer_fragrance_preference WHERE id = 'pref1'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Bergamot Segar", c.getString(0))
+            }
+            readable.query("SELECT segment_name FROM customer_segment WHERE id = 'seg1'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("VIP Fresh", c.getString(0))
+            }
+            readable.query("SELECT customer_id FROM customer_segment_member WHERE id = 'sm1'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("c1", c.getString(0))
             }
 
             val t21Tables = mapOf(
