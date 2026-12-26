@@ -405,3 +405,20 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] **TC-144 / T19** — Merge mempertahankan snapshot transaksi/struk, ledger append-only, audit lama, dan nomor CST; nomor source tidak pernah digunakan ulang.
 - [ ] **TC-145 / T19** — Merge dengan konflik/foreign key gagal rollback seluruh perubahan; tidak ada profil setengah tergabung.
 - [ ] **TC-146 / T19** — Migrasi Room v11→v12 mempertahankan profil, transaksi, loyalty ledger, preferensi/segmen yang sudah ada; tidak destructive.
+
+## Addendum Pengujian T21 — Perfume Blend Assistant
+
+- [ ] T21-01 — Katalog pencarian hanya menampilkan aroma yang tersedia/berhak diakses tenant; item lokal dan pusat memakai identitas sumber yang benar.
+- [ ] T21-02 — Notes yang kosong ditampilkan kosong; sistem tidak mengarang notes atau mengubah data katalog.
+- [ ] T21-03 — Formula dengan 0 atau 1 komponen ditolak; minimal 2 aroma berbeda diwajibkan.
+- [ ] T21-04 — Persentase hanya integer 1–100; total 99% atau 101% ditolak; total tepat 100% diterima.
+- [ ] T21-05 — Volume target kosong diperbolehkan; jika diisi harus integer positif dan volume komponen Largest Remainder tepat sama dengan target.
+- [ ] T21-06 — Penyimpanan tanpa customer profile aktif ditolak; draft tanpa pelanggan tidak meninggalkan data database.
+- [ ] T21-07 — Satu pelanggan dapat menyimpan lebih dari satu formula; formula pelanggan lain tidak tercampur lintas tenant.
+- [ ] T21-08 — Edit formula menghasilkan versi baru; versi sebelumnya dan snapshot nama/brand/notes/persentase/volume tetap identik.
+- [ ] T21-09 — Katalog sumber berubah atau item dinonaktifkan setelah formula tersimpan; versi lama tetap dapat dibuka/direproduksi.
+- [ ] T21-10 — Double tap, retry, dan dua penyimpanan bersamaan tidak membuat nomor versi ganda atau formula/komponen parsial.
+- [ ] T21-11 — Modul tidak mengubah refill_recipe, cart, sale_transaction, inventory_ledger, stock_batch_allocation, harga, stok, atau HPP.
+- [ ] T21-12 — Modul dapat dibuka dan digunakan offline; tidak ada remote API/generative AI; error database tidak menyebabkan crash atau data parsial.
+- [ ] T21-13 — Migrasi Room v12→v13 (atau versi aktual→versi berikutnya) mempertahankan seluruh data T01–T19 dan tidak memakai destructive migration.
+- [ ] T21-14 — Uji role/entitlement memastikan modul tidak dapat digunakan melalui bypass entitlement atau sesi/tenant lain.
