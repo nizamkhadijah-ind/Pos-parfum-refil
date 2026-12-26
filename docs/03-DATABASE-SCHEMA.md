@@ -516,24 +516,33 @@ T22 menggunakan lima tabel domain khusus. Status aktif/nonaktif modul per tenant
 - Gateway boleh menyimpan usage metadata minimum untuk pengendalian biaya dan audit keamanan; jangan menyimpan prompt/response lengkap secara default. Retensi dan penghapusan metadata ditentukan sebelum produksi.
 - T21 menggunakan data katalog yang sudah ada; T22 menggunakan tabel essential oil yang sudah ditetapkan. Tidak ada duplikasi dataset aroma khusus untuk AI.
 
-## Addendum Skema Local Fragrance Knowledge Engine — IFF — 2026-12-26
+## Addendum Skema Local Fragrance Knowledge Engine — Multi-Source Independent Dataset — 2026-12-26
 
-Dataset pengetahuan fragrance merupakan database lokal read-only/berversi, terpisah dari katalog produk jadi tenant. Tabel berikut bersifat global pada asset/database pengetahuan, bukan data tenant operasional.
+Dataset pengetahuan fragrance adalah database global lokal, read-only, dan berversi. Dataset ini terpisah dari katalog parfum jadi tenant, transaksi, inventory, serta database keselamatan essential oil.
 
 ### fragrance_knowledge_source
-- Kolom minimum: `id` TEXT PK; `publisher` TEXT NOT NULL; `document_title` TEXT NOT NULL; `edition` TEXT NOT NULL; `source_version` TEXT NULL; `rights_status` TEXT NOT NULL CHECK (`rights_status` IN ('PENDING_REVIEW','METADATA_ONLY','LICENSED_FOR_DISTRIBUTION','PUBLIC_FACTS_ONLY','NOT_ALLOWED')); `source_locator` TEXT NULL; `reviewed_at` INTEGER NULL; `dataset_version` TEXT NOT NULL.
-- Sumber utama yang disetujui: IFF, *14th Edition Fragrance Ingredients Perfumer’s Compendium*. Record sumber tidak berarti seluruh isi dokumen boleh didistribusikan.
-- Asset rilis hanya boleh memuat record yang rights_status-nya secara eksplisit mengizinkan distribusi konten yang dimuat.
+- Kolom minimum: `id` TEXT PK; `publisher` TEXT NOT NULL; `source_title` TEXT NOT NULL; `source_type` TEXT NOT NULL CHECK (`source_type` IN ('CHEMICAL_DATABASE','SCIENTIFIC_PUBLICATION','OLFACTORY_REFERENCE','SUPPLIER_DOCUMENT','SCOPE_REFERENCE','OTHER')); `source_version` TEXT NULL; `published_at` INTEGER NULL; `accessed_at` INTEGER NOT NULL; `source_url` TEXT NULL; `source_identifier` TEXT NULL; `license_name` TEXT NULL; `license_url` TEXT NULL; `rights_status` TEXT NOT NULL CHECK (`rights_status` IN ('PENDING_REVIEW','METADATA_ONLY','FACTS_ONLY','LICENSED_FOR_DISTRIBUTION','NOT_ALLOWED')); `rights_notes` TEXT NULL; `dataset_version` TEXT NOT NULL.
+- `SCOPE_REFERENCE` hanya mencatat sumber yang dipakai sebagai panduan cakupan internal. Sumber jenis ini tidak boleh menjadi provenance konten atau alasan untuk menyalin koleksi/struktur/teks sumber.
+- IFF 14th Edition boleh dicatat sebagai `SCOPE_REFERENCE` internal saja. Jangan menyimpan hasil ekstraksi massal, salinan daftar terkurasi, deskripsi, tabel, atau struktur koleksi IFF di asset/repository aplikasi.
+- Asset rilis hanya boleh memuat fakta/field yang hak penggunaan dan redistribusinya telah diperiksa. Status `PENDING_REVIEW`, `METADATA_ONLY`, atau `NOT_ALLOWED` tidak boleh menjadi dasar memasukkan konten deskriptif ke asset. `FACTS_ONLY` hanya untuk fakta yang dapat didistribusikan secara sah, bukan teks ekspresif atau kompilasi terlindungi.
 
 ### fragrance_knowledge_item
-- Kolom minimum: `id` TEXT PK; `source_id` TEXT NOT NULL; `ingredient_name` TEXT NOT NULL; `synonyms` TEXT NULL; `olfactive_description` TEXT NULL; `odor_family` TEXT NULL; `perfumery_usage` TEXT NULL; `note_impact` TEXT NULL; `chemical_identity` TEXT NULL; `source_locator` TEXT NULL; `verification_status` TEXT NOT NULL CHECK (`verification_status` IN ('UNREVIEWED','VERIFIED','CONFLICT','INCOMPLETE')); `record_version` INTEGER NOT NULL.
-- FK `source_id` → `fragrance_knowledge_source(id)`; index pada nama bahan dan keluarga aroma. Field yang tidak tersedia tetap NULL; tidak ada auto-enrichment yang mengarang data.
-- Konten tekstual yang dilindungi hanya boleh disimpan jika lisensi mengizinkan; jika tidak, simpan metadata/fakta yang diizinkan saja.
+- Kolom minimum: `id` TEXT PK; `canonical_name` TEXT NOT NULL; `common_name` TEXT NULL; `chemical_name` TEXT NULL; `synonyms` TEXT NULL; `cas_number` TEXT NULL; `pubchem_cid` TEXT NULL; `molecular_formula` TEXT NULL; `olfactive_description` TEXT NULL; `odor_family` TEXT NULL; `perfumery_usage` TEXT NULL; `note_impact` TEXT NULL; `verification_status` TEXT NOT NULL CHECK (`verification_status` IN ('UNREVIEWED','VERIFIED','CONFLICT','INCOMPLETE')); `record_version` INTEGER NOT NULL.
+- Identitas kimia, deskripsi olfaktori, keluarga aroma, dan penggunaan perfumery adalah klaim yang berbeda; setiap klaim harus didukung bukti yang sesuai. Jangan menganggap PubChem memvalidasi karakter aroma.
+- Nama mirip tidak cukup untuk menyatukan record. Isomer, stereoisomer, natural isolate, campuran, dan nama dagang harus dibedakan bila identitasnya berbeda atau belum pasti.
+- Field yang tidak diketahui tetap NULL. Dilarang mengarang atau mengisi otomatis dari fuzzy matching/AI.
+
+### fragrance_knowledge_evidence
+- Kolom minimum: `id` TEXT PK; `item_id` TEXT NOT NULL; `source_id` TEXT NOT NULL; `claim_field` TEXT NOT NULL; `source_locator` TEXT NULL; `evidence_note` TEXT NULL; `rights_status` TEXT NOT NULL CHECK (`rights_status` IN ('PENDING_REVIEW','FACTS_ONLY','LICENSED_FOR_DISTRIBUTION','NOT_ALLOWED')); `review_status` TEXT NOT NULL CHECK (`review_status` IN ('UNREVIEWED','ACCEPTED','CONFLICT','REJECTED')); `reviewed_at` INTEGER NULL.
+- FK `item_id` → `fragrance_knowledge_item(id)`; FK `source_id` → `fragrance_knowledge_source(id)`; index pada `(item_id,claim_field)` dan `(source_id,review_status)`.
+- Satu item dapat memiliki banyak bukti dari sumber berbeda. Satu sumber tidak otomatis mendukung semua field dalam item.
+- `evidence_note` adalah catatan verifikasi internal yang ditulis sendiri, bukan tempat menyalin paragraf sumber.
+- Bukti dari IFF yang hanya berstatus scope reference tidak boleh dipakai sebagai evidence untuk field item.
 
 ### Aturan runtime dan relasi
-- Database pengetahuan tidak memiliki tenant_id dan tidak menyimpan harga, stok, supplier tenant, transaksi, atau formula pelanggan.
-- T21 tetap mengambil nama/brand/notes produk dari `central_catalog_item`/`product_catalog`; pengetahuan IFF hanya konteks tambahan yang memiliki source locator. Tidak boleh memetakan secara fuzzy lalu menimpa notes produk.
-- T22 menggunakan `essential_oil_ingredient` dan `essential_oil_safety_reference` untuk metadata/safety. Tidak ada relasi yang mengubah data IFF menjadi safety reference.
-- Database bersifat read-only bagi aplikasi runtime. Pembaruan dataset dilakukan melalui versi asset/migrasi data yang eksplisit, tidak melalui edit OWNER/KASIR.
-- Tidak wajib membuat embedding/vector table pada MVP. Gunakan SQLite FTS/index hanya bila ukuran dan pengujian menunjukkan perlu.
-- Jangan memuat semua record ke memori; query hasil terbatas dan lazy.
+- Database pengetahuan tidak memiliki `tenant_id` dan tidak menyimpan harga, stok, supplier tenant, transaksi, pelanggan, atau formula pelanggan.
+- T21 tetap mengambil nama/brand/notes produk dari `central_catalog_item`/`product_catalog`; knowledge bahan baku tidak boleh mengisi missing notes parfum jadi.
+- T22 memakai `essential_oil_ingredient` dan `essential_oil_safety_reference` untuk metadata/safety. Tidak ada relasi yang mengubah fragrance knowledge menjadi safety reference.
+- Database read-only bagi runtime. Pembaruan dataset melalui versi asset yang eksplisit; tidak melalui edit OWNER/KASIR.
+- Tidak wajib membuat embedding/vector table pada MVP. Gunakan SQLite FTS/index hanya bila pengukuran menunjukkan perlu; query terbatas dan lazy.
+- Tabel di atas adalah skema konseptual asset knowledge. Jangan menambah Room migration produksi sampai implementasi T21/T22-KB secara eksplisit menetapkan lokasi database dan strategi asset; jangan mengubah schema operasional tenant sebagai efek samping.
