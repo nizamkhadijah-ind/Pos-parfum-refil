@@ -450,7 +450,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Target file:** `domain/blendassistant/**`, tiga tabel formula T21, Room entity/DAO/migration, repository/use case, ViewModel/Compose UI, unit/integration/migration tests.  
 **Aturan formula:** minimal dua aroma berbeda; persentase integer 1–100 dengan total tepat 100; volume target integer ml opsional; jika diisi, volume komponen memakai Largest Remainder. Formula tersimpan wajib terkait profil pelanggan aktif. Setiap perubahan menghasilkan versi immutable baru dengan snapshot nama/brand/notes dan komposisi.  
 **Acceptance Criteria:**
-- Pengguna dapat mencari dan memilih minimal dua aroma dari katalog yang memang tersedia/berhak diakses tenant.
+- Pengguna dapat mencari dan memilih minimal dua aroma untuk formula manual; analisis AI wajib memakai tepat dua aroma berbeda dari katalog yang tersedia/berhak diakses tenant.
 - UI menampilkan hanya data notes yang tersedia; notes kosong tidak ditebak atau diisi otomatis.
 - Pengguna dapat menyusun persentase, melihat total, dan mendapat validasi jelas jika total bukan 100%.
 - Jika volume target diisi, volume komponen integer berjumlah tepat sama dengan volume target.
@@ -458,7 +458,9 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Penyimpanan formula, versi, dan komponen atomik; tidak ada record parsial/duplikat saat double tap atau retry.
 - Draft tanpa pelanggan tidak dipersistenkan; simpan memerlukan customer profile aktif.
 - Modul terpisah dari `refill_recipe`; tidak mengubah transaksi, checkout, harga, stok, FIFO, atau HPP.
-- Tidak ada AI generatif/remote API pada T21; saran tidak diklaim menjamin hasil atau keselamatan.
+- Fondasi pencarian, draft, kalkulasi, formula, dan versioning berjalan lokal/offline. Analisis AI generatif untuk tepat dua parfum memakai AI Gateway sesuai addendum AI T21/T22; tidak ada panggilan langsung ke provider. Hasil AI adalah inferensi eksperimen, bukan jaminan hasil atau keselamatan.
+- Analisis AI menampilkan interaksi notes, opsi rasio dua aroma total 100%, alasan, prediksi karakter sebagai inferensi, missing data, uncertainty, dan disclaimer; formula hanya disimpan setelah konfirmasi eksplisit.
+- Offline/Gateway timeout/provider error/quota/rate limit/invalid response tidak menghilangkan draft atau formula tersimpan dan tidak memblokir POS.
 - Migrasi Room eksplisit dari versi aktual (baseline T19 v12) tanpa destructive migration; data T01–T19 tetap utuh.
 - Uji perangkat fisik T21 ditunda ke verifikasi akhir sesuai keputusan proyek.
 
@@ -474,7 +476,10 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Formula menyimpan tujuan/konteks paparan sebagai metadata, catatan, snapshot bahan/referensi/warning, serta versi immutable; perubahan membuat versi baru.
 - Formula tanpa data keselamatan lengkap hanya boleh disimpan sebagai catatan eksperimen dengan warning BELUM DITINJAU/PERLU VERIFIKASI.
 - Tidak menghitung batas aman, dosis, kontraindikasi, atau efektivitas terapi; tidak membuat klaim aman/medis/terapeutik atau rekomendasi konsentrasi.
-- Offline/local; tanpa AI generatif, remote API, internet, inventory, harga, HPP, refill_recipe, cart, checkout, atau transaksi.
+- Master bahan, referensi, formula, snapshot, dan riwayat berjalan lokal/offline. Analisis AI blending memakai AI Gateway sesuai addendum AI T21/T22; tidak ada panggilan langsung ke provider. Tidak mengakses inventory, harga, HPP, refill_recipe, cart, checkout, atau transaksi.
+- Analisis AI hanya memakai bahan yang dipilih OWNER; hasil berisi opsi blending dengan persentase integer total 100%, rationale, missing data, uncertainty, safety warnings, dan disclaimer.
+- Hasil AI tidak auto-save; konfirmasi OWNER membuat versi formula baru. Analisis memerlukan internet/Gateway; data bahan/formula/riwayat tetap offline.
+- Offline/Gateway/provider/quota/invalid response tidak crash dan tidak mengubah data POS.
 - Migrasi eksplisit v13→v14 (atau versi aktual→berikutnya), non-destructive, schema export, dan migration test.
 
 ### T21/T22-KB — Dataset IFF dan Local Fragrance Knowledge Engine
@@ -498,7 +503,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Free tier Gemini hanya untuk development/pilot sesuai terms; biaya produksi dan usage cap harus disetujui sebelum rilis komersial.
 
 ### T23 — Laporan Lanjutan dan Kesiapan Produksi
-**Prasyarat:** T14–T19, T21, dan T22 yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
+**Prasyarat:** T14–T19, T21, T22, T21/T22-KB, dan T21/T22-GW (termasuk seluruh acceptance criteria AI cloud) yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
 **Target file:** `domain/report/advanced/**`, dashboard/report UI, performance/security tests, release configuration.  
 **Acceptance Criteria:**
 - Laporan stok, produk/aroma terlaris/lambat, kedaluwarsa, pembelian ulang, dan nilai modal tertahan sesuai fitur yang disepakati.
@@ -555,7 +560,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 **Prasyarat:** T21 LULUS; V2-01 LULUS; aturan formula, batas konsentrasi, dan sumber referensi yang digunakan disetujui.  
 **Target file:** perluasan `domain/blendassistant/**`, AI provider adapter bila disetujui, prompt/config versioning, formula provenance, UI, tests.  
 **Acceptance Criteria:**
-- AI membantu menyarankan kombinasi dua atau lebih aroma berdasarkan notes dan tujuan yang dinyatakan pengguna.
+- Pengembangan di luar MVP untuk analisis multi-aroma lebih dari dua komponen, pembandingan formula tingkat lanjut, dan eksplorasi yang lebih luas; analisis AI tepat dua parfum tetap berada di T21 MVP Lanjutan.
 - Pengguna dapat mengubah, membandingkan, menyimpan beberapa formula per pelanggan, dan mengakses versi sebelumnya.
 - Setiap saran menunjukkan dasar notes/sumber dan membedakan data katalog dari inferensi AI.
 - Formula hanya menjadi data tersimpan setelah dikonfirmasi pengguna.
