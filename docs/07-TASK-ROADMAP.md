@@ -463,14 +463,19 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Uji perangkat fisik T21 ditunda ke verifikasi akhir sesuai keputusan proyek.
 
 ### T22 — Essential Oil Assistant (Fondasi Terstruktur)
-**Prasyarat:** T15 LULUS; sumber data keselamatan dan aturan penggunaan tersedia serta ditinjau.  
-**Target file:** `domain/essentialoil/**`, safety data/formula entities, UI, tests.  
+**Prasyarat:** T15 LULUS; gunakan hanya referensi keselamatan yang benar-benar tersedia dan ditinjau OWNER. T21 tidak menjadi prasyarat.  
+**Target file:** entity/DAO/migration T22; `domain/essentialoil/**`; repository/use cases; OWNER UI; unit, repository, dan migration tests. Tidak membuat module Gradle baru.
 **Acceptance Criteria:**
-- Modul dapat diaktif/nonaktifkan OWNER.
-- Data bahan, sumber, keselamatan, formula, komposisi, volume, tujuan, dan catatan tersimpan.
-- Formula berversi; perubahan tidak mengubah formula lama.
-- Peringatan muncul jika data keselamatan/sumber tidak lengkap.
-- Tidak mengklaim formula aman/terapeutik tanpa dasar; AI generatif bebas bukan scope.
+- OWNER dapat mengaktifkan/menonaktifkan modul; seluruh data dan mutasi T22 OWNER-only, termasuk validasi domain (bukan UI saja).
+- Master bahan menyimpan nama umum dan metadata botani/INCI/asal/ekstraksi yang tersedia; tidak mengarang field kosong.
+- Referensi keselamatan menyimpan jenis sumber, penerbit, judul, versi/tanggal, tanggal tinjau, locator, URL opsional, status INCOMPLETE/UNREVIEWED/REVIEWED/CONFLICT, dan catatan.
+- REVIEWED hanya berarti dokumen ditinjau, bukan sertifikasi aman. Data tidak lengkap/konflik selalu memunculkan warning.
+- Formula membedakan BLENDING (minimal 2 bahan, persentase integer total 100%, volume opsional Largest Remainder) dan LAYERING (minimal 1 bahan berurutan tanpa persentase/volume campuran).
+- Formula menyimpan tujuan/konteks paparan sebagai metadata, catatan, snapshot bahan/referensi/warning, serta versi immutable; perubahan membuat versi baru.
+- Formula tanpa data keselamatan lengkap hanya boleh disimpan sebagai catatan eksperimen dengan warning BELUM DITINJAU/PERLU VERIFIKASI.
+- Tidak menghitung batas aman, dosis, kontraindikasi, atau efektivitas terapi; tidak membuat klaim aman/medis/terapeutik atau rekomendasi konsentrasi.
+- Offline/local; tanpa AI generatif, remote API, internet, inventory, harga, HPP, refill_recipe, cart, checkout, atau transaksi.
+- Migrasi eksplisit v13→v14 (atau versi aktual→berikutnya), non-destructive, schema export, dan migration test.
 
 ### T23 — Laporan Lanjutan dan Kesiapan Produksi
 **Prasyarat:** T14–T19, T21, dan T22 yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
