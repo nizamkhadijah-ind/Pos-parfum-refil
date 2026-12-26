@@ -570,7 +570,7 @@ Semua use case lokal/offline; tidak ada endpoint jaringan.
 - Persentase setiap komponen integer 1–100 dan total wajib tepat 100.
 - `referenceTotalVolumeMl` opsional; jika diisi harus integer > 0. Volume komponen dihitung integer dengan Largest Remainder dan total wajib sama dengan volume target.
 - Formula tersimpan wajib memiliki `customerId` profil aktif. Draft tanpa pelanggan tidak dipersistenkan.
-- Snapshot nama/brand/notes diambil saat formula disimpan. Field notes kosong tetap NULL/kosong; jangan diinferensikan.
+- Snapshot nama formula, nama aroma, brand, dan notes diambil saat formula disimpan pada setiap versi. Field notes kosong tetap NULL/kosong; jangan diinferensikan.
 - Versi baru memakai nomor berurutan per formula; operasi penyimpanan harus atomik dan mencegah dua versi bernomor sama.
 
 ### Hak akses dan perilaku
