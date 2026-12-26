@@ -482,25 +482,25 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Offline/Gateway/provider/quota/invalid response tidak crash dan tidak mengubah data POS.
 - Migrasi eksplisit v13→v14 (atau versi aktual→berikutnya), non-destructive, schema export, dan migration test.
 
-### T21/T22-KB — Dataset IFF dan Local Fragrance Knowledge Engine
-**Prasyarat:** T15 selesai; keputusan sumber utama IFF disetujui; hak penggunaan/distribusi dataset telah diperiksa sebelum data dimasukkan ke asset rilis.
-**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; schema/asset version metadata; unit, migration/asset, performance tests; update terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, `docs/05-API-CONTRACT.md`.
+### T21/T22-KB — Dataset Fragrance Independen dan Local Fragrance Knowledge Engine
+**Prasyarat:** T15 selesai; keputusan multi-source independen disetujui; daftar sumber, lisensi, dan hak distribusi untuk setiap field telah diperiksa sebelum data masuk asset rilis.
+**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; source/evidence provenance model; schema/asset version metadata; unit, migration/asset, performance tests; update terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, `docs/05-API-CONTRACT.md`.
 **Acceptance Criteria:**
-- IFF 14th Edition menjadi satu-satunya sumber utama compendium fragrance/perfumery untuk MVP.
-- Data yang diekstrak dinormalisasi, ditinjau manusia, memiliki provenance (publisher, edition, locator, verification status, rights status), dan hanya field yang legal untuk distribusi yang masuk asset.
-- Tidak ada PDF mentah atau salinan konten berhak cipta tanpa izin di APK/repository.
-- Dataset adalah referensi bahan baku fragrance, bukan katalog parfum jadi dan bukan safety database essential oil.
+- IFF 14th Edition hanya menjadi referensi cakupan internal (`SCOPE_REFERENCE`), bukan sumber data utama, bukan feed impor, dan bukan provenance konten aplikasi.
+- Dilarang melakukan bulk extraction/scraping atau menyalin daftar bahan terkurasi, deskripsi, tabel, maupun struktur/seleksi khas IFF ke repository atau asset aplikasi.
+- Kandidat bahan harus diverifikasi dan direkam secara independen melalui sumber lain yang sah; setiap klaim memiliki evidence/provenance sesuai jenisnya.
+- PubChem dapat digunakan untuk identitas kimia dan identifier; deskripsi olfaktori wajib didukung sumber olfaktori/ilmiah yang sesuai. PubChem tidak dianggap sebagai sumber aroma.
+- TGSC atau sumber komersial lain tidak boleh di-scrape/disalin tanpa izin eksplisit. Periksa lisensi, provenance kontributor, hak penggunaan komersial, dan redistribusi offline per sumber/dataset.
+- Deskripsi olfaktori ditulis independen berdasarkan bukti sah, bukan parafrasa dekat dari IFF/TGSC atau sumber lain. Jika sumber bertentangan, tandai CONFLICT; jika bukti tidak cukup, field tetap NULL/INCOMPLETE.
+- Skema mendukung banyak sumber/evidence per bahan dan per klaim; provenance tidak boleh hanya berupa satu URL generik untuk seluruh record.
+- Tidak ada PDF mentah atau salinan konten berhak cipta tanpa izin di APK/repository. Sumber dengan hak tidak jelas tidak boleh masuk asset produksi.
+- Dataset adalah referensi bahan baku fragrance, bukan katalog parfum jadi dan bukan database keselamatan essential oil.
 - Lookup/retrieval lokal berjalan offline, read-only, terbatas, terindeks seperlunya, dan lazy; tidak memuat seluruh dataset ke RAM.
-- T21 product notes tetap berasal dari katalog produk; missing notes tidak diisi dari IFF atau AI.
+- T21 product notes tetap berasal dari katalog produk; missing notes tidak diisi dari knowledge bahan, IFF, fuzzy matching, atau AI.
 - Pengukuran ukuran asset, cold-start, query latency, dan peak memory pada perangkat Android target RAM 4 GB tersedia; optimasi hanya bila hasil menunjukkan masalah.
+- Jangan menambah Room migration/schema operasional tenant tanpa keputusan implementasi terpisah; asset knowledge dapat memiliki schema/version sendiri.
 
 **Ketergantungan integrasi AI:** T21/T22-KB dan T21/T22-GW harus lulus sebelum analisis cloud T21/T22 diaktifkan. Formula lokal dan POS tidak menunggu Gateway.
-
-### Revisi batas task T21/T22
-- T21 fondasi formula tetap lokal/offline; analisis AI dua item adalah fitur MVP Lanjutan yang membutuhkan Gateway.
-- T22 fondasi bahan/referensi/formula tetap lokal/offline; analisis AI blending membutuhkan Gateway.
-- T21/T22 AI tidak boleh mengubah katalog, stok, HPP, resep refill, keranjang, checkout, atau transaksi.
-- Free tier Gemini hanya untuk development/pilot sesuai terms; biaya produksi dan usage cap harus disetujui sebelum rilis komersial.
 
 ### T23 — Laporan Lanjutan dan Kesiapan Produksi
 **Prasyarat:** T14–T19, T21, T22, T21/T22-KB, dan T21/T22-GW (termasuk seluruh acceptance criteria AI cloud) yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
