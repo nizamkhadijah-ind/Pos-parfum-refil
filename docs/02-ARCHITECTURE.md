@@ -1809,3 +1809,31 @@ Keputusan final:
 - Entitlement Demo 14 hari memberikan capability Premium yang sama dengan Premium berbayar selama `demo_expires_at` masih valid.
 - Cache otorisasi offline dan pembukaan asset terenkripsi berlaku sama untuk Demo dan Premium berbayar; tidak perlu kunci, asset, atau jalur dekripsi khusus Demo.
 - Ketika Demo kedaluwarsa, evaluator menerapkan kebijakan expiry/grace/recovery yang sudah ada. Jangan mengubah durasi atau semantik grace period.
+
+ 
+## Addendum Arsitektur AI Gateway — 2026-12-26
+
+Addendum ini menetapkan jalur AI cloud untuk T21 dan T22 tanpa mengubah prinsip offline-first POS.
+
+### Komponen
+- Android app: UI AI, mengambil data aroma lokal minimum, mengirim request HTTPS, memvalidasi respons sekali lagi, dan meminta konfirmasi sebelum menyimpan formula.
+- AI Gateway backend: satu-satunya komponen yang memegang provider API key. Gateway memverifikasi identitas perangkat/tenant dan entitlement, memvalidasi request, menerapkan rate limit/usage cap per tenant, memilih model, memanggil provider, menerapkan timeout, membatasi ukuran respons, dan mengembalikan response schema internal yang stabil.
+- Provider awal: Google Gemini API. Default model ditentukan konfigurasi server (Flash-Lite untuk penggunaan rutin; Flash hanya jika diaktifkan dan sesuai batas biaya). Jangan mengunci nama model pada aplikasi.
+- Provider adapter dibuat agar provider dapat diganti tanpa mengubah domain/UI Android. OpenRouter bukan fallback aktif pada MVP.
+
+### Alur dan isolasi
+1. Aplikasi mengirim hanya data aroma terpilih dan preferensi yang diperlukan; tidak ada data pelanggan atau transaksi.
+2. Gateway memverifikasi token/device, tenant, role, entitlement, request size, daftar bahan dan validitas input.
+3. Gateway memanggil model yang dikonfigurasi dan meminta JSON terstruktur sesuai schema use case.
+4. Gateway memvalidasi/menormalisasi output; aplikasi memvalidasi ulang sebelum menampilkan.
+5. Penyimpanan formula tetap melalui repository lokal setelah persetujuan pengguna; tidak ada auto-save atau perubahan katalog.
+6. Request AI gagal tidak boleh memengaruhi POS, database lokal, atau formula tersimpan.
+
+### Keamanan dan operasi
+- Provider secret hanya di secret manager/environment server. Tidak ada secret di APK, Git, log, analytics, atau backup aplikasi.
+- Gateway wajib autentikasi, TLS, tenant scoping, role/entitlement check, rate limit, batas token/request, timeout, retry terbatas dengan backoff, dan idempotency/correlation ID.
+- Jangan mencatat prompt lengkap atau data aroma rinci ke log operasional secara default. Catat metadata minimum: tenant pseudonymous ID, use case, model, waktu, token/biaya agregat jika tersedia, status, latency, dan error class.
+- Tidak mengirim PII pelanggan, nomor telepon, transaksi, pembayaran, stok, harga modal, HPP, atau backup database.
+- Offline/timeout/quota exhausted/provider error menghasilkan error state yang eksplisit. POS dan fungsi lokal tetap bekerja.
+- Free tier hanya untuk development/pilot sesuai syarat provider; tidak dijadikan asumsi kapasitas produksi. Produksi memerlukan keputusan budget, usage cap per tenant, dan pemeriksaan ketentuan provider.
+- Deployment Gateway adalah prasyarat fitur AI cloud, bukan prasyarat transaksi POS offline. Jangan menambahkan ketergantungan Gateway pada startup/login/checkout POS.
