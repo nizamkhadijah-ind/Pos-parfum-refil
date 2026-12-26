@@ -591,3 +591,15 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
 ### Ekspor dan merge
 - Ekspor tersedia hanya untuk OWNER, menampilkan konfirmasi data yang akan diekspor dan tujuan file melalui Android document picker/share flow.
 - Merge: OWNER memilih profil utama, profil sumber, meninjau ringkasan relasi yang akan dipindah, mengisi alasan wajib, lalu konfirmasi eksplisit. Tampilkan hasil atau alasan penolakan; jangan menampilkan tombol merge kepada KASIR.
+
+## Addendum T21 — Alur UI Perfume Blend Assistant
+
+- Modul dapat dibuka dari navigasi/menu yang sesuai pola aplikasi yang sudah ada; jangan mengubah bottom navigation utama atau menambah tab baru.
+- Daftar formula menampilkan nama formula, pelanggan, versi terbaru, dan waktu perubahan; sediakan empty state saat belum ada formula.
+- Aksi Buat Formula membuka pencarian katalog fragrance yang tersedia untuk tenant. Pengguna memilih minimal dua aroma; tampilkan nama, brand, dan notes yang benar-benar tersedia. Jangan menampilkan notes rekaan untuk field kosong.
+- Form komposisi menampilkan setiap aroma terpilih, input persentase integer, ringkasan total persentase, dan input volume target integer ml yang opsional. Total harus tepat 100%; tombol simpan nonaktif jika jumlah komponen kurang dari dua atau total tidak tepat 100%.
+- Tampilkan volume hasil per komponen jika volume target diisi. Gunakan Largest Remainder agar jumlahnya tepat sama dengan volume target.
+- Profil pelanggan wajib dipilih sebelum penyimpanan. Eksplorasi tanpa pelanggan hanya draft sementara; tampilkan alasan mengapa formula belum dapat disimpan.
+- Detail formula menampilkan versi dan snapshot komposisi. Mengedit versi tersimpan menghasilkan versi baru; versi sebelumnya dapat dibuka.
+- Loading, empty, validation, error, dan success state mengikuti komponen serta pola UI aplikasi yang sudah ada. Layout adaptif untuk HP/tablet dan target sentuh minimal 48 dp.
+- Jangan menampilkan tombol checkout, harga, stok, pengurangan stok, klaim keselamatan, atau tombol AI generatif pada modul ini.
