@@ -676,3 +676,20 @@ Ketentuan ini memperjelas Bagian 4.2–4.6 dan menjadi acuan implementasi T15:
 - Ekspor data pelanggan hanya OWNER, dengan konfirmasi eksplisit dan pencatatan audit. Ekspor tidak boleh mengubah data atau consent.
 - Merge hanya OWNER, memerlukan pemilihan profil utama dan profil sumber serta alasan wajib. Semua relasi historis dipindahkan secara atomik; snapshot transaksi tidak ditulis ulang. Profil sumber menjadi nonaktif/merged dan nomor CST-nya tidak pernah digunakan ulang.
 - Consent pemasaran tetap false jika kosong/tidak valid pada impor. Nomor WhatsApp bukan bukti consent. Tidak ada kampanye otomatis pada T19.
+
+
+## Addendum T22 — Essential Oil Assistant (Fondasi Terstruktur)
+
+T22 adalah modul pencatatan dan kalkulasi lokal/offline, bukan mesin pemberi rekomendasi keselamatan atau terapi.
+
+- OWNER dapat mengaktifkan/menonaktifkan modul. Pengelolaan master bahan, referensi keselamatan, dan formula bersifat OWNER-only; KASIR tidak memperoleh akses melalui UI maupun pemanggilan domain langsung.
+- Data bahan mencatat nama umum, nama botani/INCI bila tersedia, bagian tanaman, metode ekstraksi, pemasok/merek, dan catatan. Field yang tidak diketahui tetap kosong; aplikasi tidak mengarang identitas atau karakteristik bahan.
+- Referensi pendukung dicatat manual dengan jenis sumber, penerbit/pemasok, judul, nomor versi/tanggal terbit, tanggal ditinjau, bagian/halaman relevan, dan URL opsional. Referensi dapat berupa SDS pemasok, dokumen teknis pemasok, atau standar resmi yang relevan. T22 tidak membundel tabel batas keselamatan atau menyalin standar berlisensi.
+- Status referensi hanya menyatakan kelengkapan proses dokumentasi: `INCOMPLETE`, `UNREVIEWED`, `REVIEWED`, atau `CONFLICT`. Status `REVIEWED` berarti referensi telah ditinjau/dicatat, bukan sertifikasi bahwa bahan atau formula aman.
+- Formula memiliki tipe `BLENDING` atau `LAYERING`. Blending adalah pencampuran bahan dan memakai persentase integer 1–100 dengan total tepat 100%; volume target integer ml opsional dan volume komponen dihitung dengan Largest Remainder. Layering adalah urutan pemakaian berlapis, bukan campuran; simpan urutan bahan tanpa persentase atau kalkulasi volume campuran.
+- Setiap formula mencatat tujuan/catatan penggunaan, konteks dan rute paparan yang dipilih pengguna (mis. topical, inhalation, diffusion, atau unspecified), peringatan yang ditampilkan, serta catatan uji. Isian tujuan/rute adalah metadata pengguna, bukan rekomendasi aplikasi.
+- Setiap komponen formula menyimpan snapshot nama bahan dan data referensi keselamatan yang terkait pada saat versi dibuat. Formula dan versi lama tetap dapat dibuka walau master bahan atau referensi berubah.
+- Peringatan wajib tampil jika data identitas, referensi, tanggal tinjau, atau status keselamatan belum lengkap/masih konflik. Jika ada kekurangan atau konflik, aplikasi hanya boleh menyimpan dan menampilkan catatan sebagai BELUM DITINJAU / PERLU VERIFIKASI; jangan menyebutnya aman atau merekomendasikan konsentrasi/rute.
+- T22 tidak menghitung dosis aman, batas dermal, batas inhalasi, kontraindikasi medis, atau efektivitas terapi. Tidak ada diagnosis, klaim medis/terapeutik, rekomendasi untuk anak/ibu hamil/kondisi kesehatan, atau klaim aman untuk kulit.
+- Tidak ada AI generatif, remote API, internet, integrasi stok/inventori, transaksi, harga, HPP, atau pengurangan stok. Data dan kalkulasi yang sudah tersimpan dapat dibaca offline.
+- Sumber keselamatan wajib berasal dari dokumen yang benar-benar dimasukkan/ditinjau oleh OWNER; aplikasi tidak membuat sumber, kutipan, atau hasil verifikasi palsu.
