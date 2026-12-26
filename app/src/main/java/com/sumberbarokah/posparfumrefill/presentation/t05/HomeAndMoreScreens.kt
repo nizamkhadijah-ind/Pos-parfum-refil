@@ -1064,6 +1064,7 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     onOpenCentralCatalog: (() -> Unit)? = null,
     onOpenCentralUnpriced: (() -> Unit)? = null,
     centralUnpricedCount: Int = 0,
+    onOpenBlendAssistant: (() -> Unit)? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onOwnerOnlyLockedClick: (String) -> Unit,
@@ -1204,6 +1205,18 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                             emphasized = true,
                             modifier = Modifier.testTag("t05_lainnya_catalog")
                         )
+
+                        if (onOpenBlendAssistant != null) {
+                            T05ActionListRow(
+                                title = "Asisten Racik Aroma",
+                                subtitle = "Eksplorasi kombinasi notes parfum, hitung ml Largest Remainder, dan simpan ke pelanggan",
+                                icon = Icons.Rounded.Star,
+                                onClick = onOpenBlendAssistant,
+                                accentColor = posBrandAccentColor(),
+                                enabled = true,
+                                modifier = Modifier.testTag("t21_lainnya_blend_assistant")
+                            )
+                        }
 
                         if (onOpenCentralCatalog != null) {
                             T05ActionListRow(

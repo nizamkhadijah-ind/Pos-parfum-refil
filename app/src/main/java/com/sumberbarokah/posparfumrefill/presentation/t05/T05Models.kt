@@ -89,7 +89,7 @@ enum class LainnyaCategory(
     ),
     PRODUCTS_RECIPES(
         title = "Produk & Racikan",
-        description = "Katalog & harga jual, katalog pusat, harga belum diatur, resep, dan batas bahan",
+        description = "Katalog & harga jual, katalog pusat, asisten racik aroma, resep, dan batas bahan",
         testTag = "t05_lainnya_cat_products"
     ),
     TRANSACTIONS_SERVICES(
@@ -133,7 +133,8 @@ enum class LainnyaSubScreen {
     BACKUP_RESTORE,
     CENTRAL_CATALOG,
     CENTRAL_UNPRICED,
-    PROMOTIONS_LOYALTY;
+    PROMOTIONS_LOYALTY,
+    BLEND_ASSISTANT;
 
     fun toT05TabOrNull(): T05Tab? = when (this) {
         MENU,
@@ -154,7 +155,8 @@ enum class LainnyaSubScreen {
         BACKUP_RESTORE,
         CENTRAL_CATALOG,
         CENTRAL_UNPRICED,
-        PROMOTIONS_LOYALTY -> null
+        PROMOTIONS_LOYALTY,
+        BLEND_ASSISTANT -> null
     }
 }
 

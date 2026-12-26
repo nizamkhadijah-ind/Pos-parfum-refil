@@ -49,6 +49,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t17.T17PromotionLoyaltyVie
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -370,6 +371,19 @@ class MainActivity : ComponentActivity() {
                             )["t19_crm_$sessionKey", T19CrmViewModel::class.java]
                         }
 
+                        val t21Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, dbGeneration) {
+                            (container.openT21Dependencies() as? DomainResult.Success)?.data
+                        }
+                        val t21ViewModel = t21Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T21BlendAssistantViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t21_blend_$sessionKey", T21BlendAssistantViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -403,7 +417,8 @@ class MainActivity : ComponentActivity() {
                             t17ViewModel = t17ViewModel,
                             t18OpnameViewModel = t18OpnameViewModel,
                             t18NonSaleViewModel = t18NonSaleViewModel,
-                            t19ViewModel = t19ViewModel
+                            t19ViewModel = t19ViewModel,
+                            t21ViewModel = t21ViewModel
                         )
                     } else {
                         T04RootScreen(

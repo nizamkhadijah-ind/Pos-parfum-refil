@@ -147,6 +147,8 @@ import com.sumberbarokah.posparfumrefill.presentation.t19.SegmentFormDialog
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmHubDialog
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CustomerDetailSection
+import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantScreen
+import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantViewModel
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -204,7 +206,8 @@ fun T05RootScreen(
     t17ViewModel: T17PromotionLoyaltyViewModel? = null,
     t18OpnameViewModel: T18StockOpnameViewModel? = null,
     t18NonSaleViewModel: T18NonSaleStockOutViewModel? = null,
-    t19ViewModel: T19CrmViewModel? = null
+    t19ViewModel: T19CrmViewModel? = null,
+    t21ViewModel: T21BlendAssistantViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -223,6 +226,7 @@ fun T05RootScreen(
     val t18OpnameState = t18OpnameViewModel?.uiState?.collectAsState()?.value
     val t18NonSaleState = t18NonSaleViewModel?.uiState?.collectAsState()?.value
     val t19State = t19ViewModel?.uiState?.collectAsState()?.value
+    val t21State = t21ViewModel?.uiState?.collectAsState()?.value
     val ioScope = rememberCoroutineScope()
 
     LaunchedEffect(t16State?.selectedDetail?.profile?.id, t17ViewModel, t19ViewModel) {
@@ -590,7 +594,8 @@ fun T05RootScreen(
                     LainnyaSubScreen.STOCK_OPNAME,
                     LainnyaSubScreen.NON_SALE_STOCK_OUT,
                     LainnyaSubScreen.CASH_SESSION,
-                    LainnyaSubScreen.PROMOTIONS_LOYALTY -> "Pengaturan Pemilik"
+                    LainnyaSubScreen.PROMOTIONS_LOYALTY,
+                    LainnyaSubScreen.BLEND_ASSISTANT -> "Pengaturan Pemilik"
                 }
             )
             return
@@ -637,6 +642,7 @@ fun T05RootScreen(
             LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
             LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
             LainnyaSubScreen.PROMOTIONS_LOYALTY -> t17ViewModel?.loadAll()
+            LainnyaSubScreen.BLEND_ASSISTANT -> t21ViewModel?.loadAll()
             else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
         }
     }
@@ -699,6 +705,9 @@ fun T05RootScreen(
             }
             t19ViewModel != null && t19State?.hasOpenDialog == true -> {
                 t19ViewModel.closeTopDialog()
+            }
+            t21ViewModel != null && t21State?.hasOpenDialog == true -> {
+                t21ViewModel.dismissCustomerPickerDialog()
             }
             t16ViewModel != null && t16State?.hasOpenDialog == true -> {
                 t16ViewModel.closeTopDialog()
@@ -1296,6 +1305,11 @@ fun T05RootScreen(
                                                 null
                                             },
                                             centralUnpricedCount = t15State?.unpricedItems?.size ?: 0,
+                                            onOpenBlendAssistant = if (t21ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.BLEND_ASSISTANT, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
                                             onOwnerOnlyLockedClick = ::showOwnerOnlyNotice,
                                             onDismissBanner = viewModel::clearBanner
                                         )
@@ -1721,6 +1735,39 @@ fun T05RootScreen(
                                         )
                                     }
                                 }
+
+                                LainnyaSubScreen.BLEND_ASSISTANT -> {
+                                    if (t21ViewModel != null && t21State != null) {
+                                        T21BlendAssistantScreen(
+                                            state = t21State,
+                                            isWide = isWide,
+                                            onSelectPhoneTab = t21ViewModel::selectPhoneTab,
+                                            onAromaQueryChange = t21ViewModel::updateAromaQuery,
+                                            onSelectAromaFilter = t21ViewModel::selectAromaFilter,
+                                            onAddAroma = t21ViewModel::addAromaCandidate,
+                                            onRemoveComponent = t21ViewModel::removeComponent,
+                                            onUpdateComponentPercentage = t21ViewModel::updateComponentPercentage,
+                                            onUpdateFormulaName = t21ViewModel::updateFormulaName,
+                                            onUpdateTargetTotalMl = t21ViewModel::updateTargetTotalMl,
+                                            onUpdateTestNotes = t21ViewModel::updateTestNotes,
+                                            onStartNewDraft = t21ViewModel::startNewFormulaDraft,
+                                            onSaveFormula = t21ViewModel::saveFormula,
+                                            onOpenCustomerPicker = t21ViewModel::openCustomerPickerDialog,
+                                            onDismissCustomerPicker = t21ViewModel::dismissCustomerPickerDialog,
+                                            onCustomerSearchChange = t21ViewModel::updateCustomerSearchQuery,
+                                            onSelectCustomer = t21ViewModel::selectCustomer,
+                                            onToggleIncludeArchived = t21ViewModel::toggleIncludeArchivedFormulas,
+                                            onRefreshFormulas = {
+                                                t21State.selectedCustomer?.let { c -> t21ViewModel.loadCustomerFormulas(c.id) }
+                                            },
+                                            onSelectFormula = t21ViewModel::openFormulaDetail,
+                                            onLoadVersionIntoDraft = t21ViewModel::loadVersionIntoDraft,
+                                            onSetFormulaStatus = t21ViewModel::setFormulaStatus,
+                                            onRefreshAromas = t21ViewModel::searchAromas,
+                                            onDismissBanner = t21ViewModel::clearBanner
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -1893,6 +1940,14 @@ fun T05RootScreen(
                                             }
                                         } else null,
                                         onDismissBanner = t16ViewModel::clearBanner,
+                                        onOpenBlendAssistant = if (t21ViewModel != null) {
+                                            { profile ->
+                                                t21ViewModel.openForCustomer(profile)
+                                                selectedLainnyaCategory = LainnyaCategory.PRODUCTS_RECIPES
+                                                destination = MainWorkspaceDestination.LAINNYA
+                                                lainnyaSubScreen = LainnyaSubScreen.BLEND_ASSISTANT
+                                            }
+                                        } else null,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -2677,6 +2732,7 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
     LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
     LainnyaSubScreen.PROMOTIONS_LOYALTY -> "Promosi & Loyalitas"
+    LainnyaSubScreen.BLEND_ASSISTANT -> "Asisten Racik Aroma"
 }
 
 @Composable

@@ -1069,6 +1069,111 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    private val V13_BLEND_ASSISTANT_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_check_insert
+        BEFORE INSERT ON perfume_blend_formula
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula.formula_name')
+            WHERE LENGTH(TRIM(NEW.formula_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula.status')
+            WHERE NEW.status NOT IN ('ACTIVE', 'ARCHIVED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula.latest_version_number')
+            WHERE NEW.latest_version_number < 1;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_check_update
+        BEFORE UPDATE ON perfume_blend_formula
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: perfume_blend_formula.identity')
+            WHERE NEW.id != OLD.id
+               OR NEW.tenant_id != OLD.tenant_id
+               OR NEW.customer_id != OLD.customer_id
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: perfume_blend_formula.latest_version_number_monotonic')
+            WHERE NEW.latest_version_number < OLD.latest_version_number;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula.formula_name')
+            WHERE LENGTH(TRIM(NEW.formula_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula.status')
+            WHERE NEW.status NOT IN ('ACTIVE', 'ARCHIVED');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_no_delete
+        BEFORE DELETE ON perfume_blend_formula
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: perfume_blend_formula');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_version_check_insert
+        BEFORE INSERT ON perfume_blend_formula_version
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_version.version_number')
+            WHERE NEW.version_number < 1;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_version.formula_name_snapshot')
+            WHERE LENGTH(TRIM(NEW.formula_name_snapshot)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_version.target_total_ml')
+            WHERE NEW.target_total_ml IS NOT NULL AND NEW.target_total_ml <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_version.experiment_disclaimer_snapshot')
+            WHERE LENGTH(TRIM(NEW.experiment_disclaimer_snapshot)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_version.idempotency_key')
+            WHERE LENGTH(TRIM(NEW.idempotency_key)) = 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_version_no_update
+        BEFORE UPDATE ON perfume_blend_formula_version
+        BEGIN
+            SELECT RAISE(ABORT, 'APPEND_ONLY_VIOLATION: perfume_blend_formula_version');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_version_no_delete
+        BEFORE DELETE ON perfume_blend_formula_version
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: perfume_blend_formula_version');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_component_check_insert
+        BEFORE INSERT ON perfume_blend_formula_component
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_component.component_order')
+            WHERE NEW.component_order < 1;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_component.source_type')
+            WHERE NEW.source_type NOT IN ('LOCAL_PRODUCT', 'CENTRAL_CATALOG');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_component.source_ref')
+            WHERE NOT (
+                (NEW.source_type = 'LOCAL_PRODUCT' AND NEW.product_id IS NOT NULL AND NEW.central_catalog_item_id IS NULL)
+                OR (NEW.source_type = 'CENTRAL_CATALOG' AND NEW.central_catalog_item_id IS NOT NULL AND LENGTH(TRIM(NEW.central_catalog_item_id)) > 0)
+            );
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_component.aroma_name_snapshot')
+            WHERE LENGTH(TRIM(NEW.aroma_name_snapshot)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_component.percentage')
+            WHERE NEW.percentage < 1 OR NEW.percentage > 100;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: perfume_blend_formula_component.calculated_ml')
+            WHERE NEW.calculated_ml IS NOT NULL AND NEW.calculated_ml < 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_component_no_update
+        BEFORE UPDATE ON perfume_blend_formula_component
+        BEGIN
+            SELECT RAISE(ABORT, 'APPEND_ONLY_VIOLATION: perfume_blend_formula_component');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_perfume_blend_formula_component_no_delete
+        BEFORE DELETE ON perfume_blend_formula_component
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: perfume_blend_formula_component');
+        END
+        """.trimIndent()
+    )
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
@@ -1081,7 +1186,8 @@ object DatabaseIntegritySql {
             V9_PROMOTION_LOYALTY_TRIGGERS +
             V10_BISI_CONFIG_TRIGGERS +
             V11_T18_TRIGGERS +
-            V12_CRM_TRIGGERS
+            V12_CRM_TRIGGERS +
+            V13_BLEND_ASSISTANT_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -1202,6 +1308,23 @@ object DatabaseIntegritySql {
         }
     }
 
+    fun installV13Triggers(db: SupportSQLiteDatabase) {
+        listOf(
+            "trg_perfume_blend_formula_check_insert",
+            "trg_perfume_blend_formula_check_update",
+            "trg_perfume_blend_formula_no_delete",
+            "trg_perfume_blend_formula_version_check_insert",
+            "trg_perfume_blend_formula_version_no_update",
+            "trg_perfume_blend_formula_version_no_delete",
+            "trg_perfume_blend_formula_component_check_insert",
+            "trg_perfume_blend_formula_component_no_update",
+            "trg_perfume_blend_formula_component_no_delete"
+        ).forEach { name -> db.execSQL("DROP TRIGGER IF EXISTS $name") }
+        V13_BLEND_ASSISTANT_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
@@ -1239,7 +1362,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_9 = 9
     const val SCHEMA_VERSION_10 = 10
     const val SCHEMA_VERSION_11 = 11
-    const val CURRENT_SCHEMA_VERSION = 12
+    const val SCHEMA_VERSION_12 = 12
+    const val CURRENT_SCHEMA_VERSION = 13
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -2201,9 +2325,9 @@ object DatabaseMigrations {
      *   `customer_import_batch` & `customer_import_row` sesuai docs/03-DATABASE-SCHEMA.md Addendum T19.
      * - Tidak mengubah tabel T16/T17/T18 dan tidak menghapus/mengubah data historis.
      */
-    val MIGRATION_11_12: Migration = object : Migration(SCHEMA_VERSION_11, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_11_12: Migration = object : Migration(SCHEMA_VERSION_11, SCHEMA_VERSION_12) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_12, MIGRATION_STATE_MIGRATING)
 
             db.execSQL(
                 """
@@ -2334,6 +2458,117 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_12, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 12 -> 13 (T21 Perfume Blend Assistant):
+     * - Menambahkan tabel `perfume_blend_formula`, `perfume_blend_formula_version`,
+     *   dan `perfume_blend_formula_component` yang terisolasi penuh dari tabel POS
+     *   (`refill_recipe`, `recipe_component`, `cart`, `sale_transaction`, `inventory_ledger`).
+     * - Memasang trigger CHECK, monotonic version counter, append-only version & component,
+     *   serta larangan DELETE permanen.
+     * - Non-destructive: tidak mengubah atau menghapus data historis T01-T19.
+     */
+    val MIGRATION_12_13: Migration = object : Migration(SCHEMA_VERSION_12, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `perfume_blend_formula` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `customer_id` TEXT NOT NULL,
+                    `formula_name` TEXT NOT NULL,
+                    `status` TEXT NOT NULL DEFAULT 'ACTIVE',
+                    `latest_version_number` INTEGER NOT NULL,
+                    `created_by` TEXT NOT NULL,
+                    `updated_by` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `updated_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_perfume_blend_formula_tenant_id_id` ON `perfume_blend_formula` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_perfume_blend_formula_tenant_id_customer_id_updated_at` ON `perfume_blend_formula` (`tenant_id`, `customer_id`, `updated_at`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_perfume_blend_formula_tenant_id_created_by` ON `perfume_blend_formula` (`tenant_id`, `created_by`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_perfume_blend_formula_tenant_id_updated_by` ON `perfume_blend_formula` (`tenant_id`, `updated_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `perfume_blend_formula_version` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `formula_id` TEXT NOT NULL,
+                    `version_number` INTEGER NOT NULL,
+                    `formula_name_snapshot` TEXT NOT NULL,
+                    `target_total_ml` INTEGER,
+                    `test_notes` TEXT,
+                    `experiment_disclaimer_snapshot` TEXT NOT NULL,
+                    `idempotency_key` TEXT NOT NULL,
+                    `created_by` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `formula_id`) REFERENCES `perfume_blend_formula`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_perfume_blend_formula_version_tenant_id_id` ON `perfume_blend_formula_version` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_perfume_blend_formula_version_tenant_id_formula_id_version_number` ON `perfume_blend_formula_version` (`tenant_id`, `formula_id`, `version_number`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_perfume_blend_formula_version_tenant_id_idempotency_key` ON `perfume_blend_formula_version` (`tenant_id`, `idempotency_key`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_perfume_blend_formula_version_tenant_id_created_by` ON `perfume_blend_formula_version` (`tenant_id`, `created_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `perfume_blend_formula_component` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `formula_version_id` TEXT NOT NULL,
+                    `component_order` INTEGER NOT NULL,
+                    `source_type` TEXT NOT NULL,
+                    `product_id` TEXT,
+                    `central_catalog_item_id` TEXT,
+                    `aroma_name_snapshot` TEXT NOT NULL,
+                    `brand_snapshot` TEXT,
+                    `fragrance_family_snapshot` TEXT,
+                    `top_notes_snapshot` TEXT,
+                    `middle_notes_snapshot` TEXT,
+                    `base_notes_snapshot` TEXT,
+                    `overall_notes_snapshot` TEXT,
+                    `percentage` INTEGER NOT NULL,
+                    `calculated_ml` INTEGER,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `formula_version_id`) REFERENCES `perfume_blend_formula_version`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_perfume_blend_formula_component_tenant_id_id` ON `perfume_blend_formula_component` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_perfume_blend_formula_component_tenant_id_formula_version_id_component_order` ON `perfume_blend_formula_component` (`tenant_id`, `formula_version_id`, `component_order`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_perfume_blend_formula_component_tenant_id_product_id` ON `perfume_blend_formula_component` (`tenant_id`, `product_id`)")
+
+            DatabaseIntegritySql.installV13Triggers(db)
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_12_13_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
@@ -2349,6 +2584,7 @@ object DatabaseMigrations {
         MIGRATION_8_9,
         MIGRATION_9_10,
         MIGRATION_10_11,
-        MIGRATION_11_12
+        MIGRATION_11_12,
+        MIGRATION_12_13
     )
 }

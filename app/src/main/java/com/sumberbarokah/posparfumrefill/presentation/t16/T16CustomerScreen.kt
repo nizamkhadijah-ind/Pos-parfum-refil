@@ -86,6 +86,7 @@ fun T16CustomerScreen(
     onOpenRedeemBisi: (() -> Unit)? = null,
     onOpenCrmHub: (() -> Unit)? = null,
     crmDetailContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    onOpenBlendAssistant: ((CustomerProfileRecord) -> Unit)? = null,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -177,7 +178,8 @@ fun T16CustomerScreen(
                             onOpenAdjustPoints = onOpenAdjustPoints,
                             onOpenRedeemPoints = onOpenRedeemPoints,
                             onOpenRedeemBisi = onOpenRedeemBisi,
-                            crmDetailContent = crmDetailContent
+                            crmDetailContent = crmDetailContent,
+                            onOpenBlendAssistant = onOpenBlendAssistant
                         )
                     } else if (state.isLoadingDetail) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -221,6 +223,7 @@ fun T16CustomerScreen(
                     onOpenRedeemPoints = onOpenRedeemPoints,
                     onOpenRedeemBisi = onOpenRedeemBisi,
                     crmDetailContent = crmDetailContent,
+                    onOpenBlendAssistant = onOpenBlendAssistant,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -509,6 +512,7 @@ private fun CustomerDetailPane(
     onOpenRedeemPoints: (() -> Unit)? = null,
     onOpenRedeemBisi: (() -> Unit)? = null,
     crmDetailContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    onOpenBlendAssistant: ((CustomerProfileRecord) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val profile = detail.profile
@@ -617,6 +621,18 @@ private fun CustomerDetailPane(
                 onOpenRedeemPoints = onOpenRedeemPoints,
                 onOpenRedeemBisi = onOpenRedeemBisi
             )
+        }
+
+        if (profile.isActive && onOpenBlendAssistant != null) {
+            OutlinedButton(
+                onClick = { onOpenBlendAssistant(profile) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("t21_open_from_customer_button")
+            ) {
+                Text("Asisten Racik Aroma Pelanggan")
+            }
         }
 
         if (crmDetailContent != null) {

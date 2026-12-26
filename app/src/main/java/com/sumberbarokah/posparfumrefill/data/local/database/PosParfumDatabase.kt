@@ -6,6 +6,7 @@ import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sumberbarokah.posparfumrefill.data.local.converter.RoomConverters
 import com.sumberbarokah.posparfumrefill.data.local.dao.AppMetadataDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.BlendAssistantDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CartDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CashSessionDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CatalogStockCoreDao
@@ -54,6 +55,9 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.LoyaltyVisitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.MethanolWashConfigEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.NonSaleStockOutEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PaymentEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PerfumeBlendFormulaComponentEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PerfumeBlendFormulaEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.PerfumeBlendFormulaVersionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductAliasEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ProductCatalogEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.PromotionApplicationEntity
@@ -164,7 +168,11 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         CustomerSegmentEntity::class,
         CustomerSegmentMemberEntity::class,
         CustomerImportBatchEntity::class,
-        CustomerImportRowEntity::class
+        CustomerImportRowEntity::class,
+        // Perfume Blend Assistant (3 - T21 / schema v13)
+        PerfumeBlendFormulaEntity::class,
+        PerfumeBlendFormulaVersionEntity::class,
+        PerfumeBlendFormulaComponentEntity::class
     ],
     version = DatabaseMigrations.CURRENT_SCHEMA_VERSION,
     exportSchema = true
@@ -189,6 +197,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun stockOpnameDao(): StockOpnameDao
     abstract fun nonSaleStockOutDao(): NonSaleStockOutDao
     abstract fun crmAdvancedDao(): CrmAdvancedDao
+    abstract fun blendAssistantDao(): BlendAssistantDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

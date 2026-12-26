@@ -133,6 +133,14 @@ import com.sumberbarokah.posparfumrefill.domain.customer.segment.RemoveCustomerF
 import com.sumberbarokah.posparfumrefill.domain.customer.segment.SetCustomerSegmentActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.segment.UpdateCustomerSegmentUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomBlendAssistantRepository
+import com.sumberbarokah.posparfumrefill.domain.blendassistant.CreateBlendFormulaUseCase
+import com.sumberbarokah.posparfumrefill.domain.blendassistant.GetBlendFormulaDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.blendassistant.ListCustomerBlendFormulasUseCase
+import com.sumberbarokah.posparfumrefill.domain.blendassistant.SaveBlendFormulaVersionUseCase
+import com.sumberbarokah.posparfumrefill.domain.blendassistant.SearchBlendAromasUseCase
+import com.sumberbarokah.posparfumrefill.domain.blendassistant.SetBlendFormulaStatusUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t21.T21Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
 import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
@@ -1039,6 +1047,36 @@ class T04AppContainer(context: Context) {
                 previewMergeUseCase = PreviewCustomerMergeUseCase(mergeRepo),
                 mergeCustomersUseCase = MergeCustomersUseCase(mergeRepo),
                 getMergedIntoUseCase = GetCustomerMergedIntoUseCase(mergeRepo)
+            )
+        )
+    }
+
+    fun openT21Dependencies(): DomainResult<T21Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val monotonicWallTime = { clock.expectedWallTimeFromMonotonic() }
+        val blendRepo = RoomBlendAssistantRepository(
+            database = db,
+            centralCatalogRepository = centralCatalogRepo,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = monotonicWallTime
+        )
+        val customerRepo = RoomCustomerRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = monotonicWallTime
+        )
+        return DomainResult.Success(
+            T21Dependencies(
+                searchBlendAromasUseCase = SearchBlendAromasUseCase(blendRepo),
+                listCustomerBlendFormulasUseCase = ListCustomerBlendFormulasUseCase(blendRepo),
+                getBlendFormulaDetailUseCase = GetBlendFormulaDetailUseCase(blendRepo),
+                createBlendFormulaUseCase = CreateBlendFormulaUseCase(blendRepo),
+                saveBlendFormulaVersionUseCase = SaveBlendFormulaVersionUseCase(blendRepo),
+                setBlendFormulaStatusUseCase = SetBlendFormulaStatusUseCase(blendRepo),
+                searchCustomersUseCase = SearchCustomersUseCase(customerRepo)
             )
         )
     }
