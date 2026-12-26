@@ -52,7 +52,9 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 | T17 | `promotion_rule`, `promotion_application`, `loyalty_point_ledger`, `loyalty_visit`, `loyalty_reward_ledger`; `customer_segment`/`customer_segment_member` hanya jika rule benar-benar membutuhkan segmentasi yang sudah ada |
 | T18 | `stock_opname`, `stock_opname_line`, `non_sale_stock_out`, `stock_adjustment`, `inventory_ledger` |
 | T19 | `customer_fragrance_preference`, `customer_segment`, `customer_segment_member`, `customer_profile` |
-| T20–T23 | Tidak menambah tabel MVP Utama; tabel tambahan hanya setelah desain dan perubahan PRD disetujui. |
+| T20 | Tidak menambah tabel sebelum desain backend/conflict policy disetujui; opsional paling akhir. |
+| T21 | `perfume_blend_formula`, `perfume_blend_formula_version`, `perfume_blend_formula_component` (MVP Lanjutan). |
+| T22–T23 | Tabel tambahan hanya setelah desain modul terkait dan perubahan PRD disetujui. |
 
 ### 2.2 Kolom Kunci yang Tidak Boleh Dinamai Ulang
 
@@ -444,14 +446,21 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Persetujuan pemasaran dihormati dan tidak diaktifkan otomatis.
 
 ### T21 — Perfume Blend Assistant (Fondasi Terstruktur)
-**Prasyarat:** T15–T16 LULUS; data notes cukup dan aturan formula disetujui.  
-**Target file:** `domain/blendassistant/**`, formula entities/repository, UI, tests.  
+**Prasyarat:** T15–T16 LULUS; data notes katalog tersedia dengan field kosong ditangani; aturan komposisi di bawah disepakati sebagai turunan PRD.  
+**Target file:** `domain/blendassistant/**`, tiga tabel formula T21, Room entity/DAO/migration, repository/use case, ViewModel/Compose UI, unit/integration/migration tests.  
+**Aturan formula:** minimal dua aroma berbeda; persentase integer 1–100 dengan total tepat 100; volume target integer ml opsional; jika diisi, volume komponen memakai Largest Remainder. Formula tersimpan wajib terkait profil pelanggan aktif. Setiap perubahan menghasilkan versi immutable baru dengan snapshot nama/brand/notes dan komposisi.  
 **Acceptance Criteria:**
-- Eksplorasi kombinasi dua atau lebih aroma berbasis notes terstruktur.
-- Formula dapat disimpan per pelanggan, memiliki versi, dan dapat direproduksi.
-- Beberapa formula dapat disimpan untuk satu pelanggan tanpa menimpa formula lain.
-- Saran tidak diklaim menjamin hasil atau keselamatan.
-- Tidak menambah AI generatif bebas di luar PRD.
+- Pengguna dapat mencari dan memilih minimal dua aroma dari katalog yang memang tersedia/berhak diakses tenant.
+- UI menampilkan hanya data notes yang tersedia; notes kosong tidak ditebak atau diisi otomatis.
+- Pengguna dapat menyusun persentase, melihat total, dan mendapat validasi jelas jika total bukan 100%.
+- Jika volume target diisi, volume komponen integer berjumlah tepat sama dengan volume target.
+- Satu pelanggan dapat menyimpan banyak formula; formula yang sama memiliki versi berurutan dan versi lama tetap dapat dibuka/direproduksi.
+- Penyimpanan formula, versi, dan komponen atomik; tidak ada record parsial/duplikat saat double tap atau retry.
+- Draft tanpa pelanggan tidak dipersistenkan; simpan memerlukan customer profile aktif.
+- Modul terpisah dari `refill_recipe`; tidak mengubah transaksi, checkout, harga, stok, FIFO, atau HPP.
+- Tidak ada AI generatif/remote API pada T21; saran tidak diklaim menjamin hasil atau keselamatan.
+- Migrasi Room eksplisit dari versi aktual (baseline T19 v12) tanpa destructive migration; data T01–T19 tetap utuh.
+- Uji perangkat fisik T21 ditunda ke verifikasi akhir sesuai keputusan proyek.
 
 ### T22 — Essential Oil Assistant (Fondasi Terstruktur)
 **Prasyarat:** T15 LULUS; sumber data keselamatan dan aturan penggunaan tersedia serta ditinjau.  
