@@ -333,6 +333,11 @@ Aturan integritas:
 - Formula dapat dipesan/dibuat ulang.
 - Simpan komposisi, volume/persentase, tanggal, versi formula, dan catatan uji.
 - Formula yang disimpan harus dapat dibedakan per pelanggan dan memiliki riwayat versi agar formula lama tetap dapat direproduksi.
+- Setiap formula terdiri dari minimal dua aroma parfum yang dipilih dari katalog toko (termasuk entri katalog pusat yang aktif/berhak diakses); data notes yang tersedia ditampilkan sebagai dasar eksplorasi. Field notes yang kosong tidak boleh diisi atau ditebak oleh sistem.
+- Komposisi setiap formula menggunakan persentase integer 1–100 dengan total tepat 100%. Volume target campuran dalam integer ml bersifat opsional; jika diisi harus lebih dari 0 dan volume setiap aroma dihitung dengan metode sisa terbesar agar total tepat sama dengan volume target.
+- Formula tersimpan terikat pada satu profil pelanggan terdaftar. Eksplorasi tanpa profil pelanggan boleh dilakukan sebagai draft sementara, tetapi tidak dapat disimpan sebagai formula pelanggan.
+- Perubahan formula membuat versi baru; versi lama dan snapshot nama/brand/notes/komposisi tetap dapat dibuka dan direproduksi meskipun katalog berubah atau item dinonaktifkan.
+- T21 menggunakan komposisi dan data notes terstruktur secara lokal/offline. Tidak ada panggilan AI generatif, backend, internet, pengurangan stok, transaksi POS, atau klaim keselamatan/terapeutik pada fondasi T21.
 
 #### I. Essential Oil Assistant
 - Modul terpisah dari racikan parfum refill biasa dan dapat diaktif/nonaktifkan OWNER.
