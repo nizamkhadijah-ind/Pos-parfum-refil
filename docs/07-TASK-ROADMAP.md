@@ -693,3 +693,35 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Migrasi v11→v12 mempertahankan semua data T16/T17; tidak ada destructive migration.
 - Unit test mencakup tenant isolation, role, idempotensi, file rusak, format/kolom salah, baris valid+invalid campuran, duplicate phone, retry, export permission, merge, rollback, dan snapshot histori.
 - Uji perangkat fisik tetap ditunda ke verifikasi akhir.
+
+ 
+## Addendum Revisi Roadmap AI T21/T22 — 2026-12-26
+
+Addendum ini menggantikan acceptance criteria T21/T22 yang menyatakan tidak ada AI generatif/remote API. Task AI cloud merupakan bagian MVP Lanjutan yang disepakati, tetapi tidak menjadi ketergantungan POS offline.
+
+### Revisi T21 — Perfume Blend Assistant + AI dua bibit parfum
+Tambahan target file: AI Gateway client/DTO, UI analisis AI, provider-neutral response mapping, unit/repository/UI tests. Gateway server dikelola sebagai komponen terpisah; jangan menanam provider SDK/secret di Android.
+Acceptance Criteria tambahan:
+- OWNER memilih tepat dua bibit parfum yang tersedia; request memuat hanya nama/brand/notes yang benar-benar ada.
+- AI menganalisis interaksi Top/Middle/Base/Overall notes dan menghasilkan beberapa opsi rasio dua bibit yang totalnya 100%, alasan, prediksi karakter, missing data, dan ketidakpastian.
+- AI tidak mengarang notes kosong, tidak mengubah katalog, dan tidak menyimpan formula otomatis.
+- Pengguna harus memilih dan mengonfirmasi hasil sebelum disimpan sebagai versi formula T21.
+- Offline, Gateway/provider gagal, timeout, quota/rate limit, entitlement denied, dan respons malformed ditangani tanpa crash; formula lama tetap dapat dibuka.
+- Tidak ada PII pelanggan/transaksi yang dikirim.
+
+### Revisi T22 — Essential Oil Assistant berbantuan AI
+Tambahan target file: AI Gateway client/DTO, AI analysis use case, OWNER UI, schema validation, tests; Gateway server sebagai komponen terpisah.
+Acceptance Criteria tambahan:
+- OWNER memilih bahan essential oil dan konteks eksperimen; AI hanya memakai bahan/metadata/referensi yang diberikan.
+- AI mengusulkan opsi blending dengan rasio integer total 100%, menjelaskan alasan berbasis metadata, dan menyebut missing data/uncertainty.
+- AI tidak mengarang identitas bahan/sumber/notes dan tidak memberi dosis/batas aman, klaim aman, kontraindikasi, atau klaim terapi.
+- Referensi INCOMPLETE/UNREVIEWED/CONFLICT menghasilkan warning tetap; tidak dapat ditafsirkan sebagai sertifikasi keamanan.
+- Hasil AI tidak otomatis tersimpan; konfirmasi OWNER membuat versi formula baru dengan label asal AI.
+- Fungsi database/formula tersimpan tetap offline. Analisis AI baru memerlukan internet dan AI Gateway.
+- Kegagalan AI tidak memblokir POS atau merusak data lokal.
+
+### Prasyarat bersama AI Gateway
+- Sebelum mengaktifkan integrasi end-to-end, Gateway harus tersedia dengan HTTPS, autentikasi tenant/device, entitlement, rate limit, usage cap, server-side provider secret, schema validation, timeout, logging metadata minimum, dan kebijakan privasi.
+- Free tier Gemini hanya untuk development/pilot jika sesuai terms; bukan asumsi produksi gratis/tanpa batas.
+- Gateway deployment/AI cloud bukan prasyarat operasi POS offline, transaksi, startup, atau login.
+- T23 acceptance mencakup verifikasi AI gateway failure isolation, privacy, usage cap, dan fallback offline.
