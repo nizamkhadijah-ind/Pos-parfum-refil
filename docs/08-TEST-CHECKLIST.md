@@ -419,7 +419,7 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] T21-09 — Katalog sumber berubah atau item dinonaktifkan setelah formula tersimpan; versi lama tetap dapat dibuka/direproduksi.
 - [ ] T21-10 — Double tap, retry, dan dua penyimpanan bersamaan tidak membuat nomor versi ganda atau formula/komponen parsial.
 - [ ] T21-11 — Modul tidak mengubah refill_recipe, cart, sale_transaction, inventory_ledger, stock_batch_allocation, harga, stok, atau HPP.
-- [ ] T21-12 — Modul dapat dibuka dan digunakan offline; tidak ada remote API/generative AI; error database tidak menyebabkan crash atau data parsial.
+- [ ] T21-12 — Daftar, draft, formula tersimpan, snapshot, dan kalkulasi dapat dibuka offline; analisis AI cloud hanya saat online; error database tidak menyebabkan crash/data parsial.
 - [ ] T21-13 — Migrasi Room v12→v13 (atau versi aktual→versi berikutnya) mempertahankan seluruh data T01–T19 dan tidak memakai destructive migration.
 - [ ] T21-14 — Uji role/entitlement memastikan modul tidak dapat digunakan melalui bypass entitlement atau sesi/tenant lain.
 
@@ -440,7 +440,7 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] T22-12 — Edit formula membuat versi baru; versi lama, urutan, komposisi, metadata, warning, dan snapshot referensi tetap sama.
 - [ ] T22-13 — Perubahan/nonaktif master bahan atau referensi tidak mengubah snapshot versi formula historis.
 - [ ] T22-14 — Double tap/retry/concurrent save tidak membuat versi ganda atau data parsial; transaksi database rollback utuh saat gagal.
-- [ ] T22-15 — Modul berjalan offline; tidak ada remote API, AI generatif, atau akses jaringan untuk membaca/menyimpan data.
+- [ ] T22-15 — Data bahan, referensi, formula, dan riwayat berjalan offline; analisis AI blending memerlukan Gateway online; kegagalan jaringan tidak menghapus draft/formula.
 - [ ] T22-16 — Modul tidak mengubah inventory, batch, FIFO, HPP, harga, refill_recipe, cart, checkout, atau transaksi POS.
 - [ ] T22-17 — Migrasi Room v13→v14 (atau versi aktual→versi berikutnya) mempertahankan seluruh data T01–T21 dan tidak memakai destructive migration.
 - [ ] T22-18 — Uji data tenant mismatch, role bypass, module disabled, referensi konflik, DB penuh/SQLite failure, dan pemulihan setelah restart tidak menyebabkan crash atau data parsial.
@@ -469,3 +469,27 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] AI-10 — Log hanya menyimpan metadata minimum; prompt/response lengkap dan data sensitif tidak dicatat secara default.
 - [ ] AI-11 — Usage cap per tenant dan batas biaya Gateway bekerja; satu tenant tidak dapat menghabiskan kuota tenant lain.
 - [ ] AI-12 — Mematikan AI Gateway/entitlement AI tidak mengunci POS, login, transaksi, katalog lokal, atau formula tersimpan.
+
+## Addendum Pengujian IFF Local Fragrance Knowledge Engine — 2026-12-26
+
+- [ ] IFF-KB-01 — Hanya IFF 14th Edition digunakan sebagai sumber utama compendium fragrance/perfumery MVP; tidak ada sumber compendium kedua yang masuk tanpa persetujuan.
+- [ ] IFF-KB-02 — Setiap record memiliki publisher, edition/version, locator halaman/bagian, verification status, rights status, dan dataset version.
+- [ ] IFF-KB-03 — Record yang rights status-nya tidak mengizinkan distribusi tidak masuk asset/APK rilis.
+- [ ] IFF-KB-04 — Tidak ada PDF mentah atau salinan teks berhak cipta massal di APK/repository tanpa lisensi.
+- [ ] IFF-KB-05 — Data IFF hanya digunakan sebagai knowledge bahan baku fragrance; tidak ditampilkan sebagai katalog parfum jadi atau sumber keselamatan essential oil.
+- [ ] IFF-KB-06 — Notes produk T21 yang kosong tetap kosong; retrieval IFF maupun AI tidak mengubah/mengisi record katalog.
+- [ ] IFF-KB-07 — Database knowledge read-only, query terbatas/lazy, dan tidak memuat seluruh dataset ke RAM.
+- [ ] IFF-KB-08 — Asset size, cold-start, query latency, dan peak memory diuji pada perangkat target RAM 4 GB; tidak ada klaim ukuran sebelum pengukuran.
+- [ ] IFF-KB-09 — Dataset update/version mismatch ditangani tanpa merusak katalog, formula, atau data tenant yang tersimpan.
+- [ ] IFF-KB-10 — Source locator dan status verifikasi dapat ditelusuri dari hasil retrieval yang dikirim ke AI Gateway.
+
+## Addendum Pengujian Perubahan AI T21/T22 — 2026-12-26
+
+- [ ] T21-AI-05 — Gateway menolak request dengan jumlah parfum bukan tepat dua, source ID tidak tersedia, atau tenant mismatch.
+- [ ] T21-AI-06 — IFF context hanya memuat record berizin dan provenance lengkap; tidak mengisi notes produk yang kosong.
+- [ ] T21-AI-07 — UI membedakan fakta katalog, fakta knowledge IFF, dan inferensi AI.
+- [ ] T22-AI-06 — IFF tidak dipakai sebagai referensi keselamatan; safety warning berasal dari referensi keselamatan yang tercatat.
+- [ ] T22-AI-07 — AI tidak menambahkan bahan di luar pilihan OWNER dan tidak mengeluarkan angka dosis/batas aman atau klaim keselamatan.
+- [ ] AI-13 — Matikan Gateway saat POS sedang dipakai; login, transaksi, checkout, katalog lokal, dan formula tersimpan tetap berfungsi.
+- [ ] AI-14 — Simulasikan usage cap/biaya tenant; tenant lain tetap dapat memakai kuota sesuai batasnya.
+- [ ] AI-15 — Provider/model tidak dapat dipilih atau diubah oleh client dan tidak ada provider secret pada seluruh artefak Android.
