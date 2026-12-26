@@ -331,3 +331,16 @@ Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi l
 - Jangan menambah dependency/backend call pada startup, login, transaksi, checkout, atau fungsi POS lain.
 - Jangan mengubah tabel katalog pusat, transaksi, harga, stok, HPP, cart, checkout, atau refill_recipe dari alur AI.
 - Provider/model dipilih server-side; jangan izinkan client memilih endpoint/model bebas. Jangan aktifkan provider cadangan otomatis tanpa persetujuan privasi/biaya.
+
+## Addendum Aturan Implementasi IFF Knowledge Engine dan AI T21/T22 — 2026-12-26
+
+- Sumber utama fragrance/perfumery adalah IFF 14th Edition Fragrance Ingredients Perfumer’s Compendium; jangan menambahkan penerbit compendium kedua tanpa persetujuan.
+- Compendium adalah sumber bahan baku, bukan sumber notes parfum jadi dan bukan sumber keselamatan essential oil.
+- Setiap record knowledge wajib mempertahankan publisher, edition/version, locator halaman/bagian, status verifikasi, dan hak penggunaan. Jangan memasukkan konten ke asset/APK sebelum izin distribusi jelas.
+- Jangan membundel PDF mentah, menyalin teks berhak cipta secara massal, atau menganggap dokumen yang dapat diakses publik otomatis bebas didistribusikan.
+- Gunakan SQLite/Room read-only, index secukupnya, query terbatas, dan lazy loading. Dilarang memuat seluruh dataset ke RAM atau menambah vector database/embedding besar pada MVP tanpa bukti kebutuhan.
+- T21 AI hanya menganalisis tepat dua item berbeda. Notes kosong tetap kosong; IFF context tidak boleh mengisi missing notes produk.
+- T22 AI hanya menggunakan bahan yang dipilih OWNER. IFF tidak boleh diperlakukan sebagai safety source; warning dari SDS/standar resmi tetap dipertahankan.
+- AI result harus menampilkan provenance, missing data, uncertainty, dan label inferensi. Konfirmasi eksplisit OWNER diperlukan sebelum menyimpan versi.
+- Data lokal, formula tersimpan, dan POS tetap offline; hanya request analisis AI yang membutuhkan Gateway/internet. Gateway failure tidak boleh mengunci startup/login/checkout.
+- Jangan mengklaim ukuran dataset pasti 10–35 MB atau batas RAM tertentu sebelum pengukuran. Ukur APK/asset size, cold-start, query latency, dan peak memory pada perangkat target 4 GB.
