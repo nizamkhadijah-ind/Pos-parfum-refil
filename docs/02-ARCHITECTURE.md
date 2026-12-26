@@ -1837,3 +1837,18 @@ Addendum ini menetapkan jalur AI cloud untuk T21 dan T22 tanpa mengubah prinsip 
 - Offline/timeout/quota exhausted/provider error menghasilkan error state yang eksplisit. POS dan fungsi lokal tetap bekerja.
 - Free tier hanya untuk development/pilot sesuai syarat provider; tidak dijadikan asumsi kapasitas produksi. Produksi memerlukan keputusan budget, usage cap per tenant, dan pemeriksaan ketentuan provider.
 - Deployment Gateway adalah prasyarat fitur AI cloud, bukan prasyarat transaksi POS offline. Jangan menambahkan ketergantungan Gateway pada startup/login/checkout POS.
+
+## Addendum Arsitektur Local Fragrance Knowledge Engine — IFF — 2026-12-26
+
+### Sumber dan pipeline data
+- Sumber utama fragrance/perfumery: **IFF 14th Edition Fragrance Ingredients Perfumer’s Compendium**. Ini adalah referensi bahan baku, bukan katalog parfum jadi dan bukan standar keselamatan essential oil.
+- Pipeline offline development: ekstraksi terkontrol → normalisasi field → validasi manusia → pemeriksaan hak penggunaan → dataset terstruktur berversi → asset/database lokal. Simpan provenance per record (publisher, edition, page/section locator, extraction/review date, verification status, rights status).
+- Jangan memasukkan PDF mentah atau salinan teks berhak cipta secara massal ke APK. Hanya field/fakta yang penggunaan dan distribusinya telah diizinkan yang boleh dibundel.
+- Sumber keselamatan T22 dipisahkan dari fragrance knowledge; gunakan SDS pemasok/standar resmi yang relevan. Jangan menyimpulkan batas keselamatan dari profil aroma atau compendium IFF.
+
+### Runtime Local Fragrance Knowledge Engine
+- Simpan dataset ringkas di SQLite/Room atau asset database read-only; query dengan index dan lazy loading. Dilarang memuat seluruh dataset ke RAM atau melakukan embedding/vector database besar pada MVP.
+- Engine deterministik menangani lookup, pencarian, normalisasi istilah yang memang tercatat, dan retrieval konteks dengan provenance. Hasil aturan diberi label sebagai referensi/heuristik, bukan prediksi sensorik terverifikasi.
+- AI Gateway menerima hanya konteks terpilih yang diperlukan, beserta source locator/provenance. Gateway tidak mendapat akses langsung ke seluruh database lokal.
+- Untuk T21, IFF dapat memberi konteks bahan baku/keluarga aroma, tetapi tidak boleh melengkapi notes produk jadi yang kosong. Untuk T22, IFF bukan sumber safety.
+- Target ukuran dataset adalah anggaran pengukuran, bukan angka tetap; ukur ukuran asset, query latency, cold-start, dan peak memory pada perangkat Android target RAM 4 GB.
