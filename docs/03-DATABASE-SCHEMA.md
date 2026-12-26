@@ -472,7 +472,7 @@ T21 menambah penyimpanan formula terstruktur per pelanggan. Modul ini terpisah d
 
 ## Addendum T22 — Essential Oil Assistant (MVP Lanjutan)
 
-T22 menggunakan lima tabel domain khusus. Tidak ada FK atau mutasi terhadap tabel POS/inventori.
+T22 menggunakan lima tabel domain khusus. Status aktif/nonaktif modul per tenant disimpan pada key `essential_oil_module_enabled:<tenant_id>` di `app_metadata` (tidak menambah tabel konfigurasi). Tidak ada FK atau mutasi terhadap tabel POS/inventori.
 
 ### 9.10 essential_oil_ingredient
 - Kolom: `id` TEXT PK; `tenant_id` TEXT NOT NULL; `common_name` TEXT NOT NULL; `botanical_name` TEXT NULL; `inci_name` TEXT NULL; `plant_part` TEXT NULL; `extraction_method` TEXT NULL; `supplier_name` TEXT NULL; `brand_name` TEXT NULL; `ingredient_notes` TEXT NULL; `status` TEXT NOT NULL DEFAULT 'ACTIVE'; `created_by` TEXT NOT NULL; `updated_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `updated_at` INTEGER NOT NULL.
