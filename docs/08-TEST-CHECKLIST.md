@@ -422,3 +422,25 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] T21-12 — Modul dapat dibuka dan digunakan offline; tidak ada remote API/generative AI; error database tidak menyebabkan crash atau data parsial.
 - [ ] T21-13 — Migrasi Room v12→v13 (atau versi aktual→versi berikutnya) mempertahankan seluruh data T01–T19 dan tidak memakai destructive migration.
 - [ ] T21-14 — Uji role/entitlement memastikan modul tidak dapat digunakan melalui bypass entitlement atau sesi/tenant lain.
+
+
+## Addendum Pengujian T22 — Essential Oil Assistant
+
+- [ ] T22-01 — OWNER mengaktifkan/menonaktifkan modul; saat nonaktif UI, deep link, dan pemanggilan use case ditolak.
+- [ ] T22-02 — KASIR tidak dapat melihat menu, membaca data, atau memanggil mutasi T22; OWNER dapat mengelola.
+- [ ] T22-03 — Bahan wajib memiliki nama umum; metadata botani/INCI/asal/ekstraksi yang kosong tidak diisi otomatis atau dikarang.
+- [ ] T22-04 — Pencarian bahan berdasarkan nama umum, botani, dan INCI; tenant lain tidak pernah muncul.
+- [ ] T22-05 — Referensi menolak source type/publisher/judul kosong; versi, tanggal, locator, dan URL opsional ditampilkan apa adanya.
+- [ ] T22-06 — Referensi INCOMPLETE/UNREVIEWED/CONFLICT menampilkan warning non-dismissable; REVIEWED tidak pernah ditampilkan sebagai sertifikasi aman.
+- [ ] T22-07 — Formula BLENDING menolak kurang dari dua bahan, bahan duplikat, persentase desimal/di luar 1–100, dan total selain 100%.
+- [ ] T22-08 — BLENDING dengan target volume kosong diperbolehkan; target 0/negatif/desimal ditolak; target positif menghasilkan total ml komponen tepat sama dengan target melalui Largest Remainder.
+- [ ] T22-09 — Formula LAYERING menerima minimal satu bahan dan urutan stabil; persentase, target volume, serta volume komponen harus NULL dan tidak ditampilkan.
+- [ ] T22-10 — UI membedakan blending dari layering; tidak ada kalkulasi campuran atau persentase pada layering.
+- [ ] T22-11 — Formula dengan sumber/metadata keselamatan tidak lengkap tetap hanya berstatus BELUM DITINJAU/PERLU VERIFIKASI; tidak muncul klaim aman/terapeutik atau rekomendasi konsentrasi.
+- [ ] T22-12 — Edit formula membuat versi baru; versi lama, urutan, komposisi, metadata, warning, dan snapshot referensi tetap sama.
+- [ ] T22-13 — Perubahan/nonaktif master bahan atau referensi tidak mengubah snapshot versi formula historis.
+- [ ] T22-14 — Double tap/retry/concurrent save tidak membuat versi ganda atau data parsial; transaksi database rollback utuh saat gagal.
+- [ ] T22-15 — Modul berjalan offline; tidak ada remote API, AI generatif, atau akses jaringan untuk membaca/menyimpan data.
+- [ ] T22-16 — Modul tidak mengubah inventory, batch, FIFO, HPP, harga, refill_recipe, cart, checkout, atau transaksi POS.
+- [ ] T22-17 — Migrasi Room v13→v14 (atau versi aktual→versi berikutnya) mempertahankan seluruh data T01–T21 dan tidak memakai destructive migration.
+- [ ] T22-18 — Uji data tenant mismatch, role bypass, module disabled, referensi konflik, DB penuh/SQLite failure, dan pemulihan setelah restart tidak menyebabkan crash atau data parsial.
