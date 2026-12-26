@@ -1838,17 +1838,32 @@ Addendum ini menetapkan jalur AI cloud untuk T21 dan T22 tanpa mengubah prinsip 
 - Free tier hanya untuk development/pilot sesuai syarat provider; tidak dijadikan asumsi kapasitas produksi. Produksi memerlukan keputusan budget, usage cap per tenant, dan pemeriksaan ketentuan provider.
 - Deployment Gateway adalah prasyarat fitur AI cloud, bukan prasyarat transaksi POS offline. Jangan menambahkan ketergantungan Gateway pada startup/login/checkout POS.
 
-## Addendum Arsitektur Local Fragrance Knowledge Engine — IFF — 2026-12-26
+## Addendum Arsitektur Local Fragrance Knowledge Engine — Multi-Source Independent Dataset — 2026-12-26
 
-### Sumber dan pipeline data
-- Sumber utama fragrance/perfumery: **IFF 14th Edition Fragrance Ingredients Perfumer’s Compendium**. Ini adalah referensi bahan baku, bukan katalog parfum jadi dan bukan standar keselamatan essential oil.
-- Pipeline offline development: ekstraksi terkontrol → normalisasi field → validasi manusia → pemeriksaan hak penggunaan → dataset terstruktur berversi → asset/database lokal. Simpan provenance per record (publisher, edition, page/section locator, extraction/review date, verification status, rights status).
-- Jangan memasukkan PDF mentah atau salinan teks berhak cipta secara massal ke APK. Hanya field/fakta yang penggunaan dan distribusinya telah diizinkan yang boleh dibundel.
-- Sumber keselamatan T22 dipisahkan dari fragrance knowledge; gunakan SDS pemasok/standar resmi yang relevan. Jangan menyimpulkan batas keselamatan dari profil aroma atau compendium IFF.
+### Keputusan sumber dan batas penggunaan
+- **IFF 14th Edition Fragrance Ingredients Perfumer’s Compendium bukan lagi sumber data utama dan bukan sumber yang boleh disalin ke dataset aplikasi.**
+- IFF hanya boleh menjadi referensi cakupan internal untuk membantu tim memahami kategori/jenis bahan perfumery yang perlu dipertimbangkan. Jangan melakukan bulk extraction, scraping, penyalinan daftar terkurasi, deskripsi, tabel, atau struktur/seleksi khas IFF ke repository maupun asset aplikasi.
+- Nama kandidat yang muncul saat kajian IFF harus diverifikasi dan dimasukkan secara independen melalui sumber lain yang sah. Catat bukti independen untuk setiap bahan; jangan menganggap pencantuman di IFF sebagai bukti atau provenance data aplikasi.
+- Dataset aplikasi disusun sendiri dari sumber independen dengan fungsi yang dibedakan: PubChem untuk identitas kimia dan identifier; literatur ilmiah untuk fakta/sifat yang didukung; sumber olfaktori yang lisensinya mengizinkan penggunaan komersial untuk karakter aroma; dokumen supplier untuk spesifikasi bahan tertentu.
+- PubChem tidak otomatis menjadi sumber deskripsi aroma. TGSC dan sumber komersial lain tidak boleh di-scrape atau disalin tanpa izin eksplisit. Periksa lisensi, ketentuan penggunaan, provenance kontributor, dan hak redistribusi per sumber/dataset.
+- Fakta/nama bahan dan deskripsi tekstual diperlakukan berbeda. Teks deskriptif, gambar, tabel, database compilation, serta susunan koleksi tidak boleh disalin hanya karena fakta kimianya dapat ditemukan secara publik.
+- Jika hak komersial/offline redistribution tidak jelas, record hanya boleh dipakai untuk riset internal atau ditahan; jangan dibundel ke APK produksi.
+
+### Pipeline dataset independen
+1. Tentukan kandidat bahan dari kebutuhan domain perfumery; IFF hanya referensi cakupan internal, bukan feed impor.
+2. Temukan identitas dan bukti independen untuk setiap kandidat dari sumber yang dapat diakses secara sah.
+3. Rekonsiliasi nama umum, nama kimia, sinonim, CAS, PubChem CID, dan kemungkinan bahan/isomer berbeda. Jangan gabungkan bahan hanya karena nama mirip.
+4. Kumpulkan tiap jenis klaim dari sumber yang sesuai: identitas, sifat kimia, karakter olfaktori, fungsi perfumery, dan batasan penggunaan.
+5. Tulis deskripsi olfaktori secara independen berdasarkan beberapa bukti yang sah; jangan parafrasa dekat dari IFF/TGSC atau sumber lain.
+6. Simpan provenance per klaim: penerbit/kontributor, judul/dataset, versi/tanggal, URL/identifier, locator, tanggal akses/review, lisensi/hak, dan status verifikasi.
+7. Lakukan human review, tandai konflik atau data kosong, lalu rilis sebagai dataset terstruktur berversi.
 
 ### Runtime Local Fragrance Knowledge Engine
-- Simpan dataset ringkas di SQLite/Room atau asset database read-only; query dengan index dan lazy loading. Dilarang memuat seluruh dataset ke RAM atau melakukan embedding/vector database besar pada MVP.
-- Engine deterministik menangani lookup, pencarian, normalisasi istilah yang memang tercatat, dan retrieval konteks dengan provenance. Hasil aturan diberi label sebagai referensi/heuristik, bukan prediksi sensorik terverifikasi.
-- AI Gateway menerima hanya konteks terpilih yang diperlukan, beserta source locator/provenance. Gateway tidak mendapat akses langsung ke seluruh database lokal.
-- Untuk T21, IFF dapat memberi konteks bahan baku/keluarga aroma, tetapi tidak boleh melengkapi notes produk jadi yang kosong. Untuk T22, IFF bukan sumber safety.
-- Target ukuran dataset adalah anggaran pengukuran, bukan angka tetap; ukur ukuran asset, query latency, cold-start, dan peak memory pada perangkat Android target RAM 4 GB.
+- Dataset lokal read-only dan berversi, terpisah dari katalog parfum jadi tenant dan dari database keselamatan essential oil.
+- Simpan sumber dan bukti per klaim agar satu bahan dapat memiliki beberapa sumber independen. Jangan mengandalkan satu kolom sumber untuk seluruh isi record.
+- Simpan dataset ringkas di SQLite/Room atau asset database read-only; gunakan index/lazy query. Jangan memuat seluruh dataset ke RAM atau menambah embedding/vector database besar pada MVP.
+- Engine deterministik menangani lookup, pencarian, normalisasi sinonim yang telah diverifikasi, dan retrieval konteks dengan provenance. Hasil diberi label referensi/heuristik, bukan prediksi sensorik terverifikasi.
+- AI Gateway menerima hanya konteks terpilih yang diperlukan beserta provenance dan status hak penggunaan; Gateway tidak dapat meminta dump seluruh database lokal.
+- Untuk T21, notes parfum jadi tetap berasal dari katalog produk yang dipilih; missing notes tidak boleh dilengkapi dari IFF, dataset bahan baku, pencocokan fuzzy, atau AI. Knowledge bahan hanya konteks tambahan bila relevan dan terverifikasi.
+- Untuk T22, IFF maupun fragrance knowledge bukan sumber keselamatan. Gunakan sumber keselamatan terpisah yang relevan dan memiliki hak penggunaan.
+- Target ukuran dataset adalah anggaran pengukuran; ukur ukuran asset, cold-start, query latency, dan peak memory pada perangkat Android target RAM 4 GB.
