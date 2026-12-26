@@ -682,7 +682,7 @@ Ketentuan ini memperjelas Bagian 4.2–4.6 dan menjadi acuan implementasi T15:
 
 T22 adalah modul pencatatan dan kalkulasi lokal/offline, bukan mesin pemberi rekomendasi keselamatan atau terapi.
 
-- OWNER dapat mengaktifkan/menonaktifkan modul. Pengelolaan master bahan, referensi keselamatan, dan formula bersifat OWNER-only; KASIR tidak memperoleh akses melalui UI maupun pemanggilan domain langsung.
+- OWNER dapat mengaktifkan/menonaktifkan modul; status per tenant disimpan pada key `essential_oil_module_enabled:<tenant_id>` di `app_metadata`. Pengelolaan master bahan, referensi keselamatan, dan formula bersifat OWNER-only; KASIR tidak memperoleh akses melalui UI maupun pemanggilan domain langsung.
 - Data bahan mencatat nama umum, nama botani/INCI bila tersedia, bagian tanaman, metode ekstraksi, pemasok/merek, dan catatan. Field yang tidak diketahui tetap kosong; aplikasi tidak mengarang identitas atau karakteristik bahan.
 - Referensi pendukung dicatat manual dengan jenis sumber, penerbit/pemasok, judul, nomor versi/tanggal terbit, tanggal ditinjau, bagian/halaman relevan, dan URL opsional. Referensi dapat berupa SDS pemasok, dokumen teknis pemasok, atau standar resmi yang relevan. T22 tidak membundel tabel batas keselamatan atau menyalin standar berlisensi.
 - Status referensi hanya menyatakan kelengkapan proses dokumentasi: `INCOMPLETE`, `UNREVIEWED`, `REVIEWED`, atau `CONFLICT`. Status `REVIEWED` berarti referensi telah ditinjau/dicatat, bukan sertifikasi bahwa bahan atau formula aman.
