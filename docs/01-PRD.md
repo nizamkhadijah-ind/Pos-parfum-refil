@@ -327,27 +327,27 @@ Aturan integritas:
 - Riwayat penukaran dan penggunaan promosi disimpan.
 
 #### H. Perfume Blend Assistant
-- Membantu eksplorasi pencampuran dua atau lebih aroma berdasarkan data notes terstruktur.
+- Membantu OWNER menganalisis pencampuran tepat dua bibit parfum berdasarkan notes yang benar-benar tersedia, dengan AI generatif melalui AI Gateway cloud.
 - Saran adalah eksperimen, bukan jaminan hasil atau keselamatan.
 - Satu pelanggan dapat menyimpan banyak formula.
 - Formula dapat dipesan/dibuat ulang.
 - Simpan komposisi, volume/persentase, tanggal, versi formula, dan catatan uji.
 - Formula yang disimpan harus dapat dibedakan per pelanggan dan memiliki riwayat versi agar formula lama tetap dapat direproduksi.
-- Setiap formula terdiri dari minimal dua aroma parfum yang dipilih dari katalog toko (termasuk entri katalog pusat yang aktif/berhak diakses); data notes yang tersedia ditampilkan sebagai dasar eksplorasi. Field notes yang kosong tidak boleh diisi atau ditebak oleh sistem.
+- Setiap analisis AI T21 wajib menggunakan tepat dua aroma parfum berbeda yang dipilih dari katalog toko (termasuk entri katalog pusat yang aktif/berhak diakses). Data notes yang tersedia menjadi input; field kosong tetap kosong dan tidak boleh diisi atau ditebak sebagai fakta. Formula manual/hasil AI tetap dapat memuat komposisi dua aroma sesuai aturan domain.
 - Komposisi setiap formula menggunakan persentase integer 1–100 dengan total tepat 100%. Volume target campuran dalam integer ml bersifat opsional; jika diisi harus lebih dari 0 dan volume setiap aroma dihitung dengan metode sisa terbesar agar total tepat sama dengan volume target.
 - Formula tersimpan terikat pada satu profil pelanggan terdaftar. Eksplorasi tanpa profil pelanggan boleh dilakukan sebagai draft sementara, tetapi tidak dapat disimpan sebagai formula pelanggan.
 - Perubahan formula membuat versi baru; versi lama dan snapshot nama/brand/notes/komposisi tetap dapat dibuka dan direproduksi meskipun katalog berubah atau item dinonaktifkan.
-- T21 menggunakan komposisi dan data notes terstruktur secara lokal/offline. Tidak ada panggilan AI generatif, backend, internet, pengurangan stok, transaksi POS, atau klaim keselamatan/terapeutik pada fondasi T21.
+- Data katalog, draft, formula tersimpan, snapshot, dan kalkulasi T21 tersedia lokal/offline. Analisis generatif baru memerlukan internet dan AI Gateway; kegagalannya tidak mengganggu fungsi lokal. T21 tidak mengubah katalog, harga, stok, HPP, resep refill, keranjang, checkout, atau transaksi POS. Output AI adalah inferensi/eksperimen, bukan fakta terverifikasi, jaminan hasil penciuman, atau klaim keselamatan.
 
 #### I. Essential Oil Assistant
 - Modul terpisah dari racikan parfum refill biasa dan dapat diaktif/nonaktifkan OWNER.
 - MVP mencakup pencatatan jenis essential oil/bahan, data sumber dan keselamatan yang tersedia, penyimpanan formula campuran, komposisi/persentase, kalkulasi kebutuhan volume bahan, tujuan penggunaan, karakter aroma, serta catatan formula.
 - Formula dapat disimpan dan digunakan ulang; perubahan formula menghasilkan versi baru dan tidak mengubah formula historis.
 - Sistem memberi peringatan jika data keselamatan bahan atau sumber pendukung belum lengkap.
-- Rekomendasi hanya boleh didasarkan pada data terstruktur dan aturan yang memiliki sumber jelas. Rekomendasi wajib mempertimbangkan bukti ilmiah, data keselamatan bahan, tujuan penggunaan, konsentrasi, rute paparan, dan standar relevan. Sumber dapat mencakup SDS pemasok dan standar IFRA yang relevan.
+- AI generatif melalui AI Gateway dapat membantu OWNER menyusun opsi blending essential oil dari bahan yang dipilih dan metadata/referensi yang tersedia. Output adalah ide eksperimen aroma, bukan penilaian keselamatan. Data keselamatan harus berasal dari referensi terpisah yang berwenang seperti SDS pemasok dan standar IFRA yang relevan; AI tidak boleh menyimpulkan keselamatan dari karakter aroma.
 - Jika data tidak cukup, sistem tidak boleh memberikan formula dengan klaim aman atau menyatakan suatu campuran aman untuk kulit, terapi, maupun rute penggunaan tertentu.
 - Layering (penggunaan berlapis) dan blending (pencampuran bahan) adalah aktivitas berbeda dan harus dijelaskan/diperlakukan secara terpisah.
-- AI generatif bebas dan klaim medis/terapeutik bukan bagian MVP; prioritas MVP adalah pencatatan, kalkulasi, dan peringatan berbasis aturan.
+- Analisis AI cloud memerlukan internet dan Gateway; pencatatan bahan, referensi, formula, snapshot, dan riwayat tetap lokal/offline. AI dilarang memberi dosis/batas aman, klaim aman untuk kulit atau rute paparan, kontraindikasi, diagnosis, rekomendasi kesehatan, atau klaim terapi. Formula hanya disimpan setelah konfirmasi eksplisit OWNER.
 
 ## 5.3 Aturan Resep dan Komposisi Refill
 - Pemilik toko membuat dan mengelola resep racikan dengan menentukan komposisi bahan secara eksplisit.
@@ -522,12 +522,12 @@ Seluruh item di bagian ini berada di luar MVP dan tidak boleh menjadi prasyarat 
 - AI-assisted matching untuk mencocokkan data katalog parfum pusat dengan katalog produsen/refill dari sumber eksternal; hasil hanya kandidat untuk ditinjau manusia, bukan perubahan otomatis pada katalog pusat.
 - Aroma Finder berdasarkan preferensi pelanggan.
 - Rekomendasi aroma serupa/alternatif.
-- Perfume Blend Assistant tingkat lanjut berbantuan AI, di luar eksplorasi notes terstruktur T21.
-- Essential Oil Assistant tingkat lanjut, dengan sumber keselamatan yang dapat ditelusuri dan batas klaim yang ketat.
+- Pengayaan lanjutan Local Fragrance Knowledge Engine di luar dataset IFF terkurasi untuk MVP.
+- Dukungan provider AI tambahan selain Gemini, setelah evaluasi biaya, privasi, dan kualitas.
 - Aroma Passport/QR pelanggan.
 - Segmentasi otomatis dan analisis perilaku pelanggan, melengkapi segmentasi manual T19.
 - Piutang pelanggan: transaksi bayar nanti, pencatatan saldo tagihan terbuka, pembayaran cicilan, dan pelacakan sisa tagihan. Fitur ini tidak termasuk MVP; MVP mewajibkan pelunasan penuh saat checkout.
-- Integrasi AI generatif yang lebih luas, hanya setelah provider, biaya, privasi, keamanan, dan fallback offline disetujui.
+- Fitur AI generatif di luar dua use case T21/T22 yang telah disepakati.
 - Multi-device dan sinkronisasi antarperangkat untuk satu toko; opsional dan ditempatkan paling akhir. Tidak boleh mengubah atau menghambat operasi offline-first satu perangkat.
 - Kandidat lain hanya setelah disepakati dan dicatat di dokumen ini.
 ## 10. Risiko dan Validasi
@@ -721,3 +721,27 @@ Keputusan ini menjadi acuan terbaru dan mengesampingkan kalimat terdahulu yang m
 
 ### D. Privasi dan komersialisasi
 Sebelum rilis komersial, wajib ada peninjauan ketentuan penggunaan komersial provider, pemrosesan/retensi data, lokasi pemrosesan, consent/pemberitahuan pengguna, batas biaya per tenant, rate limit, monitoring penggunaan agregat tanpa prompt sensitif, serta mekanisme mematikan AI. Free tier hanya untuk pengembangan/pilot sesuai syarat penyedia.
+
+## Addendum PRD — IFF Local Fragrance Knowledge Engine dan AI T21/T22 — 2026-12-26
+
+### Sumber pengetahuan fragrance utama
+- Sumber utama pengetahuan bahan fragrance/perfumery adalah **IFF, 14th Edition Fragrance Ingredients Perfumer’s Compendium**.
+- Sumber ini dipakai untuk membangun dataset lokal terstruktur mengenai bahan fragrance, deskripsi olfaktif, keluarga aroma, informasi penggunaan perfumery, dan dampak Top/Heart/Base bila tersedia pada sumber.
+- Compendium bahan baku tidak boleh diperlakukan sebagai katalog parfum jadi. Data IFF tidak boleh digunakan untuk mengarang Top/Middle/Base/Overall Notes produk parfum jadi yang kosong pada katalog T21.
+- Setiap fakta yang diekstrak wajib memiliki provenance: nama penerbit/sumber, edisi/versi, locator halaman/bagian, tanggal ekstraksi/kurasi, status verifikasi, dan status hak penggunaan.
+- Dataset hanya boleh didistribusikan di dalam APK setelah hak cipta/lisensi dan izin penggunaan/distribusi diperiksa. Jangan menyalin teks/deskripsi berhak cipta secara massal tanpa izin. Jika hak distribusi tidak jelas, tahan data tersebut dari asset rilis.
+- Gunakan satu penerbit utama untuk mengurangi variasi terminologi. Sumber IFF adalah pilihan utama fragrance; data keselamatan essential oil tetap berasal dari sumber keselamatan terpisah dan tidak disimpulkan dari IFF.
+
+### Local Fragrance Knowledge Engine
+- MVP memakai database pengetahuan lokal yang ringkas dan terstruktur, dibaca secara lazy melalui SQLite/Room; jangan memuat seluruh dataset ke RAM.
+- Engine melakukan pencarian/retrieval dan aturan deterministik untuk menghubungkan identitas bahan, keluarga aroma, deskripsi olfaktif, dan dampak note yang benar-benar tercatat. Engine bukan AI generatif dan tidak menjamin harmoni aroma.
+- Gemini cloud menjadi lapisan generatif opsional untuk menjelaskan/mengevaluasi kandidat berdasarkan data terpilih dan konteks lokal yang memiliki provenance.
+- T21 AI wajib menganalisis tepat dua bibit parfum berbeda berdasarkan notes produk yang benar-benar tersedia. Pengetahuan IFF dapat memberi konteks bahan/keluarga aroma yang cocok dan terlacak, tetapi tidak boleh mengisi notes produk jadi yang hilang.
+- T22 AI hanya memakai essential oil yang dipilih OWNER dan metadata/referensi yang tersedia. Sumber IFF tidak menggantikan SDS, IFRA, atau sumber keselamatan resmi.
+- POS, katalog, formula tersimpan, dan kalkulasi lokal tetap berfungsi offline. Hanya analisis AI cloud yang membutuhkan internet.
+- Anggaran ukuran dataset harus diukur, bukan diasumsikan. Estimasi ukuran awal bukan batas teknis; prioritaskan database on-disk, index seperlunya, lazy query, dan pengujian cold-start/RAM pada perangkat target 4 GB.
+
+### Provider dan batas komersial AI
+- Provider awal adalah Google Gemini API melalui AI Gateway. Model dipilih server-side; Flash-Lite menjadi kandidat default hemat biaya dan Flash hanya jika diperlukan serta diizinkan konfigurasi biaya.
+- Free tier hanya untuk development/pilot sesuai ketentuan provider; tidak ada janji gratis atau tanpa batas untuk produksi.
+- Sebelum komersialisasi, tinjau ketentuan provider, privasi, retensi data, consent, biaya, dan usage cap.
