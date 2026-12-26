@@ -437,3 +437,34 @@ Bagian ini menggantikan model lama central_catalog_item sebagai cache/download t
 - T19 menambah migrasi Room eksplisit schema v11→v12; dilarang destructive migration.
 - Merge mengubah foreign key relasional pada transaksi/loyalty/preference/segment membership sesuai daftar dependensi aktual. Snapshot transaksi, ledger append-only, audit, dan nomor member tidak diubah atau digunakan ulang.
 - Merge dan penulisan audit wajib satu transaksi database; jika konflik unique/foreign key tidak dapat diselesaikan aman, seluruh merge rollback.
+
+## Addendum T21 — Perfume Blend Assistant (MVP Lanjutan)
+
+T21 menambah penyimpanan formula terstruktur per pelanggan. Modul ini terpisah dari `refill_recipe` dan tidak memengaruhi checkout, stok, FIFO, harga, atau transaksi POS.
+
+### 9.7 perfume_blend_formula
+- `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `customer_id` TEXT NOT NULL; `formula_name` TEXT NOT NULL; `created_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL; `updated_at` INTEGER NOT NULL.
+- UNIQUE `(tenant_id,id)`.
+- FK `(tenant_id,customer_id)` → `customer_profile(tenant_id,id)`; FK `(tenant_id,created_by)` → `app_user(tenant_id,id)`; ON DELETE RESTRICT.
+- Satu pelanggan dapat memiliki banyak formula. Formula hanya dapat disimpan untuk profil pelanggan aktif yang terdaftar. Draft tanpa pelanggan hanya berada di state UI dan tidak dipersistenkan.
+- Formula tidak dihapus permanen. Pengubahan nama/catatan/komposisi dilakukan melalui versi baru, bukan menimpa versi lama.
+
+### 9.8 perfume_blend_formula_version
+- `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `formula_id` TEXT NOT NULL; `version_number` INTEGER NOT NULL CHECK `version_number > 0`; `reference_total_volume_ml` INTEGER NULL CHECK `reference_total_volume_ml IS NULL OR reference_total_volume_ml > 0`; `formula_notes` TEXT NULL; `test_notes` TEXT NULL; `created_by` TEXT NOT NULL; `created_at` INTEGER NOT NULL.
+- UNIQUE `(tenant_id,id)`; UNIQUE `(tenant_id,formula_id,version_number)`.
+- FK tenant/formula → `perfume_blend_formula(tenant_id,id)`; FK tenant/actor → `app_user(tenant_id,id)`; ON DELETE RESTRICT.
+- Version immutable setelah tersimpan. Perubahan apa pun menghasilkan `version_number` berikutnya. Versi lama tetap dapat dibaca walau formula induk tidak lagi aktif atau katalog berubah.
+
+### 9.9 perfume_blend_formula_component
+- `id` TEXT PRIMARY KEY; `tenant_id` TEXT NOT NULL; `formula_version_id` TEXT NOT NULL; `source_type` TEXT NOT NULL CHECK `source_type IN ('LOCAL_PRODUCT','CENTRAL_CATALOG')`; `source_id` TEXT NOT NULL; `aroma_name_snapshot` TEXT NOT NULL; `brand_snapshot` TEXT NULL; `top_notes_snapshot` TEXT NULL; `middle_notes_snapshot` TEXT NULL; `base_notes_snapshot` TEXT NULL; `overall_notes_snapshot` TEXT NULL; `percentage` INTEGER NOT NULL CHECK `percentage BETWEEN 1 AND 100`; `calculated_volume_ml` INTEGER NULL CHECK `calculated_volume_ml IS NULL OR calculated_volume_ml >= 0`; `sort_order` INTEGER NOT NULL.
+- UNIQUE `(tenant_id,id)`; UNIQUE `(tenant_id,formula_version_id,sort_order)`; UNIQUE `(tenant_id,formula_version_id,source_type,source_id)`.
+- FK tenant/version → `perfume_blend_formula_version(tenant_id,id)`; ON DELETE RESTRICT.
+- `source_type=LOCAL_PRODUCT`: `source_id` adalah UUID `product_catalog.id` yang aktif dan bertipe FRAGRANCE saat formula dibuat. `source_type=CENTRAL_CATALOG`: `source_id` adalah UUID asset `central_catalog_item.id` yang dipilih tenant dan dapat diakses berdasarkan entitlement saat formula dibuat. Karena katalog pusat merupakan asset read-only, validasi referensinya dilakukan pada domain/repository; jangan menyalin asset ke tabel tenant.
+- Snapshot nama, brand, notes, urutan, persentase, dan volume menjaga formula historis tetap dapat direproduksi. Snapshot tidak diperbarui oleh perubahan katalog.
+- Setiap versi wajib memiliki minimal dua komponen dan total `percentage` tepat 100. Validasi lintas baris dilakukan di domain dalam satu transaksi database.
+- Jika `reference_total_volume_ml` NULL, seluruh `calculated_volume_ml` juga NULL. Jika volume diisi, hitung volume presisi tiap komponen lalu gunakan Largest Remainder; jumlah volume komponen harus sama persis dengan volume target. Tie-break mengikuti `sort_order`.
+
+### Migrasi T21
+- T19 menggunakan Room schema v12. T21 menambah migrasi eksplisit v12→v13 (verifikasi versi aktual repository sebelum implementasi; jika sudah lebih tinggi, naikkan satu versi dari versi aktual).
+- Migrasi hanya membuat tiga tabel T21, index/constraint terkait, dan tidak mengubah atau menghapus data T01–T19.
+- Dilarang destructive migration. Tambahkan schema export dan migration test dari database v12 yang berisi data representatif.
