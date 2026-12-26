@@ -444,3 +444,28 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] T22-16 — Modul tidak mengubah inventory, batch, FIFO, HPP, harga, refill_recipe, cart, checkout, atau transaksi POS.
 - [ ] T22-17 — Migrasi Room v13→v14 (atau versi aktual→versi berikutnya) mempertahankan seluruh data T01–T21 dan tidak memakai destructive migration.
 - [ ] T22-18 — Uji data tenant mismatch, role bypass, module disabled, referensi konflik, DB penuh/SQLite failure, dan pemulihan setelah restart tidak menyebabkan crash atau data parsial.
+
+ 
+## Addendum Pengujian AI Cloud T21/T22 — 2026-12-26
+
+- [ ] AI-01 — Tidak ada provider API key/secret di APK, source Android, resource, BuildConfig, .env client, database, atau log.
+- [ ] AI-02 — Android hanya memanggil AI Gateway HTTPS; tidak ada request langsung ke Gemini/OpenRouter.
+- [ ] AI-03 — Gateway menolak token/device/tenant tidak valid, role tidak berhak, entitlement tidak aktif, request terlalu besar, dan rate limit terlampaui.
+- [ ] AI-04 — Request tidak memuat PII pelanggan, nomor telepon, transaksi, pembayaran, stok, harga modal, atau HPP.
+- [ ] AI-05 — Provider/model dipilih server-side; client tidak dapat mengganti endpoint/provider/model atau mengirim API key.
+- [ ] AI-06 — Offline, Gateway unavailable, timeout, provider error, quota exhausted, cost limit, dan rate limit menghasilkan state/error yang jelas tanpa crash.
+- [ ] AI-07 — Respons malformed, JSON tidak sesuai schema, ID bahan asing, rasio di luar rentang, atau total selain 100% ditolak dan tidak disimpan.
+- [ ] AI-08 — Formula hanya tersimpan setelah konfirmasi eksplisit; retry/double tap tidak menggandakan versi.
+- [ ] AI-09 — Formula/riwayat tersimpan dapat dibuka offline; kegagalan AI tidak mengubah POS atau data lokal.
+- [ ] T21-AI-01 — Analisis hanya menerima tepat dua bibit parfum berbeda yang tersedia untuk tenant.
+- [ ] T21-AI-02 — Notes kosong tidak dilengkapi sebagai fakta; missing_data ditampilkan.
+- [ ] T21-AI-03 — Setiap rasio dua bibit total 100%; alasan dan prediksi diberi label inferensi AI, bukan fakta terverifikasi.
+- [ ] T21-AI-04 — Perubahan katalog setelah analisis tidak mengubah snapshot formula yang telah dikonfirmasi.
+- [ ] T22-AI-01 — Analisis hanya memakai essential oil yang dipilih dan metadata/referensi yang diberikan.
+- [ ] T22-AI-02 — Formula usulan memiliki persentase integer valid dan total 100%; bahan di luar pilihan ditolak.
+- [ ] T22-AI-03 — Referensi tidak lengkap/konflik tetap menghasilkan warning; AI tidak mengklaim aman atau REVIEWED.
+- [ ] T22-AI-04 — Tidak ada safe-dose, batas dermal/inhalasi, kontraindikasi, diagnosis, klaim terapi, atau saran medis.
+- [ ] T22-AI-05 — Output menampilkan missing data, uncertainty, sumber input, dan disclaimer eksperimen.
+- [ ] AI-10 — Log hanya menyimpan metadata minimum; prompt/response lengkap dan data sensitif tidak dicatat secara default.
+- [ ] AI-11 — Usage cap per tenant dan batas biaya Gateway bekerja; satu tenant tidak dapat menghabiskan kuota tenant lain.
+- [ ] AI-12 — Mematikan AI Gateway/entitlement AI tidak mengunci POS, login, transaksi, katalog lokal, atau formula tersimpan.
