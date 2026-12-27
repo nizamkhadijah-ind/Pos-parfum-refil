@@ -472,14 +472,14 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 
 ## Addendum Pengujian Local Fragrance Knowledge Engine — Multi-Source — 2026-12-26
 
-- [ ] KB-01 — IFF hanya dicatat sebagai referensi cakupan internal (`SCOPE_REFERENCE`); tidak menjadi sumber data/provenance runtime.
+- [ ] KB-01 — Compendium adalah karya pengetahuan fragrance orisinal milik proyek; IFF bukan dataset, feed impor, sumber provenance, atau kerangka seleksi bahan.
 - [ ] KB-02 — Repository dan asset tidak memuat hasil bulk extraction/scraping, salinan daftar terkurasi, deskripsi, tabel, atau struktur khas IFF.
-- [ ] KB-03 — Setiap bahan memiliki bukti independen; nama kandidat tidak diterima hanya karena tercantum di IFF.
+- [ ] KB-03 — Kandidat bahan ditentukan dan diverifikasi secara independen; setiap klaim memiliki evidence yang sesuai dan dapat ditelusuri.
 - [ ] KB-04 — PubChem digunakan untuk identitas/identifier yang tersedia, bukan dianggap sebagai bukti karakter aroma.
 - [ ] KB-05 — Klaim identitas kimia, deskripsi olfaktori, odor family, dan perfumery usage masing-masing memiliki evidence sumber yang sesuai.
 - [ ] KB-06 — Lisensi, hak komersial, dan redistribusi offline diperiksa per sumber/dataset; sumber PENDING_REVIEW/METADATA_ONLY/NOT_ALLOWED tidak menyumbang konten deskriptif ke asset rilis.
 - [ ] KB-07 — Tidak ada scraping/penyalinan TGSC atau sumber komersial tanpa izin eksplisit.
-- [ ] KB-08 — Deskripsi ditulis independen; tidak ada parafrasa dekat, teks sumber terlindungi, atau fakta yang diada-adakan.
+- [ ] KB-08 — Deskripsi Compendium ditulis orisinal berdasarkan bukti independen; tidak ada salinan, parafrasa dekat, teks sumber terlindungi, atau fakta yang diada-adakan.
 - [ ] KB-09 — Satu bahan dapat memiliki banyak evidence per claim; konflik ditandai CONFLICT dan bukti tidak cukup ditandai INCOMPLETE/NULL.
 - [ ] KB-10 — IFF/Scent knowledge tidak digunakan untuk mengisi missing notes parfum jadi T21.
 - [ ] KB-11 — Fragrance knowledge tidak dipakai sebagai sumber keselamatan T22 atau menghasilkan safe-dose/batas paparan.
