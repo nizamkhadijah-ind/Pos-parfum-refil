@@ -473,7 +473,7 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 ## Addendum Pengujian Local Fragrance Knowledge Engine — Multi-Source — 2026-12-26
 
 - [ ] KB-01 — Compendium adalah karya pengetahuan fragrance orisinal milik proyek; IFF bukan dataset, feed impor, sumber provenance, atau kerangka seleksi bahan.
-- [ ] KB-02 — Repository dan asset tidak memuat hasil bulk extraction/scraping, salinan daftar terkurasi, deskripsi, tabel, atau struktur khas IFF.
+- [ ] KB-02 — Repository dan asset tidak memuat hasil ekstraksi/penyalinan compendium pihak lain, teks deskriptif, tabel, atau struktur/seleksi khas pihak lain tanpa izin.
 - [ ] KB-03 — Kandidat bahan ditentukan dan diverifikasi secara independen; setiap klaim memiliki evidence yang sesuai dan dapat ditelusuri.
 - [ ] KB-04 — PubChem digunakan untuk identitas/identifier yang tersedia, bukan dianggap sebagai bukti karakter aroma.
 - [ ] KB-05 — Klaim identitas kimia, deskripsi olfaktori, odor family, dan perfumery usage masing-masing memiliki evidence sumber yang sesuai.
@@ -481,9 +481,12 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] KB-07 — Tidak ada scraping/penyalinan TGSC atau sumber komersial tanpa izin eksplisit.
 - [ ] KB-08 — Deskripsi Compendium ditulis orisinal berdasarkan bukti independen; tidak ada salinan, parafrasa dekat, teks sumber terlindungi, atau fakta yang diada-adakan.
 - [ ] KB-09 — Satu bahan dapat memiliki banyak evidence per claim; konflik ditandai CONFLICT dan bukti tidak cukup ditandai INCOMPLETE/NULL.
-- [ ] KB-10 — IFF/Scent knowledge tidak digunakan untuk mengisi missing notes parfum jadi T21.
+- [ ] KB-10 — Compendium bahan baku tidak digunakan untuk mengisi missing notes parfum jadi T21.
 - [ ] KB-11 — Fragrance knowledge tidak dipakai sebagai sumber keselamatan T22 atau menghasilkan safe-dose/batas paparan.
-- [ ] KB-12 — Gateway hanya menerima konteks terpilih dengan provenance dan rights status yang memenuhi syarat; tidak menerima dump dataset.
+- [ ] KB-12 — Gateway (jika kelak diaktifkan) hanya menerima konteks terpilih dengan provenance dan rights status yang memenuhi syarat; tidak menerima dump dataset.
 - [ ] KB-13 — Database read-only, query terbatas/lazy, dan tidak memuat seluruh dataset ke RAM.
 - [ ] KB-14 — Asset size, cold-start, query latency, dan peak memory diukur pada perangkat target RAM 4 GB.
 - [ ] KB-15 — Pembaruan dataset/version mismatch tidak merusak katalog, formula, atau data tenant.
+
+- [ ] KB-16 — Metadata versi dataset, schema_version, content_hash, dan release_status tersedia serta integrity check menolak asset rusak/tidak cocok versi.
+- [ ] KB-17 — Provenance per klaim dapat ditelusuri ke satu atau lebih evidence; hak sumber selain ALLOWED tidak masuk konten asset rilis.
