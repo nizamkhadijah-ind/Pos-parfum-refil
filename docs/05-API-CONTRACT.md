@@ -662,3 +662,20 @@ Response JSON internal:
 - Konteks fragrance bahan baku bukan katalog parfum jadi dan bukan referensi keselamatan essential oil.
 - Notes produk T21 tetap berasal dari record produk yang dipilih. Missing notes tidak boleh diisi oleh pencocokan IFF, dataset bahan baku, atau AI.
 - T22 safety warning hanya berasal dari metadata referensi keselamatan yang disediakan. Fragrance knowledge tidak boleh digunakan untuk menghasilkan safe-dose, batas paparan, atau klaim keselamatan.
+
+
+## Addendum T21/T22-KB — Kontrak Local Fragrance Compendium — 2026-12-27
+
+Operasi lokal read-only:
+- `SearchKnowledgeMaterials(query, filters, pageSize, continuationKey)` mengembalikan hasil terbatas berisi material_id, preferred_name, material_type, record_status, dan ringkasan klaim yang boleh ditampilkan.
+- `GetKnowledgeMaterialDetail(materialId)` mengembalikan identitas, nama/sinonim terverifikasi, klaim, status klaim, serta evidence/provenance untuk setiap klaim.
+- `GetKnowledgeDatasetMetadata()` mengembalikan dataset_version, schema_version, content_hash, dan release_status.
+
+Kontrak hasil:
+- Klaim harus membawa claim_type, claim_status, dan daftar evidence.
+- Evidence menampilkan source title/publisher, version/date, locator, usage_rights_status, access/review date, dan verification_status.
+- CONFLICT dan INCOMPLETE wajib terlihat pada hasil; UI tidak boleh mengubahnya menjadi fakta pasti.
+- Search kosong mengembalikan daftar kosong, bukan seluruh dataset.
+- Query dibatasi dan dipaginasi; tidak ada operasi dump/export seluruh dataset untuk AI.
+- Semua operasi dapat berjalan tanpa internet. Dataset tidak tersedia atau gagal integrity check menghasilkan error `KNOWLEDGE_DATA_UNAVAILABLE` atau `KNOWLEDGE_DATA_INTEGRITY_FAILED`; POS tetap dapat digunakan.
+- Dataset knowledge tidak boleh mengisi missing notes pada katalog parfum jadi dan tidak menjadi sumber keselamatan essential oil.
