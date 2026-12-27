@@ -145,6 +145,24 @@ import com.sumberbarokah.posparfumrefill.domain.blendassistant.SetBlendFormulaSt
 import com.sumberbarokah.posparfumrefill.domain.knowledge.FragranceKnowledgeRepository
 import com.sumberbarokah.posparfumrefill.domain.knowledge.RetrieveT21RawMaterialContextUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomEssentialOilRepository
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.AddEssentialOilSafetyReferenceUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.CreateEssentialOilFormulaVersionUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.CreateEssentialOilIngredientUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.GetEssentialOilFormulaDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.GetEssentialOilIngredientDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.GetEssentialOilModuleStatusUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.ListEssentialOilFormulasUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.ListEssentialOilIngredientsUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.ListEssentialOilSafetyReferencesUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.PrepareEssentialOilAiContextUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.SaveEssentialOilFormulaUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.SetEssentialOilFormulaStatusUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.SetEssentialOilModuleEnabledUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.UpdateEssentialOilIngredientUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.UpdateEssentialOilSafetyReferenceUseCase
+import com.sumberbarokah.posparfumrefill.domain.essentialoil.ValidateEssentialOilFormulaUseCase
+import com.sumberbarokah.posparfumrefill.presentation.t22.T22Dependencies
 import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBackupRepository
 import com.sumberbarokah.posparfumrefill.domain.backup.CreateManualBackupUseCase
@@ -1086,6 +1104,39 @@ class T04AppContainer(context: Context) {
                 setBlendFormulaStatusUseCase = SetBlendFormulaStatusUseCase(blendRepo),
                 searchCustomersUseCase = SearchCustomersUseCase(customerRepo),
                 retrieveT21RawMaterialContextUseCase = RetrieveT21RawMaterialContextUseCase(fragranceKnowledgeRepo)
+            )
+        )
+    }
+
+    fun openT22Dependencies(): DomainResult<T22Dependencies> {
+        val db = openDatabase ?: when (val openResult = databaseOpener.open()) {
+            is DomainResult.Failure -> return openResult
+            is DomainResult.Success -> openResult.data.also { openDatabase = it }
+        }
+        val monotonicWallTime = { clock.expectedWallTimeFromMonotonic() }
+        val essentialOilRepo = RoomEssentialOilRepository(
+            database = db,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = monotonicWallTime
+        )
+        return DomainResult.Success(
+            T22Dependencies(
+                getModuleStatusUseCase = GetEssentialOilModuleStatusUseCase(essentialOilRepo),
+                setModuleEnabledUseCase = SetEssentialOilModuleEnabledUseCase(essentialOilRepo),
+                createIngredientUseCase = CreateEssentialOilIngredientUseCase(essentialOilRepo),
+                updateIngredientUseCase = UpdateEssentialOilIngredientUseCase(essentialOilRepo),
+                listIngredientsUseCase = ListEssentialOilIngredientsUseCase(essentialOilRepo),
+                getIngredientDetailUseCase = GetEssentialOilIngredientDetailUseCase(essentialOilRepo),
+                addSafetyReferenceUseCase = AddEssentialOilSafetyReferenceUseCase(essentialOilRepo),
+                updateSafetyReferenceUseCase = UpdateEssentialOilSafetyReferenceUseCase(essentialOilRepo),
+                listSafetyReferencesUseCase = ListEssentialOilSafetyReferencesUseCase(essentialOilRepo),
+                validateFormulaUseCase = ValidateEssentialOilFormulaUseCase(essentialOilRepo),
+                saveFormulaUseCase = SaveEssentialOilFormulaUseCase(essentialOilRepo),
+                createFormulaVersionUseCase = CreateEssentialOilFormulaVersionUseCase(essentialOilRepo),
+                listFormulasUseCase = ListEssentialOilFormulasUseCase(essentialOilRepo),
+                getFormulaDetailUseCase = GetEssentialOilFormulaDetailUseCase(essentialOilRepo),
+                setFormulaStatusUseCase = SetEssentialOilFormulaStatusUseCase(essentialOilRepo),
+                prepareAiContextUseCase = PrepareEssentialOilAiContextUseCase(essentialOilRepo)
             )
         )
     }

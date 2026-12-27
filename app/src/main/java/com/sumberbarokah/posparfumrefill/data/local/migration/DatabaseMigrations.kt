@@ -1174,6 +1174,211 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    private val V14_ESSENTIAL_OIL_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_ingredient_check_insert
+        BEFORE INSERT ON essential_oil_ingredient
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_ingredient.common_name')
+            WHERE LENGTH(TRIM(NEW.common_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_ingredient.status')
+            WHERE NEW.status NOT IN ('ACTIVE', 'ARCHIVED');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_ingredient_check_update
+        BEFORE UPDATE ON essential_oil_ingredient
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: essential_oil_ingredient.identity')
+            WHERE NEW.id != OLD.id
+               OR NEW.tenant_id != OLD.tenant_id
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_ingredient.common_name')
+            WHERE LENGTH(TRIM(NEW.common_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_ingredient.status')
+            WHERE NEW.status NOT IN ('ACTIVE', 'ARCHIVED');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_ingredient_no_delete
+        BEFORE DELETE ON essential_oil_ingredient
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: essential_oil_ingredient');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_safety_reference_check_insert
+        BEFORE INSERT ON essential_oil_safety_reference
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.source_type')
+            WHERE NEW.source_type NOT IN ('SUPPLIER_SDS', 'SUPPLIER_TECHNICAL', 'OFFICIAL_STANDARD', 'OTHER');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.publisher_name')
+            WHERE LENGTH(TRIM(NEW.publisher_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.iff_prohibited')
+            WHERE UPPER(TRIM(NEW.publisher_name)) = 'IFF'
+               OR UPPER(TRIM(NEW.publisher_name)) LIKE 'INTERNATIONAL FLAVORS & FRAGRANCES%';
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.document_title')
+            WHERE LENGTH(TRIM(NEW.document_title)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.review_status')
+            WHERE NEW.review_status NOT IN ('INCOMPLETE', 'UNREVIEWED', 'REVIEWED', 'CONFLICT');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_safety_reference_check_update
+        BEFORE UPDATE ON essential_oil_safety_reference
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: essential_oil_safety_reference.identity')
+            WHERE NEW.id != OLD.id
+               OR NEW.tenant_id != OLD.tenant_id
+               OR NEW.ingredient_id != OLD.ingredient_id
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.source_type')
+            WHERE NEW.source_type NOT IN ('SUPPLIER_SDS', 'SUPPLIER_TECHNICAL', 'OFFICIAL_STANDARD', 'OTHER');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.publisher_name')
+            WHERE LENGTH(TRIM(NEW.publisher_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.iff_prohibited')
+            WHERE UPPER(TRIM(NEW.publisher_name)) = 'IFF'
+               OR UPPER(TRIM(NEW.publisher_name)) LIKE 'INTERNATIONAL FLAVORS & FRAGRANCES%';
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.document_title')
+            WHERE LENGTH(TRIM(NEW.document_title)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_safety_reference.review_status')
+            WHERE NEW.review_status NOT IN ('INCOMPLETE', 'UNREVIEWED', 'REVIEWED', 'CONFLICT');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_safety_reference_no_delete
+        BEFORE DELETE ON essential_oil_safety_reference
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: essential_oil_safety_reference');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_check_insert
+        BEFORE INSERT ON essential_oil_formula
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.formula_name')
+            WHERE LENGTH(TRIM(NEW.formula_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.formula_type')
+            WHERE NEW.formula_type NOT IN ('BLENDING', 'LAYERING');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.exposure_context')
+            WHERE NEW.exposure_context NOT IN ('TOPICAL', 'INHALATION', 'DIFFUSION', 'OTHER', 'UNSPECIFIED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.status')
+            WHERE NEW.status NOT IN ('ACTIVE', 'ARCHIVED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.latest_version_number')
+            WHERE NEW.latest_version_number < 1;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_check_update
+        BEFORE UPDATE ON essential_oil_formula
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: essential_oil_formula.identity')
+            WHERE NEW.id != OLD.id
+               OR NEW.tenant_id != OLD.tenant_id
+               OR NEW.formula_type != OLD.formula_type
+               OR NEW.created_by != OLD.created_by
+               OR NEW.created_at != OLD.created_at;
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: essential_oil_formula.latest_version_number_monotonic')
+            WHERE NEW.latest_version_number < OLD.latest_version_number;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.formula_name')
+            WHERE LENGTH(TRIM(NEW.formula_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.exposure_context')
+            WHERE NEW.exposure_context NOT IN ('TOPICAL', 'INHALATION', 'DIFFUSION', 'OTHER', 'UNSPECIFIED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula.status')
+            WHERE NEW.status NOT IN ('ACTIVE', 'ARCHIVED');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_no_delete
+        BEFORE DELETE ON essential_oil_formula
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: essential_oil_formula');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_version_check_insert
+        BEFORE INSERT ON essential_oil_formula_version
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.version_number')
+            WHERE NEW.version_number < 1;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.formula_name_snapshot')
+            WHERE LENGTH(TRIM(NEW.formula_name_snapshot)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.formula_type_snapshot')
+            WHERE NEW.formula_type_snapshot NOT IN ('BLENDING', 'LAYERING');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.exposure_context_snapshot')
+            WHERE NEW.exposure_context_snapshot NOT IN ('TOPICAL', 'INHALATION', 'DIFFUSION', 'OTHER', 'UNSPECIFIED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.target_total_ml')
+            WHERE NEW.target_total_ml IS NOT NULL AND NEW.target_total_ml <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.layering_target_ml_must_be_null')
+            WHERE NEW.formula_type_snapshot = 'LAYERING' AND NEW.target_total_ml IS NOT NULL;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.safety_notice_snapshot')
+            WHERE LENGTH(TRIM(NEW.safety_notice_snapshot)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_version.idempotency_key')
+            WHERE LENGTH(TRIM(NEW.idempotency_key)) = 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_version_no_update
+        BEFORE UPDATE ON essential_oil_formula_version
+        BEGIN
+            SELECT RAISE(ABORT, 'APPEND_ONLY_VIOLATION: essential_oil_formula_version');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_version_no_delete
+        BEFORE DELETE ON essential_oil_formula_version
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: essential_oil_formula_version');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_component_check_insert
+        BEFORE INSERT ON essential_oil_formula_component
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_component.component_order')
+            WHERE NEW.component_order < 1;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_component.common_name_snapshot')
+            WHERE LENGTH(TRIM(NEW.common_name_snapshot)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_component.percentage')
+            WHERE NEW.percentage IS NOT NULL AND (NEW.percentage < 1 OR NEW.percentage > 100);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_component.calculated_volume_ml')
+            WHERE NEW.calculated_volume_ml IS NOT NULL AND NEW.calculated_volume_ml < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_component.safety_status_snapshot')
+            WHERE LENGTH(TRIM(NEW.safety_status_snapshot)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_component.layering_metrics_must_be_null')
+            WHERE EXISTS (
+                SELECT 1 FROM essential_oil_formula_version v
+                WHERE v.tenant_id = NEW.tenant_id
+                  AND v.id = NEW.formula_version_id
+                  AND v.formula_type_snapshot = 'LAYERING'
+            ) AND (NEW.percentage IS NOT NULL OR NEW.calculated_volume_ml IS NOT NULL);
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: essential_oil_formula_component.blending_percentage_required')
+            WHERE EXISTS (
+                SELECT 1 FROM essential_oil_formula_version v
+                WHERE v.tenant_id = NEW.tenant_id
+                  AND v.id = NEW.formula_version_id
+                  AND v.formula_type_snapshot = 'BLENDING'
+            ) AND NEW.percentage IS NULL;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_component_no_update
+        BEFORE UPDATE ON essential_oil_formula_component
+        BEGIN
+            SELECT RAISE(ABORT, 'APPEND_ONLY_VIOLATION: essential_oil_formula_component');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_essential_oil_formula_component_no_delete
+        BEFORE DELETE ON essential_oil_formula_component
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: essential_oil_formula_component');
+        END
+        """.trimIndent()
+    )
+
     val CHECK_AND_APPEND_ONLY_TRIGGERS: List<String> =
         COMMON_TRIGGERS +
             V4_INVENTORY_BATCH_TRIGGERS +
@@ -1187,7 +1392,8 @@ object DatabaseIntegritySql {
             V10_BISI_CONFIG_TRIGGERS +
             V11_T18_TRIGGERS +
             V12_CRM_TRIGGERS +
-            V13_BLEND_ASSISTANT_TRIGGERS
+            V13_BLEND_ASSISTANT_TRIGGERS +
+            V14_ESSENTIAL_OIL_TRIGGERS
 
     fun installV2Triggers(db: SupportSQLiteDatabase) {
         (COMMON_TRIGGERS + V2_INVENTORY_BATCH_TRIGGERS).forEach { sql ->
@@ -1325,6 +1531,29 @@ object DatabaseIntegritySql {
         }
     }
 
+    fun installV14Triggers(db: SupportSQLiteDatabase) {
+        listOf(
+            "trg_essential_oil_ingredient_check_insert",
+            "trg_essential_oil_ingredient_check_update",
+            "trg_essential_oil_ingredient_no_delete",
+            "trg_essential_oil_safety_reference_check_insert",
+            "trg_essential_oil_safety_reference_check_update",
+            "trg_essential_oil_safety_reference_no_delete",
+            "trg_essential_oil_formula_check_insert",
+            "trg_essential_oil_formula_check_update",
+            "trg_essential_oil_formula_no_delete",
+            "trg_essential_oil_formula_version_check_insert",
+            "trg_essential_oil_formula_version_no_update",
+            "trg_essential_oil_formula_version_no_delete",
+            "trg_essential_oil_formula_component_check_insert",
+            "trg_essential_oil_formula_component_no_update",
+            "trg_essential_oil_formula_component_no_delete"
+        ).forEach { name -> db.execSQL("DROP TRIGGER IF EXISTS $name") }
+        V14_ESSENTIAL_OIL_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
     fun installTriggers(db: SupportSQLiteDatabase) {
         CHECK_AND_APPEND_ONLY_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
@@ -1363,7 +1592,8 @@ object DatabaseMigrations {
     const val SCHEMA_VERSION_10 = 10
     const val SCHEMA_VERSION_11 = 11
     const val SCHEMA_VERSION_12 = 12
-    const val CURRENT_SCHEMA_VERSION = 13
+    const val SCHEMA_VERSION_13 = 13
+    const val CURRENT_SCHEMA_VERSION = 14
 
     const val METADATA_KEY_SCHEMA_VERSION = "schema_version"
     const val METADATA_KEY_MIGRATION_STATE = "migration_state"
@@ -2471,9 +2701,9 @@ object DatabaseMigrations {
      *   serta larangan DELETE permanen.
      * - Non-destructive: tidak mengubah atau menghapus data historis T01-T19.
      */
-    val MIGRATION_12_13: Migration = object : Migration(SCHEMA_VERSION_12, CURRENT_SCHEMA_VERSION) {
+    val MIGRATION_12_13: Migration = object : Migration(SCHEMA_VERSION_12, SCHEMA_VERSION_13) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_13, MIGRATION_STATE_MIGRATING)
 
             db.execSQL(
                 """
@@ -2569,6 +2799,188 @@ object DatabaseMigrations {
                 }
             }
 
+            DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_13, MIGRATION_STATE_READY)
+        }
+    }
+
+    /**
+     * Migrasi eksplisit 13 -> 14 (T22 Essential Oil Assistant):
+     * - Menambahkan tabel `essential_oil_ingredient`, `essential_oil_safety_reference`,
+     *   `essential_oil_formula`, `essential_oil_formula_version`, dan `essential_oil_formula_component`
+     *   yang terisolasi penuh dari tabel POS (`refill_recipe`, `recipe_component`, `cart`,
+     *   `sale_transaction`, `inventory_batch`, `inventory_ledger`).
+     * - Memasang trigger CHECK, larangan IFF sebagai sumber keselamatan essential oil,
+     *   monotonic version counter, append-only version & component, aturan LAYERING NULL metrics,
+     *   serta larangan DELETE permanen.
+     * - Non-destructive: tidak mengubah atau menghapus data historis T01-T21.
+     */
+    val MIGRATION_13_14: Migration = object : Migration(SCHEMA_VERSION_13, CURRENT_SCHEMA_VERSION) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_MIGRATING)
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `essential_oil_ingredient` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `common_name` TEXT NOT NULL,
+                    `botanical_name` TEXT,
+                    `inci_name` TEXT,
+                    `synonyms` TEXT,
+                    `origin_info` TEXT,
+                    `plant_part` TEXT,
+                    `extraction_method` TEXT,
+                    `aroma_character` TEXT,
+                    `supplier_name` TEXT,
+                    `brand_name` TEXT,
+                    `ingredient_notes` TEXT,
+                    `status` TEXT NOT NULL DEFAULT 'ACTIVE',
+                    `created_by` TEXT NOT NULL,
+                    `updated_by` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `updated_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_ingredient_tenant_id_id` ON `essential_oil_ingredient` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_ingredient_tenant_id_common_name` ON `essential_oil_ingredient` (`tenant_id`, `common_name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_ingredient_tenant_id_status_common_name` ON `essential_oil_ingredient` (`tenant_id`, `status`, `common_name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_ingredient_tenant_id_created_by` ON `essential_oil_ingredient` (`tenant_id`, `created_by`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_ingredient_tenant_id_updated_by` ON `essential_oil_ingredient` (`tenant_id`, `updated_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `essential_oil_safety_reference` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `ingredient_id` TEXT NOT NULL,
+                    `source_type` TEXT NOT NULL,
+                    `publisher_name` TEXT NOT NULL,
+                    `document_title` TEXT NOT NULL,
+                    `document_version` TEXT,
+                    `published_at` INTEGER,
+                    `reviewed_at` INTEGER,
+                    `reference_locator` TEXT,
+                    `source_url` TEXT,
+                    `review_status` TEXT NOT NULL,
+                    `review_notes` TEXT,
+                    `created_by` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `ingredient_id`) REFERENCES `essential_oil_ingredient`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_safety_reference_tenant_id_id` ON `essential_oil_safety_reference` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_safety_reference_tenant_id_ingredient_id_review_status` ON `essential_oil_safety_reference` (`tenant_id`, `ingredient_id`, `review_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_safety_reference_tenant_id_created_by` ON `essential_oil_safety_reference` (`tenant_id`, `created_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `essential_oil_formula` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `formula_name` TEXT NOT NULL,
+                    `formula_type` TEXT NOT NULL,
+                    `intended_purpose` TEXT,
+                    `exposure_context` TEXT NOT NULL,
+                    `status` TEXT NOT NULL DEFAULT 'ACTIVE',
+                    `latest_version_number` INTEGER NOT NULL,
+                    `created_by` TEXT NOT NULL,
+                    `updated_by` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `updated_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_formula_tenant_id_id` ON `essential_oil_formula` (`tenant_id`, `id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_formula_tenant_id_status_updated_at` ON `essential_oil_formula` (`tenant_id`, `status`, `updated_at`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_formula_tenant_id_created_by` ON `essential_oil_formula` (`tenant_id`, `created_by`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_formula_tenant_id_updated_by` ON `essential_oil_formula` (`tenant_id`, `updated_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `essential_oil_formula_version` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `formula_id` TEXT NOT NULL,
+                    `version_number` INTEGER NOT NULL,
+                    `formula_name_snapshot` TEXT NOT NULL,
+                    `formula_type_snapshot` TEXT NOT NULL,
+                    `intended_purpose_snapshot` TEXT,
+                    `exposure_context_snapshot` TEXT NOT NULL,
+                    `target_total_ml` INTEGER,
+                    `formula_notes` TEXT,
+                    `test_notes` TEXT,
+                    `safety_notice_snapshot` TEXT NOT NULL,
+                    `idempotency_key` TEXT NOT NULL,
+                    `created_by` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `formula_id`) REFERENCES `essential_oil_formula`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_formula_version_tenant_id_id` ON `essential_oil_formula_version` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_formula_version_tenant_id_formula_id_version_number` ON `essential_oil_formula_version` (`tenant_id`, `formula_id`, `version_number`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_formula_version_tenant_id_idempotency_key` ON `essential_oil_formula_version` (`tenant_id`, `idempotency_key`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_formula_version_tenant_id_created_by` ON `essential_oil_formula_version` (`tenant_id`, `created_by`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `essential_oil_formula_component` (
+                    `id` TEXT NOT NULL,
+                    `tenant_id` TEXT NOT NULL,
+                    `formula_version_id` TEXT NOT NULL,
+                    `ingredient_id` TEXT NOT NULL,
+                    `component_order` INTEGER NOT NULL,
+                    `common_name_snapshot` TEXT NOT NULL,
+                    `botanical_name_snapshot` TEXT,
+                    `inci_name_snapshot` TEXT,
+                    `origin_info_snapshot` TEXT,
+                    `plant_part_snapshot` TEXT,
+                    `extraction_method_snapshot` TEXT,
+                    `aroma_character_snapshot` TEXT,
+                    `percentage` INTEGER,
+                    `calculated_volume_ml` INTEGER,
+                    `safety_status_snapshot` TEXT NOT NULL,
+                    `safety_reference_snapshot` TEXT,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`tenant_id`, `formula_version_id`) REFERENCES `essential_oil_formula_version`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `ingredient_id`) REFERENCES `essential_oil_ingredient`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_formula_component_tenant_id_id` ON `essential_oil_formula_component` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_formula_component_tenant_id_formula_version_id_component_order` ON `essential_oil_formula_component` (`tenant_id`, `formula_version_id`, `component_order`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_essential_oil_formula_component_tenant_id_formula_version_id_ingredient_id` ON `essential_oil_formula_component` (`tenant_id`, `formula_version_id`, `ingredient_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_essential_oil_formula_component_tenant_id_ingredient_id` ON `essential_oil_formula_component` (`tenant_id`, `ingredient_id`)")
+
+            DatabaseIntegritySql.installV14Triggers(db)
+
+            db.query("PRAGMA foreign_key_check").use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val table = cursor.getString(0)
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2)
+                    throw IllegalStateException(
+                        "MIGRATION_13_14_ABORTED: Foreign key violation on table=$table rowid=$rowId parent=$parent."
+                    )
+                }
+            }
+
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
@@ -2585,6 +2997,7 @@ object DatabaseMigrations {
         MIGRATION_9_10,
         MIGRATION_10_11,
         MIGRATION_11_12,
-        MIGRATION_12_13
+        MIGRATION_12_13,
+        MIGRATION_13_14
     )
 }

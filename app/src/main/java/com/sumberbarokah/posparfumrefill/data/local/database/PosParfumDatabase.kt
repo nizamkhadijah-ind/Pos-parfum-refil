@@ -14,6 +14,7 @@ import com.sumberbarokah.posparfumrefill.data.local.dao.CheckoutDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CrmAdvancedDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CustomerDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.DiscountDao
+import com.sumberbarokah.posparfumrefill.data.local.dao.EssentialOilDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.MethanolWashConfigDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.NonSaleStockOutDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.OnboardingLicenseDao
@@ -42,6 +43,11 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerSegmentMember
 import com.sumberbarokah.posparfumrefill.data.local.entity.DeviceBindingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountApplicationEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountPolicyEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.EssentialOilFormulaComponentEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.EssentialOilFormulaEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.EssentialOilFormulaVersionEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.EssentialOilIngredientEntity
+import com.sumberbarokah.posparfumrefill.data.local.entity.EssentialOilSafetyReferenceEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryBatchEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryItemEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryLedgerEntity
@@ -172,7 +178,13 @@ import com.sumberbarokah.posparfumrefill.data.local.migration.DatabaseMigrations
         // Perfume Blend Assistant (3 - T21 / schema v13)
         PerfumeBlendFormulaEntity::class,
         PerfumeBlendFormulaVersionEntity::class,
-        PerfumeBlendFormulaComponentEntity::class
+        PerfumeBlendFormulaComponentEntity::class,
+        // Essential Oil Assistant (5 - T22 / schema v14)
+        EssentialOilIngredientEntity::class,
+        EssentialOilSafetyReferenceEntity::class,
+        EssentialOilFormulaEntity::class,
+        EssentialOilFormulaVersionEntity::class,
+        EssentialOilFormulaComponentEntity::class
     ],
     version = DatabaseMigrations.CURRENT_SCHEMA_VERSION,
     exportSchema = true
@@ -198,6 +210,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun nonSaleStockOutDao(): NonSaleStockOutDao
     abstract fun crmAdvancedDao(): CrmAdvancedDao
     abstract fun blendAssistantDao(): BlendAssistantDao
+    abstract fun essentialOilDao(): EssentialOilDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

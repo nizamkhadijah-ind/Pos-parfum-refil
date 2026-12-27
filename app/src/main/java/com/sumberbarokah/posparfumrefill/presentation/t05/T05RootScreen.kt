@@ -149,6 +149,9 @@ import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CustomerDetailSection
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantScreen
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t22.T22EssentialOilRoute
+import com.sumberbarokah.posparfumrefill.presentation.t22.T22EssentialOilUiState
+import com.sumberbarokah.posparfumrefill.presentation.t22.T22EssentialOilViewModel
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -207,7 +210,8 @@ fun T05RootScreen(
     t18OpnameViewModel: T18StockOpnameViewModel? = null,
     t18NonSaleViewModel: T18NonSaleStockOutViewModel? = null,
     t19ViewModel: T19CrmViewModel? = null,
-    t21ViewModel: T21BlendAssistantViewModel? = null
+    t21ViewModel: T21BlendAssistantViewModel? = null,
+    t22ViewModel: T22EssentialOilViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val userMgmtState = userManagementViewModel?.uiState?.collectAsState()?.value
@@ -227,6 +231,7 @@ fun T05RootScreen(
     val t18NonSaleState = t18NonSaleViewModel?.uiState?.collectAsState()?.value
     val t19State = t19ViewModel?.uiState?.collectAsState()?.value
     val t21State = t21ViewModel?.uiState?.collectAsState()?.value
+    val t22State = t22ViewModel?.uiState?.collectAsState()?.value
     val ioScope = rememberCoroutineScope()
 
     LaunchedEffect(t16State?.selectedDetail?.profile?.id, t17ViewModel, t19ViewModel) {
@@ -439,7 +444,7 @@ fun T05RootScreen(
         }
     }
 
-    LaunchedEffect(state.isOwner) {
+    LaunchedEffect(state.isOwner, t22State?.moduleEnabled) {
         if (!state.isOwner &&
             (lainnyaSubScreen == LainnyaSubScreen.RECIPES ||
                 lainnyaSubScreen == LainnyaSubScreen.USAGE_LIMITS ||
@@ -452,11 +457,18 @@ fun T05RootScreen(
                 lainnyaSubScreen == LainnyaSubScreen.REPORTS ||
                 lainnyaSubScreen == LainnyaSubScreen.BACKUP_RESTORE ||
                 lainnyaSubScreen == LainnyaSubScreen.CENTRAL_CATALOG ||
-                lainnyaSubScreen == LainnyaSubScreen.CENTRAL_UNPRICED)
+                lainnyaSubScreen == LainnyaSubScreen.CENTRAL_UNPRICED ||
+                lainnyaSubScreen == LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT)
         ) {
             lainnyaSubScreen = LainnyaSubScreen.MENU
             selectedLainnyaCategory = null
             viewModel.selectTab(T05Tab.CATALOG)
+        } else if (lainnyaSubScreen == LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT &&
+            t22State?.isLoadingModuleStatus == false &&
+            t22State.moduleEnabled != true
+        ) {
+            lainnyaSubScreen = LainnyaSubScreen.MENU
+            selectedLainnyaCategory = null
         }
     }
 
@@ -572,7 +584,8 @@ fun T05RootScreen(
                 target == LainnyaSubScreen.REPORTS ||
                 target == LainnyaSubScreen.BACKUP_RESTORE ||
                 target == LainnyaSubScreen.CENTRAL_CATALOG ||
-                target == LainnyaSubScreen.CENTRAL_UNPRICED)
+                target == LainnyaSubScreen.CENTRAL_UNPRICED ||
+                target == LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT)
         ) {
             showOwnerOnlyNotice(
                 when (target) {
@@ -588,6 +601,7 @@ fun T05RootScreen(
                     LainnyaSubScreen.BACKUP_RESTORE -> "Backup & Restore Data"
                     LainnyaSubScreen.CENTRAL_CATALOG -> "Katalog Pusat Premium"
                     LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
+                    LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT -> "Asisten Essential Oil"
                     LainnyaSubScreen.MENU,
                     LainnyaSubScreen.CATEGORY_DETAIL,
                     LainnyaSubScreen.CATALOG,
@@ -598,6 +612,15 @@ fun T05RootScreen(
                     LainnyaSubScreen.BLEND_ASSISTANT -> "Pengaturan Pemilik"
                 }
             )
+            return
+        }
+        if (target == LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT &&
+            (t22ViewModel == null || t22State?.moduleEnabled != true)
+        ) {
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar("Modul Asisten Essential Oil belum diaktifkan.")
+            }
             return
         }
         if (target == LainnyaSubScreen.STOCK_OPNAME && !state.isOwner && t18OpnameState?.canPerform != true) {
@@ -643,6 +666,7 @@ fun T05RootScreen(
             LainnyaSubScreen.BACKUP_RESTORE -> t13ViewModel?.loadStatus()
             LainnyaSubScreen.PROMOTIONS_LOYALTY -> t17ViewModel?.loadAll()
             LainnyaSubScreen.BLEND_ASSISTANT -> t21ViewModel?.loadAll()
+            LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT -> t22ViewModel?.refreshModuleStatus()
             else -> target.toT05TabOrNull()?.let { viewModel.selectTab(it) }
         }
     }
@@ -708,6 +732,13 @@ fun T05RootScreen(
             }
             t21ViewModel != null && t21State?.hasOpenDialog == true -> {
                 t21ViewModel.dismissCustomerPickerDialog()
+            }
+            t22ViewModel != null && t22State?.hasOpenDialog == true -> {
+                if (t22State.referenceForm != null) {
+                    t22ViewModel.dismissReferenceDialog()
+                } else {
+                    t22ViewModel.dismissIngredientDialog()
+                }
             }
             t16ViewModel != null && t16State?.hasOpenDialog == true -> {
                 t16ViewModel.closeTopDialog()
@@ -1310,6 +1341,17 @@ fun T05RootScreen(
                                             } else {
                                                 null
                                             },
+                                            isEssentialOilModuleEnabled = state.isOwner && t22State?.moduleEnabled == true,
+                                            onToggleEssentialOilModule = if (state.isOwner && t22ViewModel != null) {
+                                                { enabled -> t22ViewModel.setModuleEnabled(enabled) }
+                                            } else {
+                                                null
+                                            },
+                                            onOpenEssentialOilAssistant = if (state.isOwner && t22ViewModel != null && t22State?.moduleEnabled == true) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
                                             onOwnerOnlyLockedClick = ::showOwnerOnlyNotice,
                                             onDismissBanner = viewModel::clearBanner
                                         )
@@ -1738,33 +1780,20 @@ fun T05RootScreen(
 
                                 LainnyaSubScreen.BLEND_ASSISTANT -> {
                                     if (t21ViewModel != null && t21State != null) {
-                                        T21BlendAssistantScreen(
+                                        T21BlendAssistantRoute(
+                                            viewModel = t21ViewModel,
                                             state = t21State,
-                                            isWide = isWide,
-                                            onSelectPhoneTab = t21ViewModel::selectPhoneTab,
-                                            onAromaQueryChange = t21ViewModel::updateAromaQuery,
-                                            onSelectAromaFilter = t21ViewModel::selectAromaFilter,
-                                            onAddAroma = t21ViewModel::addAromaCandidate,
-                                            onRemoveComponent = t21ViewModel::removeComponent,
-                                            onUpdateComponentPercentage = t21ViewModel::updateComponentPercentage,
-                                            onUpdateFormulaName = t21ViewModel::updateFormulaName,
-                                            onUpdateTargetTotalMl = t21ViewModel::updateTargetTotalMl,
-                                            onUpdateTestNotes = t21ViewModel::updateTestNotes,
-                                            onStartNewDraft = t21ViewModel::startNewFormulaDraft,
-                                            onSaveFormula = t21ViewModel::saveFormula,
-                                            onOpenCustomerPicker = t21ViewModel::openCustomerPickerDialog,
-                                            onDismissCustomerPicker = t21ViewModel::dismissCustomerPickerDialog,
-                                            onCustomerSearchChange = t21ViewModel::updateCustomerSearchQuery,
-                                            onSelectCustomer = t21ViewModel::selectCustomer,
-                                            onToggleIncludeArchived = t21ViewModel::toggleIncludeArchivedFormulas,
-                                            onRefreshFormulas = {
-                                                t21State.selectedCustomer?.let { c -> t21ViewModel.loadCustomerFormulas(c.id) }
-                                            },
-                                            onSelectFormula = t21ViewModel::openFormulaDetail,
-                                            onLoadVersionIntoDraft = t21ViewModel::loadVersionIntoDraft,
-                                            onSetFormulaStatus = t21ViewModel::setFormulaStatus,
-                                            onRefreshAromas = t21ViewModel::searchAromas,
-                                            onDismissBanner = t21ViewModel::clearBanner
+                                            isWide = isWide
+                                        )
+                                    }
+                                }
+
+                                LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT -> {
+                                    if (state.isOwner && t22ViewModel != null && t22State != null && t22State.moduleEnabled) {
+                                        T22EssentialOilRoute(
+                                            viewModel = t22ViewModel,
+                                            state = t22State,
+                                            isWide = isWide
                                         )
                                     }
                                 }
@@ -2733,6 +2762,7 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.CENTRAL_UNPRICED -> "Harga Belum Diatur"
     LainnyaSubScreen.PROMOTIONS_LOYALTY -> "Promosi & Loyalitas"
     LainnyaSubScreen.BLEND_ASSISTANT -> "Asisten Racik Aroma"
+    LainnyaSubScreen.ESSENTIAL_OIL_ASSISTANT -> "Asisten Essential Oil"
 }
 
 @Composable
@@ -2757,6 +2787,42 @@ private fun AccountIdentityInfoRow(
             modifier = Modifier.testTag(valueTestTag)
         )
     }
+}
+
+@Composable
+private fun T21BlendAssistantRoute(
+    viewModel: T21BlendAssistantViewModel,
+    state: com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantUiState,
+    isWide: Boolean
+) {
+    T21BlendAssistantScreen(
+        state = state,
+        isWide = isWide,
+        onSelectPhoneTab = viewModel::selectPhoneTab,
+        onAromaQueryChange = viewModel::updateAromaQuery,
+        onSelectAromaFilter = viewModel::selectAromaFilter,
+        onAddAroma = viewModel::addAromaCandidate,
+        onRemoveComponent = viewModel::removeComponent,
+        onUpdateComponentPercentage = viewModel::updateComponentPercentage,
+        onUpdateFormulaName = viewModel::updateFormulaName,
+        onUpdateTargetTotalMl = viewModel::updateTargetTotalMl,
+        onUpdateTestNotes = viewModel::updateTestNotes,
+        onStartNewDraft = viewModel::startNewFormulaDraft,
+        onSaveFormula = viewModel::saveFormula,
+        onOpenCustomerPicker = viewModel::openCustomerPickerDialog,
+        onDismissCustomerPicker = viewModel::dismissCustomerPickerDialog,
+        onCustomerSearchChange = viewModel::updateCustomerSearchQuery,
+        onSelectCustomer = viewModel::selectCustomer,
+        onToggleIncludeArchived = viewModel::toggleIncludeArchivedFormulas,
+        onRefreshFormulas = {
+            state.selectedCustomer?.let { c -> viewModel.loadCustomerFormulas(c.id) }
+        },
+        onSelectFormula = viewModel::openFormulaDetail,
+        onLoadVersionIntoDraft = viewModel::loadVersionIntoDraft,
+        onSetFormulaStatus = viewModel::setFormulaStatus,
+        onRefreshAromas = viewModel::searchAromas,
+        onDismissBanner = viewModel::clearBanner
+    )
 }
 
 private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {

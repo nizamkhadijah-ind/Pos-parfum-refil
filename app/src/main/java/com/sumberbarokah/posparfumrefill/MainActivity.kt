@@ -50,6 +50,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t18.T18NonSaleStockOutView
 import com.sumberbarokah.posparfumrefill.presentation.t18.T18StockOpnameViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantViewModel
+import com.sumberbarokah.posparfumrefill.presentation.t22.T22EssentialOilViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundDark
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosBackgroundLight
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
@@ -384,6 +385,23 @@ class MainActivity : ComponentActivity() {
                             )["t21_blend_$sessionKey", T21BlendAssistantViewModel::class.java]
                         }
 
+                        val t22Deps = remember(authenticatedSession.tenantId, authenticatedSession.userId, authenticatedSession.role, dbGeneration) {
+                            if (authenticatedSession.role == UserRole.OWNER) {
+                                (container.openT22Dependencies() as? DomainResult.Success)?.data
+                            } else {
+                                null
+                            }
+                        }
+                        val t22ViewModel = t22Deps?.let { deps ->
+                            ViewModelProvider(
+                                this,
+                                T22EssentialOilViewModel.Factory(
+                                    deps = deps,
+                                    session = authenticatedSession
+                                )
+                            )["t22_essential_oil_$sessionKey", T22EssentialOilViewModel::class.java]
+                        }
+
                         T05RootScreen(
                             viewModel = t05ViewModel,
                             onExitWorkspace = { stayInLicenseStatus = true },
@@ -418,7 +436,8 @@ class MainActivity : ComponentActivity() {
                             t18OpnameViewModel = t18OpnameViewModel,
                             t18NonSaleViewModel = t18NonSaleViewModel,
                             t19ViewModel = t19ViewModel,
-                            t21ViewModel = t21ViewModel
+                            t21ViewModel = t21ViewModel,
+                            t22ViewModel = t22ViewModel
                         )
                     } else {
                         T04RootScreen(

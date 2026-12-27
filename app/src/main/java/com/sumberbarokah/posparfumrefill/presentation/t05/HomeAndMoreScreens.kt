@@ -46,6 +46,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -1065,6 +1066,9 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     onOpenCentralUnpriced: (() -> Unit)? = null,
     centralUnpricedCount: Int = 0,
     onOpenBlendAssistant: (() -> Unit)? = null,
+    isEssentialOilModuleEnabled: Boolean = false,
+    onToggleEssentialOilModule: ((Boolean) -> Unit)? = null,
+    onOpenEssentialOilAssistant: (() -> Unit)? = null,
     onOpenQrActivation: (() -> Unit)?,
     onOpenStoreProfile: (() -> Unit)?,
     onOwnerOnlyLockedClick: (String) -> Unit,
@@ -1215,6 +1219,58 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                                 accentColor = posBrandAccentColor(),
                                 enabled = true,
                                 modifier = Modifier.testTag("t21_lainnya_blend_assistant")
+                            )
+                        }
+
+                        if (state.isOwner && onToggleEssentialOilModule != null) {
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("t22_lainnya_essential_oil_toggle")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Aktifkan Modul Essential Oil (OWNER)",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                        Text(
+                                            text = if (isEssentialOilModuleEnabled) {
+                                                "Aktif khusus OWNER • terpisah dari POS"
+                                            } else {
+                                                "Nonaktif • sembunyikan asisten essential oil"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = isEssentialOilModuleEnabled,
+                                        onCheckedChange = onToggleEssentialOilModule,
+                                        modifier = Modifier.testTag("t22_lainnya_essential_oil_switch")
+                                    )
+                                }
+                            }
+                        }
+
+                        if (state.isOwner && isEssentialOilModuleEnabled && onOpenEssentialOilAssistant != null) {
+                            T05ActionListRow(
+                                title = "Asisten Essential Oil",
+                                subtitle = "Master bahan essential oil, referensi keselamatan eksternal, Blending & Layering (OWNER)",
+                                icon = Icons.Rounded.Star,
+                                onClick = onOpenEssentialOilAssistant,
+                                accentColor = posBrandAccentColor(),
+                                enabled = true,
+                                modifier = Modifier.testTag("t22_lainnya_essential_oil_assistant")
                             )
                         }
 

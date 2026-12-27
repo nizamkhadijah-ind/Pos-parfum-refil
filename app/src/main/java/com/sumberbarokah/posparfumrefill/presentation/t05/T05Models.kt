@@ -134,7 +134,8 @@ enum class LainnyaSubScreen {
     CENTRAL_CATALOG,
     CENTRAL_UNPRICED,
     PROMOTIONS_LOYALTY,
-    BLEND_ASSISTANT;
+    BLEND_ASSISTANT,
+    ESSENTIAL_OIL_ASSISTANT;
 
     fun toT05TabOrNull(): T05Tab? = when (this) {
         MENU,
@@ -156,7 +157,8 @@ enum class LainnyaSubScreen {
         CENTRAL_CATALOG,
         CENTRAL_UNPRICED,
         PROMOTIONS_LOYALTY,
-        BLEND_ASSISTANT -> null
+        BLEND_ASSISTANT,
+        ESSENTIAL_OIL_ASSISTANT -> null
     }
 }
 
