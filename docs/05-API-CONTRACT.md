@@ -693,3 +693,12 @@ Kontrak hasil:
 | `kb_claim_evidence` | `GetKnowledgeMaterialDetail` |
 
 Semua operasi membaca asset read-only; tidak ada operasi create/update/delete pada runtime POS.
+
+
+## Addendum Status Endpoint AI Cloud — 2026-12-27
+
+Endpoint AI Gateway pada addendum 2026-12-26 merupakan **kontrak kandidat Backlog V2**, bukan endpoint MVP yang harus tersedia atau dipanggil aplikasi saat ini.
+
+- Tidak ada base URL produksi, deployment, credential, atau pemanggilan HTTP Gateway yang menjadi syarat build/rilis MVP.
+- Use case T21/T22 yang termasuk MVP tetap lokal/offline sebagaimana kontrak domainnya.
+- Endpoint analisis generatif T21/T22 hanya boleh diimplementasikan setelah V2 disetujui dan kontrak, provider, biaya, privasi, serta keamanan ditinjau kembali.
