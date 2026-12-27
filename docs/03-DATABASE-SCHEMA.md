@@ -546,3 +546,26 @@ Dataset pengetahuan fragrance adalah database global lokal, read-only, dan berve
 - Database read-only bagi runtime. Pembaruan dataset melalui versi asset yang eksplisit; tidak melalui edit OWNER/KASIR.
 - Tidak wajib membuat embedding/vector table pada MVP. Gunakan SQLite FTS/index hanya bila pengukuran menunjukkan perlu; query terbatas dan lazy.
 - Tabel di atas adalah skema konseptual asset knowledge. Jangan menambah Room migration produksi sampai implementasi T21/T22-KB secara eksplisit menetapkan lokasi database dan strategi asset; jangan mengubah schema operasional tenant sebagai efek samping.
+
+
+## Addendum T21/T22-KB — Model Data Compendium Fragrance Orisinal — 2026-12-27
+
+Compendium adalah asset pengetahuan orisinal milik proyek, terpisah dari tabel operasional tenant dan katalog parfum jadi. Implementasi awal mengutamakan asset database read-only berversi; jangan menambah tabel Room tenant atau migrasi Room hanya untuk menampung knowledge base.
+
+Model logis minimum asset:
+- `kb_dataset_metadata`: dataset_id, dataset_version, schema_version, created_at, content_hash, release_status.
+- `kb_material`: material_id stabil, preferred_name, material_type, chemical_identity_status, record_status.
+- `kb_material_name`: material_id, name, normalized_name, language, name_type, verification_status.
+- `kb_claim`: claim_id, material_id, claim_type, claim_value, claim_status, reviewed_at.
+- `kb_source`: source_id, publisher_or_contributor, title, dataset_or_edition, version_or_date, source_identifier, source_url, license_name, usage_rights_status, reviewed_at.
+- `kb_claim_evidence`: evidence_id, claim_id, source_id, locator, evidence_note, access_date, verification_status.
+
+Ketentuan:
+- Satu material dapat memiliki banyak nama, klaim, sumber, dan evidence.
+- Satu klaim dapat didukung beberapa evidence; satu sumber dapat mendukung banyak klaim.
+- `claim_type` minimal membedakan CHEMICAL_IDENTITY, OLFACTORY_CHARACTER, ODOR_FAMILY, PERFUMERY_FUNCTION, dan OTHER.
+- Status klaim minimal VERIFIED, INCOMPLETE, CONFLICT, dan UNREVIEWED.
+- Hak sumber minimal ALLOWED, METADATA_ONLY, PENDING_REVIEW, dan NOT_ALLOWED. Hanya ALLOWED yang boleh menyumbang konten ke asset rilis.
+- Nilai yang tidak diketahui disimpan NULL; jangan mengisi melalui tebakan atau inferensi tanpa label.
+- Identifier eksternal (mis. CAS/PubChem CID) adalah atribut identitas dengan provenance, bukan pengganti nama internal stabil.
+- Ini model logis asset knowledge, bukan instruksi membuat tabel Room tenant. Format fisik boleh berupa SQLite read-only terpisah atau format asset terindeks yang memenuhi batas memori.
