@@ -507,7 +507,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 **Ketergantungan:** T21/T22-KB adalah fondasi pengetahuan lokal. Integrasi AI cloud tetap ditunda sampai Gateway disetujui dan diselesaikan; pekerjaan Compendium dan fungsi POS offline tidak boleh membuat repository/backend/aplikasi baru.
 ### T23 — Laporan Lanjutan dan Kesiapan Produksi
-**Prasyarat:** T14–T19, T21, T22, T21/T22-KB, dan T21/T22-GW (termasuk seluruh acceptance criteria AI cloud) yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
+**Prasyarat:** T14–T19, T21, T22, dan T21/T22-KB yang disepakati sebagai fitur rilis telah LULUS. T21/T22-GW dipindahkan ke Backlog V2 dan bukan prasyarat T23. T20 tidak menjadi prasyarat.  
 **Target file:** `domain/report/advanced/**`, dashboard/report UI, performance/security tests, release configuration.  
 **Acceptance Criteria:**
 - Laporan stok, produk/aroma terlaris/lambat, kedaluwarsa, pembelian ulang, dan nilai modal tertahan sesuai fitur yang disepakati.
@@ -768,3 +768,12 @@ Acceptance Criteria tambahan:
 - Simulasi provider timeout, quota exhausted, malformed response, invalid tenant, entitlement denied, dan abuse rate limit lulus.
 - Gateway tidak dipanggil pada startup, login, transaksi, atau checkout POS; kegagalannya tidak mengganggu fungsi lokal/offline.
 - Free tier hanya digunakan sesuai ketentuan provider untuk development/pilot; konfigurasi produksi memiliki usage cap dan keputusan biaya yang disetujui.
+
+## Addendum Keputusan AI Gateway — 2026-12-27
+
+- T21/T22-GW dipindahkan dari dependency MVP ke Backlog V2.
+- T23 hanya mensyaratkan fondasi/fungsi lokal T21/T22 dan T21/T22-KB yang tercantum pada acceptance criteria MVP; tidak menunggu backend, deployment, endpoint, atau pengujian provider AI cloud.
+- Tambahkan pekerjaan T21/T22-GW sebagai kandidat **V2-10 — AI Gateway dan Integrasi AI Cloud**. Prasyaratnya: T23 LULUS serta persetujuan scope, provider, biaya, privasi, keamanan, dan operasional.
+- Target V2-10: repository/backend platform yang disetujui, konfigurasi deployment/secret manager, endpoint AI T21/T22, contract/integration/security tests.
+- Acceptance V2-10: HTTPS; autentikasi tenant/device; role dan entitlement; tenant isolation; schema/payload/token validation; rate limit/usage cap; timeout; provider secret server-side; response validation; minimisasi logging/PII; offline/failure isolation; dan tidak ada dampak terhadap POS lokal.
+- Tidak boleh membuat repository/backend atau mulai V2-10 sebelum T23 selesai dan keputusan V2 disetujui.
