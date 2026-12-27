@@ -1,0 +1,15 @@
+{
+  "dataset_id": "pos-parfum-fragrance-compendium",
+  "dataset_version": "0.0.0-empty",
+  "schema_version": 1,
+  "created_at": "2026-12-27T00:00:00Z",
+  "content_hash": "aa469e9d21bd32931102caee5115b6832d574d575c6b9bfb12603913e62e65b9",
+  "db_sha256": "8aa8bdbd8174d8ebf989c0cfbae8d490fe6b233b8759b64d9df670a134652dbd",
+  "release_status": "EMPTY_DRAFT",
+  "material_count": 0,
+  "name_count": 0,
+  "claim_count": 0,
+  "source_count": 0,
+  "evidence_count": 0,
+  "db_size_bytes": 94208
+}

@@ -142,8 +142,11 @@ import com.sumberbarokah.posparfumrefill.domain.blendassistant.ListCustomerBlend
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.SaveBlendFormulaVersionUseCase
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.SearchBlendAromasUseCase
 import com.sumberbarokah.posparfumrefill.domain.blendassistant.SetBlendFormulaStatusUseCase
+import com.sumberbarokah.posparfumrefill.data.local.knowledge.compendium.CompendiumAssetOpener
+import com.sumberbarokah.posparfumrefill.data.repository.SqliteLocalFragranceCompendiumRepository
 import com.sumberbarokah.posparfumrefill.domain.knowledge.FragranceKnowledgeRepository
 import com.sumberbarokah.posparfumrefill.domain.knowledge.RetrieveT21RawMaterialContextUseCase
+import com.sumberbarokah.posparfumrefill.domain.knowledge.compendium.LocalFragranceCompendiumRepository
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21Dependencies
 import com.sumberbarokah.posparfumrefill.data.repository.RoomEssentialOilRepository
 import com.sumberbarokah.posparfumrefill.domain.essentialoil.AddEssentialOilSafetyReferenceUseCase
@@ -337,6 +340,10 @@ class T04AppContainer(context: Context) {
     private val knowledgeDbOpener by lazy { FragranceKnowledgeDatabaseOpener(appContext) }
     private val fragranceKnowledgeRepo: FragranceKnowledgeRepository by lazy {
         RoomFragranceKnowledgeRepository(opener = knowledgeDbOpener)
+    }
+    private val compendiumAssetOpener by lazy { CompendiumAssetOpener(appContext) }
+    private val localFragranceCompendiumRepo: LocalFragranceCompendiumRepository by lazy {
+        SqliteLocalFragranceCompendiumRepository(opener = compendiumAssetOpener)
     }
 
     @Volatile
@@ -1143,9 +1150,13 @@ class T04AppContainer(context: Context) {
 
     fun openFragranceKnowledgeRepository(): FragranceKnowledgeRepository = fragranceKnowledgeRepo
 
+    fun openLocalFragranceCompendiumRepository(): LocalFragranceCompendiumRepository =
+        localFragranceCompendiumRepo
+
     fun close() {
         centralCatalogRepo.clearMemoryCache()
         fragranceKnowledgeRepo.close()
+        localFragranceCompendiumRepo.close()
         openDatabase?.close()
         openDatabase = null
     }
