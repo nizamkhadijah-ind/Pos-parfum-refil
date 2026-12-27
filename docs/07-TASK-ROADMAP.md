@@ -482,26 +482,30 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 - Offline/Gateway/provider/quota/invalid response tidak crash dan tidak mengubah data POS.
 - Migrasi eksplisit v13→v14 (atau versi aktual→berikutnya), non-destructive, schema export, dan migration test.
 
-### T21/T22-KB — Dataset Fragrance Independen dan Local Fragrance Knowledge Engine
-**Prasyarat:** T15 selesai; keputusan multi-source independen disetujui; daftar sumber, lisensi, dan hak distribusi untuk setiap field telah diperiksa sebelum data masuk asset rilis.
-**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; source/evidence provenance model; schema/asset version metadata; unit, migration/asset, performance tests; update terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, `docs/05-API-CONTRACT.md`.
+### T21/T22-KB — Compendium Fragrance Milik Proyek dan Local Fragrance Knowledge Engine
+
+**Prasyarat:** T15 selesai; keputusan membangun Compendium orisinal milik proyek telah disetujui. Sebelum suatu data masuk asset rilis, legalitas sumber, hak penggunaan komersial, dan hak redistribusi offline wajib diperiksa.
+
+**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; model bahan, klaim, sumber, dan evidence; metadata versi dataset; unit, asset-integrity, dan performance tests; pembaruan terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, dan `docs/05-API-CONTRACT.md`.
+
 **Acceptance Criteria:**
-- IFF 14th Edition hanya menjadi referensi cakupan internal (`SCOPE_REFERENCE`), bukan sumber data utama, bukan feed impor, dan bukan provenance konten aplikasi.
-- Dilarang melakukan bulk extraction/scraping atau menyalin daftar bahan terkurasi, deskripsi, tabel, maupun struktur/seleksi khas IFF ke repository atau asset aplikasi.
-- Kandidat bahan harus diverifikasi dan direkam secara independen melalui sumber lain yang sah; setiap klaim memiliki evidence/provenance sesuai jenisnya.
-- PubChem dapat digunakan untuk identitas kimia dan identifier; deskripsi olfaktori wajib didukung sumber olfaktori/ilmiah yang sesuai. PubChem tidak dianggap sebagai sumber aroma.
-- TGSC atau sumber komersial lain tidak boleh di-scrape/disalin tanpa izin eksplisit. Periksa lisensi, provenance kontributor, hak penggunaan komersial, dan redistribusi offline per sumber/dataset.
-- Deskripsi olfaktori ditulis independen berdasarkan bukti sah, bukan parafrasa dekat dari IFF/TGSC atau sumber lain. Jika sumber bertentangan, tandai CONFLICT; jika bukti tidak cukup, field tetap NULL/INCOMPLETE.
-- Skema mendukung banyak sumber/evidence per bahan dan per klaim; provenance tidak boleh hanya berupa satu URL generik untuk seluruh record.
-- Tidak ada PDF mentah atau salinan konten berhak cipta tanpa izin di APK/repository. Sumber dengan hak tidak jelas tidak boleh masuk asset produksi.
-- Dataset adalah referensi bahan baku fragrance, bukan katalog parfum jadi dan bukan database keselamatan essential oil.
-- Lookup/retrieval lokal berjalan offline, read-only, terbatas, terindeks seperlunya, dan lazy; tidak memuat seluruh dataset ke RAM.
-- T21 product notes tetap berasal dari katalog produk; missing notes tidak diisi dari knowledge bahan, IFF, fuzzy matching, atau AI.
-- Pengukuran ukuran asset, cold-start, query latency, dan peak memory pada perangkat Android target RAM 4 GB tersedia; optimasi hanya bila hasil menunjukkan masalah.
-- Jangan menambah Room migration/schema operasional tenant tanpa keputusan implementasi terpisah; asset knowledge dapat memiliki schema/version sendiri.
+- Produk pengetahuan yang dibangun adalah **Compendium fragrance orisinal milik proyek**, disusun dan ditulis sendiri berdasarkan riset independen. Bukan salinan, ekstraksi, atau turunan dekat dari Compendium/pangkalan data milik pihak lain.
+- Tidak menggunakan IFF sebagai dataset, feed impor, sumber provenance, maupun dasar untuk menyalin susunan/seleksi bahan. Kandidat bahan harus ditentukan dan diverifikasi secara independen.
+- Setiap bahan memiliki identitas stabil; nama umum, nama kimia, sinonim, CAS, dan identifier eksternal tidak boleh digabung hanya karena kemiripan nama.
+- Setiap klaim (identitas, sifat kimia, karakter olfaktori, odor family, fungsi perfumery, atau informasi lain) memiliki satu atau lebih evidence yang sesuai. Sumber identitas kimia tidak otomatis menjadi bukti karakter aroma.
+- PubChem boleh dipakai untuk identitas/identifier kimia, bukan sebagai bukti deskripsi aroma. Sumber komersial/berhak cipta tidak boleh di-scrape atau disalin tanpa izin eksplisit.
+- Deskripsi aroma ditulis dengan redaksi orisinal berdasarkan bukti independen yang sah; bukan parafrasa dekat. Klaim yang bertentangan ditandai CONFLICT; bukti tidak cukup ditandai INCOMPLETE/NULL.
+- Provenance mencatat penerbit/kontributor, judul/dataset, versi/tanggal, URL atau identifier, locator, tanggal akses/review, lisensi/hak penggunaan, dan status verifikasi.
+- Sumber yang hak penggunaan komersial atau redistribusi offline-nya belum jelas tidak boleh menyumbang konten ke asset produksi.
+- Tidak ada PDF mentah, tabel, teks deskriptif, atau konten terlindungi tanpa izin di repository maupun APK.
+- Compendium berisi pengetahuan bahan baku fragrance; bukan katalog parfum jadi dan bukan database keselamatan essential oil.
+- Lookup/pencarian lokal berjalan offline, read-only, terbatas, terindeks seperlunya, dan lazy; tidak memuat seluruh dataset ke RAM.
+- T21 product notes tetap berasal dari katalog produk. Missing notes tidak boleh diisi dari Compendium, pencocokan fuzzy, atau AI.
+- Ukuran asset, cold-start, query latency, dan peak memory diukur pada perangkat Android target RAM 4 GB.
+- Dataset memiliki versi dan pemeriksaan integritas; pembaruan dataset tidak merusak katalog, formula, maupun data tenant.
+- Tidak menambah Room migration/schema operasional tenant tanpa keputusan implementasi terpisah; gunakan asset read-only bila sudah mencukupi.
 
-**Ketergantungan integrasi AI:** T21/T22-KB dan T21/T22-GW harus lulus sebelum analisis cloud T21/T22 diaktifkan. Formula lokal dan POS tidak menunggu Gateway.
-
+**Ketergantungan:** T21/T22-KB adalah fondasi pengetahuan lokal. Integrasi AI cloud tetap ditunda sampai Gateway disetujui dan diselesaikan; pekerjaan Compendium dan fungsi POS offline tidak boleh membuat repository/backend/aplikasi baru.
 ### T23 — Laporan Lanjutan dan Kesiapan Produksi
 **Prasyarat:** T14–T19, T21, T22, T21/T22-KB, dan T21/T22-GW (termasuk seluruh acceptance criteria AI cloud) yang disepakati sebagai fitur rilis telah LULUS. T20 tidak menjadi prasyarat.  
 **Target file:** `domain/report/advanced/**`, dashboard/report UI, performance/security tests, release configuration.  
