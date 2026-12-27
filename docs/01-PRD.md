@@ -744,3 +744,14 @@ Keputusan ini menggantikan addendum sumber Local Fragrance Knowledge tanggal 202
 - Hak penggunaan komersial dan redistribusi offline harus jelas sebelum konten dimasukkan ke asset rilis.
 - Compendium ini khusus pengetahuan bahan baku fragrance; bukan katalog parfum jadi dan bukan referensi keselamatan essential oil.
 - Pencarian lokal/offline bersifat read-only, lazy, dan tidak memuat seluruh dataset ke RAM. Pekerjaan ini tidak memerlukan aplikasi, repository, backend, atau Gateway baru.
+
+
+## Addendum Keputusan Scope AI Gateway — 2026-12-27
+
+Keputusan terbaru ini **menggantikan addendum AI Gateway 2026-12-26 sejauh menyatakan Gateway sebagai bagian MVP atau prasyarat T23**.
+
+- AI Gateway dan seluruh integrasi AI cloud T21/T22 dipindahkan ke **Backlog V2**.
+- Tidak ada repository/backend baru, deployment Gateway, secret server, atau infrastruktur cloud yang dibuat dalam penyelesaian MVP Pos-Parfum-Refill.
+- T21/T22 tetap mencakup fungsi lokal/offline, penyimpanan formula, pembacaan data lokal, validasi, dan seluruh perilaku yang tidak memerlukan AI cloud.
+- Analisis generatif melalui Gateway bukan acceptance criterion MVP dan tidak menghalangi T23 maupun uji kesiapan produksi POS offline satu perangkat.
+- Pengembangan Gateway hanya dapat dimulai setelah MVP selesai dan scope V2, provider, biaya, privasi, keamanan, serta operasionalnya disetujui terpisah.
