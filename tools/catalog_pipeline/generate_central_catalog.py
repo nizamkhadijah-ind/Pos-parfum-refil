@@ -5,12 +5,13 @@ T15 Central Catalog Regeneration & AES-256-GCM Encryption Pipeline.
 Cleanly separates 5 stages:
   1. Read CSV sources (UTF-8 BOM safe):
        - Primary: Katalog_Pusat (strictly 11 columns)
-       - Supporting reference (read-only, NEVER merged): Kamus_Aroma (strictly 5 columns)
-  2. Validate headers, column counts, PMTX codes, empty fields, and duplicate groups.
+       - Supporting reference (read-only, NEVER merged): Kamus_Notes (strictly 4 columns)
+  2. Validate headers, column counts, PMTX-###### codes, empty fields, and duplicate groups.
      Halts with non-zero exit code and JSON report on any structural validation failure.
-  3. Reconcile & persist stable UUID manifest (PMTX -> permanent UUID).
+  3. Reconcile & persist stable UUID manifest (PMTX-###### -> permanent UUID).
      Attribute edits (Brand/Name/Notes/etc.) NEVER regenerate UUIDs.
-     Duplicate PMTX IDs or malformed IDs halt for manual reconciliation.
+     Use --reset-manifest for explicit full UUID regeneration from scratch.
+     Duplicate PMTX codes or malformed IDs halt for manual reconciliation.
   4. Encrypt compact JSON payload with AES-256-GCM (random 12-byte IV, 128-bit tag,
      bound AAD = catalogVersion|environment|recordCount|plaintextSha256) using JDK AesGcmCli.
      No permanent plaintext catalog copy is written.
@@ -52,14 +53,13 @@ EXPECTED_CATALOG_HEADERS = [
 ]
 
 EXPECTED_DICTIONARY_HEADERS = [
-    "Nama Asli",
-    "Padanan Indonesia",
-    "Kategori Ditemukan",
+    "Nama Notes Asli",
+    "Terjemahan Bahasa Indonesia",
+    "Frekuensi Kemunculan",
     "Status",
-    "Catatan",
 ]
 
-PMTX_REGEX = re.compile(r"^PMTX\d{6}$")
+PMTX_REGEX = re.compile(r"^PMTX-\d{6}$")
 PAYLOAD_SCHEMA_VERSION = 1
 
 
@@ -81,14 +81,16 @@ class ValidationReport:
     duplicate_brand_name_gender_groups: List[Dict[str, object]]
     missing_all_notes_codes: List[str]
     missing_family_codes: List[str]
-    kamus_aroma_csv: Optional[str]
-    kamus_aroma_record_count: Optional[int]
-    kamus_aroma_column_count: Optional[int]
-    kamus_aroma_bom_present: Optional[bool]
-    kamus_aroma_empty_padanan: Optional[int]
-    kamus_aroma_filled_padanan: Optional[int]
-    kamus_aroma_duplicate_terms: Optional[int]
-    kamus_aroma_status_counts: Optional[Dict[str, int]]
+    kamus_notes_csv: Optional[str]
+    kamus_notes_record_count: Optional[int]
+    kamus_notes_column_count: Optional[int]
+    kamus_notes_bom_present: Optional[bool]
+    kamus_notes_empty_translation: Optional[int]
+    kamus_notes_filled_translation: Optional[int]
+    kamus_notes_duplicate_terms: Optional[int]
+    kamus_notes_invalid_frequency: Optional[int]
+    kamus_notes_status_counts: Optional[Dict[str, int]]
+    manifest_reset: bool
     removed_manifest_codes: List[str]
     newly_assigned_codes: int
     preserved_existing_codes: int
@@ -109,14 +111,16 @@ class ValidationReport:
             "duplicate_brand_name_gender_groups": self.duplicate_brand_name_gender_groups,
             "missing_all_notes_codes": self.missing_all_notes_codes,
             "missing_family_codes": self.missing_family_codes,
-            "kamus_aroma_csv": self.kamus_aroma_csv,
-            "kamus_aroma_record_count": self.kamus_aroma_record_count,
-            "kamus_aroma_column_count": self.kamus_aroma_column_count,
-            "kamus_aroma_bom_present": self.kamus_aroma_bom_present,
-            "kamus_aroma_empty_padanan": self.kamus_aroma_empty_padanan,
-            "kamus_aroma_filled_padanan": self.kamus_aroma_filled_padanan,
-            "kamus_aroma_duplicate_terms": self.kamus_aroma_duplicate_terms,
-            "kamus_aroma_status_counts": self.kamus_aroma_status_counts,
+            "kamus_notes_csv": self.kamus_notes_csv,
+            "kamus_notes_record_count": self.kamus_notes_record_count,
+            "kamus_notes_column_count": self.kamus_notes_column_count,
+            "kamus_notes_bom_present": self.kamus_notes_bom_present,
+            "kamus_notes_empty_translation": self.kamus_notes_empty_translation,
+            "kamus_notes_filled_translation": self.kamus_notes_filled_translation,
+            "kamus_notes_duplicate_terms": self.kamus_notes_duplicate_terms,
+            "kamus_notes_invalid_frequency": self.kamus_notes_invalid_frequency,
+            "kamus_notes_status_counts": self.kamus_notes_status_counts,
+            "manifest_reset": self.manifest_reset,
             "removed_manifest_codes": self.removed_manifest_codes,
             "newly_assigned_codes": self.newly_assigned_codes,
             "preserved_existing_codes": self.preserved_existing_codes,
@@ -208,7 +212,7 @@ def validate_catalog(
         code = record["ID Parfum"]
         if not PMTX_REGEX.match(code):
             errors.append(
-                f"Row {line_no}: invalid ID Parfum '{code}' (expected ^PMTX\\d{{6}}$)."
+                f"Row {line_no}: invalid ID Parfum '{code}' (expected ^PMTX-\\d{{6}}$)."
             )
             continue
         if code in seen_codes:
@@ -291,23 +295,24 @@ def validate_catalog(
 
 
 def validate_dictionary_readonly(dict_path: Path) -> Dict[str, object]:
-    """Read-only validation of Kamus_Aroma.csv. NEVER merged into central catalog."""
+    """Read-only validation of Kamus_Notes CSV (4 columns). NEVER merged into central catalog."""
     header, rows, bom_present = read_csv_rows(dict_path)
     errors: List[str] = []
     warnings: List[str] = []
 
     if len(header) != len(EXPECTED_DICTIONARY_HEADERS) or header != EXPECTED_DICTIONARY_HEADERS:
         errors.append(
-            f"Invalid Kamus_Aroma header: expected {len(EXPECTED_DICTIONARY_HEADERS)} cols "
+            f"Invalid Kamus_Notes header: expected {len(EXPECTED_DICTIONARY_HEADERS)} cols "
             f"{EXPECTED_DICTIONARY_HEADERS}, got {len(header)} cols {header}"
         )
         return {
             "bom_present": bom_present,
             "column_count": len(header),
             "record_count": 0,
-            "empty_padanan": 0,
-            "filled_padanan": 0,
+            "empty_translation": 0,
+            "filled_translation": 0,
             "duplicate_terms": 0,
+            "invalid_frequency": 0,
             "status_counts": {},
             "errors": errors,
             "warnings": warnings,
@@ -315,14 +320,15 @@ def validate_dictionary_readonly(dict_path: Path) -> Dict[str, object]:
 
     seen_terms = set()
     dup_terms = 0
-    empty_padanan = 0
-    filled_padanan = 0
+    empty_translation = 0
+    filled_translation = 0
+    invalid_frequency = 0
     status_counter: Counter[str] = Counter()
 
     for line_no, row in rows:
         if len(row) != len(EXPECTED_DICTIONARY_HEADERS):
             errors.append(
-                f"Kamus_Aroma row {line_no}: expected {len(EXPECTED_DICTIONARY_HEADERS)} columns, got {len(row)}."
+                f"Kamus_Notes row {line_no}: expected {len(EXPECTED_DICTIONARY_HEADERS)} columns, got {len(row)}."
             )
             continue
         term = row[0].strip().lower()
@@ -330,26 +336,35 @@ def validate_dictionary_readonly(dict_path: Path) -> Dict[str, object]:
             dup_terms += 1
         seen_terms.add(term)
 
-        padanan = row[1].strip()
-        if padanan:
-            filled_padanan += 1
+        translation = row[1].strip()
+        if translation:
+            filled_translation += 1
         else:
-            empty_padanan += 1
+            empty_translation += 1
+
+        freq_raw = row[2].strip()
+        if freq_raw and not freq_raw.isdigit():
+            invalid_frequency += 1
 
         status_counter[row[3].strip()] += 1
 
-    if empty_padanan > 0:
+    if empty_translation > 0:
         warnings.append(
-            f"Kamus_Aroma has {empty_padanan} untranslated entries (kept strictly separate as reference only)."
+            f"Kamus_Notes has {empty_translation} untranslated entries (kept strictly separate as reference only)."
+        )
+    if invalid_frequency > 0:
+        warnings.append(
+            f"Kamus_Notes has {invalid_frequency} entries with non-integer Frekuensi Kemunculan (source kept unchanged)."
         )
 
     return {
         "bom_present": bom_present,
         "column_count": len(header),
         "record_count": len(rows),
-        "empty_padanan": empty_padanan,
-        "filled_padanan": filled_padanan,
+        "empty_translation": empty_translation,
+        "filled_translation": filled_translation,
         "duplicate_terms": dup_terms,
+        "invalid_frequency": invalid_frequency,
         "status_counts": dict(sorted(status_counter.items())),
         "errors": errors,
         "warnings": warnings,
@@ -383,17 +398,43 @@ def load_or_create_manifest(manifest_path: Path) -> Dict[str, str]:
     return validated
 
 
+def _extract_existing_uuids_lenient(manifest_path: Path) -> set[str]:
+    """Reads any previously stored UUID strings purely to prevent accidental reuse during --reset-manifest."""
+    if not manifest_path.is_file():
+        return set()
+    try:
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return set()
+    if not isinstance(raw, dict):
+        return set()
+    identities = raw.get("identities")
+    if not isinstance(identities, dict):
+        return set()
+    result: set[str] = set()
+    for val in identities.values():
+        if isinstance(val, str):
+            try:
+                result.add(str(uuid.UUID(val)))
+            except ValueError:
+                continue
+    return result
+
+
 def reconcile_uuids(
     records: List[Dict[str, str]],
     existing_manifest: Dict[str, str],
+    forbidden_uuids: Optional[set[str]] = None,
 ) -> Tuple[Dict[str, str], List[Dict[str, str]], int, int, List[str]]:
     """
-    Assign permanent UUIDs keyed STRICTLY by ID Parfum (PMTX code).
+    Assign permanent UUIDs keyed STRICTLY by ID Parfum (PMTX-###### code).
     Attribute edits (Brand/Nama/Notes/Gender/etc.) never change existing UUIDs.
     Removed codes are retained in the manifest and reported for reconciliation.
     """
     updated = dict(existing_manifest)
     used_uuids = set(updated.values())
+    if forbidden_uuids:
+        used_uuids.update(forbidden_uuids)
     newly_assigned = 0
     preserved = 0
     items_payload: List[Dict[str, str]] = []
@@ -627,7 +668,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
             "errors": all_errors,
             "warnings": all_warnings,
             "catalog_csv": str(catalog_path),
-            "kamus_aroma_csv": str(dict_path) if dict_path else None,
+            "kamus_notes_csv": str(dict_path) if dict_path else None,
         }
         report_path.write_text(json.dumps(fail_report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print("VALIDATION FAILED:", file=sys.stderr)
@@ -636,10 +677,19 @@ def run_pipeline(args: argparse.Namespace) -> int:
         return 1
 
     # Stage 3: UUID Manifest Reconciliation
-    existing_manifest = load_or_create_manifest(manifest_path)
+    if args.reset_manifest:
+        forbidden_uuids = _extract_existing_uuids_lenient(manifest_path)
+        existing_manifest = {}
+    else:
+        forbidden_uuids = None
+        existing_manifest = load_or_create_manifest(manifest_path)
     updated_manifest, items_payload, newly_assigned, preserved, removed_codes = reconcile_uuids(
-        records, existing_manifest
+        records, existing_manifest, forbidden_uuids=forbidden_uuids
     )
+    if args.reset_manifest:
+        all_warnings.append(
+            f"UUID manifest reset requested: {newly_assigned} fresh unique UUIDs assigned from scratch."
+        )
     if removed_codes:
         all_warnings.append(
             f"{len(removed_codes)} previously manifested IDs are absent in this CSV (retained in manifest for reconciliation)."
@@ -669,14 +719,16 @@ def run_pipeline(args: argparse.Namespace) -> int:
         duplicate_brand_name_gender_groups=cat_stats["duplicate_brand_name_gender_groups"],  # type: ignore[arg-type]
         missing_all_notes_codes=cat_stats["missing_all_notes_codes"],  # type: ignore[arg-type]
         missing_family_codes=cat_stats["missing_family_codes"],  # type: ignore[arg-type]
-        kamus_aroma_csv=dict_path.name if dict_path else None,
-        kamus_aroma_record_count=int(dict_stats["record_count"]) if dict_stats else None,  # type: ignore[arg-type]
-        kamus_aroma_column_count=int(dict_stats["column_count"]) if dict_stats else None,  # type: ignore[arg-type]
-        kamus_aroma_bom_present=bool(dict_stats["bom_present"]) if dict_stats else None,
-        kamus_aroma_empty_padanan=int(dict_stats["empty_padanan"]) if dict_stats else None,  # type: ignore[arg-type]
-        kamus_aroma_filled_padanan=int(dict_stats["filled_padanan"]) if dict_stats else None,  # type: ignore[arg-type]
-        kamus_aroma_duplicate_terms=int(dict_stats["duplicate_terms"]) if dict_stats else None,  # type: ignore[arg-type]
-        kamus_aroma_status_counts=dict_stats["status_counts"] if dict_stats else None,  # type: ignore[arg-type]
+        kamus_notes_csv=dict_path.name if dict_path else None,
+        kamus_notes_record_count=int(dict_stats["record_count"]) if dict_stats else None,  # type: ignore[arg-type]
+        kamus_notes_column_count=int(dict_stats["column_count"]) if dict_stats else None,  # type: ignore[arg-type]
+        kamus_notes_bom_present=bool(dict_stats["bom_present"]) if dict_stats else None,
+        kamus_notes_empty_translation=int(dict_stats["empty_translation"]) if dict_stats else None,  # type: ignore[arg-type]
+        kamus_notes_filled_translation=int(dict_stats["filled_translation"]) if dict_stats else None,  # type: ignore[arg-type]
+        kamus_notes_duplicate_terms=int(dict_stats["duplicate_terms"]) if dict_stats else None,  # type: ignore[arg-type]
+        kamus_notes_invalid_frequency=int(dict_stats["invalid_frequency"]) if dict_stats else None,  # type: ignore[arg-type]
+        kamus_notes_status_counts=dict_stats["status_counts"] if dict_stats else None,  # type: ignore[arg-type]
+        manifest_reset=bool(args.reset_manifest),
         removed_manifest_codes=removed_codes,
         newly_assigned_codes=newly_assigned,
         preserved_existing_codes=preserved,
@@ -751,8 +803,8 @@ def run_pipeline(args: argparse.Namespace) -> int:
             "ciphertext_sha256": ciphertext_sha256,
             "ciphertext_bytes": enc_path.stat().st_size,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "kamus_aroma_record_count": dict_stats["record_count"] if dict_stats else None,
-            "kamus_aroma_column_count": dict_stats["column_count"] if dict_stats else None,
+            "kamus_notes_record_count": dict_stats["record_count"] if dict_stats else None,
+            "kamus_notes_column_count": dict_stats["column_count"] if dict_stats else None,
             "warnings_count": len(all_warnings),
         }
         meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -783,8 +835,9 @@ def run_pipeline(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="T15 Central Catalog Regeneration & Encryption Pipeline")
     parser.add_argument("--catalog-csv", required=True, help="Path to Katalog_Pusat CSV (11 columns).")
-    parser.add_argument("--dictionary-csv", default=None, help="Optional path to Kamus_Aroma CSV (5 cols, read-only reference).")
+    parser.add_argument("--dictionary-csv", default=None, help="Optional path to Kamus_Notes CSV (4 cols, read-only reference).")
     parser.add_argument("--manifest", required=True, help="Path to persistent UUID manifest JSON.")
+    parser.add_argument("--reset-manifest", action="store_true", help="Discard previous manifest entries and generate fresh unique UUIDs for all catalog IDs.")
     parser.add_argument("--out-dir", required=True, help="Output directory for encrypted .enc asset & metadata.")
     parser.add_argument("--report-out", default=None, help="Output path for validation report JSON.")
     parser.add_argument("--catalog-version", required=True, help="Semantic version tag for this catalog build.")
