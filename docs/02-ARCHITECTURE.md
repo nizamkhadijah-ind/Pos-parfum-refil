@@ -1867,3 +1867,15 @@ Addendum ini menetapkan jalur AI cloud untuk T21 dan T22 tanpa mengubah prinsip 
 - Untuk T21, notes parfum jadi tetap berasal dari katalog produk yang dipilih; missing notes tidak boleh dilengkapi dari IFF, dataset bahan baku, pencocokan fuzzy, atau AI. Knowledge bahan hanya konteks tambahan bila relevan dan terverifikasi.
 - Untuk T22, IFF maupun fragrance knowledge bukan sumber keselamatan. Gunakan sumber keselamatan terpisah yang relevan dan memiliki hak penggunaan.
 - Target ukuran dataset adalah anggaran pengukuran; ukur ukuran asset, cold-start, query latency, dan peak memory pada perangkat Android target RAM 4 GB.
+
+
+## Keputusan Final Compendium Fragrance Milik Proyek — 2026-12-27
+
+Keputusan terbaru menggantikan pendekatan addendum sebelumnya yang menempatkan IFF sebagai referensi cakupan:
+
+- Proyek membangun Compendium fragrance orisinal milik sendiri. IFF bukan dataset, bukan feed impor, bukan sumber provenance, dan tidak digunakan sebagai kerangka seleksi bahan.
+- Kandidat bahan ditentukan dari kebutuhan domain dan diverifikasi secara independen. Deskripsi olfaktori ditulis sendiri berdasarkan bukti yang sah, bukan salinan atau parafrasa dekat.
+- Setiap klaim memiliki evidence/provenance sendiri; satu bahan dapat memiliki beberapa klaim dan beberapa sumber. Konflik dan kekosongan data dinyatakan secara eksplisit.
+- Konten hanya boleh masuk asset distribusi jika hak penggunaan komersial dan redistribusi offline-nya jelas.
+- Engine berjalan lokal/offline, read-only, menggunakan query/index lazy, serta tidak memuat seluruh dataset ke RAM.
+- Compendium fragrance tidak menjadi katalog parfum jadi dan tidak menjadi sumber keselamatan essential oil.
