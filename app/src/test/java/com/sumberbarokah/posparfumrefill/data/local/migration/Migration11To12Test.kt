@@ -32,7 +32,7 @@ class Migration11To12Test {
     }
 
     @Test
-    fun migration11To12_matches12JsonAndDocsContractPreservesV11DataAndEnforcesTriggers() {
+    fun migration11To12_matchesHistorical12JsonThenUpgradesCleanlyThroughV14() {
         val dbName = "migration_v11_to_v12.db"
         val dbFile = context.getDatabasePath(dbName)
         dbFile.parentFile?.mkdirs()
@@ -40,7 +40,7 @@ class Migration11To12Test {
 
         val v9Db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
         try {
-            createSchemaFrom9Json(v9Db)
+            createSchemaFromJson(v9Db, "9.json")
             v9Db.execSQL("INSERT INTO tenant VALUES ('t1', 'TK-1', 'Toko V11', 'Owner', '08123', 'ACTIVE', 1000, 1000, 1000)")
             v9Db.execSQL("INSERT INTO tenant VALUES ('t2', 'TK-2', 'Toko V11 B', 'Owner B', '08124', 'ACTIVE', 1000, 1000, 1000)")
             v9Db.execSQL("INSERT INTO app_user VALUES ('u1', 't1', 'Owner 1', 'OWNER', 1, 1000, 1000)")
@@ -70,12 +70,12 @@ class Migration11To12Test {
             v9Db.close()
         }
 
-        // Advance v9 -> v10 -> v11 using real migration implementations.
-        val v11Helper = FrameworkSQLiteOpenHelperFactory().create(
+        // Advance v9 -> v10 -> v11 -> v12 using real migrations to verify historical v12 matches 12.json (9b215d51...).
+        val v12Helper = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(dbName)
                 .callback(
-                    object : SupportSQLiteOpenHelper.Callback(DatabaseMigrations.SCHEMA_VERSION_11) {
+                    object : SupportSQLiteOpenHelper.Callback(DatabaseMigrations.SCHEMA_VERSION_12) {
                         override fun onConfigure(db: SupportSQLiteDatabase) {
                             db.setForeignKeyConstraintsEnabled(true)
                         }
@@ -85,11 +85,20 @@ class Migration11To12Test {
                         }
 
                         override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
-                            if (oldVersion == DatabaseMigrations.SCHEMA_VERSION_9 && newVersion >= DatabaseMigrations.SCHEMA_VERSION_10) {
+                            if (oldVersion <= DatabaseMigrations.SCHEMA_VERSION_9 && newVersion >= DatabaseMigrations.SCHEMA_VERSION_10) {
                                 DatabaseMigrations.MIGRATION_9_10.migrate(db)
                             }
                             if (oldVersion <= DatabaseMigrations.SCHEMA_VERSION_10 && newVersion >= DatabaseMigrations.SCHEMA_VERSION_11) {
                                 DatabaseMigrations.MIGRATION_10_11.migrate(db)
+                            }
+                            if (oldVersion <= DatabaseMigrations.SCHEMA_VERSION_11 && newVersion >= DatabaseMigrations.SCHEMA_VERSION_12) {
+                                db.execSQL(
+                                    """
+                                    INSERT INTO stock_opname (id, tenant_id, started_at, completed_at, status, created_by, approved_by, approved_at, reason)
+                                    VALUES ('so-v11', 't1', 2000, NULL, 'IN_PROGRESS', 'u1', NULL, NULL, 'Opname sebelum T19')
+                                    """.trimIndent()
+                                )
+                                DatabaseMigrations.MIGRATION_11_12.migrate(db)
                             }
                         }
                     }
@@ -97,23 +106,74 @@ class Migration11To12Test {
                 .build()
         )
         try {
-            val v11Db = v11Helper.writableDatabase
-            assertEquals(DatabaseMigrations.SCHEMA_VERSION_11, v11Db.version)
-            v11Db.execSQL(
-                """
-                INSERT INTO stock_opname (id, tenant_id, started_at, completed_at, status, created_by, approved_by, approved_at, reason)
-                VALUES ('so-v11', 't1', 2000, NULL, 'IN_PROGRESS', 'u1', NULL, NULL, 'Opname sebelum T19')
-                """.trimIndent()
+            val v12Db = v12Helper.writableDatabase
+            assertEquals(DatabaseMigrations.SCHEMA_VERSION_12, v12Db.version)
+            assertEquals(
+                DatabaseMigrations.SCHEMA_VERSION_12.toString(),
+                metadataValue(v12Db, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
             )
             assertEquals(
-                DatabaseMigrations.SCHEMA_VERSION_11.toString(),
-                metadataValue(v11Db, DatabaseMigrations.METADATA_KEY_SCHEMA_VERSION)
+                "9b215d51b9c2f058738bd7cc7a1fa7e3",
+                loadSchemaJson("12.json").getJSONObject("database").getString("identityHash")
             )
+
+            // Verify exact historical v12 tables match restored 12.json
+            val historicalT19Tables = setOf(
+                "customer_fragrance_preference",
+                "customer_segment",
+                "customer_segment_member",
+                "customer_import_job",
+                "customer_import_row"
+            )
+            assertTrue("Historical v12 must contain customer_import_job", tableExists(v12Db, "customer_import_job"))
+            assertFalse("Historical v12 must not contain customer_import_batch", tableExists(v12Db, "customer_import_batch"))
+            assertMatchesSchemaJson(v12Db, schemaFileName = "12.json", tables = historicalT19Tables)
+
+            // Legacy triggers work on historical v12
+            assertThrowsConstraint {
+                v12Db.execSQL(
+                    "INSERT INTO customer_fragrance_preference VALUES ('pf-empty', 't1', 'c1', NULL, '   ', 'LIKES', 2500)"
+                )
+            }
+            v12Db.execSQL(
+                "INSERT INTO customer_fragrance_preference VALUES ('pf-hist', 't1', 'c1', 'p1', 'Manis elegan', 'LIKES', 2500)"
+            )
+            v12Db.execSQL(
+                "INSERT INTO customer_segment VALUES ('seg-hist', 't1', 'VIP Historis', 'Dari v12', 1, 2500)"
+            )
+            v12Db.execSQL(
+                "INSERT INTO customer_segment_member VALUES ('sm-hist', 't1', 'seg-hist', 'c1', 2500)"
+            )
+            v12Db.execSQL(
+                """
+                INSERT INTO customer_import_job VALUES (
+                    'job-hist', 't1', 'fp-hist', 'pelanggan.csv', 'CSV', '{}',
+                    'PARTIAL', 2, 1, 0, 1, 'u1', 2500, 2600
+                )
+                """.trimIndent()
+            )
+            v12Db.execSQL(
+                """
+                INSERT INTO customer_import_row VALUES (
+                    'row-hist-1', 't1', 'job-hist', 1, 'IMPORTED', 'Sari', '08123', 'Jl. Mawar', NULL, 'c1', 1, 2600
+                )
+                """.trimIndent()
+            )
+            v12Db.execSQL(
+                """
+                INSERT INTO customer_import_row VALUES (
+                    'row-hist-2', 't1', 'job-hist', 2, 'FAILED', 'Budi', NULL, NULL, 'Nomor tidak valid', NULL, 1, 2600
+                )
+                """.trimIndent()
+            )
+            v12Db.query("PRAGMA foreign_key_check").use { c ->
+                assertTrue("Expected no FK violations on historical v12", !c.moveToFirst())
+            }
         } finally {
-            v11Helper.close()
+            v12Helper.close()
         }
 
-        // No fallbackToDestructiveMigration — Room must validate schema identically against v12 entities.
+        // Now upgrade historical v12 -> v13 (revised T19 + T21) -> v14 (T22) via Room ALL_MIGRATIONS.
         val migratedDb = Room.databaseBuilder(context, PosParfumDatabase::class.java, dbName)
             .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
             .addCallback(PosParfumDatabase.createIntegrityCallback())
@@ -130,7 +190,7 @@ class Migration11To12Test {
                 metadataValue(readable, DatabaseMigrations.METADATA_KEY_MIGRATION_STATE)
             )
 
-            // Pre-existing v11 rows preserved
+            // Pre-existing v11 and historical v12 rows preserved
             readable.query("SELECT name FROM customer_profile WHERE id = 'c1'").use { c ->
                 assertTrue(c.moveToFirst())
                 assertEquals("Sari", c.getString(0))
@@ -139,177 +199,69 @@ class Migration11To12Test {
                 assertTrue(c.moveToFirst())
                 assertEquals("Opname sebelum T19", c.getString(0))
             }
+            readable.query("SELECT preference_value, created_by FROM customer_fragrance_preference WHERE id = 'pf-hist'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Manis elegan", c.getString(0))
+                assertEquals("u1", c.getString(1))
+            }
+            readable.query("SELECT segment_name, created_by FROM customer_segment WHERE id = 'seg-hist'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("VIP Historis", c.getString(0))
+                assertEquals("u1", c.getString(1))
+            }
+            readable.query("SELECT customer_id, created_by FROM customer_segment_member WHERE id = 'sm-hist'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("c1", c.getString(0))
+                assertEquals("u1", c.getString(1))
+            }
+            readable.query("SELECT file_name_snapshot, status, success_rows, failed_rows FROM customer_import_batch WHERE id = 'job-hist'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("pelanggan.csv", c.getString(0))
+                assertEquals("PARTIAL", c.getString(1))
+                assertEquals(1, c.getInt(2))
+                assertEquals(1, c.getInt(3))
+            }
 
-            // Old non-contract table must NOT exist
-            assertFalse("customer_import_job must not exist", tableExists(readable, "customer_import_job"))
+            assertFalse("customer_import_job must be migrated out after v12->v13", tableExists(readable, "customer_import_job"))
 
-            // Exact contract columns from docs/03-DATABASE-SCHEMA.md Addendum T19
-            val t19Tables = mapOf(
-                "customer_fragrance_preference" to listOf(
-                    "id", "tenant_id", "customer_id", "product_id",
-                    "preference_type", "preference_value", "created_at", "updated_at", "created_by"
-                ),
-                "customer_segment" to listOf(
-                    "id", "tenant_id", "segment_name", "description",
-                    "is_active", "created_at", "updated_at", "created_by"
-                ),
-                "customer_segment_member" to listOf(
-                    "id", "tenant_id", "segment_id", "customer_id", "created_at", "created_by"
-                ),
-                "customer_import_batch" to listOf(
-                    "id", "tenant_id", "file_fingerprint", "file_name_snapshot",
-                    "status", "total_rows", "success_rows", "failed_rows",
-                    "created_by", "created_at", "completed_at"
-                ),
-                "customer_import_row" to listOf(
-                    "id", "tenant_id", "batch_id", "source_row_number", "row_fingerprint",
-                    "customer_id", "status", "error_code", "error_summary", "processed_at"
-                )
+            val revisedT19Tables = setOf(
+                "customer_fragrance_preference",
+                "customer_segment",
+                "customer_segment_member",
+                "customer_import_batch",
+                "customer_import_row"
             )
-            t19Tables.forEach { (table, expectedCols) ->
-                assertEquals("Column mismatch for $table", expectedCols, tableColumns(readable, table))
-            }
+            assertMatchesSchemaJson(readable, schemaFileName = "13.json", tables = revisedT19Tables)
+            assertMatchesSchemaJson(readable, schemaFileName = "14.json", tables = revisedT19Tables)
 
-            // Compare migrated SQLite schema of every T19 table against Room exported 12.json
-            assertMatchesSchemaJson(readable, schemaFileName = "12.json", tables = t19Tables.keys)
-
-            // Verify zero FK violations
             readable.query("PRAGMA foreign_key_check").use { c ->
-                assertTrue("Expected no FK violations after migration", !c.moveToFirst())
+                assertTrue("Expected no FK violations after full migration", !c.moveToFirst())
             }
 
+            // Verify revised triggers enforce cross-tenant isolation and checks
             val writable = migratedDb.openHelper.writableDatabase
-
-            // Preference triggers: invalid type, empty preference_value, cross-tenant product/created_by FK
-            assertThrowsConstraint {
-                writable.execSQL(
-                    "INSERT INTO customer_fragrance_preference VALUES ('pf-bad-t', 't1', 'c1', NULL, 'INVALID', 'Sweet', 3000, 3000, 'u1')"
-                )
-            }
-            assertThrowsConstraint {
-                writable.execSQL(
-                    "INSERT INTO customer_fragrance_preference VALUES ('pf-empty', 't1', 'c1', NULL, 'LIKES', '   ', 3000, 3000, 'u1')"
-                )
-            }
-            assertThrowsConstraint {
-                writable.execSQL(
-                    "INSERT INTO customer_fragrance_preference VALUES ('pf-xt-p', 't1', 'c1', 'p2', 'LIKES', 'Cross product', 3000, 3000, 'u1')"
-                )
-            }
             assertThrowsConstraint {
                 writable.execSQL(
                     "INSERT INTO customer_fragrance_preference VALUES ('pf-xt-u', 't1', 'c1', 'p1', 'LIKES', 'Cross user', 3000, 3000, 'u2')"
                 )
             }
-            writable.execSQL(
-                "INSERT INTO customer_fragrance_preference VALUES ('pf-ok', 't1', 'c1', 'p1', 'LIKES', 'Sweet amber', 3000, 3000, 'u1')"
-            )
             assertThrowsConstraint {
                 writable.execSQL(
-                    "UPDATE customer_fragrance_preference SET created_by = 'u2' WHERE id = 'pf-ok'"
+                    "INSERT INTO customer_segment VALUES ('seg-dup', 't1', '  vip historis  ', 'Dup', 1, 3001, 3001, 'u1')"
                 )
             }
-
-            // Segment triggers: case-insensitive unique per tenant, cross-tenant user FK rejected, delete blocked
             assertThrowsConstraint {
-                writable.execSQL(
-                    "INSERT INTO customer_segment VALUES ('seg-xt-u', 't1', 'Bad Owner', 'x', 1, 3000, 3000, 'u2')"
-                )
+                writable.execSQL("DELETE FROM customer_segment WHERE id = 'seg-hist'")
             }
+            assertThrowsConstraint {
+                writable.execSQL("UPDATE customer_import_row SET status = 'FAILED' WHERE id = 'row-hist-1'")
+            }
+            assertThrowsConstraint {
+                writable.execSQL("DELETE FROM customer_import_row WHERE id = 'row-hist-2'")
+            }
+            // Retrying FAILED row is allowed
             writable.execSQL(
-                "INSERT INTO customer_segment VALUES ('seg-1', 't1', 'VIP Member', 'Top buyer', 1, 3000, 3000, 'u1')"
-            )
-            assertThrowsConstraint {
-                writable.execSQL(
-                    "INSERT INTO customer_segment VALUES ('seg-dup', 't1', '  vip member  ', 'Dup', 1, 3001, 3001, 'u1')"
-                )
-            }
-            writable.execSQL(
-                "INSERT INTO customer_segment VALUES ('seg-t2', 't2', 'vip member', 'Tenant 2 OK', 1, 3001, 3001, 'u2')"
-            )
-            assertThrowsConstraint {
-                writable.execSQL("DELETE FROM customer_segment WHERE id = 'seg-1'")
-            }
-
-            // Segment member triggers: cross-tenant customer/created_by FK rejected, identity immutable
-            assertThrowsConstraint {
-                writable.execSQL("INSERT INTO customer_segment_member VALUES ('sm-xt-c', 't1', 'seg-1', 'c2', 3000, 'u1')")
-            }
-            assertThrowsConstraint {
-                writable.execSQL("INSERT INTO customer_segment_member VALUES ('sm-xt-u', 't1', 'seg-1', 'c1', 3000, 'u2')")
-            }
-            writable.execSQL("INSERT INTO customer_segment_member VALUES ('sm-1', 't1', 'seg-1', 'c1', 3000, 'u1')")
-            assertThrowsConstraint {
-                writable.execSQL("UPDATE customer_segment_member SET segment_id = 'seg-t2' WHERE id = 'sm-1'")
-            }
-
-            // Import batch & row triggers: statuses, fingerprint uniqueness, cross-tenant FK, finalized immutable, delete blocked
-            assertThrowsConstraint {
-                writable.execSQL(
-                    """
-                    INSERT INTO customer_import_batch VALUES (
-                        'b-bad-st', 't1', 'fp-bad', 'cust.csv', 'FAILED', 1, 0, 1, 'u1', 3000, 3000
-                    )
-                    """.trimIndent()
-                )
-            }
-            assertThrowsConstraint {
-                writable.execSQL(
-                    """
-                    INSERT INTO customer_import_batch VALUES (
-                        'b-xt-u', 't1', 'fp-xt', 'cust.csv', 'PREVIEWED', 1, 0, 0, 'u2', 3000, NULL
-                    )
-                    """.trimIndent()
-                )
-            }
-            writable.execSQL(
-                """
-                INSERT INTO customer_import_batch VALUES (
-                    'batch-1', 't1', 'fp1', 'cust.csv', 'PARTIAL', 2, 1, 1, 'u1', 3000, 3001
-                )
-                """.trimIndent()
-            )
-            assertThrowsConstraint {
-                writable.execSQL(
-                    """
-                    INSERT INTO customer_import_batch VALUES (
-                        'batch-dup', 't1', 'fp1', 'cust.csv', 'PREVIEWED', 2, 0, 0, 'u1', 3002, NULL
-                    )
-                    """.trimIndent()
-                )
-            }
-            assertThrowsConstraint {
-                writable.execSQL("DELETE FROM customer_import_batch WHERE id = 'batch-1'")
-            }
-
-            writable.execSQL(
-                """
-                INSERT INTO customer_import_row VALUES (
-                    'row-imp', 't1', 'batch-1', 1, 'rfp-1', 'c1', 'IMPORTED', NULL, NULL, 3001
-                )
-                """.trimIndent()
-            )
-            writable.execSQL(
-                """
-                INSERT INTO customer_import_row VALUES (
-                    'row-fail', 't1', 'batch-1', 2, 'rfp-2', NULL, 'FAILED', 'IMPORT_ROW_VALIDATION_FAILED', 'Nama kosong', 3001
-                )
-                """.trimIndent()
-            )
-            assertThrowsConstraint {
-                writable.execSQL(
-                    "INSERT INTO customer_import_row VALUES ('row-bad-fp', 't1', 'batch-1', 3, '   ', NULL, 'PENDING', NULL, NULL, NULL)"
-                )
-            }
-            assertThrowsConstraint {
-                writable.execSQL("UPDATE customer_import_row SET status = 'FAILED' WHERE id = 'row-imp'")
-            }
-            assertThrowsConstraint {
-                writable.execSQL("DELETE FROM customer_import_row WHERE id = 'row-fail'")
-            }
-            // Retrying a FAILED row is allowed
-            writable.execSQL(
-                "UPDATE customer_import_row SET status = 'IMPORTED', error_code = NULL, error_summary = NULL, row_fingerprint = 'rfp-2-fixed', processed_at = 4000 WHERE id = 'row-fail'"
+                "UPDATE customer_import_row SET status = 'IMPORTED', error_code = NULL, error_summary = NULL, row_fingerprint = 'fixed', processed_at = 4000 WHERE id = 'row-hist-2'"
             )
         } finally {
             migratedDb.close()
@@ -317,18 +269,22 @@ class Migration11To12Test {
         }
     }
 
-    private fun assertMatchesSchemaJson(
-        db: SupportSQLiteDatabase,
-        schemaFileName: String,
-        tables: Set<String>
-    ) {
+    private fun loadSchemaJson(schemaFileName: String): JSONObject {
         val candidates = listOf(
             File("schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/$schemaFileName"),
             File("app/schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/$schemaFileName")
         )
         val schemaFile = candidates.firstOrNull { it.exists() }
             ?: error("Schema file $schemaFileName not found.")
-        val entities = JSONObject(schemaFile.readText())
+        return JSONObject(schemaFile.readText())
+    }
+
+    private fun assertMatchesSchemaJson(
+        db: SupportSQLiteDatabase,
+        schemaFileName: String,
+        tables: Set<String>
+    ) {
+        val entities = loadSchemaJson(schemaFileName)
             .getJSONObject("database")
             .getJSONArray("entities")
 
@@ -350,18 +306,16 @@ class Migration11To12Test {
                     defaultValue = if (f.has("defaultValue") && !f.isNull("defaultValue")) f.getString("defaultValue") else null
                 )
             }
-            val actualFields = tableColumnSpecs(db, tableName)
-            assertEquals("Column specs mismatch vs $schemaFileName for $tableName", expectedFields, actualFields)
+            assertEquals("Column specs mismatch vs $schemaFileName for $tableName", expectedFields, tableColumnSpecs(db, tableName))
 
             val expectedIndices = mutableSetOf<String>()
             val indices = entity.getJSONArray("indices")
             for (j in 0 until indices.length()) {
                 expectedIndices.add(indices.getJSONObject(j).getString("name"))
             }
-            val actualIndices = tableIndexes(db, tableName)
             assertTrue(
-                "Missing indices vs $schemaFileName for $tableName: expected=$expectedIndices actual=$actualIndices",
-                actualIndices.containsAll(expectedIndices)
+                "Missing indices vs $schemaFileName for $tableName",
+                tableIndexes(db, tableName).containsAll(expectedIndices)
             )
 
             val expectedFks = mutableSetOf<String>()
@@ -378,47 +332,21 @@ class Migration11To12Test {
                     }
                 }
             }
-            val actualFks = tableForeignKeys(db, tableName)
-            assertEquals("Foreign keys mismatch vs $schemaFileName for $tableName", expectedFks, actualFks)
+            assertEquals("Foreign keys mismatch vs $schemaFileName for $tableName", expectedFks, tableForeignKeys(db, tableName))
         }
-        assertEquals("All T19 tables must exist in $schemaFileName", tables, matched)
+        assertEquals("All expected tables must exist in $schemaFileName", tables, matched)
     }
 
-    private fun tableForeignKeys(db: SupportSQLiteDatabase, table: String): Set<String> {
-        val result = mutableSetOf<String>()
-        db.query("PRAGMA foreign_key_list($table)").use { cursor ->
-            val tableIdx = cursor.getColumnIndexOrThrow("table")
-            val fromIdx = cursor.getColumnIndexOrThrow("from")
-            val toIdx = cursor.getColumnIndexOrThrow("to")
-            val onDeleteIdx = cursor.getColumnIndexOrThrow("on_delete")
-            while (cursor.moveToNext()) {
-                result.add(
-                    "${cursor.getString(tableIdx)}:${cursor.getString(fromIdx)}->${cursor.getString(toIdx)}:${cursor.getString(onDeleteIdx)}"
-                )
-            }
-        }
-        return result
-    }
-
-    private fun createSchemaFrom9Json(db: SQLiteDatabase) {
-        val candidates = listOf(
-            File("schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/9.json"),
-            File("app/schemas/com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase/9.json")
-        )
-        val schemaFile = candidates.firstOrNull { it.exists() }
-            ?: error("Schema file 9.json not found.")
-        val root = JSONObject(schemaFile.readText())
-        val database = root.getJSONObject("database")
+    private fun createSchemaFromJson(db: SQLiteDatabase, schemaFileName: String) {
+        val database = loadSchemaJson(schemaFileName).getJSONObject("database")
         val entities = database.getJSONArray("entities")
         for (i in 0 until entities.length()) {
             val entity = entities.getJSONObject(i)
             val tableName = entity.getString("tableName")
-            val createSql = entity.getString("createSql").replace("\${TABLE_NAME}", tableName)
-            db.execSQL(createSql)
+            db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", tableName))
             val indices = entity.optJSONArray("indices") ?: continue
             for (j in 0 until indices.length()) {
-                val indexSql = indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", tableName)
-                db.execSQL(indexSql)
+                db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", tableName))
             }
         }
         val setupQueries = database.optJSONArray("setupQueries") ?: return
@@ -438,15 +366,6 @@ class Migration11To12Test {
         db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(table)).use { c ->
             c.moveToFirst()
         }
-
-    private fun tableColumns(db: SupportSQLiteDatabase, table: String): List<String> {
-        val result = mutableListOf<String>()
-        db.query("PRAGMA table_info($table)").use { cursor ->
-            val nameIdx = cursor.getColumnIndexOrThrow("name")
-            while (cursor.moveToNext()) result.add(cursor.getString(nameIdx))
-        }
-        return result
-    }
 
     private fun tableColumnSpecs(db: SupportSQLiteDatabase, table: String): Map<String, ColumnSpec> {
         val result = mutableMapOf<String, ColumnSpec>()
@@ -473,6 +392,22 @@ class Migration11To12Test {
         db.query("PRAGMA index_list($table)").use { cursor ->
             val nameIdx = cursor.getColumnIndexOrThrow("name")
             while (cursor.moveToNext()) result.add(cursor.getString(nameIdx))
+        }
+        return result
+    }
+
+    private fun tableForeignKeys(db: SupportSQLiteDatabase, table: String): Set<String> {
+        val result = mutableSetOf<String>()
+        db.query("PRAGMA foreign_key_list($table)").use { cursor ->
+            val tableIdx = cursor.getColumnIndexOrThrow("table")
+            val fromIdx = cursor.getColumnIndexOrThrow("from")
+            val toIdx = cursor.getColumnIndexOrThrow("to")
+            val onDeleteIdx = cursor.getColumnIndexOrThrow("on_delete")
+            while (cursor.moveToNext()) {
+                result.add(
+                    "${cursor.getString(tableIdx)}:${cursor.getString(fromIdx)}->${cursor.getString(toIdx)}:${cursor.getString(onDeleteIdx)}"
+                )
+            }
         }
         return result
     }

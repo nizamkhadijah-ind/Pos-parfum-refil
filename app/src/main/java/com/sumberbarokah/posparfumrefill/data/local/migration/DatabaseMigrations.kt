@@ -915,6 +915,157 @@ object DatabaseIntegritySql {
         """.trimIndent()
     )
 
+    /**
+     * Trigger historis v12 (commit e248e88e / parent e94d42f9^, identityHash 9b215d51b9c2f058738bd7cc7a1fa7e3).
+     * Dipasang khusus oleh MIGRATION_11_12 agar jalur upgrade historis v11 -> v12 -> v13 tetap akurat.
+     */
+    val V12_LEGACY_CRM_TRIGGERS: List<String> = listOf(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_fragrance_preference_check_insert
+        BEFORE INSERT ON customer_fragrance_preference
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.preference_type')
+            WHERE NEW.preference_type NOT IN ('LIKES', 'AVOIDS', 'FAMILY', 'CHARACTER', 'INTENSITY', 'CONTEXT');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.content_required')
+            WHERE NEW.product_id IS NULL AND (NEW.preference_text IS NULL OR LENGTH(TRIM(NEW.preference_text)) = 0);
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_fragrance_preference_check_update
+        BEFORE UPDATE ON customer_fragrance_preference
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_fragrance_preference.tenant_id')
+            WHERE NEW.tenant_id != OLD.tenant_id;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.preference_type')
+            WHERE NEW.preference_type NOT IN ('LIKES', 'AVOIDS', 'FAMILY', 'CHARACTER', 'INTENSITY', 'CONTEXT');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_fragrance_preference.content_required')
+            WHERE NEW.product_id IS NULL AND (NEW.preference_text IS NULL OR LENGTH(TRIM(NEW.preference_text)) = 0);
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_segment_check_insert
+        BEFORE INSERT ON customer_segment
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_segment.segment_name_empty')
+            WHERE LENGTH(TRIM(NEW.segment_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_segment.is_active')
+            WHERE NEW.is_active NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'UNIQUE_CONSTRAINT_FAILED: customer_segment.segment_name')
+            WHERE EXISTS (
+                SELECT 1 FROM customer_segment
+                WHERE tenant_id = NEW.tenant_id
+                  AND LOWER(TRIM(segment_name)) = LOWER(TRIM(NEW.segment_name))
+            );
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_segment_check_update
+        BEFORE UPDATE ON customer_segment
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_segment.tenant_id')
+            WHERE NEW.tenant_id != OLD.tenant_id;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_segment.segment_name_empty')
+            WHERE LENGTH(TRIM(NEW.segment_name)) = 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_segment.is_active')
+            WHERE NEW.is_active NOT IN (0, 1);
+            SELECT RAISE(ABORT, 'UNIQUE_CONSTRAINT_FAILED: customer_segment.segment_name')
+            WHERE EXISTS (
+                SELECT 1 FROM customer_segment
+                WHERE tenant_id = NEW.tenant_id
+                  AND id != OLD.id
+                  AND LOWER(TRIM(segment_name)) = LOWER(TRIM(NEW.segment_name))
+            );
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_segment_no_delete
+        BEFORE DELETE ON customer_segment
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: customer_segment');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_segment_member_immutable
+        BEFORE UPDATE ON customer_segment_member
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_segment_member')
+            WHERE NEW.tenant_id != OLD.tenant_id
+               OR NEW.segment_id != OLD.segment_id
+               OR NEW.customer_id != OLD.customer_id;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_job_check_insert
+        BEFORE INSERT ON customer_import_job
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.file_format')
+            WHERE NEW.file_format NOT IN ('CSV', 'XLSX');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.status')
+            WHERE NEW.status NOT IN ('COMPLETED', 'PARTIAL', 'FAILED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.counts')
+            WHERE NEW.total_rows < 0 OR NEW.imported_count < 0 OR NEW.skipped_count < 0 OR NEW.failed_count < 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.fingerprint_empty')
+            WHERE LENGTH(TRIM(NEW.file_fingerprint)) = 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_job_check_update
+        BEFORE UPDATE ON customer_import_job
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_import_job.identity')
+            WHERE NEW.tenant_id != OLD.tenant_id
+               OR NEW.file_fingerprint != OLD.file_fingerprint
+               OR NEW.file_format != OLD.file_format;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.status')
+            WHERE NEW.status NOT IN ('COMPLETED', 'PARTIAL', 'FAILED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_job.counts')
+            WHERE NEW.total_rows < 0 OR NEW.imported_count < 0 OR NEW.skipped_count < 0 OR NEW.failed_count < 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_job_no_delete
+        BEFORE DELETE ON customer_import_job
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: customer_import_job');
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_row_check_insert
+        BEFORE INSERT ON customer_import_row
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_state')
+            WHERE NEW.row_state NOT IN ('IMPORTED', 'SKIPPED_DUPLICATE', 'FAILED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_number')
+            WHERE NEW.row_number <= 0;
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.attempt_count')
+            WHERE NEW.attempt_count <= 0;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_row_check_update
+        BEFORE UPDATE ON customer_import_row
+        BEGIN
+            SELECT RAISE(ABORT, 'IMMUTABLE_COLUMN: customer_import_row.identity')
+            WHERE NEW.tenant_id != OLD.tenant_id
+               OR NEW.job_id != OLD.job_id
+               OR NEW.row_number != OLD.row_number;
+            SELECT RAISE(ABORT, 'IMMUTABLE_ROW: customer_import_row already finalized')
+            WHERE OLD.row_state IN ('IMPORTED', 'SKIPPED_DUPLICATE');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.row_state')
+            WHERE NEW.row_state NOT IN ('IMPORTED', 'SKIPPED_DUPLICATE', 'FAILED');
+            SELECT RAISE(ABORT, 'CHECK_CONSTRAINT_FAILED: customer_import_row.attempt_count')
+            WHERE NEW.attempt_count < OLD.attempt_count;
+        END
+        """.trimIndent(),
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_customer_import_row_no_delete
+        BEFORE DELETE ON customer_import_row
+        BEGIN
+            SELECT RAISE(ABORT, 'DELETE_PROHIBITED: customer_import_row');
+        END
+        """.trimIndent()
+    )
+
     val V12_CRM_TRIGGERS: List<String> = listOf(
         """
         CREATE TRIGGER IF NOT EXISTS trg_customer_fragrance_preference_check_insert
@@ -1491,7 +1642,7 @@ object DatabaseIntegritySql {
         }
     }
 
-    fun installV12Triggers(db: SupportSQLiteDatabase) {
+    fun dropAllV12Triggers(db: SupportSQLiteDatabase) {
         listOf(
             "trg_customer_fragrance_preference_check_insert",
             "trg_customer_fragrance_preference_check_update",
@@ -1509,6 +1660,17 @@ object DatabaseIntegritySql {
             "trg_customer_import_row_check_update",
             "trg_customer_import_row_no_delete"
         ).forEach { name -> db.execSQL("DROP TRIGGER IF EXISTS $name") }
+    }
+
+    fun installV12LegacyTriggers(db: SupportSQLiteDatabase) {
+        dropAllV12Triggers(db)
+        V12_LEGACY_CRM_TRIGGERS.forEach { sql ->
+            db.execSQL(sql)
+        }
+    }
+
+    fun installV12Triggers(db: SupportSQLiteDatabase) {
+        dropAllV12Triggers(db)
         V12_CRM_TRIGGERS.forEach { sql ->
             db.execSQL(sql)
         }
@@ -2549,11 +2711,12 @@ object DatabaseMigrations {
     }
 
     /**
-     * Migrasi eksplisit 11 -> 12 (T19 CRM Lanjutan):
-     * - Menambahkan `customer_fragrance_preference`, `customer_segment` (dengan `is_active`),
-     *   `customer_segment_member`, serta metadata batch impor offline
-     *   `customer_import_batch` & `customer_import_row` sesuai docs/03-DATABASE-SCHEMA.md Addendum T19.
-     * - Tidak mengubah tabel T16/T17/T18 dan tidak menghapus/mengubah data historis.
+     * Migrasi eksplisit 11 -> 12 (skema historis v12 — commit e248e88e / parent e94d42f9^,
+     * identityHash 9b215d51b9c2f058738bd7cc7a1fa7e3):
+     * - Menambahkan `customer_fragrance_preference` (`preference_text`), `customer_segment`,
+     *   `customer_segment_member`, `customer_import_job`, dan `customer_import_row` historis.
+     * - Perubahan revisi CRM T19 diterapkan secara non-destruktif pada MIGRATION_12_13
+     *   agar schema historis `12.json` tetap identik dan jalur migrasi berurutan.
      */
     val MIGRATION_11_12: Migration = object : Migration(SCHEMA_VERSION_11, SCHEMA_VERSION_12) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -2566,23 +2729,19 @@ object DatabaseMigrations {
                     `tenant_id` TEXT NOT NULL,
                     `customer_id` TEXT NOT NULL,
                     `product_id` TEXT,
+                    `preference_text` TEXT,
                     `preference_type` TEXT NOT NULL,
-                    `preference_value` TEXT NOT NULL,
                     `created_at` INTEGER NOT NULL,
-                    `updated_at` INTEGER NOT NULL,
-                    `created_by` TEXT NOT NULL,
                     PRIMARY KEY(`id`),
                     FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
                     FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_id` ON `customer_fragrance_preference` (`tenant_id`, `id`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_customer_id_created_at` ON `customer_fragrance_preference` (`tenant_id`, `customer_id`, `created_at`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_product_id` ON `customer_fragrance_preference` (`tenant_id`, `product_id`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_created_by` ON `customer_fragrance_preference` (`tenant_id`, `created_by`)")
 
             db.execSQL(
                 """
@@ -2593,17 +2752,13 @@ object DatabaseMigrations {
                     `description` TEXT,
                     `is_active` INTEGER NOT NULL DEFAULT 1,
                     `created_at` INTEGER NOT NULL,
-                    `updated_at` INTEGER NOT NULL,
-                    `created_by` TEXT NOT NULL,
                     PRIMARY KEY(`id`),
-                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_id` ON `customer_segment` (`tenant_id`, `id`)")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_segment_name` ON `customer_segment` (`tenant_id`, `segment_name`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_created_by` ON `customer_segment` (`tenant_id`, `created_by`)")
 
             db.execSQL(
                 """
@@ -2613,69 +2768,71 @@ object DatabaseMigrations {
                     `segment_id` TEXT NOT NULL,
                     `customer_id` TEXT NOT NULL,
                     `created_at` INTEGER NOT NULL,
-                    `created_by` TEXT NOT NULL,
                     PRIMARY KEY(`id`),
                     FOREIGN KEY(`tenant_id`, `segment_id`) REFERENCES `customer_segment`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_id` ON `customer_segment_member` (`tenant_id`, `id`)")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_segment_id_customer_id` ON `customer_segment_member` (`tenant_id`, `segment_id`, `customer_id`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_customer_id` ON `customer_segment_member` (`tenant_id`, `customer_id`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_created_by` ON `customer_segment_member` (`tenant_id`, `created_by`)")
 
             db.execSQL(
                 """
-                CREATE TABLE IF NOT EXISTS `customer_import_batch` (
+                CREATE TABLE IF NOT EXISTS `customer_import_job` (
                     `id` TEXT NOT NULL,
                     `tenant_id` TEXT NOT NULL,
                     `file_fingerprint` TEXT NOT NULL,
-                    `file_name_snapshot` TEXT NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `file_format` TEXT NOT NULL,
+                    `column_mapping_json` TEXT NOT NULL,
                     `status` TEXT NOT NULL,
                     `total_rows` INTEGER NOT NULL,
-                    `success_rows` INTEGER NOT NULL DEFAULT 0,
-                    `failed_rows` INTEGER NOT NULL DEFAULT 0,
+                    `imported_count` INTEGER NOT NULL,
+                    `skipped_count` INTEGER NOT NULL,
+                    `failed_count` INTEGER NOT NULL,
                     `created_by` TEXT NOT NULL,
                     `created_at` INTEGER NOT NULL,
-                    `completed_at` INTEGER,
+                    `updated_at` INTEGER NOT NULL,
                     PRIMARY KEY(`id`),
                     FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
                     FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_id` ON `customer_import_batch` (`tenant_id`, `id`)")
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_file_fingerprint` ON `customer_import_batch` (`tenant_id`, `file_fingerprint`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_by` ON `customer_import_batch` (`tenant_id`, `created_by`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_at` ON `customer_import_batch` (`tenant_id`, `created_at`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_id` ON `customer_import_job` (`tenant_id`, `id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_file_fingerprint` ON `customer_import_job` (`tenant_id`, `file_fingerprint`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_created_by` ON `customer_import_job` (`tenant_id`, `created_by`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_job_tenant_id_created_at` ON `customer_import_job` (`tenant_id`, `created_at`)")
 
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS `customer_import_row` (
                     `id` TEXT NOT NULL,
                     `tenant_id` TEXT NOT NULL,
-                    `batch_id` TEXT NOT NULL,
-                    `source_row_number` INTEGER NOT NULL,
-                    `row_fingerprint` TEXT NOT NULL,
-                    `customer_id` TEXT,
-                    `status` TEXT NOT NULL,
-                    `error_code` TEXT,
-                    `error_summary` TEXT,
-                    `processed_at` INTEGER,
+                    `job_id` TEXT NOT NULL,
+                    `row_number` INTEGER NOT NULL,
+                    `row_state` TEXT NOT NULL,
+                    `raw_name` TEXT,
+                    `raw_phone` TEXT,
+                    `raw_address` TEXT,
+                    `failure_reason` TEXT,
+                    `created_customer_id` TEXT,
+                    `attempt_count` INTEGER NOT NULL DEFAULT 1,
+                    `updated_at` INTEGER NOT NULL,
                     PRIMARY KEY(`id`),
-                    FOREIGN KEY(`tenant_id`, `batch_id`) REFERENCES `customer_import_batch`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    FOREIGN KEY(`tenant_id`, `job_id`) REFERENCES `customer_import_job`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`tenant_id`, `created_customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
                 )
                 """.trimIndent()
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_id` ON `customer_import_row` (`tenant_id`, `id`)")
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_source_row_number` ON `customer_import_row` (`tenant_id`, `batch_id`, `source_row_number`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_status` ON `customer_import_row` (`tenant_id`, `batch_id`, `status`)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_customer_id` ON `customer_import_row` (`tenant_id`, `customer_id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_job_id_row_number` ON `customer_import_row` (`tenant_id`, `job_id`, `row_number`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_job_id_row_state` ON `customer_import_row` (`tenant_id`, `job_id`, `row_state`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_created_customer_id` ON `customer_import_row` (`tenant_id`, `created_customer_id`)")
 
-            DatabaseIntegritySql.installV12Triggers(db)
+            DatabaseIntegritySql.installV12LegacyTriggers(db)
 
             db.query("PRAGMA foreign_key_check").use { cursor ->
                 if (cursor.moveToFirst()) {
@@ -2693,17 +2850,22 @@ object DatabaseMigrations {
     }
 
     /**
-     * Migrasi eksplisit 12 -> 13 (T21 Perfume Blend Assistant):
+     * Migrasi eksplisit 12 -> 13 (Revisi CRM T19 + T21 Perfume Blend Assistant):
+     * - Meningkatkan secara non-destruktif 5 tabel T19 dari schema historis v12
+     *   (identityHash 9b215d51b9c2f058738bd7cc7a1fa7e3) ke kontrak schema v13
+     *   (`13.json`, identityHash c7c3227b948d1feeba775e761f94ecf1) tanpa mengubah `13.json`.
+     * - Tetap aman untuk database dev v12 yang sudah terlanjur menggunakan kontrak T19 revisi
+     *   (commit e94d42f9).
      * - Menambahkan tabel `perfume_blend_formula`, `perfume_blend_formula_version`,
-     *   dan `perfume_blend_formula_component` yang terisolasi penuh dari tabel POS
-     *   (`refill_recipe`, `recipe_component`, `cart`, `sale_transaction`, `inventory_ledger`).
+     *   dan `perfume_blend_formula_component` yang terisolasi penuh dari tabel POS.
      * - Memasang trigger CHECK, monotonic version counter, append-only version & component,
      *   serta larangan DELETE permanen.
-     * - Non-destructive: tidak mengubah atau menghapus data historis T01-T19.
      */
     val MIGRATION_12_13: Migration = object : Migration(SCHEMA_VERSION_12, SCHEMA_VERSION_13) {
         override fun migrate(db: SupportSQLiteDatabase) {
             DatabaseIntegritySql.seedSchemaMetadata(db, SCHEMA_VERSION_13, MIGRATION_STATE_MIGRATING)
+
+            upgradeHistoricalV12CrmIfNeeded(db)
 
             db.execSQL(
                 """
@@ -2984,6 +3146,454 @@ object DatabaseMigrations {
             DatabaseIntegritySql.seedSchemaMetadata(db, CURRENT_SCHEMA_VERSION, MIGRATION_STATE_READY)
         }
     }
+
+    private fun upgradeHistoricalV12CrmIfNeeded(db: SupportSQLiteDatabase) {
+        val hasLegacyImportJob = tableExists(db, "customer_import_job")
+        val hasLegacyPreferenceText = columnExists(db, "customer_fragrance_preference", "preference_text")
+        val missingPreferenceCreatedBy = !columnExists(db, "customer_fragrance_preference", "created_by")
+        val missingSegmentCreatedBy = !columnExists(db, "customer_segment", "created_by")
+        val missingSegmentMemberCreatedBy = !columnExists(db, "customer_segment_member", "created_by")
+        val hasLegacyImportRowJobId = columnExists(db, "customer_import_row", "job_id")
+
+        val needsLegacyUpgrade = hasLegacyImportJob ||
+            hasLegacyPreferenceText ||
+            missingPreferenceCreatedBy ||
+            missingSegmentCreatedBy ||
+            missingSegmentMemberCreatedBy ||
+            hasLegacyImportRowJobId
+
+        if (!needsLegacyUpgrade) {
+            DatabaseIntegritySql.installV12Triggers(db)
+            return
+        }
+
+        // Pastikan seluruh tenant yang memiliki data CRM historis memiliki app_user valid
+        // untuk backfill kolom NOT NULL created_by (composite FK tenant-scoped).
+        val missingActorTenants = queryLong(
+            db,
+            """
+            SELECT COUNT(*) FROM (
+                SELECT DISTINCT tenant_id FROM customer_fragrance_preference
+                UNION
+                SELECT DISTINCT tenant_id FROM customer_segment
+                UNION
+                SELECT DISTINCT tenant_id FROM customer_segment_member
+            ) t
+            WHERE NOT EXISTS (
+                SELECT 1 FROM app_user u WHERE u.tenant_id = t.tenant_id
+            )
+            """.trimIndent()
+        )
+        if (missingActorTenants > 0L) {
+            throw IllegalStateException(
+                "MIGRATION_12_13_ABORTED: Found $missingActorTenants tenant(s) with legacy T19 CRM rows but no tenant-scoped app_user for created_by backfill."
+            )
+        }
+
+        val prefCountBefore = queryLong(db, "SELECT COUNT(*) FROM customer_fragrance_preference")
+        val segmentCountBefore = queryLong(db, "SELECT COUNT(*) FROM customer_segment")
+        val segmentMemberCountBefore = queryLong(db, "SELECT COUNT(*) FROM customer_segment_member")
+        val importJobCountBefore = if (hasLegacyImportJob) {
+            queryLong(db, "SELECT COUNT(*) FROM customer_import_job")
+        } else {
+            queryLong(db, "SELECT COUNT(*) FROM customer_import_batch")
+        }
+        val importRowCountBefore = queryLong(db, "SELECT COUNT(*) FROM customer_import_row")
+
+        DatabaseIntegritySql.dropAllV12Triggers(db)
+
+        // 1. Rebuild customer_fragrance_preference (preference_text -> preference_value, +updated_at, +created_by)
+        db.execSQL("DROP TABLE IF EXISTS temp._tmp_cfp")
+        db.execSQL(
+            """
+            CREATE TEMP TABLE _tmp_cfp AS
+            SELECT
+                p.id AS id,
+                p.tenant_id AS tenant_id,
+                p.customer_id AS customer_id,
+                p.product_id AS product_id,
+                p.preference_type AS preference_type,
+                COALESCE(
+                    NULLIF(TRIM(p.preference_text), ''),
+                    (SELECT NULLIF(TRIM(pc.product_name), '')
+                     FROM product_catalog pc
+                     WHERE pc.tenant_id = p.tenant_id AND pc.id = p.product_id),
+                    NULLIF(TRIM(p.preference_type), ''),
+                    'PREFERENCE'
+                ) AS preference_value,
+                p.created_at AS created_at,
+                p.created_at AS updated_at,
+                (SELECT u.id
+                 FROM app_user u
+                 WHERE u.tenant_id = p.tenant_id
+                 ORDER BY CASE
+                     WHEN u.role = 'OWNER' AND u.is_active = 1 THEN 0
+                     WHEN u.role = 'OWNER' THEN 1
+                     WHEN u.is_active = 1 THEN 2
+                     ELSE 3
+                 END, u.created_at ASC, u.id ASC
+                 LIMIT 1) AS created_by
+            FROM customer_fragrance_preference p
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE customer_fragrance_preference")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `customer_fragrance_preference` (
+                `id` TEXT NOT NULL,
+                `tenant_id` TEXT NOT NULL,
+                `customer_id` TEXT NOT NULL,
+                `product_id` TEXT,
+                `preference_type` TEXT NOT NULL,
+                `preference_value` TEXT NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                `created_by` TEXT NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `product_id`) REFERENCES `product_catalog`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_id` ON `customer_fragrance_preference` (`tenant_id`, `id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_customer_id_created_at` ON `customer_fragrance_preference` (`tenant_id`, `customer_id`, `created_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_product_id` ON `customer_fragrance_preference` (`tenant_id`, `product_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_fragrance_preference_tenant_id_created_by` ON `customer_fragrance_preference` (`tenant_id`, `created_by`)")
+        db.execSQL(
+            """
+            INSERT INTO `customer_fragrance_preference` (
+                `id`, `tenant_id`, `customer_id`, `product_id`,
+                `preference_type`, `preference_value`, `created_at`, `updated_at`, `created_by`
+            )
+            SELECT
+                id, tenant_id, customer_id, product_id,
+                preference_type, preference_value, created_at, updated_at, created_by
+            FROM temp._tmp_cfp
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE temp._tmp_cfp")
+
+        // 2. Rebuild customer_segment & customer_segment_member bersama agar child FK tetap utuh
+        db.execSQL("DROP TABLE IF EXISTS temp._tmp_csm")
+        db.execSQL("DROP TABLE IF EXISTS temp._tmp_cs")
+        db.execSQL(
+            """
+            CREATE TEMP TABLE _tmp_cs AS
+            SELECT
+                s.id AS id,
+                s.tenant_id AS tenant_id,
+                s.segment_name AS segment_name,
+                s.description AS description,
+                s.is_active AS is_active,
+                s.created_at AS created_at,
+                s.created_at AS updated_at,
+                (SELECT u.id
+                 FROM app_user u
+                 WHERE u.tenant_id = s.tenant_id
+                 ORDER BY CASE
+                     WHEN u.role = 'OWNER' AND u.is_active = 1 THEN 0
+                     WHEN u.role = 'OWNER' THEN 1
+                     WHEN u.is_active = 1 THEN 2
+                     ELSE 3
+                 END, u.created_at ASC, u.id ASC
+                 LIMIT 1) AS created_by
+            FROM customer_segment s
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TEMP TABLE _tmp_csm AS
+            SELECT
+                m.id AS id,
+                m.tenant_id AS tenant_id,
+                m.segment_id AS segment_id,
+                m.customer_id AS customer_id,
+                m.created_at AS created_at,
+                (SELECT u.id
+                 FROM app_user u
+                 WHERE u.tenant_id = m.tenant_id
+                 ORDER BY CASE
+                     WHEN u.role = 'OWNER' AND u.is_active = 1 THEN 0
+                     WHEN u.role = 'OWNER' THEN 1
+                     WHEN u.is_active = 1 THEN 2
+                     ELSE 3
+                 END, u.created_at ASC, u.id ASC
+                 LIMIT 1) AS created_by
+            FROM customer_segment_member m
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE customer_segment_member")
+        db.execSQL("DROP TABLE customer_segment")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `customer_segment` (
+                `id` TEXT NOT NULL,
+                `tenant_id` TEXT NOT NULL,
+                `segment_name` TEXT NOT NULL,
+                `description` TEXT,
+                `is_active` INTEGER NOT NULL DEFAULT 1,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                `created_by` TEXT NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_id` ON `customer_segment` (`tenant_id`, `id`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_segment_name` ON `customer_segment` (`tenant_id`, `segment_name`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_tenant_id_created_by` ON `customer_segment` (`tenant_id`, `created_by`)")
+        db.execSQL(
+            """
+            INSERT INTO `customer_segment` (
+                `id`, `tenant_id`, `segment_name`, `description`,
+                `is_active`, `created_at`, `updated_at`, `created_by`
+            )
+            SELECT
+                id, tenant_id, segment_name, description,
+                is_active, created_at, updated_at, created_by
+            FROM temp._tmp_cs
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `customer_segment_member` (
+                `id` TEXT NOT NULL,
+                `tenant_id` TEXT NOT NULL,
+                `segment_id` TEXT NOT NULL,
+                `customer_id` TEXT NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `created_by` TEXT NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`tenant_id`, `segment_id`) REFERENCES `customer_segment`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_id` ON `customer_segment_member` (`tenant_id`, `id`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_segment_id_customer_id` ON `customer_segment_member` (`tenant_id`, `segment_id`, `customer_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_customer_id` ON `customer_segment_member` (`tenant_id`, `customer_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_segment_member_tenant_id_created_by` ON `customer_segment_member` (`tenant_id`, `created_by`)")
+        db.execSQL(
+            """
+            INSERT INTO `customer_segment_member` (
+                `id`, `tenant_id`, `segment_id`, `customer_id`, `created_at`, `created_by`
+            )
+            SELECT
+                id, tenant_id, segment_id, customer_id, created_at, created_by
+            FROM temp._tmp_csm
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE temp._tmp_csm")
+        db.execSQL("DROP TABLE temp._tmp_cs")
+
+        // 3. Migrate customer_import_job -> customer_import_batch & rebuild customer_import_row
+        // Raw PII (raw_name, raw_phone, raw_address) sengaja tidak disalin sesuai Addendum T19.
+        db.execSQL("DROP TABLE IF EXISTS temp._tmp_cir")
+        db.execSQL("DROP TABLE IF EXISTS temp._tmp_cib")
+        if (hasLegacyImportJob) {
+            db.execSQL(
+                """
+                CREATE TEMP TABLE _tmp_cib AS
+                SELECT
+                    j.id AS id,
+                    j.tenant_id AS tenant_id,
+                    j.file_fingerprint AS file_fingerprint,
+                    CASE
+                        WHEN LENGTH(TRIM(j.file_name)) = 0 THEN 'legacy_import'
+                        ELSE j.file_name
+                    END AS file_name_snapshot,
+                    CASE
+                        WHEN j.status IN ('PREVIEWED', 'PROCESSING', 'COMPLETED', 'PARTIAL') THEN j.status
+                        ELSE 'PARTIAL'
+                    END AS status,
+                    j.total_rows AS total_rows,
+                    j.imported_count AS success_rows,
+                    j.failed_count AS failed_rows,
+                    j.created_by AS created_by,
+                    j.created_at AS created_at,
+                    j.updated_at AS completed_at
+                FROM customer_import_job j
+                """.trimIndent()
+            )
+        } else {
+            db.execSQL(
+                """
+                CREATE TEMP TABLE _tmp_cib AS
+                SELECT
+                    id, tenant_id, file_fingerprint, file_name_snapshot, status,
+                    total_rows, success_rows, failed_rows, created_by, created_at, completed_at
+                FROM customer_import_batch
+                """.trimIndent()
+            )
+        }
+        if (hasLegacyImportRowJobId) {
+            db.execSQL(
+                """
+                CREATE TEMP TABLE _tmp_cir AS
+                SELECT
+                    r.id AS id,
+                    r.tenant_id AS tenant_id,
+                    r.job_id AS batch_id,
+                    r.row_number AS source_row_number,
+                    'legacy:' || r.id || ':' || r.row_number AS row_fingerprint,
+                    r.created_customer_id AS customer_id,
+                    CASE
+                        WHEN r.row_state IN ('PENDING', 'IMPORTED', 'FAILED', 'SKIPPED_DUPLICATE') THEN r.row_state
+                        ELSE 'FAILED'
+                    END AS status,
+                    CASE
+                        WHEN r.row_state = 'FAILED' THEN 'LEGACY_IMPORT_FAILED'
+                        WHEN r.row_state = 'SKIPPED_DUPLICATE' THEN 'IMPORT_DUPLICATE_SKIPPED'
+                        ELSE NULL
+                    END AS error_code,
+                    r.failure_reason AS error_summary,
+                    r.updated_at AS processed_at
+                FROM customer_import_row r
+                """.trimIndent()
+            )
+        } else {
+            db.execSQL(
+                """
+                CREATE TEMP TABLE _tmp_cir AS
+                SELECT
+                    id, tenant_id, batch_id, source_row_number, row_fingerprint,
+                    customer_id, status, error_code, error_summary, processed_at
+                FROM customer_import_row
+                """.trimIndent()
+            )
+        }
+        db.execSQL("DROP TABLE customer_import_row")
+        if (hasLegacyImportJob) {
+            db.execSQL("DROP TABLE customer_import_job")
+        } else {
+            db.execSQL("DROP TABLE customer_import_batch")
+        }
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `customer_import_batch` (
+                `id` TEXT NOT NULL,
+                `tenant_id` TEXT NOT NULL,
+                `file_fingerprint` TEXT NOT NULL,
+                `file_name_snapshot` TEXT NOT NULL,
+                `status` TEXT NOT NULL,
+                `total_rows` INTEGER NOT NULL,
+                `success_rows` INTEGER NOT NULL DEFAULT 0,
+                `failed_rows` INTEGER NOT NULL DEFAULT 0,
+                `created_by` TEXT NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `completed_at` INTEGER,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`tenant_id`) REFERENCES `tenant`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `created_by`) REFERENCES `app_user`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_id` ON `customer_import_batch` (`tenant_id`, `id`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_file_fingerprint` ON `customer_import_batch` (`tenant_id`, `file_fingerprint`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_by` ON `customer_import_batch` (`tenant_id`, `created_by`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_batch_tenant_id_created_at` ON `customer_import_batch` (`tenant_id`, `created_at`)")
+        db.execSQL(
+            """
+            INSERT INTO `customer_import_batch` (
+                `id`, `tenant_id`, `file_fingerprint`, `file_name_snapshot`, `status`,
+                `total_rows`, `success_rows`, `failed_rows`, `created_by`, `created_at`, `completed_at`
+            )
+            SELECT
+                id, tenant_id, file_fingerprint, file_name_snapshot, status,
+                total_rows, success_rows, failed_rows, created_by, created_at, completed_at
+            FROM temp._tmp_cib
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `customer_import_row` (
+                `id` TEXT NOT NULL,
+                `tenant_id` TEXT NOT NULL,
+                `batch_id` TEXT NOT NULL,
+                `source_row_number` INTEGER NOT NULL,
+                `row_fingerprint` TEXT NOT NULL,
+                `customer_id` TEXT,
+                `status` TEXT NOT NULL,
+                `error_code` TEXT,
+                `error_summary` TEXT,
+                `processed_at` INTEGER,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`tenant_id`, `batch_id`) REFERENCES `customer_import_batch`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`tenant_id`, `customer_id`) REFERENCES `customer_profile`(`tenant_id`, `id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_id` ON `customer_import_row` (`tenant_id`, `id`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_source_row_number` ON `customer_import_row` (`tenant_id`, `batch_id`, `source_row_number`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_batch_id_status` ON `customer_import_row` (`tenant_id`, `batch_id`, `status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_import_row_tenant_id_customer_id` ON `customer_import_row` (`tenant_id`, `customer_id`)")
+        db.execSQL(
+            """
+            INSERT INTO `customer_import_row` (
+                `id`, `tenant_id`, `batch_id`, `source_row_number`, `row_fingerprint`,
+                `customer_id`, `status`, `error_code`, `error_summary`, `processed_at`
+            )
+            SELECT
+                id, tenant_id, batch_id, source_row_number, row_fingerprint,
+                customer_id, status, error_code, error_summary, processed_at
+            FROM temp._tmp_cir
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE temp._tmp_cir")
+        db.execSQL("DROP TABLE temp._tmp_cib")
+
+        val prefCountAfter = queryLong(db, "SELECT COUNT(*) FROM customer_fragrance_preference")
+        val segmentCountAfter = queryLong(db, "SELECT COUNT(*) FROM customer_segment")
+        val segmentMemberCountAfter = queryLong(db, "SELECT COUNT(*) FROM customer_segment_member")
+        val importBatchCountAfter = queryLong(db, "SELECT COUNT(*) FROM customer_import_batch")
+        val importRowCountAfter = queryLong(db, "SELECT COUNT(*) FROM customer_import_row")
+
+        if (prefCountBefore != prefCountAfter ||
+            segmentCountBefore != segmentCountAfter ||
+            segmentMemberCountBefore != segmentMemberCountAfter ||
+            importJobCountBefore != importBatchCountAfter ||
+            importRowCountBefore != importRowCountAfter
+        ) {
+            throw IllegalStateException(
+                "MIGRATION_12_13_ABORTED: Row count mismatch during T19 upgrade " +
+                    "(pref=$prefCountBefore->$prefCountAfter, " +
+                    "seg=$segmentCountBefore->$segmentCountAfter, " +
+                    "segMember=$segmentMemberCountBefore->$segmentMemberCountAfter, " +
+                    "batch=$importJobCountBefore->$importBatchCountAfter, " +
+                    "row=$importRowCountBefore->$importRowCountAfter)."
+            )
+        }
+
+        if (tableExists(db, "customer_import_job")) {
+            throw IllegalStateException("MIGRATION_12_13_ABORTED: Legacy customer_import_job still exists.")
+        }
+
+        DatabaseIntegritySql.installV12Triggers(db)
+    }
+
+    private fun tableExists(db: SupportSQLiteDatabase, table: String): Boolean =
+        db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(table)).use { cursor ->
+            cursor.moveToFirst()
+        }
+
+    private fun columnExists(db: SupportSQLiteDatabase, table: String, column: String): Boolean =
+        db.query("PRAGMA table_info(`$table`)").use { cursor ->
+            val nameIdx = cursor.getColumnIndexOrThrow("name")
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIdx) == column) return true
+            }
+            false
+        }
+
+    private fun queryLong(db: SupportSQLiteDatabase, sql: String): Long =
+        db.query(sql).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        }
 
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
