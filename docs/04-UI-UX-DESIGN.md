@@ -659,7 +659,10 @@ Tombol **Keluar dari Sesi** ditempatkan terpisah di bagian paling bawah Halaman 
 - Jangan tampilkan angka safe-dose, batas dermal/inhalasi, klaim aman, kontraindikasi, diagnosis, atau klaim terapi. UI tidak boleh memberi kesan bahwa formula telah dinyatakan aman.
 - OWNER wajib mengonfirmasi sebelum menyimpan versi formula; hasil AI tidak otomatis menjadi formula.
 
-### 4.22 Local Fragrance Knowledge
-- Tidak perlu layar pengelolaan compendium untuk OWNER/KASIR pada MVP. Dataset IFF dibundel sebagai referensi lokal read-only setelah pemeriksaan hak distribusi.
-- Jika detail sumber ditampilkan, gunakan label IFF 14th Edition, locator yang tersedia, dan status verifikasi. Jangan tampilkan kutipan panjang atau isi yang hak distribusinya belum jelas.
-- Tidak ada PDF viewer atau unduhan compendium di alur POS. Query dilakukan lokal secara lazy dan tidak boleh menahan startup/checkout.
+### 4.22 Local Fragrance Compendium
+
+- Tidak perlu layar pengelolaan Compendium untuk OWNER/KASIR pada MVP.
+- Compendium fragrance orisinal milik proyek tersedia sebagai referensi lokal read-only; bukan dataset IFF atau salinan compendium pihak lain.
+- Jika detail pengetahuan ditampilkan, pisahkan klaim, status verifikasi, dan evidence/provenance yang mendukungnya. Klaim CONFLICT/INCOMPLETE wajib terlihat sebagai belum pasti.
+- Jangan tampilkan klaim aroma sebagai fakta terverifikasi jika evidence tidak mendukungnya. Deskripsi harus berasal dari konten orisinal yang hak penggunaan dan redistribusi offline-nya telah diperiksa.
+- Tidak ada PDF viewer atau unduhan compendium di alur POS. Query dilakukan lokal secara lazy dan tidak boleh menahan startup, login, atau checkout.
