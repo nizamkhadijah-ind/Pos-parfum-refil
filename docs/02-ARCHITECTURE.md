@@ -1879,3 +1879,14 @@ Keputusan terbaru menggantikan pendekatan addendum sebelumnya yang menempatkan I
 - Konten hanya boleh masuk asset distribusi jika hak penggunaan komersial dan redistribusi offline-nya jelas.
 - Engine berjalan lokal/offline, read-only, menggunakan query/index lazy, serta tidak memuat seluruh dataset ke RAM.
 - Compendium fragrance tidak menjadi katalog parfum jadi dan tidak menjadi sumber keselamatan essential oil.
+
+
+## Addendum Scope AI Gateway — 2026-12-27
+
+**Keputusan terbaru:** AI Gateway dan seluruh pemanggilan AI cloud T21/T22 ditunda ke Backlog V2. Addendum ini menggantikan status implementasi Gateway pada addendum 2026-12-26.
+
+- Tidak ada backend/repository/deployment Gateway sebagai bagian penyelesaian MVP.
+- Android T21/T22 tetap menggunakan domain, data, formula, validasi, dan penyimpanan lokal/offline yang telah ditetapkan.
+- Adapter remote boleh tetap berupa kontrak/desain yang belum aktif; jangan menambahkan ketergantungan jaringan, konfigurasi secret, atau endpoint wajib ke build MVP.
+- T23 dan operasi POS offline tidak boleh bergantung pada Gateway.
+- Desain dan implementasi Gateway baru dibuka setelah MVP selesai dan V2 disetujui.
