@@ -486,7 +486,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 **Prasyarat:** T15 selesai; keputusan membangun Compendium orisinal milik proyek telah disetujui. Sebelum suatu data masuk asset rilis, legalitas sumber, hak penggunaan komersial, dan hak redistribusi offline wajib diperiksa.
 
-**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; model bahan, klaim, sumber, dan evidence; metadata versi dataset; unit, asset-integrity, dan performance tests; pembaruan terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, dan `docs/05-API-CONTRACT.md`.
+**Target file:** modul data/asset knowledge lokal; importer/normalizer development-only; repository/query/index; model asset `kb_dataset_metadata`, `kb_material`, `kb_material_name`, `kb_claim`, `kb_source`, `kb_claim_evidence`; operasi `SearchKnowledgeMaterials`, `GetKnowledgeMaterialDetail`, `GetKnowledgeDatasetMetadata`; unit, asset-integrity, dan performance tests; pembaruan terkait pada `docs/02-ARCHITECTURE.md`, `docs/03-DATABASE-SCHEMA.md`, dan `docs/05-API-CONTRACT.md`.
 
 **Acceptance Criteria:**
 - Produk pengetahuan yang dibangun adalah **Compendium fragrance orisinal milik proyek**, disusun dan ditulis sendiri berdasarkan riset independen. Bukan salinan, ekstraksi, atau turunan dekat dari Compendium/pangkalan data milik pihak lain.
