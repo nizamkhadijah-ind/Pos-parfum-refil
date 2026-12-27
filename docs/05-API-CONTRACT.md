@@ -679,3 +679,17 @@ Kontrak hasil:
 - Query dibatasi dan dipaginasi; tidak ada operasi dump/export seluruh dataset untuk AI.
 - Semua operasi dapat berjalan tanpa internet. Dataset tidak tersedia atau gagal integrity check menghasilkan error `KNOWLEDGE_DATA_UNAVAILABLE` atau `KNOWLEDGE_DATA_INTEGRITY_FAILED`; POS tetap dapat digunakan.
 - Dataset knowledge tidak boleh mengisi missing notes pada katalog parfum jadi dan tidak menjadi sumber keselamatan essential oil.
+
+
+### Pemetaan model asset ke operasi
+
+| Model asset (Schema) | Operasi kontrak |
+|---|---|
+| `kb_dataset_metadata` | `GetKnowledgeDatasetMetadata` |
+| `kb_material` | `SearchKnowledgeMaterials`, `GetKnowledgeMaterialDetail` |
+| `kb_material_name` | `SearchKnowledgeMaterials`, `GetKnowledgeMaterialDetail` |
+| `kb_claim` | `GetKnowledgeMaterialDetail` |
+| `kb_source` | `GetKnowledgeMaterialDetail` |
+| `kb_claim_evidence` | `GetKnowledgeMaterialDetail` |
+
+Semua operasi membaca asset read-only; tidak ada operasi create/update/delete pada runtime POS.
