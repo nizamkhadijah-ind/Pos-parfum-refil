@@ -490,3 +490,9 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 
 - [ ] KB-16 — Metadata versi dataset, schema_version, content_hash, dan release_status tersedia serta integrity check menolak asset rusak/tidak cocok versi.
 - [ ] KB-17 — Provenance per klaim dapat ditelusuri ke satu atau lebih evidence; hak sumber selain ALLOWED tidak masuk konten asset rilis.
+
+## Addendum Scope Pengujian AI Cloud — 2026-12-27
+
+- Checklist AI-01 sampai AI-07 dan pengujian Gateway/provider lainnya adalah **pengujian Backlog V2**, bukan gerbang kelulusan MVP/T23.
+- Untuk MVP, yang wajib diuji adalah formula/data T21/T22 tetap dapat dibaca, dibuat, divalidasi, disimpan, dan digunakan offline sesuai kontrak lokal; kegagalan jaringan tidak boleh memengaruhi POS.
+- Pengujian endpoint, autentikasi Gateway, rate limit, usage cap, provider, secret server, dan respons AI cloud baru dijalankan pada V2-10 setelah Gateway disetujui.
