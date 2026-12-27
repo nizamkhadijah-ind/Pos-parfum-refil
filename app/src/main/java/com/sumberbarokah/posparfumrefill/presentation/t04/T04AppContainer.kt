@@ -68,6 +68,7 @@ import com.sumberbarokah.posparfumrefill.domain.receipt.ShareReceiptUseCase
 import com.sumberbarokah.posparfumrefill.platform.export.ReceiptPdfGenerator
 import com.sumberbarokah.posparfumrefill.platform.printing.AndroidBluetoothSppPrinter
 import com.sumberbarokah.posparfumrefill.presentation.t12.T12Dependencies
+import com.sumberbarokah.posparfumrefill.data.repository.RoomAdvancedReportRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomBasicReportRepository
 import com.sumberbarokah.posparfumrefill.domain.report.GetBasicFinancialReportUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t14.T14Dependencies
@@ -764,11 +765,20 @@ class T04AppContainer(context: Context) {
             clockProvider = clock,
             monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
         )
+        val advancedReportRepo = RoomAdvancedReportRepository(
+            database = db,
+            basicReportRepository = reportRepo,
+            clockProvider = clock,
+            monotonicExpectedWallTimeProvider = { clock.expectedWallTimeFromMonotonic() }
+        )
 
         return DomainResult.Success(
             T14Dependencies(
                 getBasicFinancialReportUseCase = GetBasicFinancialReportUseCase(reportRepo),
-                clockProvider = clock
+                clockProvider = clock,
+                getAdvancedReportUseCase = com.sumberbarokah.posparfumrefill.domain.report.advanced.GetAdvancedReportUseCase(
+                    advancedReportRepo
+                )
             )
         )
     }

@@ -1694,7 +1694,10 @@ fun T05RootScreen(
                                             onUpdateCustomDates = t14ViewModel::updateCustomDates,
                                             onApplyCustomRange = t14ViewModel::applyCustomRange,
                                             onRefresh = t14ViewModel::loadReport,
-                                            onDismissBanner = t14ViewModel::clearBanner
+                                            onDismissBanner = t14ViewModel::clearBanner,
+                                            onSelectTab = t14ViewModel::selectTab,
+                                            onSelectExpiryThreshold = t14ViewModel::selectExpiryThreshold,
+                                            onSelectReorderThreshold = t14ViewModel::selectReorderThreshold
                                         )
                                     }
                                 }

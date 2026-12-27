@@ -606,7 +606,7 @@ interface CatalogStockCoreDao {
         INNER JOIN inventory_ledger il
             ON il.tenant_id = sba.tenant_id AND il.id = sba.inventory_ledger_id
         WHERE sba.tenant_id = :tenantId
-          AND il.movement_type = 'ADJUSTMENT_OUT'
+          AND il.movement_type IN ('ADJUSTMENT_OUT', 'NON_SALE_OUT')
           AND il.occurred_at >= :startAt
           AND il.occurred_at <= :endAt
         """

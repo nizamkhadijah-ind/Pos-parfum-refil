@@ -2,12 +2,10 @@ package com.sumberbarokah.posparfumrefill.data.repository
 
 import android.database.sqlite.SQLiteException
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
-import com.sumberbarokah.posparfumrefill.data.local.entity.RefundLineEntity
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.cash.CashMovementCategory
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.refund.RefundCalculator
-import com.sumberbarokah.posparfumrefill.domain.refund.RefundConstants
 import com.sumberbarokah.posparfumrefill.domain.report.BasicFinancialReport
 import com.sumberbarokah.posparfumrefill.domain.report.BasicReportCalculator
 import com.sumberbarokah.posparfumrefill.domain.report.BasicReportQuery
@@ -20,13 +18,8 @@ import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 
 /**
  * Implementasi Room untuk Laporan Dasar OWNER (T14, PRD 5.2.C).
- *
- * Jaminan:
- * - Menolak `CASHIER` dan sesi tanpa izin `VIEW_FINANCIAL_REPORTS` + `VIEW_COST_PRICE` di DB & domain.
- * - Mengevaluasi lisensi (`LicenseEntitlement.EXPORT_REPORT`: diizinkan pada DEMO/ACTIVE/GRACE/EXPIRED, diblokir pada RECOVERY_MODE).
- * - Seluruh metrik dihitung deterministik dari data DB nyata (`sale_transaction`, `refund`,
- *   `stock_batch_allocation` penjualan, restock refund fisik, `purchase_correction_line` berstatus `APPLIED`,
- *   `cash_movement` beban operasional, dan saldo `inventory_batch.remaining_acquisition_cost_total`).
+ * Dioptimalkan pada T23 agar agregasi utama berjalan langsung di SQLite (SUM/COUNT/GROUP BY)
+ * tanpa memuat seluruh daftar transaksi, refund, kas keluar, maupun batch ke memori.
  */
 class RoomBasicReportRepository(
     private val database: PosParfumDatabase,
@@ -35,8 +28,8 @@ class RoomBasicReportRepository(
 ) : BasicReportRepository {
 
     private val refundDao get() = database.refundDao()
-    private val cashSessionDao get() = database.cashSessionDao()
     private val stockDao get() = database.catalogStockCoreDao()
+    private val reportDao get() = database.advancedReportDao()
 
     override suspend fun getBasicFinancialReport(
         session: SessionContext,
@@ -58,87 +51,95 @@ class RoomBasicReportRepository(
         if (guard is DomainResult.Failure) {
             guard
         } else {
-            val tenantId = session.tenantId.value
-            val startAt = query.startEpochMillis
-            val endAt = query.endEpochMillis
-
-            // 1. Penjualan non-CANCELLED pada rentang periode
-            val sales = refundDao.getNonCancelledSaleTransactionsInPeriod(tenantId, startAt, endAt)
-            val grossSalesAmounts = sales.map { it.grossTotal }
-            val discountTotalAmounts = sales.map { it.discountTotal }
-
-            // 2. Refund valid (bukan CANCELLED/REJECTED/VOIDED) pada rentang periode
-            val refunds = refundDao.getNonVoidedRefundsInPeriod(tenantId, startAt, endAt)
-            val refundTotalAmounts = refunds.map { it.totalAmount }
-
-            // 3. HPP FIFO penjualan dalam periode (bibit, alkohol, fixative, cuci botol gratis, item fisik; tidak termasuk ADJUSTMENT_OUT)
-            val fifoCogsAmounts = stockDao.getSaleFifoAllocatedCostsInPeriod(tenantId, startAt, endAt)
-
-            // 4. Offset HPP dari barang fisik yang disetujui restock pada refund dalam periode
-            val restockOffsets = computeRefundRestockCogsOffsets(
-                tenantId = tenantId,
-                periodRefundIds = refunds.map { it.id }.toSet()
-            )
-
-            // 5. Rekonsiliasi delta HPP & delta persediaan dari koreksi pembelian APPLIED dalam periode
-            val appliedCorrectionLines = stockDao.getAppliedPurchaseCorrectionLinesInPeriod(tenantId, startAt, endAt)
-            val appliedCorrectionCount = stockDao.countAppliedPurchaseCorrectionsInPeriod(tenantId, startAt, endAt)
-            val appliedConsumedCogsDeltas = appliedCorrectionLines.map { it.consumedCogsDelta }
-            val appliedRemInventoryDeltas = appliedCorrectionLines.map { it.remainingInventoryValueDelta }
-
-            // 6. Biaya operasional & prive informasional dari cash_movement OUT dalam periode
-            val cashOutMovements = cashSessionDao.getCashMovementsOutInPeriod(tenantId, startAt, endAt)
-            val opexCashAmounts = mutableListOf<Long>()
-            val otherOutAmounts = mutableListOf<Long>()
-            val ownerWithdrawalAmounts = mutableListOf<Long>()
-            for (movement in cashOutMovements) {
-                when (movement.category) {
-                    CashMovementCategory.OPERATIONAL_EXPENSE.name -> opexCashAmounts += movement.amount
-                    CashMovementCategory.OTHER_OUT.name -> otherOutAmounts += movement.amount
-                    CashMovementCategory.OWNER_WITHDRAWAL.name -> ownerWithdrawalAmounts += movement.amount
-                    // REFUND_CASH tidak dihitung sebagai biaya operasional karena refund sudah mengurangi Penjualan Bersih
-                }
-            }
-
-            // 7. Nilai persediaan saat ini dari batch aktif FIFO & penyesuaian keluar periode (informasional)
-            val allBatches = stockDao.getAllInventoryBatchesByTenant(tenantId)
-            val remainingInventoryCosts = allBatches.map { it.remainingAcquisitionCostTotal }
-            val activeInventoryItemCount = stockDao.getAllInventoryItemsByTenant(tenantId).count {
-                it.isActive == 1 &&
-                    !com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot.isGenericSeedId(it.id)
-            }
-            val adjustmentOutCosts = stockDao.getAdjustmentOutAllocatedCostsInPeriod(tenantId, startAt, endAt)
-
-            val report = BasicReportCalculator.computeFinancialReport(
-                BasicReportRawInputs(
-                    grossSalesAmounts = grossSalesAmounts,
-                    discountTotalAmounts = discountTotalAmounts,
-                    refundTotalAmounts = refundTotalAmounts,
-                    fifoCogsAllocationAmounts = fifoCogsAmounts,
-                    refundRestockCogsOffsetAmounts = restockOffsets,
-                    appliedConsumedCogsDeltaAmounts = appliedConsumedCogsDeltas,
-                    operationalExpenseCashAmounts = opexCashAmounts,
-                    otherOperationalOutAmounts = otherOutAmounts,
-                    ownerWithdrawalAmounts = ownerWithdrawalAmounts,
-                    inventoryRemainingAcquisitionCostAmounts = remainingInventoryCosts,
-                    appliedRemainingInventoryValueDeltaAmounts = appliedRemInventoryDeltas,
-                    appliedPurchaseCorrectionCount = appliedCorrectionCount,
-                    stockAdjustmentOutCostAmounts = adjustmentOutCosts,
-                    settledTransactionCount = sales.size,
-                    refundCount = refunds.size,
-                    activeInventoryItemCount = activeInventoryItemCount,
-                    zoneId = query.zoneId,
-                    startEpochMillis = startAt,
-                    endEpochMillis = endAt,
-                    generatedAtEpochMillis = now
+            DomainResult.Success(
+                computeFinancialReportInternal(
+                    tenantId = session.tenantId.value,
+                    query = query,
+                    nowEpochMillis = now
                 )
             )
-            DomainResult.Success(report)
         }
     } catch (_: SQLiteException) {
         DomainResult.Failure(
             code = ErrorCode.DATABASE_WRITE_FAILED,
             safeMessage = "Gagal menyusun laporan keuangan dasar dari penyimpanan lokal."
+        )
+    }
+
+    internal suspend fun computeFinancialReportInternal(
+        tenantId: String,
+        query: BasicReportQuery,
+        nowEpochMillis: Long
+    ): BasicFinancialReport {
+        val startAt = query.startEpochMillis
+        val endAt = query.endEpochMillis
+
+        // 1. Agregasi penjualan non-CANCELLED pada rentang periode
+        val salesAgg = reportDao.getSalesPeriodAggregate(tenantId, startAt, endAt)
+
+        // 2. Agregasi refund valid (bukan CANCELLED/REJECTED/VOIDED) pada rentang periode
+        val refundAgg = reportDao.getRefundPeriodAggregate(tenantId, startAt, endAt)
+
+        // 3. HPP FIFO penjualan dalam periode (bibit, alkohol, fixative, cuci botol gratis, item fisik)
+        val fifoCogsTotal = reportDao.sumSaleFifoAllocatedCostInPeriod(tenantId, startAt, endAt)
+
+        // 4. Offset HPP dari barang fisik yang disetujui restock pada refund dalam periode
+        val restockRefundIds = reportDao.getRestockRefundIdsInPeriod(tenantId, startAt, endAt)
+        val restockOffsets = computeRefundRestockCogsOffsets(
+            tenantId = tenantId,
+            periodRefundIds = restockRefundIds.toSet()
+        )
+
+        // 5. Rekonsiliasi delta HPP & delta persediaan dari koreksi pembelian APPLIED dalam periode
+        val correctionAgg = reportDao.getAppliedPurchaseCorrectionAggregate(tenantId, startAt, endAt)
+
+        // 6. Biaya operasional & prive informasional dari cash_movement OUT dalam periode (GROUP BY category)
+        val cashOutTotals = reportDao.getCashOutCategoryTotalsInPeriod(tenantId, startAt, endAt)
+        var opexCash = 0L
+        var otherOut = 0L
+        var ownerWithdrawals = 0L
+        for (row in cashOutTotals) {
+            when (row.category) {
+                CashMovementCategory.OPERATIONAL_EXPENSE.name -> opexCash += row.totalAmount
+                CashMovementCategory.OTHER_OUT.name -> otherOut += row.totalAmount
+                CashMovementCategory.OWNER_WITHDRAWAL.name -> ownerWithdrawals += row.totalAmount
+                // REFUND_CASH tidak dihitung sebagai biaya operasional karena refund sudah mengurangi Penjualan Bersih
+            }
+        }
+
+        // 7. Nilai persediaan saat ini dari batch aktif FIFO & kehilangan stok non-penjualan (ADJUSTMENT_OUT + NON_SALE_OUT)
+        val remainingInventoryTotal = reportDao.sumInventoryRemainingCost(tenantId)
+        val activeInventoryItemCount = reportDao.countActiveNonGenericInventoryItems(tenantId)
+        val nonSaleOutTotal = reportDao.sumAllocatedCostByMovementTypes(
+            tenantId = tenantId,
+            startAt = startAt,
+            endAt = endAt,
+            movementTypes = listOf("ADJUSTMENT_OUT", "NON_SALE_OUT")
+        )
+
+        return BasicReportCalculator.computeFinancialReport(
+            BasicReportRawInputs(
+                grossSalesAmounts = if (salesAgg.grossSalesSum != 0L) listOf(salesAgg.grossSalesSum) else emptyList(),
+                discountTotalAmounts = if (salesAgg.discountTotalSum != 0L) listOf(salesAgg.discountTotalSum) else emptyList(),
+                refundTotalAmounts = if (refundAgg.refundTotalSum != 0L) listOf(refundAgg.refundTotalSum) else emptyList(),
+                fifoCogsAllocationAmounts = if (fifoCogsTotal != 0L) listOf(fifoCogsTotal) else emptyList(),
+                refundRestockCogsOffsetAmounts = restockOffsets,
+                appliedConsumedCogsDeltaAmounts = if (correctionAgg.consumedCogsDeltaSum != 0L) listOf(correctionAgg.consumedCogsDeltaSum) else emptyList(),
+                operationalExpenseCashAmounts = if (opexCash != 0L) listOf(opexCash) else emptyList(),
+                otherOperationalOutAmounts = if (otherOut != 0L) listOf(otherOut) else emptyList(),
+                ownerWithdrawalAmounts = if (ownerWithdrawals != 0L) listOf(ownerWithdrawals) else emptyList(),
+                inventoryRemainingAcquisitionCostAmounts = if (remainingInventoryTotal != 0L) listOf(remainingInventoryTotal) else emptyList(),
+                appliedRemainingInventoryValueDeltaAmounts = if (correctionAgg.remainingInventoryDeltaSum != 0L) listOf(correctionAgg.remainingInventoryDeltaSum) else emptyList(),
+                appliedPurchaseCorrectionCount = correctionAgg.correctionCount,
+                stockAdjustmentOutCostAmounts = if (nonSaleOutTotal != 0L) listOf(nonSaleOutTotal) else emptyList(),
+                settledTransactionCount = salesAgg.settledCount,
+                refundCount = refundAgg.refundCount,
+                activeInventoryItemCount = activeInventoryItemCount,
+                zoneId = query.zoneId,
+                startEpochMillis = startAt,
+                endEpochMillis = endAt,
+                generatedAtEpochMillis = nowEpochMillis
+            )
         )
     }
 
@@ -176,7 +177,6 @@ class RoomBasicReportRepository(
             )
             if (allocations.isEmpty()) continue
 
-            // Muat seluruh refund_line historis non-voided pada saleLineId ini (urut kronologis)
             val allLinesForSaleLine = refundDao.getNonVoidedRefundLinesBySaleLine(tenantId, saleLineId)
                 .filter { it.restockApproved == 1 && it.restockQuantity > 0 }
             if (allLinesForSaleLine.isEmpty()) continue

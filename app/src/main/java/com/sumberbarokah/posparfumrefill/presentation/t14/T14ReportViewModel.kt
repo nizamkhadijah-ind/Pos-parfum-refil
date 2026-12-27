@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.sumberbarokah.posparfumrefill.domain.report.BasicReportPeriodBoundary
 import com.sumberbarokah.posparfumrefill.domain.report.BasicReportQuery
 import com.sumberbarokah.posparfumrefill.domain.report.ReportPeriodPreset
+import com.sumberbarokah.posparfumrefill.domain.report.advanced.AdvancedReportQuery
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
@@ -54,6 +55,24 @@ class T14ReportViewModel(
 
     fun clearBanner() {
         _uiState.update { it.copy(banner = null) }
+    }
+
+    fun selectTab(tab: ReportTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+    }
+
+    fun selectExpiryThreshold(days: Int) {
+        val clamped = days.coerceIn(1, 365)
+        if (_uiState.value.expiryWarningDays == clamped) return
+        _uiState.update { it.copy(expiryWarningDays = clamped) }
+        loadReport()
+    }
+
+    fun selectReorderThreshold(days: Int) {
+        val clamped = days.coerceIn(1, 180)
+        if (_uiState.value.reorderCoverDays == clamped) return
+        _uiState.update { it.copy(reorderCoverDays = clamped) }
+        loadReport()
     }
 
     fun selectPreset(preset: ReportPeriodPreset) {
@@ -140,34 +159,75 @@ class T14ReportViewModel(
         val snapshot = _uiState.value
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            val res = withContext(ioDispatcher) {
-                deps.getBasicFinancialReportUseCase.execute(
-                    session = session,
-                    query = BasicReportQuery(
-                        startEpochMillis = snapshot.appliedStartEpochMillis,
-                        endEpochMillis = snapshot.appliedEndEpochMillis,
-                        zoneId = snapshot.zoneId,
-                        preset = snapshot.selectedPreset
-                    )
-                )
-            }
-            when (res) {
-                is DomainResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            report = res.data,
-                            banner = null
+            val advancedUseCase = deps.getAdvancedReportUseCase
+            if (advancedUseCase != null) {
+                val res = withContext(ioDispatcher) {
+                    advancedUseCase.execute(
+                        session = session,
+                        query = AdvancedReportQuery(
+                            startEpochMillis = snapshot.appliedStartEpochMillis,
+                            endEpochMillis = snapshot.appliedEndEpochMillis,
+                            zoneId = snapshot.zoneId,
+                            preset = snapshot.selectedPreset,
+                            expiryWarningDays = snapshot.expiryWarningDays,
+                            reorderCoverDays = snapshot.reorderCoverDays
                         )
+                    )
+                }
+                when (res) {
+                    is DomainResult.Success -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                report = res.data.financial,
+                                advancedReport = res.data,
+                                banner = null
+                            )
+                        }
+                    }
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                report = null,
+                                advancedReport = null,
+                                banner = T14ReportBanner(res.safeMessage, MessageSeverity.ERROR)
+                            )
+                        }
                     }
                 }
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            report = null,
-                            banner = T14ReportBanner(res.safeMessage, MessageSeverity.ERROR)
+            } else {
+                val res = withContext(ioDispatcher) {
+                    deps.getBasicFinancialReportUseCase.execute(
+                        session = session,
+                        query = BasicReportQuery(
+                            startEpochMillis = snapshot.appliedStartEpochMillis,
+                            endEpochMillis = snapshot.appliedEndEpochMillis,
+                            zoneId = snapshot.zoneId,
+                            preset = snapshot.selectedPreset
                         )
+                    )
+                }
+                when (res) {
+                    is DomainResult.Success -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                report = res.data,
+                                advancedReport = null,
+                                banner = null
+                            )
+                        }
+                    }
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                report = null,
+                                advancedReport = null,
+                                banner = T14ReportBanner(res.safeMessage, MessageSeverity.ERROR)
+                            )
+                        }
                     }
                 }
             }

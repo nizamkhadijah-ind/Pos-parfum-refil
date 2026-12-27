@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sumberbarokah.posparfumrefill.data.local.converter.RoomConverters
+import com.sumberbarokah.posparfumrefill.data.local.dao.AdvancedReportDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.AppMetadataDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.BlendAssistantDao
 import com.sumberbarokah.posparfumrefill.data.local.dao.CartDao
@@ -211,6 +212,7 @@ abstract class PosParfumDatabase : RoomDatabase() {
     abstract fun crmAdvancedDao(): CrmAdvancedDao
     abstract fun blendAssistantDao(): BlendAssistantDao
     abstract fun essentialOilDao(): EssentialOilDao
+    abstract fun advancedReportDao(): AdvancedReportDao
 
     companion object {
         const val DATABASE_NAME = "pos_parfum_encrypted.db"

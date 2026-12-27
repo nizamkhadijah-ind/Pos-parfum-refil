@@ -60,6 +60,9 @@ fun T14BasicReportScreen(
     onApplyCustomRange: () -> Unit,
     onRefresh: () -> Unit,
     onDismissBanner: () -> Unit,
+    onSelectTab: (ReportTab) -> Unit = {},
+    onSelectExpiryThreshold: (Int) -> Unit = {},
+    onSelectReorderThreshold: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val maxContentWidth = if (isWide) 880.dp else 600.dp
@@ -242,6 +245,23 @@ fun T14BasicReportScreen(
                 }
             }
 
+            // T23 Advanced Report tabs
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ReportTab.entries.forEach { tab ->
+                    PresetChip(
+                        label = tab.label,
+                        selected = state.selectedTab == tab,
+                        onClick = { onSelectTab(tab) },
+                        testTag = tab.testTag
+                    )
+                }
+            }
+
             state.banner?.let { banner ->
                 T14BannerCard(banner = banner, onDismiss = onDismissBanner)
             }
@@ -259,14 +279,66 @@ fun T14BasicReportScreen(
                 }
                 state.report != null -> {
                     val report = state.report
-                    if (report.isEmptyPeriod) {
-                        T05EmptyStateCard(
-                            title = "Belum Ada Aktivitas pada Periode Ini",
-                            subtitle = "Tidak ada penjualan, refund, koreksi pembelian, atau biaya operasional pada rentang tanggal yang dipilih. Nilai persediaan saat ini tetap ditampilkan di bawah.",
-                            testTag = "t14_report_empty_period"
-                        )
+                    val advanced = state.advancedReport
+                    when (state.selectedTab) {
+                        ReportTab.OVERVIEW -> {
+                            if (report.isEmptyPeriod) {
+                                T05EmptyStateCard(
+                                    title = "Belum Ada Aktivitas pada Periode Ini",
+                                    subtitle = "Tidak ada penjualan, refund, koreksi pembelian, atau biaya operasional pada rentang tanggal yang dipilih. Nilai persediaan saat ini tetap ditampilkan di bawah.",
+                                    testTag = "t14_report_empty_period"
+                                )
+                            }
+                            ReportBody(report = report, isWide = isWide)
+                            if (advanced != null) {
+                                T23ReconciliationCard(reconciliation = advanced.reconciliation)
+                            }
+                        }
+                        ReportTab.STOCK -> {
+                            if (advanced != null) {
+                                T23StockReportTab(
+                                    stock = advanced.stockReport,
+                                    zoneId = zone,
+                                    isWide = isWide
+                                )
+                            }
+                        }
+                        ReportTab.PERFORMANCE -> {
+                            if (advanced != null) {
+                                T23PerformanceTab(
+                                    perf = advanced.salesPerformance,
+                                    zoneId = zone,
+                                    isWide = isWide
+                                )
+                            }
+                        }
+                        ReportTab.EXPIRY -> {
+                            if (advanced != null) {
+                                T23ExpiryReportTab(
+                                    expiry = advanced.expiryReport,
+                                    thresholdDays = state.expiryWarningDays,
+                                    onSelectThreshold = onSelectExpiryThreshold,
+                                    zoneId = zone,
+                                    isWide = isWide
+                                )
+                            }
+                        }
+                        ReportTab.REPEAT -> {
+                            if (advanced != null) {
+                                T23RepeatPurchaseTab(
+                                    repeat = advanced.repeatPurchase,
+                                    reorderCoverDays = state.reorderCoverDays,
+                                    onSelectReorderThreshold = onSelectReorderThreshold,
+                                    isWide = isWide
+                                )
+                            }
+                        }
+                        ReportTab.TRAPPED_CAPITAL -> {
+                            if (advanced != null) {
+                                T23TrappedCapitalTab(trapped = advanced.trappedCapital)
+                            }
+                        }
                     }
-                    ReportBody(report = report, isWide = isWide)
                 }
             }
 
