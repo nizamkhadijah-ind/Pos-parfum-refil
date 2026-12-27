@@ -733,3 +733,14 @@ Sebelum rilis komersial, wajib ada peninjauan ketentuan penggunaan komersial pro
 - Setiap sumber dan klaim wajib memiliki provenance, locator, lisensi/hak penggunaan, status verifikasi, serta tanggal review. Deskripsi olfaktori ditulis independen berdasarkan bukti yang sah, bukan parafrasa dekat dari sumber.
 - Jika hak komersial dan redistribusi offline tidak jelas, data tidak boleh masuk asset rilis.
 - Dataset bahan baku tidak boleh dianggap sebagai katalog parfum jadi atau sumber keselamatan essential oil. T21 notes tetap dari katalog produk; T22 safety tetap dari sumber keselamatan terpisah.
+## Keputusan Final Compendium Fragrance Milik Proyek — 2026-12-27
+
+Keputusan ini menggantikan addendum sumber Local Fragrance Knowledge tanggal 2026-12-26 yang sebelumnya menyebut IFF sebagai referensi cakupan internal.
+
+- Produk pengetahuan yang dibangun adalah Compendium fragrance orisinal milik proyek, diteliti, diverifikasi, dan ditulis sendiri.
+- IFF bukan dataset, feed impor, sumber provenance, atau kerangka seleksi kandidat bahan. Tidak melakukan ekstraksi atau penyalinan isi/struktur compendium pihak lain.
+- Kandidat bahan ditentukan dari kebutuhan domain perfumery dan diverifikasi secara independen melalui sumber yang penggunaannya sah.
+- Setiap klaim memiliki provenance dan evidence sesuai jenis klaim. Deskripsi olfaktori ditulis dengan redaksi orisinal berdasarkan bukti independen.
+- Hak penggunaan komersial dan redistribusi offline harus jelas sebelum konten dimasukkan ke asset rilis.
+- Compendium ini khusus pengetahuan bahan baku fragrance; bukan katalog parfum jadi dan bukan referensi keselamatan essential oil.
+- Pencarian lokal/offline bersifat read-only, lazy, dan tidak memuat seluruh dataset ke RAM. Pekerjaan ini tidak memerlukan aplikasi, repository, backend, atau Gateway baru.
