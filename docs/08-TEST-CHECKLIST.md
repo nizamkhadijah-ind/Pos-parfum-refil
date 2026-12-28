@@ -352,8 +352,11 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] DEBUG tetap menolak signature salah, challenge expired/replay, sequence mundur, product/tenant/device mismatch, entitlement non-Premium, asset version mismatch, dan GCM tag salah.
 - [ ] Force close, app relaunch, dan restart perangkat dalam mode pesawat tidak meminta QR ulang selama entitlement DEBUG masih valid.
 - [ ] Build RELEASE tidak memuat kelas simulator, private signing key DEBUG, test content key, tombol simulasi, maupun flag bypass.
+- [ ] APK RELEASE memuat `central_catalog_production.enc` dan metadata produksi; kedua asset tidak kosong dan SHA-256 ciphertext cocok dengan metadata.
+- [ ] APK RELEASE tidak memuat asset/kunci DEBUG maupun content key produksi.
+- [ ] QR Response produksi bertanda tangan valid dengan `catalog_version` + `catalog_asset_sha256` + `catalog_key_b64` yang cocok membuka katalog; key salah/hash salah/versi salah ditolak.
 - [ ] RELEASE menolak payload/entitlement DEBUG dan tidak pernah fallback ke debug key.
-- [ ] RELEASE tanpa trust anchor/material produksi resmi tetap fail-closed untuk katalog pusat tanpa crash dan tanpa mengubah data toko.
+- [ ] RELEASE tanpa trust anchor/QR valid/material kunci produksi tetap fail-closed tanpa crash dan tanpa mengubah data toko.
 - [ ] Debug asset dan production asset dibedakan; debug content key tidak dapat membuka production asset.
 - [ ] Tidak ada debug key atau production key hardcoded pada source/resource/BuildConfig/log; tidak ada plaintext katalog permanen.
 - [ ] Hasil uji simulator DEBUG tidak dihitung sebagai bukti integrasi Platform Administrator App atau kesiapan lisensi produksi.
