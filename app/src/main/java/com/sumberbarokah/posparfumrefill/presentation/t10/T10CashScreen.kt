@@ -115,12 +115,12 @@ fun T10CashScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sesi Kas Kasir",
+                        text = "Buka dan Tutup Sesi Kas",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Buka kas, catat pergerakan kas, hitung kas ekspektasi (tunai saja), dan tutup shift.",
+                        text = "Catat kas awal, pergerakan kas, hitung kas ekspektasi (tunai saja), dan tutup shift.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -186,7 +186,7 @@ fun T10CashScreen(
             T05SectionGroup(
                 title = if (state.isOwner) "Riwayat Sesi Kas Toko" else "Riwayat Sesi Kas Saya",
                 subtitle = if (state.isOwner) {
-                    "OWNER dapat memeriksa seluruh sesi dan mencatat koreksi append-only pada sesi yang sudah ditutup."
+                    "Pemilik toko dapat melihat seluruh sesi kas dan mencatat koreksi pada sesi yang sudah ditutup.\nKoreksi disimpan sebagai catatan baru tanpa menghapus riwayat sebelumnya."
                 } else {
                     "Menampilkan sesi kas yang Anda buka. Ketuk untuk melihat rincian pergerakan."
                 },
@@ -260,7 +260,10 @@ private fun OpenCashSessionCard(
                 OutlinedTextField(
                     value = openingCashRaw,
                     onValueChange = onUpdateOpeningCashRaw,
-                    label = { Text("Kas Awal (Rp bulat >= 0)") },
+                    label = { Text("Kas Awal (Rp)") },
+                    supportingText = {
+                        Text("Masukkan jumlah uang tunai yang tersedia di laci kas saat mulai bertugas.")
+                    },
                     prefix = { Text("Rp ") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

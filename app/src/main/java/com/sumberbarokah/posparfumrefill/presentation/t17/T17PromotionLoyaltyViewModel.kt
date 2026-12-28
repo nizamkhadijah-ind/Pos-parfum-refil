@@ -18,12 +18,14 @@ import com.sumberbarokah.posparfumrefill.domain.promotion.SavePromotionRuleInput
 import com.sumberbarokah.posparfumrefill.domain.promotion.StackingPolicy
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class T17PromotionLoyaltyViewModel(
     private val deps: T17Dependencies,
@@ -37,8 +39,12 @@ class T17PromotionLoyaltyViewModel(
     )
     val uiState: StateFlow<T17UiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+    private val submitInFlight = AtomicBoolean(false)
+
     fun loadAll() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val rulesRes = deps.listPromotionRulesUseCase(session)
             val configRes = deps.getLoyaltyConfigUseCase(session)
@@ -54,12 +60,18 @@ class T17PromotionLoyaltyViewModel(
                 }
                 val config = (configRes as? DomainResult.Success)?.data ?: current.loyaltyConfig
                 val catalog = (catalogRes as? DomainResult.Success)?.data ?: current.catalogOptions
+                val hasUnsavedConfigEdits = current.loyaltyConfig != null &&
+                    current.configForm != current.loyaltyConfig.toFormState()
                 current.copy(
                     isLoading = false,
                     rules = (rulesRes as? DomainResult.Success)?.data ?: current.rules,
                     catalogOptions = catalog,
                     loyaltyConfig = config,
-                    configForm = config?.toFormState() ?: current.configForm,
+                    configForm = if (hasUnsavedConfigEdits) {
+                        current.configForm
+                    } else {
+                        config?.toFormState() ?: current.configForm
+                    },
                     banner = banner
                 )
             }
@@ -138,6 +150,7 @@ class T17PromotionLoyaltyViewModel(
     }
 
     fun dismissPromotionDialog() {
+        if (_uiState.value.isSubmitting) return
         _uiState.update { it.copy(promotionFormDialog = null) }
     }
 
@@ -148,8 +161,9 @@ class T17PromotionLoyaltyViewModel(
     }
 
     fun submitPromotionForm() {
-        val form = _uiState.value.promotionFormDialog ?: return
-        if (!_uiState.value.isOwner) return
+        val currentState = _uiState.value
+        val form = currentState.promotionFormDialog ?: return
+        if (!currentState.isOwner || currentState.isSubmitting) return
 
         val priority = form.priorityRaw.trim().ifEmpty { "0" }.toIntOrNull()
         val fixedAmount = form.fixedAmountRaw.trim().ifEmpty { "0" }.toLongOrNull()
@@ -219,61 +233,94 @@ class T17PromotionLoyaltyViewModel(
             isActive = form.isActive
         )
 
+        if (!submitInFlight.compareAndSet(false, true)) return
+        _uiState.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true) }
-            when (val res = deps.savePromotionRuleUseCase(session, input)) {
-                is DomainResult.Success -> {
-                    val rulesRes = deps.listPromotionRulesUseCase(session)
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            promotionFormDialog = null,
-                            rules = (rulesRes as? DomainResult.Success)?.data ?: it.rules,
-                            banner = T17Banner(
-                                message = if (form.editingId == null) "Promosi berhasil dibuat." else "Promosi berhasil diperbarui.",
-                                isError = false
+            try {
+                when (val res = deps.savePromotionRuleUseCase(session, input)) {
+                    is DomainResult.Success -> {
+                        loadJob?.cancel()
+                        val rulesRes = deps.listPromotionRulesUseCase(session)
+                        val refreshFailedMessage = (rulesRes as? DomainResult.Failure)?.safeMessage
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                isLoading = false,
+                                promotionFormDialog = null,
+                                rules = (rulesRes as? DomainResult.Success)?.data ?: it.rules,
+                                banner = if (refreshFailedMessage == null) {
+                                    T17Banner(
+                                        message = if (form.editingId == null) "Promosi berhasil dibuat." else "Promosi berhasil diperbarui.",
+                                        isError = false
+                                    )
+                                } else {
+                                    T17Banner(
+                                        message = "Promosi tersimpan, tetapi daftar gagal dimuat ulang: $refreshFailedMessage. Ketuk muat ulang.",
+                                        isError = true
+                                    )
+                                }
                             )
-                        )
+                        }
+                    }
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                promotionFormDialog = form.copy(errorMessage = res.safeMessage)
+                            )
+                        }
                     }
                 }
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            promotionFormDialog = form.copy(errorMessage = res.safeMessage)
-                        )
-                    }
-                }
+            } finally {
+                submitInFlight.set(false)
+                _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
             }
         }
     }
 
     fun togglePromotionActive(rule: PromotionRuleRecord) {
-        if (!_uiState.value.isOwner) return
+        val currentState = _uiState.value
+        if (!currentState.isOwner || currentState.isSubmitting) return
+        if (!submitInFlight.compareAndSet(false, true)) return
+        _uiState.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true) }
-            when (val res = deps.setPromotionRuleActiveUseCase(session, rule.id, !rule.isActive)) {
-                is DomainResult.Success -> {
-                    val rulesRes = deps.listPromotionRulesUseCase(session)
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            rules = (rulesRes as? DomainResult.Success)?.data ?: it.rules,
-                            banner = T17Banner(
-                                message = if (res.data.isActive) "Promosi diaktifkan." else "Promosi dinonaktifkan.",
-                                isError = false
+            try {
+                when (val res = deps.setPromotionRuleActiveUseCase(session, rule.id, !rule.isActive)) {
+                    is DomainResult.Success -> {
+                        loadJob?.cancel()
+                        val rulesRes = deps.listPromotionRulesUseCase(session)
+                        val refreshFailedMessage = (rulesRes as? DomainResult.Failure)?.safeMessage
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                isLoading = false,
+                                rules = (rulesRes as? DomainResult.Success)?.data ?: it.rules,
+                                banner = if (refreshFailedMessage == null) {
+                                    T17Banner(
+                                        message = if (res.data.isActive) "Promosi diaktifkan." else "Promosi dinonaktifkan.",
+                                        isError = false
+                                    )
+                                } else {
+                                    T17Banner(
+                                        message = "Status promosi diperbarui, tetapi daftar gagal dimuat ulang: $refreshFailedMessage. Ketuk muat ulang.",
+                                        isError = true
+                                    )
+                                }
                             )
-                        )
+                        }
+                    }
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                banner = T17Banner(res.safeMessage, isError = true)
+                            )
+                        }
                     }
                 }
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            banner = T17Banner(res.safeMessage, isError = true)
-                        )
-                    }
-                }
+            } finally {
+                submitInFlight.set(false)
+                _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
             }
         }
     }

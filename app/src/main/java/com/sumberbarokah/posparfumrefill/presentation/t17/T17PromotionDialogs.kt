@@ -1,19 +1,29 @@
 package com.sumberbarokah.posparfumrefill.presentation.t17
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,12 +31,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionType
 import com.sumberbarokah.posparfumrefill.domain.promotion.StackingPolicy
+
+internal fun StackingPolicy.promotionUiLabel(): String = when (this) {
+    StackingPolicy.NON_STACKABLE -> "Tidak Digabung (Disarankan)"
+    StackingPolicy.STACKABLE -> "Boleh Digabung"
+}
 
 @Composable
 fun PromotionFormDialog(
@@ -76,9 +95,26 @@ fun PromotionFormDialog(
                     PromotionType.entries.forEach { type ->
                         FilterChip(
                             selected = state.promotionType == type,
-                            onClick = { onUpdate { it.copy(promotionType = type) } },
+                            onClick = {
+                                onUpdate { current ->
+                                    when (type) {
+                                        PromotionType.FIXED_DISCOUNT -> current.copy(
+                                            promotionType = type,
+                                            percentageRaw = "",
+                                            maxDiscountRaw = ""
+                                        )
+                                        PromotionType.PERCENTAGE_DISCOUNT -> current.copy(
+                                            promotionType = type,
+                                            fixedAmountRaw = ""
+                                        )
+                                        else -> current.copy(promotionType = type)
+                                    }
+                                }
+                            },
                             label = { Text(type.displayLabel) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("t17_promo_type_${type.name.lowercase()}")
                         )
                     }
                 }
@@ -87,130 +123,208 @@ fun PromotionFormDialog(
                     text = "Kebijakan Penggabungan",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StackingPolicy.entries.forEach { policy ->
-                        FilterChip(
-                            selected = state.stackingPolicy == policy,
-                            onClick = { onUpdate { it.copy(stackingPolicy = policy) } },
-                            label = { Text(policy.displayLabel) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Wajib isi manfaat nyata (diskon Rp/%, ml gratis, produk bonus berstok, atau bonus poin).",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedTextField(
-                    value = state.fixedAmountRaw,
-                    onValueChange = { v -> onUpdate { it.copy(fixedAmountRaw = v.filter(Char::isDigit)) } },
-                    label = { Text("Diskon Nominal (Rp, opsional)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t17_promo_fixed_input")
-                )
-
-                OutlinedTextField(
-                    value = state.percentageRaw,
-                    onValueChange = { v -> onUpdate { it.copy(percentageRaw = v.filter(Char::isDigit)) } },
-                    label = { Text("Diskon Persen (0-100, opsional)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t17_promo_pct_input")
-                )
-
-                OutlinedTextField(
-                    value = state.maxDiscountRaw,
-                    onValueChange = { v -> onUpdate { it.copy(maxDiscountRaw = v.filter(Char::isDigit)) } },
-                    label = { Text("Maks. Diskon (Rp, opsional)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = state.bonusProductId,
-                    onValueChange = { v -> onUpdate { it.copy(bonusProductId = v) } },
-                    label = { Text("ID Produk Bonus Stok (opsional, untuk bonus/hadiah)") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t17_promo_bonus_product_input")
-                )
-                if (catalogOptions.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        catalogOptions.take(12).forEach { opt ->
-                            FilterChip(
-                                selected = state.bonusProductId == opt.productId.value,
-                                onClick = {
-                                    onUpdate {
-                                        val nextId = if (it.bonusProductId == opt.productId.value) "" else opt.productId.value
-                                        it.copy(
-                                            bonusProductId = nextId,
-                                            bonusLabel = if (it.bonusLabel.isBlank() && nextId.isNotEmpty()) "Bonus ${opt.productName}" else it.bonusLabel
-                                        )
-                                    }
-                                },
-                                label = { Text("${opt.productName} (${opt.unitType.name.lowercase()})") },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val useHorizontalLayout = maxWidth >= 380.dp
+                    if (useHorizontalLayout) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StackingPolicy.entries.forEach { policy ->
+                                StackingPolicyOption(
+                                    label = policy.promotionUiLabel(),
+                                    isSelected = state.stackingPolicy == policy,
+                                    onClick = { onUpdate { it.copy(stackingPolicy = policy) } },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("t17_stacking_policy_${policy.name.lowercase()}")
+                                )
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StackingPolicy.entries.forEach { policy ->
+                                StackingPolicyOption(
+                                    label = policy.promotionUiLabel(),
+                                    isSelected = state.stackingPolicy == policy,
+                                    onClick = { onUpdate { it.copy(stackingPolicy = policy) } },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("t17_stacking_policy_${policy.name.lowercase()}")
+                                )
+                            }
                         }
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Tentukan manfaat promosi yang diterima pelanggan, seperti potongan harga, parfum gratis, produk bonus, atau poin.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val showFixedInput = state.promotionType != PromotionType.PERCENTAGE_DISCOUNT ||
+                    state.fixedAmountRaw.isNotBlank()
+                val showPercentageInput = state.promotionType != PromotionType.FIXED_DISCOUNT ||
+                    state.percentageRaw.isNotBlank()
+                val showMaxDiscountInput = state.promotionType != PromotionType.FIXED_DISCOUNT ||
+                    state.maxDiscountRaw.isNotBlank()
+                val showBonusProductFields = state.promotionType in setOf(
+                    PromotionType.FREE_REFILL,
+                    PromotionType.BONUS_FRAGRANCE,
+                    PromotionType.MIN_PURCHASE_GIFT,
+                    PromotionType.LOYALTY_REWARD
+                ) || state.bonusProductId.isNotBlank() ||
+                    state.bonusQuantityMlRaw.isNotBlank() ||
+                    state.bonusQuantityUnitsRaw.isNotBlank() ||
+                    state.bonusLabel.isNotBlank()
+                val showRewardPointsField = state.promotionType == PromotionType.LOYALTY_REWARD ||
+                    state.rewardPointsBonusRaw.isNotBlank()
+                val showTargetProductsField = state.promotionType == PromotionType.PRODUCT_DISCOUNT ||
+                    state.targetProductIdsRaw.isNotBlank()
+                val showBundleProductsField = state.promotionType == PromotionType.BUNDLING ||
+                    state.bundleProductIdsRaw.isNotBlank()
+
+                if (showFixedInput) {
                     OutlinedTextField(
-                        value = state.bonusQuantityMlRaw,
-                        onValueChange = { v -> onUpdate { it.copy(bonusQuantityMlRaw = v.filter(Char::isDigit)) } },
-                        label = { Text("Bonus/Gratis (ml)") },
+                        value = state.fixedAmountRaw,
+                        onValueChange = { v -> onUpdate { it.copy(fixedAmountRaw = v.filter(Char::isDigit)) } },
+                        label = {
+                            Text(
+                                if (state.promotionType == PromotionType.FIXED_DISCOUNT) {
+                                    "Diskon Nominal (Rp)"
+                                } else {
+                                    "Diskon Nominal (Rp, opsional)"
+                                }
+                            )
+                        },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("t17_promo_bonus_ml_input")
-                    )
-                    OutlinedTextField(
-                        value = state.bonusQuantityUnitsRaw,
-                        onValueChange = { v -> onUpdate { it.copy(bonusQuantityUnitsRaw = v.filter(Char::isDigit)) } },
-                        label = { Text("Bonus Unit") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("t17_promo_bonus_units_input")
+                            .fillMaxWidth()
+                            .testTag("t17_promo_fixed_input")
                     )
                 }
 
-                OutlinedTextField(
-                    value = state.rewardPointsBonusRaw,
-                    onValueChange = { v -> onUpdate { it.copy(rewardPointsBonusRaw = v.filter(Char::isDigit)) } },
-                    label = { Text("Bonus Poin Loyalitas (member)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t17_promo_bonus_points_input")
-                )
+                if (showPercentageInput) {
+                    OutlinedTextField(
+                        value = state.percentageRaw,
+                        onValueChange = { v -> onUpdate { it.copy(percentageRaw = v.filter(Char::isDigit)) } },
+                        label = {
+                            Text(
+                                if (state.promotionType == PromotionType.PERCENTAGE_DISCOUNT) {
+                                    "Diskon Persen (0-100)"
+                                } else {
+                                    "Diskon Persen (0-100, opsional)"
+                                }
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t17_promo_pct_input")
+                    )
+                }
 
-                OutlinedTextField(
-                    value = state.bonusLabel,
-                    onValueChange = { v -> onUpdate { it.copy(bonusLabel = v) } },
-                    label = { Text("Label Bonus / Hadiah / Refill Gratis") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (showMaxDiscountInput) {
+                    OutlinedTextField(
+                        value = state.maxDiscountRaw,
+                        onValueChange = { v -> onUpdate { it.copy(maxDiscountRaw = v.filter(Char::isDigit)) } },
+                        label = { Text("Maks. Diskon (Rp, opsional)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t17_promo_max_discount_input")
+                    )
+                }
+
+                if (showBonusProductFields) {
+                    OutlinedTextField(
+                        value = state.bonusProductId,
+                        onValueChange = { v -> onUpdate { it.copy(bonusProductId = v) } },
+                        label = { Text("ID Produk Bonus Stok (opsional, untuk bonus/hadiah)") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t17_promo_bonus_product_input")
+                    )
+                    if (catalogOptions.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            catalogOptions.take(12).forEach { opt ->
+                                FilterChip(
+                                    selected = state.bonusProductId == opt.productId.value,
+                                    onClick = {
+                                        onUpdate {
+                                            val nextId = if (it.bonusProductId == opt.productId.value) "" else opt.productId.value
+                                            it.copy(
+                                                bonusProductId = nextId,
+                                                bonusLabel = if (it.bonusLabel.isBlank() && nextId.isNotEmpty()) "Bonus ${opt.productName}" else it.bonusLabel
+                                            )
+                                        }
+                                    },
+                                    label = { Text("${opt.productName} (${opt.unitType.name.lowercase()})") },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.bonusQuantityMlRaw,
+                            onValueChange = { v -> onUpdate { it.copy(bonusQuantityMlRaw = v.filter(Char::isDigit)) } },
+                            label = { Text("Bonus/Gratis (ml)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("t17_promo_bonus_ml_input")
+                        )
+                        OutlinedTextField(
+                            value = state.bonusQuantityUnitsRaw,
+                            onValueChange = { v -> onUpdate { it.copy(bonusQuantityUnitsRaw = v.filter(Char::isDigit)) } },
+                            label = { Text("Bonus Unit") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("t17_promo_bonus_units_input")
+                        )
+                    }
+                }
+
+                if (showRewardPointsField) {
+                    OutlinedTextField(
+                        value = state.rewardPointsBonusRaw,
+                        onValueChange = { v -> onUpdate { it.copy(rewardPointsBonusRaw = v.filter(Char::isDigit)) } },
+                        label = { Text("Bonus Poin Loyalitas (member)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t17_promo_bonus_points_input")
+                    )
+                }
+
+                if (showBonusProductFields) {
+                    OutlinedTextField(
+                        value = state.bonusLabel,
+                        onValueChange = { v -> onUpdate { it.copy(bonusLabel = v) } },
+                        label = { Text("Label Bonus / Hadiah / Refill Gratis") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 OutlinedTextField(
                     value = state.minSubtotalRaw,
@@ -230,21 +344,25 @@ fun PromotionFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
-                    value = state.targetProductIdsRaw,
-                    onValueChange = { v -> onUpdate { it.copy(targetProductIdsRaw = v) } },
-                    label = { Text("ID Produk Sasaran (pisah koma)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (showTargetProductsField) {
+                    OutlinedTextField(
+                        value = state.targetProductIdsRaw,
+                        onValueChange = { v -> onUpdate { it.copy(targetProductIdsRaw = v) } },
+                        label = { Text("ID Produk Sasaran (pisah koma)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
-                OutlinedTextField(
-                    value = state.bundleProductIdsRaw,
-                    onValueChange = { v -> onUpdate { it.copy(bundleProductIdsRaw = v) } },
-                    label = { Text("ID Produk Bundle (min. 2, pisah koma)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (showBundleProductsField) {
+                    OutlinedTextField(
+                        value = state.bundleProductIdsRaw,
+                        onValueChange = { v -> onUpdate { it.copy(bundleProductIdsRaw = v) } },
+                        label = { Text("ID Produk Bundle (min. 2, pisah koma)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -325,6 +443,15 @@ fun PromotionFormDialog(
                     .heightIn(min = 48.dp)
                     .testTag("t17_promo_save_button")
             ) {
+                if (isSubmitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .testTag("t17_promo_save_progress"),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text("Simpan")
             }
         },
@@ -338,6 +465,63 @@ fun PromotionFormDialog(
             }
         }
     )
+}
+
+@Composable
+private fun StackingPolicyOption(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+        ),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                selected = isSelected
+                role = Role.RadioButton
+            }
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            RadioButton(
+                selected = isSelected,
+                onClick = null
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 2
+            )
+        }
+    }
 }
 
 @Composable

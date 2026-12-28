@@ -251,7 +251,7 @@ private fun PromotionsTabContent(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    text = "${rule.promotionType.displayLabel} • ${rule.stackingPolicy.displayLabel}",
+                                    text = "${rule.promotionType.displayLabel} • ${rule.stackingPolicy.promotionUiLabel()}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -270,6 +270,69 @@ class T17PromotionLoyaltyUiTest {
         composeRule.onNodeWithTag("t09_bisi_allocation_preview").assertIsDisplayed()
     }
 
+    @Test
+    fun promotionFormDialog_fixedDiscountShowsOnlyNominalAndUpdatedLabels() {
+        composeRule.setContent {
+            PosParfumTheme {
+                PromotionFormDialog(
+                    state = PromotionFormDialogState(promotionType = PromotionType.FIXED_DISCOUNT),
+                    isSubmitting = false,
+                    onUpdate = {},
+                    onSubmit = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tidak Digabung (Disarankan)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Boleh Digabung").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Tentukan manfaat promosi yang diterima pelanggan, seperti potongan harga, parfum gratis, produk bonus, atau poin."
+        ).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t17_promo_fixed_input").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("t17_promo_pct_input").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("t17_promo_max_discount_input").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun promotionFormDialog_percentageDiscountShowsPercentAndMaxDiscountHidingNominal() {
+        composeRule.setContent {
+            PosParfumTheme {
+                PromotionFormDialog(
+                    state = PromotionFormDialogState(promotionType = PromotionType.PERCENTAGE_DISCOUNT),
+                    isSubmitting = false,
+                    onUpdate = {},
+                    onSubmit = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("t17_promo_pct_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t17_promo_max_discount_input").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("t17_promo_fixed_input").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun promotionFormDialog_submittingShowsProgressIndicatorOnSaveButton() {
+        composeRule.setContent {
+            PosParfumTheme {
+                PromotionFormDialog(
+                    state = PromotionFormDialogState(promotionType = PromotionType.FIXED_DISCOUNT),
+                    isSubmitting = true,
+                    onUpdate = {},
+                    onSubmit = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("t17_promo_save_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("t17_promo_save_progress", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Simpan", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Batal").assertIsDisplayed()
+    }
+
     private fun sampleCheckoutState(
         bisiMaxFreeRefillMl: Int?,
         redeemBisiReward: Boolean,

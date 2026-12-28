@@ -202,10 +202,29 @@ class T10CashViewModelTest {
         assertEquals(0L, vm.uiState.value.selectedSummary?.effectiveVariance)
     }
 
+    @Test
+    fun openSessionShowsWarningBannerWhenPostSaveRefreshFails() {
+        val repo = FakeCashSessionRepository(writeDelayMs = 10L)
+        val vm = createViewModel(repo, cashierSession())
+        drainMain(vm) { !it.isLoading }
+
+        repo.failListSessions = true
+        vm.updateOpeningCashRaw("100000")
+        vm.submitOpenCashSession()
+        drainMain(vm) { !it.isSubmitting && it.banner != null }
+
+        assertEquals(1, repo.openCalls.size)
+        assertEquals(
+            com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity.WARNING,
+            vm.uiState.value.banner?.severity
+        )
+    }
+
     private class FakeCashSessionRepository(
         private val writeDelayMs: Long = 0L,
         seedClosedSession: Boolean = false
     ) : CashSessionRepository {
+        var failListSessions: Boolean = false
         val openCalls = mutableListOf<OpenCashSessionInput>()
         val movementCalls = mutableListOf<RecordCashMovementInput>()
         val closeCalls = mutableListOf<CloseCashSessionInput>()
@@ -334,7 +353,11 @@ class T10CashViewModelTest {
             session: SessionContext,
             limit: Int
         ): DomainResult<List<CashSessionSummary>> =
-            DomainResult.Success(sessions.map(::toSummary))
+            if (failListSessions) {
+                DomainResult.Failure(ErrorCode.VALIDATION_ERROR, "Gagal memuat riwayat sesi kas")
+            } else {
+                DomainResult.Success(sessions.map(::toSummary))
+            }
 
         override suspend fun recordOwnerCashCorrection(
             session: SessionContext,

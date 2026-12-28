@@ -14,12 +14,14 @@ import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class T10CashViewModel(
     private val deps: T10Dependencies,
@@ -35,53 +37,68 @@ class T10CashViewModel(
     )
     val uiState: StateFlow<T10CashUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+    private val submitInFlight = AtomicBoolean(false)
+
     init {
         loadAll()
     }
 
     fun loadAll(selectSessionId: String? = null) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            val activeRes = deps.getActiveCashSessionUseCase.execute(session)
-            val historyRes = deps.listCashSessionsUseCase.execute(session, limit = 50)
+            fetchAndApply(selectSessionId = selectSessionId)
+        }
+    }
 
-            when {
-                activeRes is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            banner = T10Banner(activeRes.safeMessage, MessageSeverity.ERROR)
-                        )
-                    }
+    private suspend fun fetchAndApply(selectSessionId: String? = null): String? {
+        val activeRes = deps.getActiveCashSessionUseCase.execute(session)
+        val historyRes = deps.listCashSessionsUseCase.execute(session, limit = 50)
+
+        return when {
+            activeRes is DomainResult.Failure -> {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        banner = T10Banner(activeRes.safeMessage, MessageSeverity.ERROR)
+                    )
                 }
-                historyRes is DomainResult.Failure -> {
-                    val activeData = (activeRes as? DomainResult.Success)?.data
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            activeState = activeData,
-                            banner = T10Banner(historyRes.safeMessage, MessageSeverity.ERROR)
-                        )
-                    }
+                activeRes.safeMessage
+            }
+            historyRes is DomainResult.Failure -> {
+                val activeData = (activeRes as? DomainResult.Success)?.data
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        activeState = activeData ?: it.activeState,
+                        banner = T10Banner(historyRes.safeMessage, MessageSeverity.ERROR)
+                    )
                 }
-                activeRes is DomainResult.Success && historyRes is DomainResult.Success -> {
-                    val activeData = activeRes.data
-                    val history = historyRes.data
-                    val desiredId = selectSessionId ?: _uiState.value.selectedSummary?.session?.id
-                    val selected = when {
-                        desiredId != null -> history.firstOrNull { it.session.id == desiredId }
-                            ?: activeData.ownActiveSession?.takeIf { it.session.id == desiredId }
-                        else -> activeData.ownActiveSession ?: history.firstOrNull()
-                    }
-                    _uiState.update { current ->
-                        current.copy(
-                            isLoading = false,
-                            activeState = activeData,
-                            sessionHistory = history,
-                            selectedSummary = selected ?: activeData.ownActiveSession ?: history.firstOrNull()
-                        )
-                    }
+                historyRes.safeMessage
+            }
+            activeRes is DomainResult.Success && historyRes is DomainResult.Success -> {
+                val activeData = activeRes.data
+                val history = historyRes.data
+                val desiredId = selectSessionId ?: _uiState.value.selectedSummary?.session?.id
+                val selected = when {
+                    desiredId != null -> history.firstOrNull { it.session.id == desiredId }
+                        ?: activeData.ownActiveSession?.takeIf { it.session.id == desiredId }
+                    else -> activeData.ownActiveSession ?: history.firstOrNull()
                 }
+                _uiState.update { current ->
+                    current.copy(
+                        isLoading = false,
+                        activeState = activeData,
+                        sessionHistory = history,
+                        selectedSummary = selected ?: activeData.ownActiveSession ?: history.firstOrNull()
+                    )
+                }
+                null
+            }
+            else -> {
+                _uiState.update { it.copy(isLoading = false) }
+                null
             }
         }
     }
@@ -138,34 +155,48 @@ class T10CashViewModel(
             _uiState.update { it.copy(openingIdempotencyKey = key) }
         }
 
+        if (!submitInFlight.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSubmitting = true, banner = null) }
         viewModelScope.launch {
-            when (val res = deps.openCashSessionUseCase.execute(
-                session = session,
-                input = OpenCashSessionInput(
-                    openingCash = Rupiah(amount),
-                    idempotencyKey = idemKey
-                )
-            )) {
-                is DomainResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            openingCashRaw = "0",
-                            openingIdempotencyKey = idGenerator(),
-                            banner = T10Banner("Sesi kas dibuka. Kas awal tercatat.", MessageSeverity.SUCCESS)
-                        )
+            try {
+                when (val res = deps.openCashSessionUseCase.execute(
+                    session = session,
+                    input = OpenCashSessionInput(
+                        openingCash = Rupiah(amount),
+                        idempotencyKey = idemKey
+                    )
+                )) {
+                    is DomainResult.Success -> {
+                        loadJob?.cancel()
+                        val refreshError = fetchAndApply(selectSessionId = res.data.id)
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                openingCashRaw = "0",
+                                openingIdempotencyKey = idGenerator(),
+                                banner = if (refreshError == null) {
+                                    T10Banner("Sesi kas dibuka. Kas awal tercatat.", MessageSeverity.SUCCESS)
+                                } else {
+                                    T10Banner(
+                                        "Sesi kas dibuka, tetapi gagal memuat ulang data terbaru. Ketuk muat ulang.",
+                                        MessageSeverity.WARNING
+                                    )
+                                }
+                            )
+                        }
                     }
-                    loadAll(selectSessionId = res.data.id)
-                }
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            banner = T10Banner(res.safeMessage, MessageSeverity.ERROR)
-                        )
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                banner = T10Banner(res.safeMessage, MessageSeverity.ERROR)
+                            )
+                        }
                     }
                 }
+            } finally {
+                submitInFlight.set(false)
+                _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
             }
         }
     }
@@ -276,6 +307,7 @@ class T10CashViewModel(
             return
         }
 
+        if (!submitInFlight.compareAndSet(false, true)) return
         _uiState.update {
             it.copy(
                 isSubmitting = true,
@@ -283,38 +315,51 @@ class T10CashViewModel(
             )
         }
         viewModelScope.launch {
-            when (val res = deps.recordCashMovementUseCase.execute(
-                session = session,
-                input = RecordCashMovementInput(
-                    cashSessionId = activeSession.id,
-                    direction = form.direction,
-                    category = form.category,
-                    amount = Rupiah(form.parsedAmount),
-                    reason = form.reason,
-                    idempotencyKey = form.idempotencyKey.ifBlank { idGenerator() }
-                )
-            )) {
-                is DomainResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            showMovementDialog = false,
-                            banner = T10Banner(
-                                "Pergerakan kas ${res.data.direction.name} (${res.data.category.labelId}) berhasil dicatat.",
-                                MessageSeverity.SUCCESS
+            try {
+                when (val res = deps.recordCashMovementUseCase.execute(
+                    session = session,
+                    input = RecordCashMovementInput(
+                        cashSessionId = activeSession.id,
+                        direction = form.direction,
+                        category = form.category,
+                        amount = Rupiah(form.parsedAmount),
+                        reason = form.reason,
+                        idempotencyKey = form.idempotencyKey.ifBlank { idGenerator() }
+                    )
+                )) {
+                    is DomainResult.Success -> {
+                        loadJob?.cancel()
+                        val refreshError = fetchAndApply(selectSessionId = activeSession.id)
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                showMovementDialog = false,
+                                banner = if (refreshError == null) {
+                                    T10Banner(
+                                        "Pergerakan kas ${res.data.direction.name} (${res.data.category.labelId}) berhasil dicatat.",
+                                        MessageSeverity.SUCCESS
+                                    )
+                                } else {
+                                    T10Banner(
+                                        "Pergerakan kas tersimpan, tetapi gagal memuat ulang data terbaru. Ketuk muat ulang.",
+                                        MessageSeverity.WARNING
+                                    )
+                                }
                             )
-                        )
+                        }
                     }
-                    loadAll(selectSessionId = activeSession.id)
-                }
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            movementForm = it.movementForm.copy(errorMessage = res.safeMessage)
-                        )
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                movementForm = it.movementForm.copy(errorMessage = res.safeMessage)
+                            )
+                        }
                     }
                 }
+            } finally {
+                submitInFlight.set(false)
+                _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
             }
         }
     }
@@ -388,6 +433,7 @@ class T10CashViewModel(
             return
         }
 
+        if (!submitInFlight.compareAndSet(false, true)) return
         _uiState.update {
             it.copy(
                 isSubmitting = true,
@@ -395,37 +441,50 @@ class T10CashViewModel(
             )
         }
         viewModelScope.launch {
-            when (val res = deps.closeCashSessionUseCase.execute(
-                session = session,
-                input = CloseCashSessionInput(
-                    cashSessionId = form.cashSessionId,
-                    physicalCash = Rupiah(physicalCash),
-                    varianceReason = form.varianceReason.trim().ifEmpty { null },
-                    idempotencyKey = form.idempotencyKey.ifBlank { idGenerator() }
-                )
-            )) {
-                is DomainResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            showCloseDialog = false,
-                            selectedSummary = res.data,
-                            banner = T10Banner(
-                                "Sesi kas ditutup. Status sekarang CLOSED dan tidak dapat diubah.",
-                                MessageSeverity.SUCCESS
+            try {
+                when (val res = deps.closeCashSessionUseCase.execute(
+                    session = session,
+                    input = CloseCashSessionInput(
+                        cashSessionId = form.cashSessionId,
+                        physicalCash = Rupiah(physicalCash),
+                        varianceReason = form.varianceReason.trim().ifEmpty { null },
+                        idempotencyKey = form.idempotencyKey.ifBlank { idGenerator() }
+                    )
+                )) {
+                    is DomainResult.Success -> {
+                        _uiState.update { it.copy(selectedSummary = res.data) }
+                        loadJob?.cancel()
+                        val refreshError = fetchAndApply(selectSessionId = res.data.session.id)
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                showCloseDialog = false,
+                                banner = if (refreshError == null) {
+                                    T10Banner(
+                                        "Sesi kas ditutup. Status sekarang CLOSED dan tidak dapat diubah.",
+                                        MessageSeverity.SUCCESS
+                                    )
+                                } else {
+                                    T10Banner(
+                                        "Sesi kas ditutup, tetapi riwayat gagal dimuat ulang. Ketuk muat ulang.",
+                                        MessageSeverity.WARNING
+                                    )
+                                }
                             )
-                        )
+                        }
                     }
-                    loadAll(selectSessionId = res.data.session.id)
-                }
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            closeForm = it.closeForm.copy(errorMessage = res.safeMessage)
-                        )
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                closeForm = it.closeForm.copy(errorMessage = res.safeMessage)
+                            )
+                        }
                     }
                 }
+            } finally {
+                submitInFlight.set(false)
+                _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
             }
         }
     }
@@ -497,6 +556,7 @@ class T10CashViewModel(
             return
         }
 
+        if (!submitInFlight.compareAndSet(false, true)) return
         _uiState.update {
             it.copy(
                 isSubmitting = true,
@@ -504,36 +564,49 @@ class T10CashViewModel(
             )
         }
         viewModelScope.launch {
-            when (val res = deps.recordOwnerCashCorrectionUseCase.execute(
-                session = session,
-                input = RecordOwnerCashCorrectionInput(
-                    cashSessionId = form.cashSessionId,
-                    correctedPhysicalCash = Rupiah(correctedPhysical),
-                    reason = form.reason,
-                    idempotencyKey = form.idempotencyKey.ifBlank { idGenerator() }
-                )
-            )) {
-                is DomainResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            showOwnerCorrectionDialog = false,
-                            banner = T10Banner(
-                                "Koreksi pemilik tercatat pada audit trail tanpa mengubah riwayat sesi tertutup.",
-                                MessageSeverity.SUCCESS
+            try {
+                when (val res = deps.recordOwnerCashCorrectionUseCase.execute(
+                    session = session,
+                    input = RecordOwnerCashCorrectionInput(
+                        cashSessionId = form.cashSessionId,
+                        correctedPhysicalCash = Rupiah(correctedPhysical),
+                        reason = form.reason,
+                        idempotencyKey = form.idempotencyKey.ifBlank { idGenerator() }
+                    )
+                )) {
+                    is DomainResult.Success -> {
+                        loadJob?.cancel()
+                        val refreshError = fetchAndApply(selectSessionId = res.data.cashSessionId)
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                showOwnerCorrectionDialog = false,
+                                banner = if (refreshError == null) {
+                                    T10Banner(
+                                        "Koreksi pemilik tercatat pada audit trail tanpa mengubah riwayat sesi tertutup.",
+                                        MessageSeverity.SUCCESS
+                                    )
+                                } else {
+                                    T10Banner(
+                                        "Koreksi pemilik tersimpan, tetapi riwayat gagal dimuat ulang. Ketuk muat ulang.",
+                                        MessageSeverity.WARNING
+                                    )
+                                }
                             )
-                        )
+                        }
                     }
-                    loadAll(selectSessionId = res.data.cashSessionId)
-                }
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            ownerCorrectionForm = it.ownerCorrectionForm.copy(errorMessage = res.safeMessage)
-                        )
+                    is DomainResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                ownerCorrectionForm = it.ownerCorrectionForm.copy(errorMessage = res.safeMessage)
+                            )
+                        }
                     }
                 }
+            } finally {
+                submitInFlight.set(false)
+                _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
             }
         }
     }
