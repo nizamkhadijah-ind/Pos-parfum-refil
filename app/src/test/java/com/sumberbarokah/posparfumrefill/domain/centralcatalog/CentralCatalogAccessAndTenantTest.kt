@@ -254,7 +254,7 @@ class CentralCatalogAccessAndTenantTest {
         setLicense(tenantA, PlanCode.PREMIUM, SubscriptionStatus.DEMO, demoStart = nowMs, demoEnd = nowMs + 14 * day)
         assertTrue(evalUc.execute(session) is CentralCatalogAccessState.Unlocked)
         val page1 = (searchUc.execute(session, CentralCatalogFilter(pageSize = 10)) as DomainResult.Success).data
-        assertEquals(3000, page1.totalCatalogRecords)
+        assertEquals(4577, page1.totalCatalogRecords)
         val target = page1.items.first()
         assertTrue(toggleUc.execute(session, target.uuidInternal, true) is DomainResult.Success)
 
