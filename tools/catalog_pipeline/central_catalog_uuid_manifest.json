@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "last_catalog_version": "2026.12.28-prod.1",
-  "updated_at": "2026-12-28T00:00:00+00:00",
+  "last_catalog_version": "2026.12.22-dev.1",
+  "updated_at": "2026-12-28T09:25:05.159513+00:00",
   "total_identities": 4577,
   "identities": {
     "PMTX-000001": "3538b017-4c28-4fa7-89de-270b819ce57f",

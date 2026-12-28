@@ -24,8 +24,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class T21BlendAssistantViewModel(
     private val deps: T21Dependencies,
@@ -42,6 +44,7 @@ class T21BlendAssistantViewModel(
     private var formulaListJob: Job? = null
     private var formulaDetailJob: Job? = null
     private var rawMaterialContextJob: Job? = null
+    private val submissionInFlight = AtomicBoolean(false)
 
     init {
         loadAll()
@@ -469,7 +472,7 @@ class T21BlendAssistantViewModel(
 
     fun saveFormula() {
         val current = _uiState.value
-        if (current.isSubmitting) return
+        if (submissionInFlight.get() || current.isSubmitting) return
 
         val customer = current.selectedCustomer
         if (customer == null) {
@@ -539,116 +542,149 @@ class T21BlendAssistantViewModel(
         val editingFormulaId = current.editingFormulaId
         val idempotencyKey = current.activeIdempotencyKey.ifBlank { UUID.randomUUID().toString() }
 
+        if (!tryClaimSubmission()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, banner = null) }
-            val result = if (editingFormulaId == null) {
-                deps.createBlendFormulaUseCase(
-                    session = session,
-                    input = CreateBlendFormulaInput(
-                        customerId = customer.id,
-                        formulaName = cleanName,
-                        targetTotalMl = targetMl,
-                        testNotes = cleanNotes,
-                        components = componentInputs,
-                        idempotencyKey = idempotencyKey
-                    )
-                )
-            } else {
-                deps.saveBlendFormulaVersionUseCase(
-                    session = session,
-                    input = SaveBlendFormulaVersionInput(
-                        formulaId = editingFormulaId,
-                        formulaName = cleanName,
-                        targetTotalMl = targetMl,
-                        testNotes = cleanNotes,
-                        components = componentInputs,
-                        idempotencyKey = idempotencyKey
-                    )
-                )
-            }
-
-            when (result) {
-                is DomainResult.Success -> {
-                    val savedDetail = result.data
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            editingFormulaId = savedDetail.summary.id,
-                            editingBaseVersionNumber = savedDetail.summary.latestVersionNumber,
-                            selectedFormulaDetail = savedDetail,
-                            showSaveRequiresCustomerNotice = false,
-                            activeIdempotencyKey = UUID.randomUUID().toString(),
-                            banner = T05Banner(
-                                message = "Formula \"${savedDetail.summary.formulaName}\" tersimpan (v${savedDetail.summary.latestVersionNumber}).",
-                                severity = MessageSeverity.SUCCESS
-                            )
+            var released = false
+            try {
+                val result = if (editingFormulaId == null) {
+                    deps.createBlendFormulaUseCase(
+                        session = session,
+                        input = CreateBlendFormulaInput(
+                            customerId = customer.id,
+                            formulaName = cleanName,
+                            targetTotalMl = targetMl,
+                            testNotes = cleanNotes,
+                            components = componentInputs,
+                            idempotencyKey = idempotencyKey
                         )
-                    }
-                    loadCustomerFormulas(customer.id)
+                    )
+                } else {
+                    deps.saveBlendFormulaVersionUseCase(
+                        session = session,
+                        input = SaveBlendFormulaVersionInput(
+                            formulaId = editingFormulaId,
+                            formulaName = cleanName,
+                            targetTotalMl = targetMl,
+                            testNotes = cleanNotes,
+                            components = componentInputs,
+                            idempotencyKey = idempotencyKey
+                        )
+                    )
                 }
 
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            banner = T05Banner(
-                                message = result.safeMessage,
-                                severity = MessageSeverity.ERROR,
-                                errorCode = result.code
+                when (result) {
+                    is DomainResult.Success -> {
+                        val savedDetail = result.data
+                        submissionInFlight.set(false)
+                        released = true
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                editingFormulaId = savedDetail.summary.id,
+                                editingBaseVersionNumber = savedDetail.summary.latestVersionNumber,
+                                selectedFormulaDetail = savedDetail,
+                                showSaveRequiresCustomerNotice = false,
+                                activeIdempotencyKey = UUID.randomUUID().toString(),
+                                banner = T05Banner(
+                                    message = "Formula \"${savedDetail.summary.formulaName}\" tersimpan (v${savedDetail.summary.latestVersionNumber}).",
+                                    severity = MessageSeverity.SUCCESS
+                                )
                             )
-                        )
+                        }
+                        loadCustomerFormulas(customer.id)
                     }
+
+                    is DomainResult.Failure -> {
+                        submissionInFlight.set(false)
+                        released = true
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                banner = T05Banner(
+                                    message = result.safeMessage,
+                                    severity = MessageSeverity.ERROR,
+                                    errorCode = result.code
+                                )
+                            )
+                        }
+                    }
+                }
+            } finally {
+                if (!released) {
+                    releaseSubmission()
                 }
             }
         }
     }
 
     fun setFormulaStatus(formulaId: String, status: BlendFormulaStatus) {
-        if (_uiState.value.isSubmitting) return
+        if (!tryClaimSubmission()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, banner = null) }
-            when (
-                val res = deps.setBlendFormulaStatusUseCase(
-                    session = session,
-                    input = SetBlendFormulaStatusInput(
-                        formulaId = formulaId,
-                        status = status
+            var released = false
+            try {
+                when (
+                    val res = deps.setBlendFormulaStatusUseCase(
+                        session = session,
+                        input = SetBlendFormulaStatusInput(
+                            formulaId = formulaId,
+                            status = status
+                        )
                     )
-                )
-            ) {
-                is DomainResult.Success -> {
-                    val detail = res.data
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            selectedFormulaDetail = detail,
-                            banner = T05Banner(
-                                message = if (status == BlendFormulaStatus.ARCHIVED) {
-                                    "Formula \"${detail.summary.formulaName}\" diarsipkan."
-                                } else {
-                                    "Formula \"${detail.summary.formulaName}\" diaktifkan kembali."
-                                },
-                                severity = MessageSeverity.SUCCESS
+                ) {
+                    is DomainResult.Success -> {
+                        val detail = res.data
+                        submissionInFlight.set(false)
+                        released = true
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                selectedFormulaDetail = detail,
+                                banner = T05Banner(
+                                    message = if (status == BlendFormulaStatus.ARCHIVED) {
+                                        "Formula \"${detail.summary.formulaName}\" diarsipkan."
+                                    } else {
+                                        "Formula \"${detail.summary.formulaName}\" diaktifkan kembali."
+                                    },
+                                    severity = MessageSeverity.SUCCESS
+                                )
                             )
-                        )
+                        }
+                        _uiState.value.selectedCustomer?.let { loadCustomerFormulas(it.id) }
                     }
-                    _uiState.value.selectedCustomer?.let { loadCustomerFormulas(it.id) }
-                }
 
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            banner = T05Banner(
-                                message = res.safeMessage,
-                                severity = MessageSeverity.ERROR,
-                                errorCode = res.code
+                    is DomainResult.Failure -> {
+                        submissionInFlight.set(false)
+                        released = true
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                banner = T05Banner(
+                                    message = res.safeMessage,
+                                    severity = MessageSeverity.ERROR,
+                                    errorCode = res.code
+                                )
                             )
-                        )
+                        }
                     }
+                }
+            } finally {
+                if (!released) {
+                    releaseSubmission()
                 }
             }
         }
+    }
+
+    private fun tryClaimSubmission(): Boolean {
+        if (!viewModelScope.isActive) return false
+        if (!submissionInFlight.compareAndSet(false, true)) return false
+        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        return true
+    }
+
+    private fun releaseSubmission() {
+        submissionInFlight.set(false)
+        _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
     }
 
     private fun buildComponentInputs(drafts: List<T21DraftComponentUi>): List<BlendComponentInput> =

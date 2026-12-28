@@ -1,6 +1,6 @@
 {
   "catalog_csv": "Katalog_Pusat.csv",
-  "catalog_record_count": 3000,
+  "catalog_record_count": 4577,
   "catalog_column_count": 11,
   "catalog_bom_present": false,
   "empty_counts": {
@@ -8,287 +8,966 @@
     "Brand": 0,
     "Nama Parfum": 0,
     "Gender": 0,
-    "Karakter / Keluarga Aroma": 12,
-    "Top Notes": 450,
-    "Middle Notes": 451,
-    "Base Notes": 449,
-    "Keseluruhan Notes": 2562,
-    "Rekomendasi Musim": 68,
-    "Waktu Pemakaian": 81
+    "Karakter / Keluarga Aroma": 67,
+    "Top Notes": 1085,
+    "Middle Notes": 1085,
+    "Base Notes": 1092,
+    "Keseluruhan Notes": 1080,
+    "Rekomendasi Musim": 300,
+    "Waktu Pemakaian": 324
   },
   "whitespace_issues": 0,
   "gender_distribution": {
-    "female": 1301,
-    "male": 855,
-    "unisex": 844
+    "female": 2157,
+    "male": 1038,
+    "unisex": 1382
   },
   "notes_presence_matrix": {
-    "T=0,M=0,B=0,K=0": 10,
-    "T=0,M=0,B=0,K=1": 438,
-    "T=0,M=0,B=1,K=0": 1,
-    "T=0,M=1,B=1,K=0": 1,
-    "T=1,M=0,B=1,K=0": 2,
-    "T=1,M=1,B=0,K=0": 1,
-    "T=1,M=1,B=1,K=0": 2547
+    "T=0,M=0,B=0,K=0": 1080,
+    "T=0,M=0,B=1,K=1": 2,
+    "T=0,M=1,B=0,K=1": 1,
+    "T=0,M=1,B=1,K=1": 2,
+    "T=1,M=0,B=0,K=1": 1,
+    "T=1,M=0,B=1,K=1": 2,
+    "T=1,M=1,B=0,K=1": 10,
+    "T=1,M=1,B=1,K=1": 3479
   },
   "duplicate_brand_name_groups": [
     {
       "brand": "al haramain perfumes",
+      "name": "faris",
+      "codes": [
+        "PMTX-002978",
+        "PMTX-003133"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
       "name": "maryam",
       "codes": [
-        "PMTX000066",
-        "PMTX000067"
+        "PMTX-001895",
+        "PMTX-003119"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "mukhallath seufi",
+      "codes": [
+        "PMTX-001875",
+        "PMTX-002510"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "musk al haramain",
+      "codes": [
+        "PMTX-001913",
+        "PMTX-003579"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "musk maliki",
+      "codes": [
+        "PMTX-002972",
+        "PMTX-003586"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "shefon",
+      "codes": [
+        "PMTX-002877",
+        "PMTX-003160"
+      ]
+    },
+    {
+      "brand": "alrehab perfumes",
+      "name": "choco musk",
+      "codes": [
+        "PMTX-002096",
+        "PMTX-004051",
+        "PMTX-004182"
+      ]
+    },
+    {
+      "brand": "alrehab perfumes",
+      "name": "choco musk marshmallow",
+      "codes": [
+        "PMTX-004183",
+        "PMTX-004291",
+        "PMTX-004332"
+      ]
+    },
+    {
+      "brand": "alrehab perfumes",
+      "name": "half moon",
+      "codes": [
+        "PMTX-004083",
+        "PMTX-004161"
       ]
     },
     {
       "brand": "antonio banderas",
       "name": "blue seduction",
       "codes": [
-        "PMTX000100",
-        "PMTX000101"
+        "PMTX-000443",
+        "PMTX-000888"
       ]
     },
     {
-      "brand": "antonio banderas",
-      "name": "urban seduction blue",
+      "brand": "bath body works",
+      "name": "be enchanted",
       "codes": [
-        "PMTX000106",
-        "PMTX000107"
+        "PMTX-001492",
+        "PMTX-003748"
       ]
     },
     {
-      "brand": "atkinsons",
-      "name": "oud save the queen",
+      "brand": "bath body works",
+      "name": "bourbon strawberry & vanilla",
       "codes": [
-        "PMTX000182",
-        "PMTX000183"
+        "PMTX-004002",
+        "PMTX-004009"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "butterfly",
+      "codes": [
+        "PMTX-003705",
+        "PMTX-003789"
       ]
     },
     {
       "brand": "bath body works",
       "name": "cherry blossom",
       "codes": [
-        "PMTX000218",
-        "PMTX000219"
+        "PMTX-000853",
+        "PMTX-004014"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "cucumber melon",
+      "codes": [
+        "PMTX-000855",
+        "PMTX-003464"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "dark kiss",
+      "codes": [
+        "PMTX-001291",
+        "PMTX-003749"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "endless weekend",
+      "codes": [
+        "PMTX-002293",
+        "PMTX-003750"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "forever red",
+      "codes": [
+        "PMTX-001702",
+        "PMTX-003751"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "forever sunshine",
+      "codes": [
+        "PMTX-001270",
+        "PMTX-004008"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "fresh sparkling snow",
+      "codes": [
+        "PMTX-003468",
+        "PMTX-003620"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "gingham love",
+      "codes": [
+        "PMTX-003640",
+        "PMTX-003752"
       ]
     },
     {
       "brand": "bath body works",
       "name": "japanese cherry blossom",
       "codes": [
-        "PMTX000220",
-        "PMTX000221"
+        "PMTX-000856",
+        "PMTX-003527"
       ]
     },
     {
       "brand": "bath body works",
-      "name": "warm vanilla sugar",
+      "name": "mad about you",
       "codes": [
-        "PMTX000238",
-        "PMTX000239"
+        "PMTX-002223",
+        "PMTX-003753"
       ]
     },
     {
-      "brand": "britney spears",
-      "name": "hidden fantasy body mist",
+      "brand": "bath body works",
+      "name": "maui mango surf",
       "codes": [
-        "PMTX000279",
-        "PMTX000280"
+        "PMTX-002487",
+        "PMTX-003754"
       ]
     },
     {
-      "brand": "chanel",
-      "name": "chanel no 5 eau de toilette",
+      "brand": "bath body works",
+      "name": "midnight pomegranate",
       "codes": [
-        "PMTX000565",
-        "PMTX000566"
+        "PMTX-000858",
+        "PMTX-004190"
       ]
     },
     {
-      "brand": "chanel",
-      "name": "chanel no 5 parfum",
+      "brand": "bath body works",
+      "name": "moonlight path",
       "codes": [
-        "PMTX000571",
-        "PMTX000572"
+        "PMTX-000859",
+        "PMTX-003755"
       ]
     },
     {
-      "brand": "clinique",
-      "name": "clinique happy limited edition 2022",
+      "brand": "bath body works",
+      "name": "pink chiffon",
       "codes": [
-        "PMTX000652",
-        "PMTX000653"
+        "PMTX-001531",
+        "PMTX-003756"
       ]
     },
     {
-      "brand": "clive christian",
-      "name": "no. 1",
+      "brand": "bath body works",
+      "name": "rose",
       "codes": [
-        "PMTX000661",
-        "PMTX000662"
+        "PMTX-003259",
+        "PMTX-003757"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "secret wonderland",
+      "codes": [
+        "PMTX-001340",
+        "PMTX-004189"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "strawberry pound cake",
+      "codes": [
+        "PMTX-003346",
+        "PMTX-004301"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "sunshine mimosa",
+      "codes": [
+        "PMTX-003510",
+        "PMTX-004261"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "sweet pea",
+      "codes": [
+        "PMTX-000861",
+        "PMTX-003758"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "tahiti island dream",
+      "codes": [
+        "PMTX-002506",
+        "PMTX-003759"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "waikiki beach coconut",
+      "codes": [
+        "PMTX-002486",
+        "PMTX-003404"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "white citrus",
+      "codes": [
+        "PMTX-002159",
+        "PMTX-003760"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "wild madagascar vanilla",
+      "codes": [
+        "PMTX-002403",
+        "PMTX-004013"
+      ]
+    },
+    {
+      "brand": "bejar",
+      "name": "casablanca",
+      "codes": [
+        "PMTX-002446",
+        "PMTX-002447"
+      ]
+    },
+    {
+      "brand": "calvin klein",
+      "name": "contradiction",
+      "codes": [
+        "PMTX-000114",
+        "PMTX-000115"
+      ]
+    },
+    {
+      "brand": "caron",
+      "name": "rose",
+      "codes": [
+        "PMTX-001148",
+        "PMTX-003030"
+      ]
+    },
+    {
+      "brand": "caron",
+      "name": "secret oud",
+      "codes": [
+        "PMTX-001455",
+        "PMTX-003031"
+      ]
+    },
+    {
+      "brand": "damask haus",
+      "name": "green tea",
+      "codes": [
+        "PMTX-004259",
+        "PMTX-004268"
       ]
     },
     {
       "brand": "davidoff",
       "name": "cool water",
       "codes": [
-        "PMTX000750",
-        "PMTX000751"
+        "PMTX-000208",
+        "PMTX-000209"
+      ]
+    },
+    {
+      "brand": "davidoff",
+      "name": "cool water wave",
+      "codes": [
+        "PMTX-000513",
+        "PMTX-002876"
+      ]
+    },
+    {
+      "brand": "dior",
+      "name": "ambre nuit",
+      "codes": [
+        "PMTX-001136",
+        "PMTX-003005"
+      ]
+    },
+    {
+      "brand": "dior",
+      "name": "j'adore l'absolu",
+      "codes": [
+        "PMTX-000946",
+        "PMTX-001711"
+      ]
+    },
+    {
+      "brand": "dior",
+      "name": "oud ispahan",
+      "codes": [
+        "PMTX-001588",
+        "PMTX-003001"
+      ]
+    },
+    {
+      "brand": "dolce gabbana",
+      "name": "by",
+      "codes": [
+        "PMTX-000198",
+        "PMTX-000199"
+      ]
+    },
+    {
+      "brand": "estee lauder",
+      "name": "beyond paradise",
+      "codes": [
+        "PMTX-000221",
+        "PMTX-003297"
+      ]
+    },
+    {
+      "brand": "firn handcrafted",
+      "name": "cherry blossom",
+      "codes": [
+        "PMTX-004062",
+        "PMTX-004306"
+      ]
+    },
+    {
+      "brand": "forage",
+      "name": "gatsby",
+      "codes": [
+        "PMTX-004299",
+        "PMTX-004303"
       ]
     },
     {
       "brand": "giorgio armani",
       "name": "acqua di gio",
       "codes": [
-        "PMTX001017",
-        "PMTX001018"
+        "PMTX-000172",
+        "PMTX-000173"
       ]
     },
     {
       "brand": "giorgio armani",
-      "name": "armani code elixir",
+      "name": "armani mania",
       "codes": [
-        "PMTX001035",
-        "PMTX001036"
+        "PMTX-000176",
+        "PMTX-000177"
+      ]
+    },
+    {
+      "brand": "giorgio armani",
+      "name": "emporio armani night",
+      "codes": [
+        "PMTX-000179",
+        "PMTX-000180"
       ]
     },
     {
       "brand": "guerlain",
-      "name": "samsara eau de parfum",
+      "name": "la petite robe noire",
       "codes": [
-        "PMTX001187",
-        "PMTX001188"
+        "PMTX-001004",
+        "PMTX-001547"
       ]
     },
     {
-      "brand": "guerlain",
-      "name": "samsara eau de toilette",
+      "brand": "jennifer lopez",
+      "name": "glow",
       "codes": [
-        "PMTX001189",
-        "PMTX001190"
+        "PMTX-000362",
+        "PMTX-004223"
       ]
     },
     {
-      "brand": "jivago",
-      "name": "24k",
+      "brand": "jennifer lopez",
+      "name": "miami glow",
       "codes": [
-        "PMTX001418",
-        "PMTX001419"
+        "PMTX-000363",
+        "PMTX-004222"
       ]
     },
     {
       "brand": "jo malone london",
-      "name": "velvet rose & oud cologne intense",
+      "name": "nashi blossom",
       "codes": [
-        "PMTX001432",
-        "PMTX001433"
+        "PMTX-002671",
+        "PMTX-003502"
       ]
     },
     {
-      "brand": "joseph jivago",
-      "name": "jivago by joseph jivago",
+      "brand": "jo malone london",
+      "name": "poppy & barley",
       "codes": [
-        "PMTX001452",
-        "PMTX001453"
+        "PMTX-002994",
+        "PMTX-003254"
       ]
     },
     {
-      "brand": "liz claiborne",
-      "name": "lucky you",
+      "brand": "john varvatos",
+      "name": "john varvatos",
       "codes": [
-        "PMTX001656",
-        "PMTX001657"
+        "PMTX-000671",
+        "PMTX-000694"
       ]
     },
     {
-      "brand": "maison francis kurkdjian",
-      "name": "cologne pour le soir",
+      "brand": "jovan",
+      "name": "black musk",
       "codes": [
-        "PMTX001736",
-        "PMTX001737"
+        "PMTX-001153",
+        "PMTX-001156"
       ]
     },
     {
-      "brand": "memo paris",
-      "name": "leather",
+      "brand": "jovan",
+      "name": "white musk",
       "codes": [
-        "PMTX001839",
-        "PMTX001840"
+        "PMTX-001152",
+        "PMTX-001155"
       ]
     },
     {
-      "brand": "prada",
-      "name": "prada",
+      "brand": "kenzo",
+      "name": "kenzo homme eau de parfum",
       "codes": [
-        "PMTX002054",
-        "PMTX002055"
+        "PMTX-002621",
+        "PMTX-003655"
       ]
     },
     {
-      "brand": "rasasi",
-      "name": "daarej pour homme",
+      "brand": "lush",
+      "name": "barbie",
       "codes": [
-        "PMTX002194",
-        "PMTX002196"
+        "PMTX-003879",
+        "PMTX-003885"
       ]
     },
     {
-      "brand": "swiss arabian",
-      "name": "jannet el naeem",
+      "brand": "marc jacobs",
+      "name": "daisy sunshine",
       "codes": [
-        "PMTX002293",
-        "PMTX002294"
+        "PMTX-001690",
+        "PMTX-003139"
+      ]
+    },
+    {
+      "brand": "matiere premiere",
+      "name": "vanilla powder",
+      "codes": [
+        "PMTX-003890",
+        "PMTX-004229"
+      ]
+    },
+    {
+      "brand": "nest",
+      "name": "madagascar vanilla",
+      "codes": [
+        "PMTX-004065",
+        "PMTX-004206"
+      ]
+    },
+    {
+      "brand": "roberto cavalli",
+      "name": "just cavalli him",
+      "codes": [
+        "PMTX-000354",
+        "PMTX-001816"
+      ]
+    },
+    {
+      "brand": "serge lutens",
+      "name": "santal blanc",
+      "codes": [
+        "PMTX-000295",
+        "PMTX-003345"
+      ]
+    },
+    {
+      "brand": "so",
+      "name": "cherry blossom",
+      "codes": [
+        "PMTX-004117",
+        "PMTX-004118"
+      ]
+    },
+    {
+      "brand": "the body shop",
+      "name": "british rose",
+      "codes": [
+        "PMTX-002627",
+        "PMTX-003532"
+      ]
+    },
+    {
+      "brand": "the body shop",
+      "name": "fuji green tea",
+      "codes": [
+        "PMTX-002500",
+        "PMTX-003533"
+      ]
+    },
+    {
+      "brand": "the body shop",
+      "name": "moringa",
+      "codes": [
+        "PMTX-001709",
+        "PMTX-003530"
+      ]
+    },
+    {
+      "brand": "the body shop",
+      "name": "strawberry",
+      "codes": [
+        "PMTX-001707",
+        "PMTX-003531"
+      ]
+    },
+    {
+      "brand": "the body shop",
+      "name": "vanilla",
+      "codes": [
+        "PMTX-000838",
+        "PMTX-001708"
       ]
     },
     {
       "brand": "tom ford",
       "name": "costa azzurra",
       "codes": [
-        "PMTX002341",
-        "PMTX002342"
+        "PMTX-002296",
+        "PMTX-003454"
       ]
     },
     {
-      "brand": "victoria's secret",
+      "brand": "victoria s secret",
+      "name": "be my wish",
+      "codes": [
+        "PMTX-001491",
+        "PMTX-003919"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "berry kiss",
+      "codes": [
+        "PMTX-001186",
+        "PMTX-003920"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
       "name": "coconut passion",
       "codes": [
-        "PMTX002496",
-        "PMTX002497"
+        "PMTX-001185",
+        "PMTX-004248"
       ]
     },
     {
-      "brand": "victoria's secret",
-      "name": "dream angels heavenly enchanted",
+      "brand": "victoria s secret",
+      "name": "dream angels desire",
       "codes": [
-        "PMTX002503",
-        "PMTX002504"
+        "PMTX-000822",
+        "PMTX-004249"
       ]
     },
     {
-      "brand": "victoria's secret",
-      "name": "enchanted apple",
+      "brand": "victoria s secret",
+      "name": "dream angels heavenly flowers",
       "codes": [
-        "PMTX002509",
-        "PMTX002510"
+        "PMTX-001201",
+        "PMTX-004374"
       ]
     },
     {
-      "brand": "victoria's secret",
-      "name": "fresh & clean",
+      "brand": "victoria s secret",
+      "name": "endless love",
       "codes": [
-        "PMTX002512",
-        "PMTX002513"
+        "PMTX-001280",
+        "PMTX-004250"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "fabulous",
+      "codes": [
+        "PMTX-001761",
+        "PMTX-004251"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "frosted bloom",
+      "codes": [
+        "PMTX-001698",
+        "PMTX-004307"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "glamour",
+      "codes": [
+        "PMTX-002191",
+        "PMTX-004364"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "hardcore rose",
+      "codes": [
+        "PMTX-003232",
+        "PMTX-004373"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "hello darling",
+      "codes": [
+        "PMTX-002586",
+        "PMTX-004375"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "incredible",
+      "codes": [
+        "PMTX-001378",
+        "PMTX-004426"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "intense",
+      "codes": [
+        "PMTX-002764",
+        "PMTX-004427"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "lost in fantasy",
+      "codes": [
+        "PMTX-001277",
+        "PMTX-004322"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "luscious crush",
+      "codes": [
+        "PMTX-002215",
+        "PMTX-004329"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "mango temptation",
+      "codes": [
+        "PMTX-001464",
+        "PMTX-004309"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "ravishing love",
+      "codes": [
+        "PMTX-001463",
+        "PMTX-004321"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "scandalous",
+      "codes": [
+        "PMTX-002408",
+        "PMTX-004339"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "scandalous dare",
+      "codes": [
+        "PMTX-002780",
+        "PMTX-004340"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "tease",
+      "codes": [
+        "PMTX-002951",
+        "PMTX-004431"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "tease dreamer",
+      "codes": [
+        "PMTX-003195",
+        "PMTX-004432"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "vanilla lace",
+      "codes": [
+        "PMTX-001461",
+        "PMTX-004327",
+        "PMTX-004328"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "velvet petals",
+      "codes": [
+        "PMTX-003270",
+        "PMTX-004349"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "wild scarlet",
+      "codes": [
+        "PMTX-001462",
+        "PMTX-004320"
+      ]
+    },
+    {
+      "brand": "yardley",
+      "name": "diamond",
+      "codes": [
+        "PMTX-002244",
+        "PMTX-002340"
+      ]
+    },
+    {
+      "brand": "yves saint laurent",
+      "name": "saharienne",
+      "codes": [
+        "PMTX-001392",
+        "PMTX-002556"
+      ]
+    },
+    {
+      "brand": "zara",
+      "name": "pink flambé",
+      "codes": [
+        "PMTX-003041",
+        "PMTX-004464"
+      ]
+    },
+    {
+      "brand": "zara",
+      "name": "silver",
+      "codes": [
+        "PMTX-003487",
+        "PMTX-003628"
+      ]
+    },
+    {
+      "brand": "zara",
+      "name": "tuberose",
+      "codes": [
+        "PMTX-003010",
+        "PMTX-004465"
+      ]
+    },
+    {
+      "brand": "zara",
+      "name": "zara black",
+      "codes": [
+        "PMTX-002428",
+        "PMTX-002848"
       ]
     }
   ],
   "duplicate_brand_name_gender_groups": [
     {
       "brand": "al haramain perfumes",
+      "name": "faris",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-002978",
+        "PMTX-003133"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
       "name": "maryam",
       "gender": "female",
       "codes": [
-        "PMTX000066",
-        "PMTX000067"
+        "PMTX-001895",
+        "PMTX-003119"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "mukhallath seufi",
+      "gender": "female",
+      "codes": [
+        "PMTX-001875",
+        "PMTX-002510"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "musk al haramain",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-001913",
+        "PMTX-003579"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "musk maliki",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-002972",
+        "PMTX-003586"
+      ]
+    },
+    {
+      "brand": "al haramain perfumes",
+      "name": "shefon",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-002877",
+        "PMTX-003160"
+      ]
+    },
+    {
+      "brand": "alrehab perfumes",
+      "name": "choco musk",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-002096",
+        "PMTX-004051",
+        "PMTX-004182"
+      ]
+    },
+    {
+      "brand": "alrehab perfumes",
+      "name": "choco musk marshmallow",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-004183",
+        "PMTX-004291",
+        "PMTX-004332"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "be enchanted",
+      "gender": "female",
+      "codes": [
+        "PMTX-001492",
+        "PMTX-003748"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "butterfly",
+      "gender": "female",
+      "codes": [
+        "PMTX-003705",
+        "PMTX-003789"
       ]
     },
     {
@@ -296,8 +975,62 @@
       "name": "cherry blossom",
       "gender": "female",
       "codes": [
-        "PMTX000218",
-        "PMTX000219"
+        "PMTX-000853",
+        "PMTX-004014"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "dark kiss",
+      "gender": "female",
+      "codes": [
+        "PMTX-001291",
+        "PMTX-003749"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "endless weekend",
+      "gender": "female",
+      "codes": [
+        "PMTX-002293",
+        "PMTX-003750"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "forever red",
+      "gender": "female",
+      "codes": [
+        "PMTX-001702",
+        "PMTX-003751"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "forever sunshine",
+      "gender": "female",
+      "codes": [
+        "PMTX-001270",
+        "PMTX-004008"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "fresh sparkling snow",
+      "gender": "female",
+      "codes": [
+        "PMTX-003468",
+        "PMTX-003620"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "gingham love",
+      "gender": "female",
+      "codes": [
+        "PMTX-003640",
+        "PMTX-003752"
       ]
     },
     {
@@ -305,116 +1038,305 @@
       "name": "japanese cherry blossom",
       "gender": "female",
       "codes": [
-        "PMTX000220",
-        "PMTX000221"
+        "PMTX-000856",
+        "PMTX-003527"
       ]
     },
     {
       "brand": "bath body works",
-      "name": "warm vanilla sugar",
+      "name": "mad about you",
       "gender": "female",
       "codes": [
-        "PMTX000238",
-        "PMTX000239"
+        "PMTX-002223",
+        "PMTX-003753"
       ]
     },
     {
-      "brand": "chanel",
-      "name": "chanel no 5 eau de toilette",
+      "brand": "bath body works",
+      "name": "maui mango surf",
       "gender": "female",
       "codes": [
-        "PMTX000565",
-        "PMTX000566"
+        "PMTX-002487",
+        "PMTX-003754"
       ]
     },
     {
-      "brand": "chanel",
-      "name": "chanel no 5 parfum",
+      "brand": "bath body works",
+      "name": "midnight pomegranate",
       "gender": "female",
       "codes": [
-        "PMTX000571",
-        "PMTX000572"
+        "PMTX-000858",
+        "PMTX-004190"
       ]
     },
     {
-      "brand": "clinique",
-      "name": "clinique happy limited edition 2022",
+      "brand": "bath body works",
+      "name": "moonlight path",
       "gender": "female",
       "codes": [
-        "PMTX000652",
-        "PMTX000653"
+        "PMTX-000859",
+        "PMTX-003755"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "pink chiffon",
+      "gender": "female",
+      "codes": [
+        "PMTX-001531",
+        "PMTX-003756"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "secret wonderland",
+      "gender": "female",
+      "codes": [
+        "PMTX-001340",
+        "PMTX-004189"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "tahiti island dream",
+      "gender": "female",
+      "codes": [
+        "PMTX-002506",
+        "PMTX-003759"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "waikiki beach coconut",
+      "gender": "female",
+      "codes": [
+        "PMTX-002486",
+        "PMTX-003404"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "white citrus",
+      "gender": "female",
+      "codes": [
+        "PMTX-002159",
+        "PMTX-003760"
+      ]
+    },
+    {
+      "brand": "bath body works",
+      "name": "wild madagascar vanilla",
+      "gender": "female",
+      "codes": [
+        "PMTX-002403",
+        "PMTX-004013"
+      ]
+    },
+    {
+      "brand": "caron",
+      "name": "rose",
+      "gender": "female",
+      "codes": [
+        "PMTX-001148",
+        "PMTX-003030"
+      ]
+    },
+    {
+      "brand": "caron",
+      "name": "secret oud",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-001455",
+        "PMTX-003031"
+      ]
+    },
+    {
+      "brand": "damask haus",
+      "name": "green tea",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-004259",
+        "PMTX-004268"
+      ]
+    },
+    {
+      "brand": "dior",
+      "name": "ambre nuit",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-001136",
+        "PMTX-003005"
+      ]
+    },
+    {
+      "brand": "dior",
+      "name": "j'adore l'absolu",
+      "gender": "female",
+      "codes": [
+        "PMTX-000946",
+        "PMTX-001711"
+      ]
+    },
+    {
+      "brand": "dior",
+      "name": "oud ispahan",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-001588",
+        "PMTX-003001"
+      ]
+    },
+    {
+      "brand": "estee lauder",
+      "name": "beyond paradise",
+      "gender": "female",
+      "codes": [
+        "PMTX-000221",
+        "PMTX-003297"
+      ]
+    },
+    {
+      "brand": "firn handcrafted",
+      "name": "cherry blossom",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-004062",
+        "PMTX-004306"
+      ]
+    },
+    {
+      "brand": "forage",
+      "name": "gatsby",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-004299",
+        "PMTX-004303"
       ]
     },
     {
       "brand": "guerlain",
-      "name": "samsara eau de parfum",
+      "name": "la petite robe noire",
       "gender": "female",
       "codes": [
-        "PMTX001187",
-        "PMTX001188"
+        "PMTX-001004",
+        "PMTX-001547"
       ]
     },
     {
-      "brand": "guerlain",
-      "name": "samsara eau de toilette",
+      "brand": "jennifer lopez",
+      "name": "glow",
       "gender": "female",
       "codes": [
-        "PMTX001189",
-        "PMTX001190"
+        "PMTX-000362",
+        "PMTX-004223"
       ]
     },
     {
       "brand": "jo malone london",
-      "name": "velvet rose & oud cologne intense",
+      "name": "nashi blossom",
       "gender": "unisex",
       "codes": [
-        "PMTX001432",
-        "PMTX001433"
+        "PMTX-002671",
+        "PMTX-003502"
       ]
     },
     {
-      "brand": "maison francis kurkdjian",
-      "name": "cologne pour le soir",
+      "brand": "jo malone london",
+      "name": "poppy & barley",
       "gender": "unisex",
       "codes": [
-        "PMTX001736",
-        "PMTX001737"
+        "PMTX-002994",
+        "PMTX-003254"
       ]
     },
     {
-      "brand": "memo paris",
-      "name": "leather",
-      "gender": "unisex",
-      "codes": [
-        "PMTX001839",
-        "PMTX001840"
-      ]
-    },
-    {
-      "brand": "prada",
-      "name": "prada",
-      "gender": "female",
-      "codes": [
-        "PMTX002054",
-        "PMTX002055"
-      ]
-    },
-    {
-      "brand": "rasasi",
-      "name": "daarej pour homme",
+      "brand": "kenzo",
+      "name": "kenzo homme eau de parfum",
       "gender": "male",
       "codes": [
-        "PMTX002194",
-        "PMTX002196"
+        "PMTX-002621",
+        "PMTX-003655"
       ]
     },
     {
-      "brand": "swiss arabian",
-      "name": "jannet el naeem",
+      "brand": "lush",
+      "name": "barbie",
       "gender": "unisex",
       "codes": [
-        "PMTX002293",
-        "PMTX002294"
+        "PMTX-003879",
+        "PMTX-003885"
+      ]
+    },
+    {
+      "brand": "marc jacobs",
+      "name": "daisy sunshine",
+      "gender": "female",
+      "codes": [
+        "PMTX-001690",
+        "PMTX-003139"
+      ]
+    },
+    {
+      "brand": "matiere premiere",
+      "name": "vanilla powder",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-003890",
+        "PMTX-004229"
+      ]
+    },
+    {
+      "brand": "nest",
+      "name": "madagascar vanilla",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-004065",
+        "PMTX-004206"
+      ]
+    },
+    {
+      "brand": "roberto cavalli",
+      "name": "just cavalli him",
+      "gender": "male",
+      "codes": [
+        "PMTX-000354",
+        "PMTX-001816"
+      ]
+    },
+    {
+      "brand": "serge lutens",
+      "name": "santal blanc",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-000295",
+        "PMTX-003345"
+      ]
+    },
+    {
+      "brand": "so",
+      "name": "cherry blossom",
+      "gender": "female",
+      "codes": [
+        "PMTX-004117",
+        "PMTX-004118"
+      ]
+    },
+    {
+      "brand": "the body shop",
+      "name": "fuji green tea",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-002500",
+        "PMTX-003533"
+      ]
+    },
+    {
+      "brand": "the body shop",
+      "name": "moringa",
+      "gender": "unisex",
+      "codes": [
+        "PMTX-001709",
+        "PMTX-003530"
       ]
     },
     {
@@ -422,93 +1344,1427 @@
       "name": "costa azzurra",
       "gender": "unisex",
       "codes": [
-        "PMTX002341",
-        "PMTX002342"
+        "PMTX-002296",
+        "PMTX-003454"
       ]
     },
     {
-      "brand": "victoria's secret",
+      "brand": "victoria s secret",
+      "name": "be my wish",
+      "gender": "female",
+      "codes": [
+        "PMTX-001491",
+        "PMTX-003919"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "berry kiss",
+      "gender": "female",
+      "codes": [
+        "PMTX-001186",
+        "PMTX-003920"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
       "name": "coconut passion",
       "gender": "female",
       "codes": [
-        "PMTX002496",
-        "PMTX002497"
+        "PMTX-001185",
+        "PMTX-004248"
       ]
     },
     {
-      "brand": "victoria's secret",
-      "name": "dream angels heavenly enchanted",
+      "brand": "victoria s secret",
+      "name": "dream angels desire",
       "gender": "female",
       "codes": [
-        "PMTX002503",
-        "PMTX002504"
+        "PMTX-000822",
+        "PMTX-004249"
       ]
     },
     {
-      "brand": "victoria's secret",
-      "name": "enchanted apple",
+      "brand": "victoria s secret",
+      "name": "dream angels heavenly flowers",
       "gender": "female",
       "codes": [
-        "PMTX002509",
-        "PMTX002510"
+        "PMTX-001201",
+        "PMTX-004374"
       ]
     },
     {
-      "brand": "victoria's secret",
-      "name": "fresh & clean",
+      "brand": "victoria s secret",
+      "name": "endless love",
       "gender": "female",
       "codes": [
-        "PMTX002512",
-        "PMTX002513"
+        "PMTX-001280",
+        "PMTX-004250"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "fabulous",
+      "gender": "female",
+      "codes": [
+        "PMTX-001761",
+        "PMTX-004251"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "frosted bloom",
+      "gender": "female",
+      "codes": [
+        "PMTX-001698",
+        "PMTX-004307"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "glamour",
+      "gender": "female",
+      "codes": [
+        "PMTX-002191",
+        "PMTX-004364"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "hardcore rose",
+      "gender": "female",
+      "codes": [
+        "PMTX-003232",
+        "PMTX-004373"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "hello darling",
+      "gender": "female",
+      "codes": [
+        "PMTX-002586",
+        "PMTX-004375"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "incredible",
+      "gender": "female",
+      "codes": [
+        "PMTX-001378",
+        "PMTX-004426"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "intense",
+      "gender": "female",
+      "codes": [
+        "PMTX-002764",
+        "PMTX-004427"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "lost in fantasy",
+      "gender": "female",
+      "codes": [
+        "PMTX-001277",
+        "PMTX-004322"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "luscious crush",
+      "gender": "female",
+      "codes": [
+        "PMTX-002215",
+        "PMTX-004329"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "mango temptation",
+      "gender": "female",
+      "codes": [
+        "PMTX-001464",
+        "PMTX-004309"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "ravishing love",
+      "gender": "female",
+      "codes": [
+        "PMTX-001463",
+        "PMTX-004321"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "scandalous",
+      "gender": "female",
+      "codes": [
+        "PMTX-002408",
+        "PMTX-004339"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "scandalous dare",
+      "gender": "female",
+      "codes": [
+        "PMTX-002780",
+        "PMTX-004340"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "tease",
+      "gender": "female",
+      "codes": [
+        "PMTX-002951",
+        "PMTX-004431"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "tease dreamer",
+      "gender": "female",
+      "codes": [
+        "PMTX-003195",
+        "PMTX-004432"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "vanilla lace",
+      "gender": "female",
+      "codes": [
+        "PMTX-001461",
+        "PMTX-004327",
+        "PMTX-004328"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "velvet petals",
+      "gender": "female",
+      "codes": [
+        "PMTX-003270",
+        "PMTX-004349"
+      ]
+    },
+    {
+      "brand": "victoria s secret",
+      "name": "wild scarlet",
+      "gender": "female",
+      "codes": [
+        "PMTX-001462",
+        "PMTX-004320"
+      ]
+    },
+    {
+      "brand": "yardley",
+      "name": "diamond",
+      "gender": "female",
+      "codes": [
+        "PMTX-002244",
+        "PMTX-002340"
+      ]
+    },
+    {
+      "brand": "zara",
+      "name": "silver",
+      "gender": "male",
+      "codes": [
+        "PMTX-003487",
+        "PMTX-003628"
+      ]
+    },
+    {
+      "brand": "zara",
+      "name": "tuberose",
+      "gender": "female",
+      "codes": [
+        "PMTX-003010",
+        "PMTX-004465"
       ]
     }
   ],
   "missing_all_notes_codes": [
-    "PMTX000081",
-    "PMTX000128",
-    "PMTX000609",
-    "PMTX000918",
-    "PMTX001035",
-    "PMTX001228",
-    "PMTX001823",
-    "PMTX002270",
-    "PMTX002517",
-    "PMTX002535"
+    "PMTX-001571",
+    "PMTX-001368",
+    "PMTX-000693",
+    "PMTX-000580",
+    "PMTX-003686",
+    "PMTX-003190",
+    "PMTX-003591",
+    "PMTX-000024",
+    "PMTX-000770",
+    "PMTX-000749",
+    "PMTX-001643",
+    "PMTX-002124",
+    "PMTX-003005",
+    "PMTX-000301",
+    "PMTX-001868",
+    "PMTX-002558",
+    "PMTX-000442",
+    "PMTX-000889",
+    "PMTX-000453",
+    "PMTX-001264",
+    "PMTX-001122",
+    "PMTX-001079",
+    "PMTX-001567",
+    "PMTX-001335",
+    "PMTX-001334",
+    "PMTX-001336",
+    "PMTX-001644",
+    "PMTX-001208",
+    "PMTX-001231",
+    "PMTX-000059",
+    "PMTX-003123",
+    "PMTX-003704",
+    "PMTX-000600",
+    "PMTX-000601",
+    "PMTX-001224",
+    "PMTX-001527",
+    "PMTX-001225",
+    "PMTX-001528",
+    "PMTX-001226",
+    "PMTX-001529",
+    "PMTX-001227",
+    "PMTX-000454",
+    "PMTX-001156",
+    "PMTX-001410",
+    "PMTX-002269",
+    "PMTX-002682",
+    "PMTX-003262",
+    "PMTX-001576",
+    "PMTX-002299",
+    "PMTX-003773",
+    "PMTX-003823",
+    "PMTX-003448",
+    "PMTX-000170",
+    "PMTX-003812",
+    "PMTX-000393",
+    "PMTX-000732",
+    "PMTX-003706",
+    "PMTX-000318",
+    "PMTX-003189",
+    "PMTX-003322",
+    "PMTX-003827",
+    "PMTX-000874",
+    "PMTX-000785",
+    "PMTX-002852",
+    "PMTX-003747",
+    "PMTX-003461",
+    "PMTX-002847",
+    "PMTX-001149",
+    "PMTX-002634",
+    "PMTX-001049",
+    "PMTX-001401",
+    "PMTX-000554",
+    "PMTX-001740",
+    "PMTX-000637",
+    "PMTX-000638",
+    "PMTX-002145",
+    "PMTX-000954",
+    "PMTX-000952",
+    "PMTX-000953",
+    "PMTX-001239",
+    "PMTX-002523",
+    "PMTX-001051",
+    "PMTX-003037",
+    "PMTX-001347",
+    "PMTX-000494",
+    "PMTX-000238",
+    "PMTX-000815",
+    "PMTX-000997",
+    "PMTX-000119",
+    "PMTX-003791",
+    "PMTX-003485",
+    "PMTX-001094",
+    "PMTX-001029",
+    "PMTX-003900",
+    "PMTX-000963",
+    "PMTX-003751",
+    "PMTX-004008",
+    "PMTX-003468",
+    "PMTX-003620",
+    "PMTX-003769",
+    "PMTX-000987",
+    "PMTX-003842",
+    "PMTX-003843",
+    "PMTX-000185",
+    "PMTX-000678",
+    "PMTX-002316",
+    "PMTX-003905",
+    "PMTX-002754",
+    "PMTX-004453",
+    "PMTX-003470",
+    "PMTX-003761",
+    "PMTX-002965",
+    "PMTX-000937",
+    "PMTX-001355",
+    "PMTX-003865",
+    "PMTX-000940",
+    "PMTX-001711",
+    "PMTX-001646",
+    "PMTX-000706",
+    "PMTX-000794",
+    "PMTX-000621",
+    "PMTX-000995",
+    "PMTX-001036",
+    "PMTX-002123",
+    "PMTX-002137",
+    "PMTX-002384",
+    "PMTX-002394",
+    "PMTX-002720",
+    "PMTX-002723",
+    "PMTX-002742",
+    "PMTX-002765",
+    "PMTX-002777",
+    "PMTX-002841",
+    "PMTX-003264",
+    "PMTX-003427",
+    "PMTX-003567",
+    "PMTX-004352",
+    "PMTX-004369",
+    "PMTX-004482",
+    "PMTX-004484",
+    "PMTX-000778",
+    "PMTX-002315",
+    "PMTX-000575",
+    "PMTX-003762",
+    "PMTX-003555",
+    "PMTX-002722",
+    "PMTX-003782",
+    "PMTX-001338",
+    "PMTX-000843",
+    "PMTX-000844",
+    "PMTX-001206",
+    "PMTX-001207",
+    "PMTX-003394",
+    "PMTX-002465",
+    "PMTX-003214",
+    "PMTX-001248",
+    "PMTX-000835",
+    "PMTX-003460",
+    "PMTX-000355",
+    "PMTX-003002",
+    "PMTX-001849",
+    "PMTX-001437",
+    "PMTX-003753",
+    "PMTX-001645",
+    "PMTX-000884",
+    "PMTX-001802",
+    "PMTX-004486",
+    "PMTX-003755",
+    "PMTX-003092",
+    "PMTX-000817",
+    "PMTX-003502",
+    "PMTX-001487",
+    "PMTX-001803",
+    "PMTX-002995",
+    "PMTX-003058",
+    "PMTX-001296",
+    "PMTX-000961",
+    "PMTX-002784",
+    "PMTX-002930",
+    "PMTX-003411",
+    "PMTX-004203",
+    "PMTX-001774",
+    "PMTX-002386",
+    "PMTX-001540",
+    "PMTX-001451",
+    "PMTX-002721",
+    "PMTX-001759",
+    "PMTX-003001",
+    "PMTX-001758",
+    "PMTX-000614",
+    "PMTX-002938",
+    "PMTX-000689",
+    "PMTX-004487",
+    "PMTX-003347",
+    "PMTX-000485",
+    "PMTX-002835",
+    "PMTX-002994",
+    "PMTX-001180",
+    "PMTX-001680",
+    "PMTX-003106",
+    "PMTX-000627",
+    "PMTX-002535",
+    "PMTX-001815",
+    "PMTX-000985",
+    "PMTX-000819",
+    "PMTX-001060",
+    "PMTX-001502",
+    "PMTX-001578",
+    "PMTX-001637",
+    "PMTX-001667",
+    "PMTX-002125",
+    "PMTX-002157",
+    "PMTX-002211",
+    "PMTX-002251",
+    "PMTX-002332",
+    "PMTX-002404",
+    "PMTX-002420",
+    "PMTX-002572",
+    "PMTX-002642",
+    "PMTX-002683",
+    "PMTX-002689",
+    "PMTX-002725",
+    "PMTX-002772",
+    "PMTX-002775",
+    "PMTX-002785",
+    "PMTX-002786",
+    "PMTX-002803",
+    "PMTX-002883",
+    "PMTX-002908",
+    "PMTX-002939",
+    "PMTX-003013",
+    "PMTX-003108",
+    "PMTX-003132",
+    "PMTX-003249",
+    "PMTX-003259",
+    "PMTX-003279",
+    "PMTX-003363",
+    "PMTX-003481",
+    "PMTX-003549",
+    "PMTX-003566",
+    "PMTX-003685",
+    "PMTX-003757",
+    "PMTX-003901",
+    "PMTX-003995",
+    "PMTX-004007",
+    "PMTX-004100",
+    "PMTX-004221",
+    "PMTX-004240",
+    "PMTX-004263",
+    "PMTX-004350",
+    "PMTX-004354",
+    "PMTX-004422",
+    "PMTX-004428",
+    "PMTX-004488",
+    "PMTX-004490",
+    "PMTX-004497",
+    "PMTX-003004",
+    "PMTX-002999",
+    "PMTX-001736",
+    "PMTX-003482",
+    "PMTX-001088",
+    "PMTX-001238",
+    "PMTX-000455",
+    "PMTX-002923",
+    "PMTX-002855",
+    "PMTX-003015",
+    "PMTX-003745",
+    "PMTX-004341",
+    "PMTX-004372",
+    "PMTX-001200",
+    "PMTX-001688",
+    "PMTX-001775",
+    "PMTX-002270",
+    "PMTX-002414",
+    "PMTX-002729",
+    "PMTX-004015",
+    "PMTX-004061",
+    "PMTX-004338",
+    "PMTX-004353",
+    "PMTX-004458",
+    "PMTX-004467",
+    "PMTX-004489",
+    "PMTX-004543",
+    "PMTX-004576",
+    "PMTX-001404",
+    "PMTX-003792",
+    "PMTX-001184",
+    "PMTX-001522",
+    "PMTX-002617",
+    "PMTX-002443",
+    "PMTX-004347",
+    "PMTX-003375",
+    "PMTX-003539",
+    "PMTX-001194",
+    "PMTX-003510",
+    "PMTX-004261",
+    "PMTX-001110",
+    "PMTX-003540",
+    "PMTX-000875",
+    "PMTX-000710",
+    "PMTX-002756",
+    "PMTX-002757",
+    "PMTX-003141",
+    "PMTX-004460",
+    "PMTX-002797",
+    "PMTX-003478",
+    "PMTX-004202",
+    "PMTX-000999",
+    "PMTX-001013",
+    "PMTX-001243",
+    "PMTX-001344",
+    "PMTX-001607",
+    "PMTX-001662",
+    "PMTX-002138",
+    "PMTX-002139",
+    "PMTX-002185",
+    "PMTX-002212",
+    "PMTX-002834",
+    "PMTX-003010",
+    "PMTX-003721",
+    "PMTX-004272",
+    "PMTX-004465",
+    "PMTX-000991",
+    "PMTX-003175",
+    "PMTX-001372",
+    "PMTX-003800",
+    "PMTX-001081",
+    "PMTX-001708",
+    "PMTX-003909",
+    "PMTX-003500",
+    "PMTX-002425",
+    "PMTX-003027",
+    "PMTX-002946",
+    "PMTX-001791",
+    "PMTX-001595",
+    "PMTX-001495",
+    "PMTX-003292",
+    "PMTX-000507",
+    "PMTX-003768",
+    "PMTX-000890",
+    "PMTX-001152",
+    "PMTX-001618",
+    "PMTX-002106",
+    "PMTX-002151",
+    "PMTX-002268",
+    "PMTX-002393",
+    "PMTX-002581",
+    "PMTX-002608",
+    "PMTX-002620",
+    "PMTX-002661",
+    "PMTX-002691",
+    "PMTX-002694",
+    "PMTX-002766",
+    "PMTX-002910",
+    "PMTX-003205",
+    "PMTX-003379",
+    "PMTX-003445",
+    "PMTX-003520",
+    "PMTX-004033",
+    "PMTX-004187",
+    "PMTX-004283",
+    "PMTX-004356",
+    "PMTX-004403",
+    "PMTX-004455",
+    "PMTX-003514",
+    "PMTX-001480",
+    "PMTX-001779",
+    "PMTX-003515",
+    "PMTX-003516",
+    "PMTX-001590",
+    "PMTX-002989",
+    "PMTX-004032",
+    "PMTX-001210",
+    "PMTX-001516",
+    "PMTX-003600",
+    "PMTX-002298",
+    "PMTX-003569",
+    "PMTX-000850",
+    "PMTX-003906",
+    "PMTX-004384",
+    "PMTX-000191",
+    "PMTX-000204",
+    "PMTX-000229",
+    "PMTX-000241",
+    "PMTX-000245",
+    "PMTX-000246",
+    "PMTX-000295",
+    "PMTX-000313",
+    "PMTX-000352",
+    "PMTX-000353",
+    "PMTX-000409",
+    "PMTX-000418",
+    "PMTX-000435",
+    "PMTX-000438",
+    "PMTX-000462",
+    "PMTX-000469",
+    "PMTX-000479",
+    "PMTX-000489",
+    "PMTX-000491",
+    "PMTX-000527",
+    "PMTX-000529",
+    "PMTX-000540",
+    "PMTX-000569",
+    "PMTX-000585",
+    "PMTX-000653",
+    "PMTX-000658",
+    "PMTX-000669",
+    "PMTX-000675",
+    "PMTX-000677",
+    "PMTX-000694",
+    "PMTX-000718",
+    "PMTX-000738",
+    "PMTX-000743",
+    "PMTX-000763",
+    "PMTX-000764",
+    "PMTX-000765",
+    "PMTX-000766",
+    "PMTX-000769",
+    "PMTX-000788",
+    "PMTX-000791",
+    "PMTX-000807",
+    "PMTX-000809",
+    "PMTX-000810",
+    "PMTX-000812",
+    "PMTX-000823",
+    "PMTX-000827",
+    "PMTX-000839",
+    "PMTX-000848",
+    "PMTX-000852",
+    "PMTX-000872",
+    "PMTX-000873",
+    "PMTX-000878",
+    "PMTX-000899",
+    "PMTX-000926",
+    "PMTX-000927",
+    "PMTX-000972",
+    "PMTX-000982",
+    "PMTX-000988",
+    "PMTX-001003",
+    "PMTX-001021",
+    "PMTX-001022",
+    "PMTX-001039",
+    "PMTX-001065",
+    "PMTX-001077",
+    "PMTX-001086",
+    "PMTX-001101",
+    "PMTX-001120",
+    "PMTX-001126",
+    "PMTX-001128",
+    "PMTX-001129",
+    "PMTX-001141",
+    "PMTX-001144",
+    "PMTX-001147",
+    "PMTX-001151",
+    "PMTX-001154",
+    "PMTX-001158",
+    "PMTX-001166",
+    "PMTX-001168",
+    "PMTX-001169",
+    "PMTX-001171",
+    "PMTX-001176",
+    "PMTX-001183",
+    "PMTX-001185",
+    "PMTX-001186",
+    "PMTX-001201",
+    "PMTX-001209",
+    "PMTX-001215",
+    "PMTX-001218",
+    "PMTX-001221",
+    "PMTX-001223",
+    "PMTX-001235",
+    "PMTX-001237",
+    "PMTX-001241",
+    "PMTX-001267",
+    "PMTX-001277",
+    "PMTX-001280",
+    "PMTX-001282",
+    "PMTX-001283",
+    "PMTX-001284",
+    "PMTX-001299",
+    "PMTX-001308",
+    "PMTX-001316",
+    "PMTX-001324",
+    "PMTX-001385",
+    "PMTX-001398",
+    "PMTX-001418",
+    "PMTX-001427",
+    "PMTX-001434",
+    "PMTX-001450",
+    "PMTX-001461",
+    "PMTX-001462",
+    "PMTX-001463",
+    "PMTX-001464",
+    "PMTX-001484",
+    "PMTX-001491",
+    "PMTX-001507",
+    "PMTX-001512",
+    "PMTX-001548",
+    "PMTX-001549",
+    "PMTX-001553",
+    "PMTX-001573",
+    "PMTX-001575",
+    "PMTX-001591",
+    "PMTX-001601",
+    "PMTX-001608",
+    "PMTX-001627",
+    "PMTX-001635",
+    "PMTX-001653",
+    "PMTX-001661",
+    "PMTX-001663",
+    "PMTX-001668",
+    "PMTX-001678",
+    "PMTX-001687",
+    "PMTX-001696",
+    "PMTX-001698",
+    "PMTX-001707",
+    "PMTX-001709",
+    "PMTX-001710",
+    "PMTX-001730",
+    "PMTX-001732",
+    "PMTX-001749",
+    "PMTX-001756",
+    "PMTX-001789",
+    "PMTX-001940",
+    "PMTX-001968",
+    "PMTX-001969",
+    "PMTX-001981",
+    "PMTX-001999",
+    "PMTX-002000",
+    "PMTX-002001",
+    "PMTX-002005",
+    "PMTX-002023",
+    "PMTX-002026",
+    "PMTX-002028",
+    "PMTX-002031",
+    "PMTX-002056",
+    "PMTX-002061",
+    "PMTX-002062",
+    "PMTX-002065",
+    "PMTX-002070",
+    "PMTX-002073",
+    "PMTX-002074",
+    "PMTX-002076",
+    "PMTX-002077",
+    "PMTX-002082",
+    "PMTX-002096",
+    "PMTX-002097",
+    "PMTX-002098",
+    "PMTX-002100",
+    "PMTX-002101",
+    "PMTX-002102",
+    "PMTX-002112",
+    "PMTX-002119",
+    "PMTX-002122",
+    "PMTX-002140",
+    "PMTX-002153",
+    "PMTX-002165",
+    "PMTX-002187",
+    "PMTX-002214",
+    "PMTX-002215",
+    "PMTX-002239",
+    "PMTX-002242",
+    "PMTX-002260",
+    "PMTX-002279",
+    "PMTX-002287",
+    "PMTX-002288",
+    "PMTX-002289",
+    "PMTX-002292",
+    "PMTX-002300",
+    "PMTX-002309",
+    "PMTX-002330",
+    "PMTX-002336",
+    "PMTX-002363",
+    "PMTX-002377",
+    "PMTX-002381",
+    "PMTX-002385",
+    "PMTX-002398",
+    "PMTX-002412",
+    "PMTX-002413",
+    "PMTX-002415",
+    "PMTX-002419",
+    "PMTX-002421",
+    "PMTX-002428",
+    "PMTX-002446",
+    "PMTX-002447",
+    "PMTX-002478",
+    "PMTX-002492",
+    "PMTX-002504",
+    "PMTX-002529",
+    "PMTX-002574",
+    "PMTX-002576",
+    "PMTX-002577",
+    "PMTX-002578",
+    "PMTX-002579",
+    "PMTX-002580",
+    "PMTX-002585",
+    "PMTX-002586",
+    "PMTX-002587",
+    "PMTX-002592",
+    "PMTX-002596",
+    "PMTX-002598",
+    "PMTX-002603",
+    "PMTX-002604",
+    "PMTX-002632",
+    "PMTX-002651",
+    "PMTX-002653",
+    "PMTX-002654",
+    "PMTX-002667",
+    "PMTX-002673",
+    "PMTX-002676",
+    "PMTX-002679",
+    "PMTX-002701",
+    "PMTX-002726",
+    "PMTX-002732",
+    "PMTX-002735",
+    "PMTX-002736",
+    "PMTX-002740",
+    "PMTX-002741",
+    "PMTX-002745",
+    "PMTX-002758",
+    "PMTX-002776",
+    "PMTX-002780",
+    "PMTX-002781",
+    "PMTX-002814",
+    "PMTX-002815",
+    "PMTX-002821",
+    "PMTX-002832",
+    "PMTX-002833",
+    "PMTX-002842",
+    "PMTX-002843",
+    "PMTX-002879",
+    "PMTX-002882",
+    "PMTX-002889",
+    "PMTX-002890",
+    "PMTX-002891",
+    "PMTX-002896",
+    "PMTX-003008",
+    "PMTX-003014",
+    "PMTX-003025",
+    "PMTX-003049",
+    "PMTX-003091",
+    "PMTX-003104",
+    "PMTX-003186",
+    "PMTX-003195",
+    "PMTX-003196",
+    "PMTX-003225",
+    "PMTX-003260",
+    "PMTX-003263",
+    "PMTX-003269",
+    "PMTX-003294",
+    "PMTX-003320",
+    "PMTX-003321",
+    "PMTX-003342",
+    "PMTX-003345",
+    "PMTX-003346",
+    "PMTX-003355",
+    "PMTX-003359",
+    "PMTX-003361",
+    "PMTX-003362",
+    "PMTX-003364",
+    "PMTX-003365",
+    "PMTX-003368",
+    "PMTX-003372",
+    "PMTX-003374",
+    "PMTX-003377",
+    "PMTX-003404",
+    "PMTX-003421",
+    "PMTX-003426",
+    "PMTX-003428",
+    "PMTX-003464",
+    "PMTX-003466",
+    "PMTX-003480",
+    "PMTX-003496",
+    "PMTX-003497",
+    "PMTX-003513",
+    "PMTX-003527",
+    "PMTX-003530",
+    "PMTX-003531",
+    "PMTX-003533",
+    "PMTX-003550",
+    "PMTX-003557",
+    "PMTX-003559",
+    "PMTX-003561",
+    "PMTX-003564",
+    "PMTX-003589",
+    "PMTX-003594",
+    "PMTX-003640",
+    "PMTX-003645",
+    "PMTX-003646",
+    "PMTX-003679",
+    "PMTX-003683",
+    "PMTX-003705",
+    "PMTX-003709",
+    "PMTX-003726",
+    "PMTX-003728",
+    "PMTX-003748",
+    "PMTX-003749",
+    "PMTX-003750",
+    "PMTX-003752",
+    "PMTX-003754",
+    "PMTX-003756",
+    "PMTX-003758",
+    "PMTX-003759",
+    "PMTX-003760",
+    "PMTX-003789",
+    "PMTX-003796",
+    "PMTX-003817",
+    "PMTX-003821",
+    "PMTX-003875",
+    "PMTX-003879",
+    "PMTX-003885",
+    "PMTX-003886",
+    "PMTX-003894",
+    "PMTX-003895",
+    "PMTX-003897",
+    "PMTX-003919",
+    "PMTX-003920",
+    "PMTX-003933",
+    "PMTX-003938",
+    "PMTX-003970",
+    "PMTX-003986",
+    "PMTX-004002",
+    "PMTX-004009",
+    "PMTX-004011",
+    "PMTX-004013",
+    "PMTX-004014",
+    "PMTX-004041",
+    "PMTX-004062",
+    "PMTX-004065",
+    "PMTX-004105",
+    "PMTX-004121",
+    "PMTX-004127",
+    "PMTX-004189",
+    "PMTX-004190",
+    "PMTX-004206",
+    "PMTX-004212",
+    "PMTX-004222",
+    "PMTX-004246",
+    "PMTX-004248",
+    "PMTX-004250",
+    "PMTX-004254",
+    "PMTX-004259",
+    "PMTX-004267",
+    "PMTX-004268",
+    "PMTX-004301",
+    "PMTX-004307",
+    "PMTX-004320",
+    "PMTX-004321",
+    "PMTX-004322",
+    "PMTX-004325",
+    "PMTX-004327",
+    "PMTX-004329",
+    "PMTX-004340",
+    "PMTX-004343",
+    "PMTX-004344",
+    "PMTX-004364",
+    "PMTX-004374",
+    "PMTX-004375",
+    "PMTX-004378",
+    "PMTX-004387",
+    "PMTX-004394",
+    "PMTX-004398",
+    "PMTX-004409",
+    "PMTX-004413",
+    "PMTX-004414",
+    "PMTX-004429",
+    "PMTX-004432",
+    "PMTX-004452",
+    "PMTX-004478",
+    "PMTX-004485",
+    "PMTX-004492",
+    "PMTX-004493",
+    "PMTX-004529",
+    "PMTX-004530",
+    "PMTX-000458",
+    "PMTX-000459",
+    "PMTX-000460",
+    "PMTX-000461",
+    "PMTX-000463",
+    "PMTX-000464",
+    "PMTX-000465",
+    "PMTX-000466",
+    "PMTX-000468",
+    "PMTX-000470",
+    "PMTX-000471",
+    "PMTX-000472",
+    "PMTX-000473",
+    "PMTX-000476",
+    "PMTX-000477",
+    "PMTX-000478",
+    "PMTX-001377",
+    "PMTX-001994",
+    "PMTX-001995",
+    "PMTX-001996",
+    "PMTX-001998",
+    "PMTX-002002",
+    "PMTX-002003",
+    "PMTX-002004",
+    "PMTX-002006",
+    "PMTX-002008",
+    "PMTX-002009",
+    "PMTX-002010",
+    "PMTX-002011",
+    "PMTX-002012",
+    "PMTX-002013",
+    "PMTX-002014",
+    "PMTX-002015",
+    "PMTX-002016",
+    "PMTX-002017",
+    "PMTX-002018",
+    "PMTX-002019",
+    "PMTX-002020",
+    "PMTX-002021",
+    "PMTX-002022",
+    "PMTX-002024",
+    "PMTX-002025",
+    "PMTX-002027",
+    "PMTX-002029",
+    "PMTX-002030",
+    "PMTX-002032",
+    "PMTX-002034",
+    "PMTX-002035",
+    "PMTX-002036",
+    "PMTX-002037",
+    "PMTX-002038",
+    "PMTX-002041",
+    "PMTX-002042",
+    "PMTX-002043",
+    "PMTX-002044",
+    "PMTX-002045",
+    "PMTX-002046",
+    "PMTX-002047",
+    "PMTX-002048",
+    "PMTX-002049",
+    "PMTX-002050",
+    "PMTX-002051",
+    "PMTX-002052",
+    "PMTX-002053",
+    "PMTX-002054",
+    "PMTX-002055",
+    "PMTX-002058",
+    "PMTX-002059",
+    "PMTX-002060",
+    "PMTX-002063",
+    "PMTX-002064",
+    "PMTX-002068",
+    "PMTX-002069",
+    "PMTX-002071",
+    "PMTX-002072",
+    "PMTX-002078",
+    "PMTX-002079",
+    "PMTX-002080",
+    "PMTX-002083",
+    "PMTX-002084",
+    "PMTX-002085",
+    "PMTX-002086",
+    "PMTX-002087",
+    "PMTX-002088",
+    "PMTX-002089",
+    "PMTX-002090",
+    "PMTX-002091",
+    "PMTX-002092",
+    "PMTX-002093",
+    "PMTX-002094",
+    "PMTX-002095",
+    "PMTX-002099",
+    "PMTX-002103",
+    "PMTX-002104",
+    "PMTX-002107",
+    "PMTX-002108",
+    "PMTX-002109",
+    "PMTX-002110",
+    "PMTX-002111",
+    "PMTX-002113",
+    "PMTX-002114",
+    "PMTX-002115",
+    "PMTX-002117",
+    "PMTX-002118",
+    "PMTX-002120",
+    "PMTX-002121",
+    "PMTX-002182",
+    "PMTX-002366",
+    "PMTX-002367",
+    "PMTX-002368",
+    "PMTX-002369",
+    "PMTX-002370",
+    "PMTX-002371",
+    "PMTX-002373",
+    "PMTX-002374",
+    "PMTX-002375",
+    "PMTX-002397",
+    "PMTX-002583",
+    "PMTX-002774",
+    "PMTX-002878",
+    "PMTX-002980",
+    "PMTX-002981",
+    "PMTX-002982",
+    "PMTX-002983",
+    "PMTX-002984",
+    "PMTX-002985",
+    "PMTX-002986",
+    "PMTX-002987",
+    "PMTX-002988",
+    "PMTX-003300",
+    "PMTX-003301",
+    "PMTX-003765",
+    "PMTX-003904",
+    "PMTX-003942",
+    "PMTX-003943",
+    "PMTX-003944",
+    "PMTX-003945",
+    "PMTX-003949",
+    "PMTX-003954",
+    "PMTX-003957",
+    "PMTX-004110",
+    "PMTX-004171",
+    "PMTX-004173",
+    "PMTX-004174",
+    "PMTX-004177",
+    "PMTX-004183",
+    "PMTX-004310",
+    "PMTX-004544",
+    "PMTX-004545",
+    "PMTX-004548",
+    "PMTX-004549",
+    "PMTX-004561",
+    "PMTX-000806",
+    "PMTX-000832",
+    "PMTX-001027",
+    "PMTX-001365",
+    "PMTX-001370",
+    "PMTX-001669",
+    "PMTX-001670",
+    "PMTX-001922",
+    "PMTX-002271",
+    "PMTX-002325",
+    "PMTX-002530",
+    "PMTX-002573",
+    "PMTX-002638",
+    "PMTX-002744",
+    "PMTX-003338",
+    "PMTX-003358",
+    "PMTX-003498",
+    "PMTX-003529",
+    "PMTX-003717",
+    "PMTX-003874",
+    "PMTX-003896",
+    "PMTX-003913",
+    "PMTX-003993",
+    "PMTX-003994",
+    "PMTX-004039",
+    "PMTX-004199",
+    "PMTX-004229",
+    "PMTX-004371",
+    "PMTX-004528",
+    "PMTX-004366",
+    "PMTX-004522",
+    "PMTX-004523",
+    "PMTX-004526",
+    "PMTX-004527",
+    "PMTX-000905",
+    "PMTX-000907",
+    "PMTX-000908",
+    "PMTX-000909",
+    "PMTX-000910",
+    "PMTX-001874",
+    "PMTX-001879",
+    "PMTX-001880",
+    "PMTX-001881",
+    "PMTX-001882",
+    "PMTX-001883",
+    "PMTX-001884",
+    "PMTX-001885",
+    "PMTX-001886",
+    "PMTX-001887",
+    "PMTX-001888",
+    "PMTX-001892",
+    "PMTX-001893",
+    "PMTX-001895",
+    "PMTX-001896",
+    "PMTX-001900",
+    "PMTX-001902",
+    "PMTX-001903",
+    "PMTX-001904",
+    "PMTX-001905",
+    "PMTX-001906",
+    "PMTX-001907",
+    "PMTX-001908",
+    "PMTX-001909",
+    "PMTX-001910",
+    "PMTX-001911",
+    "PMTX-001912",
+    "PMTX-001913",
+    "PMTX-001914",
+    "PMTX-001915",
+    "PMTX-001916",
+    "PMTX-001917",
+    "PMTX-001918",
+    "PMTX-001919",
+    "PMTX-001920",
+    "PMTX-001921",
+    "PMTX-001923",
+    "PMTX-001925",
+    "PMTX-001926",
+    "PMTX-001927",
+    "PMTX-001928",
+    "PMTX-001929",
+    "PMTX-001930",
+    "PMTX-001931",
+    "PMTX-001932",
+    "PMTX-001933",
+    "PMTX-001934",
+    "PMTX-001935",
+    "PMTX-001936",
+    "PMTX-001937",
+    "PMTX-001938",
+    "PMTX-001939",
+    "PMTX-001941",
+    "PMTX-001942",
+    "PMTX-001943",
+    "PMTX-001944",
+    "PMTX-001945",
+    "PMTX-001946",
+    "PMTX-001947",
+    "PMTX-001948",
+    "PMTX-001949",
+    "PMTX-001950",
+    "PMTX-001951",
+    "PMTX-001952",
+    "PMTX-001953",
+    "PMTX-001954",
+    "PMTX-001955",
+    "PMTX-001956",
+    "PMTX-001957",
+    "PMTX-001958",
+    "PMTX-001959",
+    "PMTX-001960",
+    "PMTX-001963",
+    "PMTX-001964",
+    "PMTX-001965",
+    "PMTX-001966",
+    "PMTX-001967",
+    "PMTX-001970",
+    "PMTX-001971",
+    "PMTX-001972",
+    "PMTX-001973",
+    "PMTX-001974",
+    "PMTX-001975",
+    "PMTX-001976",
+    "PMTX-001977",
+    "PMTX-001978",
+    "PMTX-001979",
+    "PMTX-001980",
+    "PMTX-001982",
+    "PMTX-001984",
+    "PMTX-001985",
+    "PMTX-001986",
+    "PMTX-001988",
+    "PMTX-001990",
+    "PMTX-002343",
+    "PMTX-002348",
+    "PMTX-002349",
+    "PMTX-002350",
+    "PMTX-002351",
+    "PMTX-002352",
+    "PMTX-002355",
+    "PMTX-002356",
+    "PMTX-002357",
+    "PMTX-002358",
+    "PMTX-002669",
+    "PMTX-002734",
+    "PMTX-002806",
+    "PMTX-002973",
+    "PMTX-002974",
+    "PMTX-002975",
+    "PMTX-003169",
+    "PMTX-003170",
+    "PMTX-003171",
+    "PMTX-003438",
+    "PMTX-003509"
   ],
   "missing_family_codes": [
-    "PMTX000081",
-    "PMTX000128",
-    "PMTX000609",
-    "PMTX000918",
-    "PMTX001008",
-    "PMTX001035",
-    "PMTX001228",
-    "PMTX001823",
-    "PMTX002270",
-    "PMTX002517",
-    "PMTX002535",
-    "PMTX002970"
+    "PMTX-000874",
+    "PMTX-003900",
+    "PMTX-000778",
+    "PMTX-001248",
+    "PMTX-003411",
+    "PMTX-003108",
+    "PMTX-004263",
+    "PMTX-004338",
+    "PMTX-004260",
+    "PMTX-000710",
+    "PMTX-002834",
+    "PMTX-000850",
+    "PMTX-001209",
+    "PMTX-001709",
+    "PMTX-002446",
+    "PMTX-002447",
+    "PMTX-002579",
+    "PMTX-002732",
+    "PMTX-002758",
+    "PMTX-003049",
+    "PMTX-003421",
+    "PMTX-003728",
+    "PMTX-000458",
+    "PMTX-000461",
+    "PMTX-000465",
+    "PMTX-000471",
+    "PMTX-000472",
+    "PMTX-000476",
+    "PMTX-000477",
+    "PMTX-002012",
+    "PMTX-002014",
+    "PMTX-002034",
+    "PMTX-002044",
+    "PMTX-002045",
+    "PMTX-002046",
+    "PMTX-002047",
+    "PMTX-002048",
+    "PMTX-002049",
+    "PMTX-002050",
+    "PMTX-002058",
+    "PMTX-002068",
+    "PMTX-002084",
+    "PMTX-002085",
+    "PMTX-002086",
+    "PMTX-002087",
+    "PMTX-002088",
+    "PMTX-002089",
+    "PMTX-002090",
+    "PMTX-002091",
+    "PMTX-002092",
+    "PMTX-002093",
+    "PMTX-002108",
+    "PMTX-002366",
+    "PMTX-002369",
+    "PMTX-002370",
+    "PMTX-002373",
+    "PMTX-002374",
+    "PMTX-002980",
+    "PMTX-002981",
+    "PMTX-002983",
+    "PMTX-002984",
+    "PMTX-002985",
+    "PMTX-002986",
+    "PMTX-002975",
+    "PMTX-003169",
+    "PMTX-003170",
+    "PMTX-003171"
   ],
-  "kamus_aroma_csv": "Kamus_Aroma.csv",
-  "kamus_aroma_record_count": 1005,
-  "kamus_aroma_column_count": 5,
-  "kamus_aroma_bom_present": false,
-  "kamus_aroma_empty_padanan": 887,
-  "kamus_aroma_filled_padanan": 118,
-  "kamus_aroma_duplicate_terms": 0,
-  "kamus_aroma_status_counts": {
-    "Belum diterjemahkan / perlu tinjauan": 887,
-    "Terjemahan awal — perlu tinjauan": 118
+  "kamus_notes_csv": "Kamus_Notes.csv",
+  "kamus_notes_record_count": 1034,
+  "kamus_notes_column_count": 4,
+  "kamus_notes_bom_present": false,
+  "kamus_notes_empty_translation": 0,
+  "kamus_notes_filled_translation": 1034,
+  "kamus_notes_duplicate_terms": 1,
+  "kamus_notes_invalid_frequency": 0,
+  "kamus_notes_status_counts": {
+    "Diterjemahkan": 664,
+    "Nama baku/proprietary dipertahankan": 370
   },
+  "manifest_reset": false,
   "removed_manifest_codes": [],
   "newly_assigned_codes": 0,
-  "preserved_existing_codes": 3000,
+  "preserved_existing_codes": 4577,
   "errors": [],
   "warnings": [
-    "20 duplicate (Brand, Nama, Gender) groups flagged for manual curation (not auto-merged).",
-    "10 records have no aroma notes in any notes column.",
-    "12 records have empty Karakter / Keluarga Aroma.",
-    "Kamus_Aroma has 887 untranslated entries (kept strictly separate as reference only)."
+    "79 duplicate (Brand, Nama, Gender) groups flagged for manual curation (not auto-merged).",
+    "1080 records have no aroma notes in any notes column.",
+    "67 records have empty Karakter / Keluarga Aroma."
   ],
   "separated_sources_confirmed": true
 }

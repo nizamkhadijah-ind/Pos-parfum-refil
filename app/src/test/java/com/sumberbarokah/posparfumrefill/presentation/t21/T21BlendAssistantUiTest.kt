@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
@@ -68,6 +70,7 @@ class T21BlendAssistantUiTest {
     private val tenantId = TenantId("t1")
     private val ownerId = UserId("u1")
 
+    private lateinit var viewModelStore: ViewModelStore
     private lateinit var viewModel: T21BlendAssistantViewModel
 
     @Before
@@ -160,12 +163,41 @@ class T21BlendAssistantUiTest {
             effectivePermissions = PermissionCatalog.defaultPermissionsFor(UserRole.OWNER),
             isAuthenticated = true
         )
-        viewModel = T21BlendAssistantViewModel(deps, session)
+        viewModelStore = ViewModelStore()
+        viewModel = ViewModelProvider(
+            viewModelStore,
+            T21BlendAssistantViewModel.Factory(deps, session)
+        )[T21BlendAssistantViewModel::class.java]
     }
 
     @After
     fun tearDown() {
-        database.close()
+        try {
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (System.currentTimeMillis() < deadline && hasInFlightOperations()) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        } finally {
+            if (::viewModelStore.isInitialized) {
+                viewModelStore.clear()
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            if (::database.isInitialized) {
+                database.close()
+            }
+        }
+    }
+
+    private fun hasInFlightOperations(): Boolean {
+        if (!::viewModel.isInitialized) return false
+        val state = viewModel.uiState.value
+        return state.isSubmitting ||
+            state.isLoadingAromas ||
+            state.isLoadingCustomers ||
+            state.isLoadingFormulas ||
+            state.isLoadingDetail
     }
 
     private fun drainMain() {
@@ -256,7 +288,7 @@ class T21BlendAssistantUiTest {
         waitUntilState { it.selectedCustomer?.memberNumber == "CST000001" && !it.showCustomerPickerDialog }
 
         composeRule.onNodeWithTag("t21_save_formula_button").performScrollTo().performClick()
-        waitUntilState { !it.isSubmitting && it.selectedFormulaDetail?.versions?.size == 1 }
+        waitUntilState { !it.isSubmitting && !it.isLoadingFormulas && it.selectedFormulaDetail?.versions?.size == 1 }
 
         composeRule.onNodeWithTag("t21_version_card_1").performScrollTo().assertIsDisplayed()
 
@@ -266,7 +298,7 @@ class T21BlendAssistantUiTest {
         composeRule.onNodeWithTag("t21_component_pct_0").performScrollTo().performTextReplacement("70")
         composeRule.onNodeWithTag("t21_component_pct_1").performScrollTo().performTextReplacement("30")
         composeRule.onNodeWithTag("t21_save_formula_button").performScrollTo().performClick()
-        waitUntilState { !it.isSubmitting && it.selectedFormulaDetail?.versions?.size == 2 }
+        waitUntilState { !it.isSubmitting && !it.isLoadingFormulas && it.selectedFormulaDetail?.versions?.size == 2 }
 
         composeRule.onNodeWithTag("t21_version_card_2").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("t21_version_card_1").performScrollTo().assertIsDisplayed()
@@ -353,7 +385,7 @@ class T21BlendAssistantUiTest {
 
         viewModel.saveFormula()
         viewModel.saveFormula()
-        waitUntilState { !it.isSubmitting && it.selectedFormulaDetail != null }
+        waitUntilState { !it.isSubmitting && !it.isLoadingFormulas && it.selectedFormulaDetail != null }
 
         database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM perfume_blend_formula").use { c ->
             c.moveToFirst()
