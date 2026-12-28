@@ -1798,7 +1798,8 @@ Keputusan final:
 - Asset dan kunci uji DEBUG harus dipisahkan tegas dari asset/kunci produksi. Material uji boleh tersedia hanya pada source set/build variant DEBUG dan tidak boleh ikut ke APK RELEASE.
 - Alur DEBUG tetap melewati serializer, signature verifier, challenge, expiry, sequence/replay protection, product/tenant/device binding, entitlement evaluator, serta AES-GCM authentication yang sama dengan jalur normal.
 - Status uji harus memiliki penanda/environment DEBUG yang eksplisit dan tidak dapat ditafsirkan sebagai lisensi produksi.
-- Build RELEASE hanya menerima trust anchor dan otorisasi resmi Shared License Core. Selama Platform Administrator App/public key resmi dan material kunci katalog produksi belum tersedia, katalog pusat pada RELEASE harus terkunci (fail-closed); jangan mengganti kekosongan itu dengan debug key atau fallback.
+- APK RELEASE wajib membawa ciphertext + metadata katalog produksi sebagai asset offline. Kunci konten produksi tidak ditanam pada APK; kunci diberikan per tenant melalui QR lisensi resmi bertanda tangan, diverifikasi dengan trust anchor Platform Administrator, lalu disimpan terbungkus Android Keystore.
+- Jika trust anchor resmi, QR valid, atau kunci katalog yang cocok belum tersedia, akses katalog RELEASE tetap fail-closed. Keberadaan asset di APK tidak memberikan entitlement dan tidak boleh diganti dengan debug key atau fallback.
 - Asset produksi harus dienkripsi dengan kunci produksi yang dikelola di luar APK. Kunci dekripsi produksi hanya diberikan melalui otorisasi QR resmi dan dilindungi Android Keystore. Jangan menanam kunci produksi di source, resource, BuildConfig, atau CI artifact.
 - QR tidak diminta setiap app launch. Selama entitlement Premium lokal yang valid tersimpan, akses offline berlanjut sampai batas masa berlaku/kebijakan offline Shared License Core.
 - Jangan menyimpan plaintext katalog secara permanen atau menulisnya ke log/crash report.
