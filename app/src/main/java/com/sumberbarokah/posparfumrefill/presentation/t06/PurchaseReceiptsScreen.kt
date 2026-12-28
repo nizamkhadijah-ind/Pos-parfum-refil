@@ -120,62 +120,14 @@ internal fun PurchaseReceiptsScreen(
             }
 
             state.lastPurchaseSuccess?.let { summary ->
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t06_purchase_success_card"),
-                    shape = MaterialTheme.shapes.large,
-                    color = PosSuccess.copy(alpha = 0.10f),
-                    border = BorderStroke(1.dp, PosSuccess.copy(alpha = 0.35f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Pembelian berhasil",
-                                tint = posSuccessInkColor()
-                            )
-                            Text(
-                                text = "Pembelian Tercatat: ${summary.purchaseNumber}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            T05StatusChip(text = summary.status, severity = MessageSeverity.SUCCESS)
-                        }
-                        Text(
-                            text = "${summary.lineCount} baris item diterima • Total biaya perolehan ${formatRupiahIdr(summary.grandTotalAcquisitionCost)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    onDismissSuccess()
-                                    onOpenPurchaseDetail(summary.purchaseId)
-                                },
-                                colors = posPrimaryButtonColors(),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t06_purchase_success_detail_button")
-                            ) {
-                                Text("Lihat Detail Nota")
-                            }
-                            TextButton(
-                                onClick = onDismissSuccess,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Tutup")
-                            }
-                        }
-                    }
-                }
+                PurchaseSuccessCard(
+                    summary = summary,
+                    onOpenDetail = {
+                        onDismissSuccess()
+                        onOpenPurchaseDetail(summary.purchaseId)
+                    },
+                    onDismiss = onDismissSuccess
+                )
             }
 
             T05SectionCard {
@@ -318,9 +270,71 @@ internal fun PurchaseReceiptsScreen(
     }
 }
 
+@Composable
+internal fun PurchaseSuccessCard(
+    summary: PurchaseSuccessSummary,
+    onOpenDetail: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("t06_purchase_success_card"),
+        shape = MaterialTheme.shapes.large,
+        color = PosSuccess.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, PosSuccess.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Pembelian berhasil",
+                    tint = posSuccessInkColor()
+                )
+                Text(
+                    text = "Pembelian Tercatat: ${summary.purchaseNumber}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                T05StatusChip(text = summary.status, severity = MessageSeverity.SUCCESS)
+            }
+            Text(
+                text = "${summary.lineCount} baris item diterima • Total biaya perolehan ${formatRupiahIdr(summary.grandTotalAcquisitionCost)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onOpenDetail,
+                    colors = posPrimaryButtonColors(),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("t06_purchase_success_detail_button")
+                ) {
+                    Text("Lihat Detail Nota")
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Tutup")
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PurchaseHistoryCard(
+internal fun PurchaseHistoryCard(
     item: PurchaseListItem,
     onClick: () -> Unit
 ) {

@@ -478,8 +478,6 @@ internal fun CatalogDetailPane(
     onBack: () -> Unit,
     onOpenEdit: (CatalogItemDetail) -> Unit,
     onOpenPriceEditor: (CatalogItemDetail) -> Unit,
-    onOpenPurchases: (() -> Unit)? = null,
-    onOpenStockInventory: (() -> Unit)? = null,
     onToggleActive: (CatalogItemDetail) -> Unit,
     onAttemptDelete: (CatalogItemDetail) -> Unit,
     onSelectPreviewRecipe: (RecipeId) -> Unit,
@@ -676,26 +674,6 @@ internal fun CatalogDetailPane(
                             Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Edit Katalog")
-                        }
-                        if (onOpenPurchases != null) {
-                            OutlinedButton(
-                                onClick = onOpenPurchases,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t05_detail_purchase_button")
-                            ) {
-                                Text("Pembelian")
-                            }
-                        }
-                        if (onOpenStockInventory != null) {
-                            OutlinedButton(
-                                onClick = onOpenStockInventory,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t05_detail_stock_button")
-                            ) {
-                                Text("Kelola Stok")
-                            }
                         }
                         OutlinedButton(
                             onClick = { onToggleActive(detail) },

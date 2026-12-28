@@ -100,7 +100,10 @@ internal fun StockInventoryAndAdjustmentScreen(
     onRefresh: () -> Unit,
     onDismissBanner: () -> Unit,
     onDismissSuccess: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPurchaseForm: (() -> Unit)? = null,
+    onOpenPurchaseDetail: ((String) -> Unit)? = null,
+    onDismissPurchaseSuccess: (() -> Unit)? = null
 ) {
     val expandedBatches = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -120,6 +123,19 @@ internal fun StockInventoryAndAdjustmentScreen(
         ) {
             if (state.banner != null) {
                 T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
+            }
+
+            state.lastPurchaseSuccess?.let { summary ->
+                if (onOpenPurchaseDetail != null && onDismissPurchaseSuccess != null) {
+                    PurchaseSuccessCard(
+                        summary = summary,
+                        onOpenDetail = {
+                            onDismissPurchaseSuccess()
+                            onOpenPurchaseDetail(summary.purchaseId)
+                        },
+                        onDismiss = onDismissPurchaseSuccess
+                    )
+                }
             }
 
             state.lastAdjustmentSuccess?.let { summary ->
@@ -187,7 +203,7 @@ internal fun StockInventoryAndAdjustmentScreen(
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = "Pantau saldo stok, batch FIFO, riwayat ledger append-only, serta nilai modal & HPP. Untuk penyesuaian masuk/keluar, buka menu Penyesuaian Stok.",
+                            text = "Kelola penambahan stok, riwayat pembelian, saldo batch FIFO, serta nilai modal & HPP.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -217,6 +233,26 @@ internal fun StockInventoryAndAdjustmentScreen(
                         severity = MessageSeverity.SUCCESS
                     )
                 }
+
+                if (onOpenPurchaseForm != null) {
+                    Button(
+                        onClick = onOpenPurchaseForm,
+                        colors = posPrimaryButtonColors(),
+                        enabled = !state.isSubmitting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("t06_open_purchase_form_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Tambah Stok")
+                    }
+                }
             }
 
             FlowRow(
@@ -224,10 +260,13 @@ internal fun StockInventoryAndAdjustmentScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val tabs = listOf(
-                    Triple(StockScreenTab.BALANCES, "Saldo & Batch", "t06_stock_tab_balances"),
-                    Triple(StockScreenTab.LEDGER, "Riwayat Ledger", "t06_stock_tab_ledger")
-                )
+                val tabs = buildList {
+                    add(Triple(StockScreenTab.BALANCES, "Saldo & Batch", "t06_stock_tab_balances"))
+                    if (onOpenPurchaseDetail != null) {
+                        add(Triple(StockScreenTab.PURCHASES, "Riwayat Pembelian", "t06_stock_tab_purchases"))
+                    }
+                    add(Triple(StockScreenTab.LEDGER, "Riwayat Stok", "t06_stock_tab_ledger"))
+                }
                 tabs.forEach { (tab, label, tag) ->
                     val selected = state.stockTab == tab
                     FilterChip(
@@ -243,7 +282,9 @@ internal fun StockInventoryAndAdjustmentScreen(
                 }
             }
 
-            if (state.stockTab != StockScreenTab.BALANCES && state.activeItems.isNotEmpty()) {
+            if ((state.stockTab == StockScreenTab.LEDGER || state.stockTab == StockScreenTab.ADJUSTMENTS) &&
+                state.activeItems.isNotEmpty()
+            ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -270,7 +311,7 @@ internal fun StockInventoryAndAdjustmentScreen(
                 }
             }
 
-            if (state.isLoading && state.balances.isEmpty()) {
+            if (state.isLoading && state.balances.isEmpty() && state.purchases.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -279,7 +320,7 @@ internal fun StockInventoryAndAdjustmentScreen(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.testTag("t06_stock_loading"))
                 }
-            } else if (state.stockError != null && state.balances.isEmpty()) {
+            } else if (state.stockTab != StockScreenTab.PURCHASES && state.stockError != null && state.balances.isEmpty()) {
                 T05EmptyStateCard(
                     title = "Gagal Memuat Data Persediaan",
                     subtitle = state.stockError,
@@ -296,7 +337,7 @@ internal fun StockInventoryAndAdjustmentScreen(
                         if (state.balances.isEmpty()) {
                             T05EmptyStateCard(
                                 title = "Belum Ada Item Inventori",
-                                subtitle = "Tambahkan item di Katalog lalu catat Pembelian atau Penyesuaian IN untuk membentuk saldo stok.",
+                                subtitle = "Tambahkan item di Katalog lalu gunakan tombol Tambah Stok atau Penyesuaian Stok untuk membentuk saldo.",
                                 testTag = "t06_balances_empty"
                             )
                         } else {
@@ -313,11 +354,58 @@ internal fun StockInventoryAndAdjustmentScreen(
                         }
                     }
 
+                    StockScreenTab.PURCHASES -> {
+                        when {
+                            state.purchaseError != null && state.purchases.isEmpty() -> {
+                                T05EmptyStateCard(
+                                    title = "Gagal Memuat Riwayat Pembelian",
+                                    subtitle = state.purchaseError,
+                                    testTag = "t06_purchases_error",
+                                    action = {
+                                        OutlinedButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 48.dp)) {
+                                            Text("Coba Lagi")
+                                        }
+                                    }
+                                )
+                            }
+                            state.purchases.isEmpty() -> {
+                                T05EmptyStateCard(
+                                    title = "Belum Ada Riwayat Pembelian",
+                                    subtitle = "Catat penerimaan stok melalui tombol Tambah Stok untuk membentuk riwayat pembelian dan batch FIFO.",
+                                    testTag = "t06_purchases_empty",
+                                    action = onOpenPurchaseForm?.let { openForm ->
+                                        {
+                                            Button(
+                                                onClick = openForm,
+                                                colors = posPrimaryButtonColors(),
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("t06_empty_add_purchase_button")
+                                            ) {
+                                                Text("Tambah Stok Pertama")
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                            else -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    state.purchases.forEach { item ->
+                                        PurchaseHistoryCard(
+                                            item = item,
+                                            onClick = { onOpenPurchaseDetail?.invoke(item.purchase.id) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     StockScreenTab.LEDGER -> {
                         if (state.ledgerEntries.isEmpty()) {
                             T05EmptyStateCard(
-                                title = "Belum Ada Mutasi Ledger",
-                                subtitle = "Ledger stok (append-only) akan muncul setelah pembelian, koreksi, atau penyesuaian stok.",
+                                title = "Belum Ada Riwayat Stok",
+                                subtitle = "Riwayat pergerakan stok akan muncul setelah penambahan stok, koreksi pembelian, atau penyesuaian stok.",
                                 testTag = "t06_ledger_empty"
                             )
                         } else {

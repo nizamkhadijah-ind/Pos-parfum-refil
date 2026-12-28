@@ -372,13 +372,16 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 
 ## Addendum — Pengujian Navigasi Kategori Menu Lainnya
 
-- [ ] Halaman utama Lainnya menampilkan tepat 7 kategori (`Pengaturan Toko`, `Karyawan & Hak Akses`, `Produk & Racikan`, `Transaksi & Layanan`, `Pembelian & Persediaan`, `Laporan`, `Tampilan Aplikasi`) dan tombol `Keluar dari Sesi` terpisah di bagian bawah.
+- [ ] Halaman utama Lainnya menampilkan tepat 7 kategori (`Pengaturan Toko`, `Karyawan & Hak Akses`, `Produk & Racikan`, `Transaksi & Kas`, `Manajemen Stok`, `Laporan`, `Tampilan Aplikasi`) dan tombol `Keluar dari Sesi` terpisah di bagian bawah.
 - [ ] Membuka tiap kategori menampilkan judul kategori, tombol Kembali, dan hanya pengaturan milik kategori tersebut (tidak ada kebocoran item kategori lain).
 - [ ] Navigasi kembali dari sub-layar modul kembali ke halaman detail kategori asal, lalu kembali ke halaman utama Lainnya.
 - [ ] Entri `Pengguna & Hak Akses` hanya tampil satu kali pada kategori `Karyawan & Hak Akses`, berfungsi penuh untuk OWNER, dan berstatus terkunci `Khusus Pemilik` untuk KASIR.
 - [ ] Seluruh fitur khusus OWNER pada kategori lain tetap berstatus terkunci `Khusus Pemilik` untuk KASIR dan tidak membuka akses baru bagi KASIR.
 - [ ] Kategori `Tampilan Aplikasi` dapat mengubah tema `Light`, `Dark`, dan `System` dan mempertahankan state pilihan tema.
 - [ ] Tata letak kategori dan halaman detail tetap rapi dan responsif pada ukuran layar HP maupun tablet tanpa clipping teks atau target sentuh di bawah 48 dp.
+- [ ] **Penyederhanaan Manajemen Stok:** Menu duplikat terpisah `Catat Pembelian` tidak muncul pada kategori `Manajemen Stok` maupun pintasan ganda pada Beranda.
+- [ ] **Penyederhanaan Manajemen Stok:** Halaman utama **Manajemen Stok** menampilkan tombol utama **Tambah Stok** langsung tanpa submenu, membuka `PurchaseFormDialog` multi-item yang sudah ada, menyediakan akses **Riwayat Pembelian** (beserta detail nota & koreksi), dan menampilkan saldo stok terbarui setelah pembelian berhasil disimpan.
+- [ ] **Pemisahan Katalog:** Halaman detail dan form **Katalog** tidak menampilkan tombol aksi pembelian maupun penambahan stok.
 
 ## Addendum — Pengujian Revisi UI Beranda, Form Tambah Pesanan, dan Katalog Pusat
 

@@ -692,10 +692,11 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - Acceptance tambahan: uji Demo aktif dapat membuka/mencari katalog offline; Demo expired tidak memperoleh capability Premium baru; data pilihan dan operasional tetap dipertahankan.
 
 #### Revisi UI — Navigasi Kategori Menu Lainnya
-- Halaman utama **Lainnya** hanya menampilkan 7 kategori pengaturan (`Pengaturan Toko`, `Karyawan & Hak Akses`, `Produk & Racikan`, `Transaksi & Layanan`, `Pembelian & Persediaan`, `Laporan`, `Tampilan Aplikasi`) dan tombol `Keluar dari Sesi` terpisah di bagian bawah.
+- Halaman utama **Lainnya** hanya menampilkan 7 kategori pengaturan (`Pengaturan Toko`, `Karyawan & Hak Akses`, `Produk & Racikan`, `Transaksi & Kas`, `Manajemen Stok`, `Laporan`, `Tampilan Aplikasi`) dan tombol `Keluar dari Sesi` terpisah di bagian bawah.
 - Setiap kategori membuka halaman detail yang hanya berisi pengaturan milik kategori tersebut beserta tombol Kembali (`TopAppBar` & `BackHandler`) tanpa mengubah callback, dialog, use case, skema Room, maupun aturan otorisasi domain.
 - Entri `Pengguna & Hak Akses` tampil tepat satu kali di kategori `Karyawan & Hak Akses`, dengan status aktif untuk `OWNER` dan terkunci (`Khusus Pemilik`) untuk `KASIR`.
 - Tema Light, Dark, dan System terpusat di kategori `Tampilan Aplikasi`.
+- **Penyederhanaan Navigasi Manajemen Stok:** Tidak ada menu terpisah `Catat Pembelian` maupun pintasan pembelian ganda di Beranda/Katalog. Halaman utama **Manajemen Stok** menampilkan tombol utama **Tambah Stok** yang membuka ulang `PurchaseFormDialog` multi-item yang sudah ada, tab sekunder **Riwayat Pembelian** (beserta detail nota & koreksi), tab **Saldo & Batch** FIFO, dan tab **Riwayat Stok**; setelah pembelian tersimpan, pengguna kembali ke **Manajemen Stok** dengan saldo terbarui. **Katalog** hanya berisi identitas, info aroma, harga jual, dan status produk.
 
 #### Revisi UI — Beranda, Form Tambah Pesanan, Katalog Pusat, dan Penghapusan Layanan Cuci Botol Metanol
 - **Beranda:** Menghilangkan daftar, pencarian/filter katalog parfum, dan seluruh bagian `Operasional Katalog & Harga` (ringkasan jumlah katalog, harga belum diatur, resep, dan stok) dari Beranda sambil mempertahankan `Ringkasan Penjualan`, peringatan lisensi, dan `Akses Cepat` (termasuk pintasan navigasi ke `Katalog Parfum` dan `Kelola Harga`).

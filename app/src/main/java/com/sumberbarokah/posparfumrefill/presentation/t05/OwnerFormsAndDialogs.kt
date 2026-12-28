@@ -69,8 +69,6 @@ internal fun CatalogItemFormDialog(
     isSubmitting: Boolean,
     inventoryBalance: InventoryBalanceSummary? = null,
     onUpdateForm: ((CatalogItemFormState) -> CatalogItemFormState) -> Unit,
-    onOpenPurchases: (() -> Unit)? = null,
-    onOpenStockInventory: (() -> Unit)? = null,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit,
     hasExistingDpg: Boolean = false,
@@ -447,38 +445,10 @@ internal fun CatalogItemFormDialog(
                             }
 
                             Text(
-                                text = "Sesuai aturan pencatatan toko, stok dan pemasok tidak disimpan sebagai kolom katalog dan tidak diberi nilai default. Pencatatan stok & pemasok dilakukan melalui Nota Pembelian (FIFO & harga modal batch) atau Penyesuaian Stok.",
+                                text = "Stok dan pemasok tidak disimpan di halaman Katalog. Penambahan stok, pembelian, dan saldo batch FIFO dikelola melalui menu Manajemen Stok.",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-
-                            if (onOpenPurchases != null || onOpenStockInventory != null) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (onOpenPurchases != null) {
-                                        OutlinedButton(
-                                            onClick = onOpenPurchases,
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("t05_form_open_purchases_button")
-                                        ) {
-                                            Text("Manajemen Stok (Pembelian)")
-                                        }
-                                    }
-                                    if (onOpenStockInventory != null) {
-                                        OutlinedButton(
-                                            onClick = onOpenStockInventory,
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("t05_form_open_stock_button")
-                                        ) {
-                                            Text("Manajemen Stok (Saldo)")
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }

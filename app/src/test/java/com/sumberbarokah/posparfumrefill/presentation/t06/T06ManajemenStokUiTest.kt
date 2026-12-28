@@ -117,6 +117,8 @@ class T06ManajemenStokUiTest {
     private val clock = ClockProvider { now }
     private val tenantId = TenantId("tenant-t06-stok-ui")
     private val ownerId = UserId("owner-t06-stok-ui")
+    private var activeT05Vm: T05ViewModel? = null
+    private var activeT06Vm: T06InventoryViewModel? = null
 
     private val fastHasher = Pbkdf2PinHasher(
         parameters = KdfParameters(
@@ -151,6 +153,18 @@ class T06ManajemenStokUiTest {
 
     @After
     fun tearDown() {
+        runCatching {
+            val start = System.currentTimeMillis()
+            while ((activeT05Vm?.uiState?.value?.isLoading == true || activeT06Vm?.uiState?.value?.isLoading == true) &&
+                System.currentTimeMillis() - start < 2_000L
+            ) {
+                drainLooper()
+                Thread.sleep(10)
+            }
+            drainLooper()
+        }
+        activeT05Vm = null
+        activeT06Vm = null
         database.close()
     }
 
@@ -171,6 +185,14 @@ class T06ManajemenStokUiTest {
 
     private fun drainLooper() {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun awaitState(predicate: () -> Boolean) {
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            drainLooper()
+            predicate()
+        }
+        composeRule.waitForIdle()
     }
 
     @Test
@@ -321,7 +343,8 @@ class T06ManajemenStokUiTest {
             ),
             session = session,
             ioDispatcher = Dispatchers.Unconfined
-        )
+        ).also { activeT06Vm = it }
+        activeT05Vm = t05Vm
 
         composeRule.setContent {
             PosParfumTheme {
@@ -335,21 +358,32 @@ class T06ManajemenStokUiTest {
         drainLooper()
         composeRule.waitForIdle()
 
-        // Navigate: Lainnya -> Manajemen Stok -> Catat Pembelian
+        // Verify Beranda does NOT render duplicate Manajemen Stok shortcut
+        composeRule.onAllNodesWithTag("t05_home_shortcut_purchases").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_home_shortcut_stock").performScrollTo().assertIsDisplayed()
+
+        // Navigate: Lainnya -> Manajemen Stok (category) -> verify NO separate Catat Pembelian menu -> Manajemen Stok (hub)
         composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t05_lainnya_cat_purchases").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Catat Pembelian").assertIsDisplayed().performClick()
+        composeRule.onAllNodesWithTag("t05_lainnya_purchases").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Catat Pembelian").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_lainnya_stock_inventory").assertIsDisplayed().performClick()
         drainLooper()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("t06_purchases_screen").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Penerimaan Pembelian & Stok").assertCountEquals(0)
+        composeRule.onNodeWithTag("t06_stock_inventory_screen").assertIsDisplayed()
+        composeRule.onNodeWithText("Tambah Stok").assertIsDisplayed()
+        composeRule.onNodeWithTag("t06_stock_tab_balances").assertIsDisplayed()
+        composeRule.onNodeWithTag("t06_stock_tab_purchases").assertIsDisplayed()
+        composeRule.onNodeWithTag("t06_stock_tab_ledger").assertTextContains("Riwayat Stok")
+        composeRule.onAllNodesWithText("Riwayat Ledger").assertCountEquals(0)
 
-        // Open Purchase Form, select Alkohol type first, create custom alcohol "Alkohol 96%"
+        // Open Purchase Form directly from Manajemen Stok, create custom alcohol "Alkohol 96%" on line 0
         composeRule.onNodeWithTag("t06_open_purchase_form_button").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t06_purchase_form_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("t06_purchase_line_0_type_alcohol").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_0_create_master_button").performScrollTo().performClick()
@@ -364,35 +398,69 @@ class T06ManajemenStokUiTest {
         // Valid Alcohol submit auto-selects it on purchase line 0
         composeRule.onNodeWithTag("t06_alcohol_name_input").performTextInput("Alkohol 96%")
         composeRule.onNodeWithTag("t06_alcohol_submit_button").performClick()
-        drainLooper()
-        composeRule.waitForIdle()
+        awaitState {
+            t06Vm.uiState.value.alcoholForm == null &&
+                t06Vm.uiState.value.purchaseForm?.lines?.firstOrNull()?.itemName == "Alkohol 96%"
+        }
 
         composeRule.onNodeWithTag("t06_purchase_line_item_0")
             .performScrollTo()
             .assertTextContains("Alkohol 96%", substring = true)
 
-        // Enter qty 400ml @ Rp 120.000 and submit purchase
+        // Enter qty 400ml @ Rp 120.000 on line 0
         composeRule.onNodeWithTag("t06_purchase_line_qty_0").performScrollTo().performTextInput("400")
         composeRule.onNodeWithTag("t06_purchase_line_price_0").performScrollTo().performTextInput("120000")
+
+        // Add second line (multi-item invoice): Bibit Aventus 50ml @ Rp 250.000
+        composeRule.onNodeWithTag("t06_purchase_add_line_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t06_purchase_line_item_1").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t06_purchase_line_1_option_i-seed-1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t06_purchase_line_qty_1").performScrollTo().performTextInput("50")
+        composeRule.onNodeWithTag("t06_purchase_line_price_1").performScrollTo().performTextInput("250000")
+
         composeRule.onNodeWithTag("t06_purchase_review_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_submit_button").performClick()
-        drainLooper()
-        composeRule.waitForIdle()
+        awaitState {
+            t06Vm.uiState.value.purchaseForm == null &&
+                t06Vm.uiState.value.lastPurchaseSuccess != null &&
+                t06Vm.uiState.value.balances.firstOrNull { it.item.itemName == "Alkohol 96%" }?.totalRemainingQuantity == 400 &&
+                t06Vm.uiState.value.balances.firstOrNull { it.item.id.value == "i-seed-1" }?.totalRemainingQuantity == 50
+        }
 
+        // Returns directly to Manajemen Stok with success card and updated balances
+        composeRule.onNodeWithTag("t06_stock_inventory_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("t06_purchase_success_card").assertIsDisplayed()
-
-        // Verify Saldo in Manajemen Stok shows Alkohol 96% (400 ml) and NO adjustment creation button
-        composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t05_lainnya_cat_purchases").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t05_lainnya_stock_inventory").performClick()
-        drainLooper()
-        composeRule.waitForIdle()
-
+        val alcBalance = t06Vm.uiState.value.balances.first { it.item.itemName == "Alkohol 96%" }
+        assertEquals(400, alcBalance.totalRemainingQuantity)
+        val seedBalance = t06Vm.uiState.value.balances.first { it.item.id.value == "i-seed-1" }
+        assertEquals(50, seedBalance.totalRemainingQuantity)
+        composeRule.onNodeWithTag("t06_balance_card_${alcBalance.item.id.value}").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t06_balance_card_i-seed-1").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Alkohol 96%").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Saldo: 400 ml", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Saldo: 50 ml", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithTag("t06_open_stock_adj_button").assertCountEquals(0)
+
+        // Open Riwayat Pembelian inside Manajemen Stok, open detail & correction entry, then go back
+        composeRule.onNodeWithTag("t06_stock_tab_purchases").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val recordedPurchaseId = t06Vm.uiState.value.purchases.first().purchase.id
+        composeRule.onNodeWithTag("t06_purchase_card_$recordedPurchaseId").performScrollTo().performClick()
+        awaitState { t06Vm.uiState.value.selectedPurchaseDetail != null }
+        composeRule.onNodeWithTag("t06_purchase_detail_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("t06_open_correction_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("t06_purchase_detail_back").performScrollTo().performClick()
+        awaitState { t06Vm.uiState.value.selectedPurchaseDetail == null }
+        composeRule.onNodeWithTag("t06_stock_inventory_screen").assertIsDisplayed()
+
+        // Open Riwayat Stok tab inside Manajemen Stok
+        composeRule.onNodeWithTag("t06_stock_tab_ledger").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("t06_ledger_empty").assertCountEquals(0)
 
         // Verify dedicated Penyesuaian Stok page opens cleanly with search input & NO create button
         composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
@@ -421,5 +489,97 @@ class T06ManajemenStokUiTest {
 
         val alcId = t06Vm.uiState.value.activeItems.first { it.itemName == "Alkohol 96%" }.id.value
         composeRule.onNodeWithTag("t05_add_recipe_comp_$alcId").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun catalogDetailAndFormHaveNoPurchaseOrStockAdditionButtons() {
+        val catalogRepo = RoomCatalogPricingRepository(database)
+        val recipeRepo = RoomRecipeUsageRepository(database)
+        val receivingRepo = RoomPurchaseReceivingRepository(database, clock)
+        val correctionRepo = RoomPurchaseCorrectionRepository(database, fastHasher, clock)
+        val adjRepo = RoomStockAdjustmentRepository(database, fastHasher, clock)
+        val readRepo = RoomInventoryReadRepository(database, correctionRepo)
+
+        val session = ownerSession()
+        val t05Vm = T05ViewModel(
+            deps = T05Dependencies(
+                searchCatalogUseCase = SearchCatalogUseCase(catalogRepo),
+                getCatalogItemDetailUseCase = GetCatalogItemDetailUseCase(catalogRepo),
+                listInventoryItemsUseCase = ListInventoryItemsUseCase(catalogRepo),
+                createLocalCatalogItemUseCase = CreateLocalCatalogItemUseCase(catalogRepo, clock),
+                updateLocalCatalogItemUseCase = UpdateLocalCatalogItemUseCase(catalogRepo, clock),
+                setCatalogItemActiveUseCase = SetCatalogItemActiveUseCase(catalogRepo, clock),
+                deleteCatalogItemUseCase = DeleteCatalogItemUseCase(catalogRepo, clock),
+                manageProductAliasesUseCase = ManageProductAliasesUseCase(catalogRepo, clock),
+                setItemSellPriceUseCase = SetItemSellPriceUseCase(catalogRepo, catalogRepo, clock),
+                getSellingPriceUseCase = GetSellingPriceUseCase(catalogRepo),
+                createRecipeUseCase = CreateRecipeUseCase(catalogRepo, recipeRepo, clock),
+                updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
+                setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
+                getRecipesUseCase = GetRecipesUseCase(recipeRepo),
+                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo, recipeRepo),
+                setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
+                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo)
+            ),
+            session = session,
+            storeName = "Toko Manajemen Stok",
+            ioDispatcher = Dispatchers.Unconfined
+        )
+
+        val t06Vm = T06InventoryViewModel(
+            deps = T06InventoryDependencies(
+                clockProvider = clock,
+                listInventoryItemsUseCase = ListInventoryItemsUseCase(catalogRepo),
+                listSuppliersUseCase = ListSuppliersUseCase(readRepo),
+                listPurchasesUseCase = ListPurchasesUseCase(readRepo),
+                getPurchaseDetailUseCase = GetPurchaseDetailUseCase(readRepo),
+                recordPurchaseUseCase = RecordPurchaseUseCase(receivingRepo),
+                correctPurchaseUseCase = CorrectPurchaseUseCase(correctionRepo),
+                getInventoryBalancesUseCase = GetInventoryBalancesUseCase(readRepo),
+                getInventoryLedgerUseCase = GetInventoryLedgerUseCase(readRepo),
+                createStockAdjustmentUseCase = CreateStockAdjustmentUseCase(adjRepo),
+                getStockAdjustmentHistoryUseCase = GetStockAdjustmentHistoryUseCase(adjRepo),
+                ensureFixedMaterialItemsUseCase = EnsureFixedMaterialItemsUseCase(catalogRepo, clock),
+                createAlcoholInventoryItemUseCase = CreateAlcoholInventoryItemUseCase(catalogRepo, clock),
+                createMasterInventoryItemUseCase = CreateMasterInventoryItemUseCase(catalogRepo, clock)
+            ),
+            session = session,
+            ioDispatcher = Dispatchers.Unconfined
+        ).also { activeT06Vm = it }
+        activeT05Vm = t05Vm
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T05RootScreen(
+                    viewModel = t05Vm,
+                    onExitWorkspace = {},
+                    t06ViewModel = t06Vm
+                )
+            }
+        }
+        drainLooper()
+        composeRule.waitForIdle()
+
+        // Open Katalog
+        composeRule.onNodeWithTag("t05_nav_lainnya").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_cat_products").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_lainnya_catalog").performClick()
+        drainLooper()
+        composeRule.waitForIdle()
+
+        // Open product detail and assert NO purchase / stock buttons
+        composeRule.onNodeWithTag("t05_catalog_item_p-seed-1").performClick()
+        awaitState { t05Vm.uiState.value.selectedDetail != null }
+        composeRule.onNodeWithTag("t05_detail_pane").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t05_detail_purchase_button").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_detail_stock_button").assertCountEquals(0)
+
+        // Open edit catalog form and assert NO purchase / stock buttons
+        composeRule.onNodeWithTag("t05_detail_edit_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("t05_form_open_purchases_button").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_form_open_stock_button").assertCountEquals(0)
     }
 }

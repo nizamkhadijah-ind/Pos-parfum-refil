@@ -99,7 +99,7 @@ enum class LainnyaCategory(
     ),
     PURCHASES_INVENTORY(
         title = "Manajemen Stok",
-        description = "Manajemen Stok: nota pembelian, penerimaan stok, saldo batch FIFO, dan penyesuaian stok",
+        description = "Tambah stok, riwayat pembelian, saldo batch FIFO, dan penyesuaian stok",
         testTag = "t05_lainnya_cat_purchases"
     ),
     REPORTS(

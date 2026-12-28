@@ -545,7 +545,7 @@ Menampilkan **hanya** 7 kategori pengaturan dengan ikon, judul, deskripsi singka
 2. **Karyawan & Hak Akses**: satu entri **Pengguna & Hak Akses** untuk pengelolaan akun kasir, PIN individual, ubah nama, reset PIN, status aktif/nonaktif, dan izin individual.
 3. **Produk & Racikan**: Katalog & Harga Jual, Katalog Pusat Premium, Harga Belum Diatur, Resep Racikan, dan Batas Pemakaian Bahan Kasir.
 4. **Transaksi & Layanan**: Diskon Dasar (OWNER), Cuci Botol Gratis (T07), dan Sesi Kas Kasir (T10). Layanan berbayar **Layanan Cuci Botol Metanol** dihapus dari menu ini maupun dari layar Katalog.
-5. **Pembelian & Persediaan**: Pembelian & Penerimaan Stok serta Stok, Batch & Penyesuaian.
+5. **Manajemen Stok**: hub tunggal **Manajemen Stok** (`Tambah Stok`, `Riwayat Pembelian`, `Saldo & Batch` FIFO, dan `Riwayat Stok`), ditambah `Penyesuaian Stok`, `Stock Opname`, dan `Pengeluaran Non-Penjualan`. Menu terpisah `Catat Pembelian` dihapus agar penambahan stok dilakukan langsung dari `Manajemen Stok → Tambah Stok → Form Pembelian → Konfirmasi`. Halaman **Katalog** hanya mengelola identitas & informasi produk tanpa aksi pembelian atau penambahan stok.
 6. **Laporan**: Laporan Keuangan & Stok.
 7. **Tampilan Aplikasi**: pilihan tema Light, Dark, dan System.
 

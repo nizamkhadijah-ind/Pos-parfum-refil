@@ -84,6 +84,7 @@ internal fun purchaseCorrectionFieldLabel(fieldCode: PurchaseCorrectionFieldCode
 
 enum class StockScreenTab {
     BALANCES,
+    PURCHASES,
     LEDGER,
     ADJUSTMENTS
 }

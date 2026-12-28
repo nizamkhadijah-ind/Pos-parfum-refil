@@ -381,7 +381,6 @@ class LainnyaCategoryNavigationTest {
                 "t10_lainnya_cash_session"
             ),
             LainnyaCategory.PURCHASES_INVENTORY to listOf(
-                "t05_lainnya_purchases",
                 "t05_lainnya_stock_inventory",
                 "t05_lainnya_stock_adjustment"
             ),
@@ -418,8 +417,8 @@ class LainnyaCategoryNavigationTest {
 
         currentCategory = LainnyaCategory.PURCHASES_INVENTORY
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t05_lainnya_purchases").assertIsDisplayed()
-        composeRule.onNodeWithText("Catat Pembelian").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t05_lainnya_purchases").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Catat Pembelian").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_lainnya_stock_inventory").assertIsDisplayed()
         composeRule.onAllNodesWithText("Manajemen Stok").assertCountEquals(2)
         composeRule.onNodeWithTag("t05_lainnya_stock_adjustment").assertIsDisplayed()
@@ -491,8 +490,9 @@ class LainnyaCategoryNavigationTest {
 
         currentCategory = LainnyaCategory.PURCHASES_INVENTORY
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t05_lainnya_purchases").performClick()
-        assertTrue(lockedClicks.contains("Catat Pembelian"))
+        composeRule.onAllNodesWithTag("t05_lainnya_purchases").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_lainnya_stock_inventory").performClick()
+        assertTrue(lockedClicks.contains("Manajemen Stok"))
 
         currentCategory = LainnyaCategory.PRODUCTS_RECIPES
         composeRule.waitForIdle()

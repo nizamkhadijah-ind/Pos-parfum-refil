@@ -550,7 +550,8 @@ fun T05RootScreen(
     }
 
     fun navigateBackFromLainnyaSubScreen() {
-        if (lainnyaSubScreen == LainnyaSubScreen.PURCHASES &&
+        if ((lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
+                lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY) &&
             t06State?.selectedPurchaseDetail != null
         ) {
             t06ViewModel.closePurchaseDetail()
@@ -654,7 +655,10 @@ fun T05RootScreen(
                 t06ViewModel?.closePurchaseDetail()
                 t06ViewModel?.loadAll()
             }
-            LainnyaSubScreen.STOCK_INVENTORY -> t06ViewModel?.loadAll()
+            LainnyaSubScreen.STOCK_INVENTORY -> {
+                t06ViewModel?.closePurchaseDetail()
+                t06ViewModel?.loadAll()
+            }
             LainnyaSubScreen.STOCK_ADJUSTMENT -> {
                 t06ViewModel?.loadAll()
                 t06ViewModel?.openStockAdjustmentPage()
@@ -764,7 +768,9 @@ fun T05RootScreen(
             destination == MainWorkspaceDestination.RIWAYAT && t11State?.selectedDetail != null -> {
                 t11ViewModel?.closeTransactionDetail()
             }
-            lainnyaSubScreen == LainnyaSubScreen.PURCHASES && t06State?.selectedPurchaseDetail != null -> {
+            (lainnyaSubScreen == LainnyaSubScreen.PURCHASES ||
+                lainnyaSubScreen == LainnyaSubScreen.STOCK_INVENTORY) &&
+                t06State?.selectedPurchaseDetail != null -> {
                 t06ViewModel.closePurchaseDetail()
             }
             lainnyaSubScreen == LainnyaSubScreen.STOCK_ADJUSTMENT && t06State?.adjustmentForm?.showConfirmation == true -> {
@@ -1119,11 +1125,6 @@ fun T05RootScreen(
                                 } else {
                                     null
                                 },
-                                onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
-                                    { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                } else {
-                                    null
-                                },
                                 onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
                                     { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
                                 } else {
@@ -1231,11 +1232,6 @@ fun T05RootScreen(
                                             },
                                             activeCashierCount = userMgmtState?.cashiers?.count { it.user.isActive },
                                             totalCashierCount = userMgmtState?.cashiers?.size,
-                                            onOpenPurchases = if (t06ViewModel != null) {
-                                                { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES, preserveCategory = true) }
-                                            } else {
-                                                null
-                                            },
                                             onOpenStockInventory = if (t06ViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY, preserveCategory = true) }
                                             } else {
@@ -1396,16 +1392,6 @@ fun T05RootScreen(
                                                     onBack = viewModel::closeProductDetail,
                                                     onOpenEdit = viewModel::openEditCatalogForm,
                                                     onOpenPriceEditor = viewModel::openPriceEditor,
-                                                    onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
-                                                        { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                                    } else {
-                                                        null
-                                                    },
-                                                    onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
-                                                        { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
-                                                    } else {
-                                                        null
-                                                    },
                                                     onToggleActive = {
                                                         viewModel.toggleProductActive(it.product.id, !it.product.isActive)
                                                     },
@@ -1447,16 +1433,6 @@ fun T05RootScreen(
                                             onBack = viewModel::closeProductDetail,
                                             onOpenEdit = viewModel::openEditCatalogForm,
                                             onOpenPriceEditor = viewModel::openPriceEditor,
-                                            onOpenPurchases = if (state.isOwner && t06ViewModel != null) {
-                                                { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES) }
-                                            } else {
-                                                null
-                                            },
-                                            onOpenStockInventory = if (state.isOwner && t06ViewModel != null) {
-                                                { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY) }
-                                            } else {
-                                                null
-                                            },
                                             onToggleActive = {
                                                 viewModel.toggleProductActive(it.product.id, !it.product.isActive)
                                             },
@@ -1613,18 +1589,34 @@ fun T05RootScreen(
 
                                 LainnyaSubScreen.STOCK_INVENTORY -> {
                                     if (state.isOwner && t06ViewModel != null && t06State != null) {
-                                        StockInventoryAndAdjustmentScreen(
-                                            state = t06State,
-                                            isWide = isWide,
-                                            onSelectTab = t06ViewModel::selectStockTab,
-                                            onSelectItemFilter = t06ViewModel::selectItemFilter,
-                                            onOpenAdjustmentForm = {
-                                                openLainnyaSubScreen(LainnyaSubScreen.STOCK_ADJUSTMENT, preserveCategory = true)
-                                            },
-                                            onRefresh = t06ViewModel::loadAll,
-                                            onDismissBanner = t06ViewModel::clearBanner,
-                                            onDismissSuccess = t06ViewModel::dismissLastAdjustmentSuccess
-                                        )
+                                        val detail = t06State.selectedPurchaseDetail
+                                        if (detail != null) {
+                                            PurchaseDetailAndCorrectionScreen(
+                                                detail = detail,
+                                                isLoadingDetail = t06State.isLoadingDetail,
+                                                banner = t06State.banner,
+                                                isWide = isWide,
+                                                onBack = t06ViewModel::closePurchaseDetail,
+                                                onOpenCorrection = t06ViewModel::openCorrectionDialog,
+                                                onDismissBanner = t06ViewModel::clearBanner
+                                            )
+                                        } else {
+                                            StockInventoryAndAdjustmentScreen(
+                                                state = t06State,
+                                                isWide = isWide,
+                                                onSelectTab = t06ViewModel::selectStockTab,
+                                                onSelectItemFilter = t06ViewModel::selectItemFilter,
+                                                onOpenAdjustmentForm = {
+                                                    openLainnyaSubScreen(LainnyaSubScreen.STOCK_ADJUSTMENT, preserveCategory = true)
+                                                },
+                                                onRefresh = t06ViewModel::loadAll,
+                                                onDismissBanner = t06ViewModel::clearBanner,
+                                                onDismissSuccess = t06ViewModel::dismissLastAdjustmentSuccess,
+                                                onOpenPurchaseForm = { t06ViewModel.openPurchaseForm() },
+                                                onOpenPurchaseDetail = t06ViewModel::openPurchaseDetail,
+                                                onDismissPurchaseSuccess = t06ViewModel::dismissLastPurchaseSuccess
+                                            )
+                                        }
                                     }
                                 }
 
@@ -2116,22 +2108,6 @@ fun T05RootScreen(
             isSubmitting = state.isSubmitting,
             inventoryBalance = editingBalance,
             onUpdateForm = viewModel::updateCatalogForm,
-            onOpenPurchases = if (t06ViewModel != null) {
-                {
-                    viewModel.closeCatalogForm()
-                    openLainnyaSubScreen(LainnyaSubScreen.PURCHASES)
-                }
-            } else {
-                null
-            },
-            onOpenStockInventory = if (t06ViewModel != null) {
-                {
-                    viewModel.closeCatalogForm()
-                    openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY)
-                }
-            } else {
-                null
-            },
             onSubmit = viewModel::submitCatalogForm,
             onDismiss = viewModel::closeCatalogForm,
             hasExistingDpg = state.mlInventoryItems.any { it.inventoryCategory == InventoryCategory.DPG },
@@ -2179,7 +2155,8 @@ fun T05RootScreen(
             onAddStockForIngredient = t06ViewModel?.let { vm ->
                 { ingredientItemId ->
                     viewModel.closeRecipeForm()
-                    openLainnyaSubScreen(LainnyaSubScreen.PURCHASES)
+                    selectedLainnyaCategory = LainnyaCategory.PURCHASES_INVENTORY
+                    openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY, preserveCategory = true)
                     vm.openPurchaseForm(preselectedItemId = ingredientItemId.value)
                 }
             }

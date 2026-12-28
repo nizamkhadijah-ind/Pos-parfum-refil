@@ -449,44 +449,42 @@ internal fun WorkspaceBerandaScreen(
                             )
                         }
 
-                        if (state.isOwner && (onOpenPurchases != null || onOpenStockInventory != null || onOpenRecipes != null || onOpenReports != null)) {
-                            if (onOpenPurchases != null || onOpenStockInventory != null) {
+                        if (state.isOwner && (onOpenStockInventory != null || onOpenRecipes != null || onOpenReports != null)) {
+                            if (onOpenStockInventory != null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    if (onOpenPurchases != null) {
+                                    QuickShortcutTile(
+                                        title = "Manajemen Stok",
+                                        subtitle = "Tambah stok & saldo FIFO",
+                                        icon = Icons.Rounded.Add,
+                                        enabled = true,
+                                        onClick = onOpenStockInventory,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("t05_home_shortcut_stock")
+                                    )
+                                    if (onOpenRecipes != null) {
                                         QuickShortcutTile(
-                                            title = "Manajemen Stok",
-                                            subtitle = "Catat nota pembelian",
-                                            icon = Icons.Rounded.Add,
+                                            title = "Resep Racikan",
+                                            subtitle = "Formula bibit & bahan",
+                                            icon = Icons.Rounded.Build,
                                             enabled = true,
-                                            onClick = onOpenPurchases,
+                                            onClick = onOpenRecipes,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .testTag("t05_home_shortcut_purchases")
-                                        )
-                                    }
-                                    if (onOpenStockInventory != null) {
-                                        QuickShortcutTile(
-                                            title = "Manajemen Stok",
-                                            subtitle = "Saldo FIFO & penyesuaian",
-                                            icon = Icons.Rounded.Settings,
-                                            enabled = true,
-                                            onClick = onOpenStockInventory,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("t05_home_shortcut_stock")
+                                                .testTag("t05_home_shortcut_recipes")
                                         )
                                     }
                                 }
                             }
-                            if (onOpenRecipes != null || onOpenReports != null) {
+                            if (onOpenReports != null || (onOpenStockInventory == null && onOpenRecipes != null)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    if (onOpenRecipes != null) {
+                                    if (onOpenStockInventory == null && onOpenRecipes != null) {
                                         QuickShortcutTile(
                                             title = "Resep Racikan",
                                             subtitle = "Formula bibit & bahan",
@@ -1403,31 +1401,20 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Catat nota pembelian, pantau saldo stok/batch/ledger, dan lakukan penyesuaian stok di halaman terpisah."
+                            "Kelola penambahan stok, riwayat pembelian, saldo batch FIFO, serta penyesuaian stok toko."
                         } else {
                             "Akses Manajemen Stok, nilai modal, dan penyesuaian stok hanya tersedia untuk Pemilik Toko (OWNER)."
                         },
                         modifier = Modifier.testTag("t05_lainnya_inventory_group")
                     ) {
                         T05ActionListRow(
-                            title = "Catat Pembelian",
-                            subtitle = "Catat nota masuk multi-item berdasarkan jenis inventori, alokasi biaya, dan koreksi append-only",
-                            icon = Icons.Rounded.ShoppingCart,
-                            onClick = { onOpenPurchases?.invoke() },
-                            accentColor = posSuccessInkColor(),
-                            enabled = state.isOwner && onOpenPurchases != null,
-                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Catat Pembelian") },
-                            modifier = Modifier.testTag("t05_lainnya_purchases")
-                        )
-
-                        T05ActionListRow(
                             title = "Manajemen Stok",
-                            subtitle = "Saldo stok, batch FIFO, riwayat ledger append-only, serta informasi modal & HPP",
+                            subtitle = "Tambah stok, riwayat pembelian, saldo batch FIFO, riwayat stok, serta informasi modal & HPP",
                             icon = Icons.Rounded.List,
                             onClick = { onOpenStockInventory?.invoke() },
                             accentColor = MaterialTheme.colorScheme.primary,
                             enabled = state.isOwner && onOpenStockInventory != null,
+                            emphasized = state.isOwner,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                             onDisabledClick = { onOwnerOnlyLockedClick("Manajemen Stok") },
                             modifier = Modifier.testTag("t05_lainnya_stock_inventory")

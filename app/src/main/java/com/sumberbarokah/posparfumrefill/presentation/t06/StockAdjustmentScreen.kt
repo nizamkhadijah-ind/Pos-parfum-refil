@@ -212,7 +212,7 @@ internal fun StockAdjustmentScreen(
                     activeItems.isEmpty() -> {
                         T05EmptyStateCard(
                             title = "Belum Ada Item Inventori Terdaftar",
-                            subtitle = "Penyesuaian stok hanya berlaku untuk item yang sudah terdaftar di toko. Buat item melalui Katalog atau form Catat Pembelian terlebih dahulu.",
+                            subtitle = "Penyesuaian stok hanya berlaku untuk item yang sudah terdaftar di toko. Buat item melalui Katalog atau Manajemen Stok → Tambah Stok terlebih dahulu.",
                             testTag = "t06_adj_no_items"
                         )
                     }
