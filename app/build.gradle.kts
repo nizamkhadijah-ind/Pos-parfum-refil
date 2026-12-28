@@ -123,8 +123,8 @@ val generateDebugCentralCatalog by tasks.registering {
     )
     val candidateDictionaryCsvs = listOfNotNull(
         dictionaryCsvOverride?.let { rootProject.file(it) },
-        rootProject.file("tools/catalog_pipeline/sources/Kamus_Aroma.csv"),
-        rootProject.file("Kamus_Aroma.csv")
+        rootProject.file("tools/catalog_pipeline/sources/Kamus_Notes.csv"),
+        rootProject.file("Kamus_Notes.csv")
     )
 
     inputs.file(pipelineScript)
