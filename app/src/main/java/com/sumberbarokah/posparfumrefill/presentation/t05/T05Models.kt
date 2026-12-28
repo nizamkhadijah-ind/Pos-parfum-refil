@@ -79,27 +79,27 @@ enum class LainnyaCategory(
 ) {
     STORE_SETTINGS(
         title = "Pengaturan Toko",
-        description = "Profil toko, pengaturan struk, status lisensi, aktivasi QR, dan backup data",
+        description = "Profil toko, struk, lisensi, dan aktivasi aplikasi.",
         testTag = "t05_lainnya_cat_store"
     ),
     EMPLOYEES_ACCESS(
-        title = "Karyawan & Hak Akses",
-        description = "Pengguna & Hak Akses, akun kasir, PIN individual, dan izin khusus",
+        title = "Karyawan & Akses",
+        description = "Kelola akun karyawan, PIN, dan hak akses.",
         testTag = "t05_lainnya_cat_employees"
     ),
     PRODUCTS_RECIPES(
-        title = "Produk & Racikan",
-        description = "Katalog & harga jual, katalog pusat, asisten racik aroma, resep, dan batas bahan",
+        title = "Katalog & Racikan",
+        description = "Kelola produk, harga, katalog parfum, dan resep racikan.",
         testTag = "t05_lainnya_cat_products"
     ),
     TRANSACTIONS_SERVICES(
-        title = "Transaksi & Kas",
-        description = "Diskon dasar, cuci botol gratis, dan sesi kas kasir",
+        title = "Transaksi & Kasir",
+        description = "Pengaturan diskon, promo, dan sesi kasir.",
         testTag = "t05_lainnya_cat_transactions"
     ),
     PURCHASES_INVENTORY(
         title = "Manajemen Stok",
-        description = "Tambah stok, riwayat pembelian, saldo batch FIFO, dan penyesuaian stok",
+        description = "Pembelian, saldo stok, penyesuaian, dan stok opname.",
         testTag = "t05_lainnya_cat_purchases"
     ),
     REPORTS(

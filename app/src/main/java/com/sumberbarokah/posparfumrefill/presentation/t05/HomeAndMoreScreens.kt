@@ -864,7 +864,7 @@ internal fun WorkspaceLainnyaScreen(
             T05SectionGroup(
                 title = "Kategori Pengaturan",
                 subtitle = if (state.isOwner) {
-                    "Pilih kategori untuk mengelola toko, karyawan, produk, transaksi & kas, stok, laporan, dan tampilan."
+                    "Kelola pengaturan toko, karyawan, produk, transaksi, stok, dan laporan."
                 } else {
                     "Pilih kategori untuk melihat menu yang tersedia. Fitur bertanda Khusus Pemilik hanya untuk OWNER."
                 },
@@ -1401,28 +1401,28 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Kelola penambahan stok, riwayat pembelian, saldo batch FIFO, serta penyesuaian stok toko."
+                            "Kelola pembelian, pantau persediaan, dan catat setiap perubahan stok."
                         } else {
                             "Akses Manajemen Stok, nilai modal, dan penyesuaian stok hanya tersedia untuk Pemilik Toko (OWNER)."
                         },
                         modifier = Modifier.testTag("t05_lainnya_inventory_group")
                     ) {
                         T05ActionListRow(
-                            title = "Manajemen Stok",
-                            subtitle = "Tambah stok, riwayat pembelian, saldo batch FIFO, riwayat stok, serta informasi modal & HPP",
+                            title = "Saldo & Riwayat Stok",
+                            subtitle = "Lihat jumlah stok, batch FIFO, dan riwayat pergerakan stok.",
                             icon = Icons.Rounded.List,
                             onClick = { onOpenStockInventory?.invoke() },
                             accentColor = MaterialTheme.colorScheme.primary,
                             enabled = state.isOwner && onOpenStockInventory != null,
                             emphasized = state.isOwner,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Manajemen Stok") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Saldo & Riwayat Stok") },
                             modifier = Modifier.testTag("t05_lainnya_stock_inventory")
                         )
 
                         T05ActionListRow(
                             title = "Penyesuaian Stok",
-                            subtitle = "Koreksi stok masuk (IN) bermodal & keluar (OUT) FIFO dengan ringkasan konfirmasi OWNER",
+                            subtitle = "Koreksi jumlah stok masuk atau keluar beserta alasannya.",
                             icon = Icons.Rounded.Settings,
                             onClick = { onOpenStockAdjustment?.invoke() },
                             accentColor = posWarningInkColor(),
@@ -1434,21 +1434,21 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
 
                         val opnameAllowed = state.isOwner || canPerformStockOpname
                         T05ActionListRow(
-                            title = "Stock Opname",
-                            subtitle = "Snapshot saldo, hitung fisik, rekonsiliasi batas waktu selesai hitung, dan persetujuan OWNER",
+                            title = "Stok Opname",
+                            subtitle = "Hitung stok fisik dan cocokkan hasilnya dengan catatan sistem.",
                             icon = Icons.Rounded.List,
                             onClick = { onOpenStockOpname?.invoke() },
                             accentColor = posBrandAccentColor(),
                             enabled = opnameAllowed && onOpenStockOpname != null,
                             lockedLabel = if (opnameAllowed) null else "Perlu Izin",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Stock Opname") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Stok Opname") },
                             modifier = Modifier.testTag("t05_lainnya_stock_opname")
                         )
 
                         val nonSaleAllowed = state.isOwner || canRequestNonSaleOut
                         T05ActionListRow(
                             title = "Pengeluaran Non-Penjualan",
-                            subtitle = "Rusak/tumpah, operasional, tester, hilang, atau lainnya melalui FIFO & persetujuan OWNER",
+                            subtitle = "Catat stok yang digunakan, rusak, tumpah, hilang, atau dijadikan tester.",
                             icon = Icons.Rounded.Settings,
                             onClick = { onOpenNonSaleStockOut?.invoke() },
                             accentColor = posErrorInkColor(),

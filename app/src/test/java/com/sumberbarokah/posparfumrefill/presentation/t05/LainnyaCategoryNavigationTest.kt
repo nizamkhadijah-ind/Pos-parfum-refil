@@ -272,7 +272,10 @@ class LainnyaCategoryNavigationTest {
         LainnyaCategory.entries.forEach { category ->
             composeRule.onNodeWithTag(category.testTag).performScrollTo().assertIsDisplayed()
         }
-        composeRule.onNodeWithText("Transaksi & Kas").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pengaturan Toko").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Karyawan & Akses").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Katalog & Racikan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Transaksi & Kasir").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Manajemen Stok").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("Transaksi & Layanan").assertCountEquals(0)
         composeRule.onAllNodesWithText("Pembelian & Persediaan").assertCountEquals(0)
@@ -420,7 +423,8 @@ class LainnyaCategoryNavigationTest {
         composeRule.onAllNodesWithTag("t05_lainnya_purchases").assertCountEquals(0)
         composeRule.onAllNodesWithText("Catat Pembelian").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_lainnya_stock_inventory").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Manajemen Stok").assertCountEquals(2)
+        composeRule.onAllNodesWithText("Manajemen Stok").assertCountEquals(1)
+        composeRule.onNodeWithText("Saldo & Riwayat Stok").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_lainnya_stock_adjustment").assertIsDisplayed()
         composeRule.onNodeWithText("Penyesuaian Stok").assertIsDisplayed()
         composeRule.onAllNodesWithText("Pembelian & Penerimaan Stok").assertCountEquals(0)
@@ -492,7 +496,7 @@ class LainnyaCategoryNavigationTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("t05_lainnya_purchases").assertCountEquals(0)
         composeRule.onNodeWithTag("t05_lainnya_stock_inventory").performClick()
-        assertTrue(lockedClicks.contains("Manajemen Stok"))
+        assertTrue(lockedClicks.contains("Saldo & Riwayat Stok"))
 
         currentCategory = LainnyaCategory.PRODUCTS_RECIPES
         composeRule.waitForIdle()
