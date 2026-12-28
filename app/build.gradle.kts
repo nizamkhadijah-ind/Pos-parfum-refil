@@ -201,6 +201,122 @@ val generateDebugCentralCatalog by tasks.registering {
     }
 }
 
+
+val generateReleaseCentralCatalog by tasks.registering {
+    group = "centralCatalog"
+    description = "Generates encrypted PRODUCTION central catalog assets. The content key is provisioned only through a signed license QR."
+
+    val catalogCsvOverride = providers.gradleProperty("centralCatalogCsv").orNull
+    val dictionaryCsvOverride = providers.gradleProperty("centralDictionaryCsv").orNull
+    val catalogVersionValue = providers.gradleProperty("centralCatalogVersion").orElse("2026.12.28-prod.1")
+    val pipelineScript = rootProject.file("tools/catalog_pipeline/generate_central_catalog.py")
+    val manifestFile = rootProject.file("tools/catalog_pipeline/central_catalog_uuid_manifest.json")
+    val reportFile = rootProject.file("tools/catalog_pipeline/last_validation_report.json")
+    val releaseAssetDir = layout.projectDirectory.dir("src/release/assets/central_catalog").asFile
+    val releaseEncFile = File(releaseAssetDir, "central_catalog_production.enc")
+    val releaseMetaFile = File(releaseAssetDir, "central_catalog_production_meta.json")
+    val candidateCatalogCsvs = listOfNotNull(
+        catalogCsvOverride?.let { rootProject.file(it) },
+        rootProject.file("tools/catalog_pipeline/sources/Katalog_Pusat.csv"),
+        rootProject.file("Katalog_Pusat.csv")
+    )
+    val candidateDictionaryCsvs = listOfNotNull(
+        dictionaryCsvOverride?.let { rootProject.file(it) },
+        rootProject.file("tools/catalog_pipeline/sources/Kamus_Notes.csv"),
+        rootProject.file("Kamus_Notes.csv")
+    )
+
+    inputs.file(pipelineScript)
+    inputs.property("catalogVersion", catalogVersionValue)
+    candidateCatalogCsvs.filter { it.isFile }.forEach { inputs.file(it) }
+    candidateDictionaryCsvs.filter { it.isFile }.forEach { inputs.file(it) }
+    outputs.files(releaseEncFile, releaseMetaFile)
+
+    doLast {
+        val sourceCatalog = candidateCatalogCsvs.firstOrNull { it.isFile }
+            ?: throw GradleException("RELEASE catalog source missing: tools/catalog_pipeline/sources/Katalog_Pusat.csv")
+        val productionKey = System.getenv("CENTRAL_CATALOG_PRODUCTION_KEY_B64")?.trim().orEmpty()
+        if (productionKey.isBlank()) {
+            throw GradleException(
+                "RELEASE catalog generation blocked: configure GitHub Actions secret CENTRAL_CATALOG_PRODUCTION_KEY_B64 (Base64 AES-256 key). " +
+                    "Use the same key in Platform Administrator App when issuing signed catalog license QR responses."
+            )
+        }
+        val pythonCmd = listOf("python3", "python").firstOrNull { cmd ->
+            try { ProcessBuilder(cmd, "--version").start().waitFor() == 0 } catch (_: Exception) { false }
+        } ?: throw GradleException("python3/python is required to generate the RELEASE central catalog.")
+
+        val args = mutableListOf(
+            pythonCmd,
+            pipelineScript.absolutePath,
+            "--catalog-csv", sourceCatalog.absolutePath,
+            "--manifest", manifestFile.absolutePath,
+            "--out-dir", releaseAssetDir.absolutePath,
+            "--report-out", reportFile.absolutePath,
+            "--catalog-version", catalogVersionValue.get(),
+            "--environment", "production",
+            "--key-env", "CENTRAL_CATALOG_PRODUCTION_KEY_B64"
+        )
+        candidateDictionaryCsvs.firstOrNull { it.isFile }?.let {
+            args.add("--dictionary-csv")
+            args.add(it.absolutePath)
+        }
+
+        val process = ProcessBuilder(args)
+            .directory(rootProject.projectDir)
+            .redirectErrorStream(true)
+            .start()
+        val outputText = process.inputStream.bufferedReader().readText()
+        val exitCode = process.waitFor()
+        if (exitCode != 0) {
+            releaseEncFile.delete()
+            releaseMetaFile.delete()
+            throw GradleException("RELEASE central catalog generation failed (exit=$exitCode).\n$outputText")
+        }
+        logger.lifecycle("Production central catalog generated: $outputText")
+    }
+}
+
+val verifyReleaseCentralCatalog by tasks.registering {
+    group = "centralCatalog"
+    description = "Verifies production encrypted catalog assets before RELEASE compilation."
+    dependsOn(generateReleaseCentralCatalog)
+
+    val releaseAssetDir = layout.projectDirectory.dir("src/release/assets/central_catalog").asFile
+    val releaseEncFile = File(releaseAssetDir, "central_catalog_production.enc")
+    val releaseMetaFile = File(releaseAssetDir, "central_catalog_production_meta.json")
+
+    doLast {
+        if (!releaseEncFile.isFile || !releaseMetaFile.isFile) {
+            throw GradleException("Missing production catalog ciphertext/metadata in src/release/assets/central_catalog.")
+        }
+        val meta = releaseMetaFile.readText(Charsets.UTF_8)
+        val environmentMatch = Regex("\"environment\"\\s*:\\s*\"([^\"]+)\"").find(meta)
+            ?: throw GradleException("Production catalog metadata missing environment.")
+        if (environmentMatch.groupValues[1] != "production") {
+            throw GradleException("RELEASE catalog metadata must declare environment=production.")
+        }
+        val actualSha256 = MessageDigest.getInstance("SHA-256")
+            .digest(releaseEncFile.readBytes())
+            .joinToString("") { b -> "%02x".format(b) }
+        val shaMatch = Regex("\"ciphertext_sha256\"\\s*:\\s*\"([a-fA-F0-9]{64})\"").find(meta)
+            ?: throw GradleException("Production catalog metadata missing ciphertext_sha256.")
+        if (!actualSha256.equals(shaMatch.groupValues[1], ignoreCase = true)) {
+            throw GradleException("Production catalog ciphertext SHA-256 does not match metadata.")
+        }
+        listOf(
+            layout.projectDirectory.dir("src/main").asFile,
+            layout.projectDirectory.dir("src/release").asFile
+        ).forEach { dir ->
+            dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                if (f.name.contains("DebugCentralCatalogKeyMaterial") || f.name.contains("central_catalog_debug")) {
+                    throw GradleException("DEBUG catalog material leaked into RELEASE source tree: \${f.absolutePath}")
+                }
+            }
+        }
+    }
+}
+
 val verifyDebugCentralCatalog by tasks.registering {
     group = "centralCatalog"
     description = "Verifies DebugCentralCatalogKeyMaterial.kt exists in src/debug and matches central_catalog_debug.enc/.json before compileDebugKotlin."
@@ -271,6 +387,17 @@ val verifyDebugCentralCatalog by tasks.registering {
             }
         }
     }
+}
+
+tasks.matching { task ->
+    task.name in setOf(
+        "kspReleaseKotlin",
+        "compileReleaseKotlin",
+        "mergeReleaseAssets",
+        "generateReleaseAssets"
+    )
+}.configureEach {
+    dependsOn(verifyReleaseCentralCatalog)
 }
 
 tasks.matching { task ->
