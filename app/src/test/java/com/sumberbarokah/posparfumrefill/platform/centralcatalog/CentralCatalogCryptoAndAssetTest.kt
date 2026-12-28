@@ -49,7 +49,7 @@ class CentralCatalogCryptoAndAssetTest {
     }
 
     @Test
-    fun debugEncryptedAsset_decrypts3000RecordsWith11Columns_andRejectsTamperOrWrongKey() {
+    fun debugEncryptedAsset_decrypts4577RecordsWith11Columns_andRejectsTamperOrWrongKey() {
         val appDir = resolveAppDir()
         val encBytes = File(appDir, "src/debug/assets/${DebugCentralCatalogKeyMaterial.ASSET_PATH}").readBytes()
         val metaJson = File(appDir, "src/debug/assets/${DebugCentralCatalogKeyMaterial.META_PATH}").readText()
@@ -57,7 +57,7 @@ class CentralCatalogCryptoAndAssetTest {
         val metaResult = CentralCatalogAssetCrypto.parseMetadataJson(metaJson)
         assertTrue(metaResult is DomainResult.Success)
         val meta = (metaResult as DomainResult.Success).data
-        assertEquals(3000, meta.recordCount)
+        assertEquals(4577, meta.recordCount)
         assertEquals(11, meta.columnCount)
 
         val crypto = CentralCatalogAssetCrypto()
@@ -72,8 +72,8 @@ class CentralCatalogCryptoAndAssetTest {
         val decrypted = crypto.decryptAndParse(encBytes, meta, validKey)
         assertTrue("Expected decryption success: $decrypted", decrypted is DomainResult.Success)
         val items = (decrypted as DomainResult.Success).data
-        assertEquals(3000, items.size)
-        assertEquals(3000, items.map { it.id }.toSet().size)
+        assertEquals(4577, items.size)
+        assertEquals(4577, items.map { it.id }.toSet().size)
         assertTrue(items.all { it.brand.isNotBlank() && it.name.isNotBlank() && it.centralCatalogCode.startsWith("PMTX") })
 
         // Tampered ciphertext rejected
