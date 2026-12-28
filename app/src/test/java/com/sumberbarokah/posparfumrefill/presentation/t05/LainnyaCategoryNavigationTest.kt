@@ -237,7 +237,7 @@ class LainnyaCategoryNavigationTest {
 
     @Test
     fun lainnyaSubScreenEnumAndCategoriesMatchSpec() {
-        assertEquals(7, LainnyaCategory.entries.size)
+        assertEquals(8, LainnyaCategory.entries.size)
         assertNull(LainnyaSubScreen.MENU.toT05TabOrNull())
         assertNull(LainnyaSubScreen.CATEGORY_DETAIL.toT05TabOrNull())
     }
@@ -275,6 +275,7 @@ class LainnyaCategoryNavigationTest {
         composeRule.onNodeWithText("Pengaturan Toko").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Karyawan & Akses").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Katalog & Racikan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Fragrance Intelligence").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Transaksi & Kasir").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Manajemen Stok").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("Transaksi & Layanan").assertCountEquals(0)
@@ -353,6 +354,10 @@ class LainnyaCategoryNavigationTest {
                     onOpenCentralCatalog = { clickedActions += "central_catalog" },
                     onOpenCentralUnpriced = { clickedActions += "central_unpriced" },
                     centralUnpricedCount = 3,
+                    onOpenBlendAssistant = { clickedActions += "blend_assistant" },
+                    isEssentialOilModuleEnabled = true,
+                    onToggleEssentialOilModule = { clickedActions += "essential_oil_toggle_$it" },
+                    onOpenEssentialOilAssistant = { clickedActions += "essential_oil_assistant" },
                     onOpenQrActivation = { clickedActions += "qr" },
                     onOpenStoreProfile = { clickedActions += "store_profile" },
                     onOwnerOnlyLockedClick = { clickedActions += "locked_$it" },
@@ -378,12 +383,18 @@ class LainnyaCategoryNavigationTest {
                 "t05_lainnya_recipes",
                 "t05_lainnya_usage_limits"
             ),
+            LainnyaCategory.FRAGRANCE_INTELLIGENCE to listOf(
+                "t21_lainnya_blend_assistant",
+                "t22_lainnya_essential_oil_toggle",
+                "t22_lainnya_essential_oil_assistant"
+            ),
             LainnyaCategory.TRANSACTIONS_SERVICES to listOf(
                 "t08_lainnya_discounts",
                 "t07_lainnya_methanol_wash_config",
                 "t10_lainnya_cash_session"
             ),
             LainnyaCategory.PURCHASES_INVENTORY to listOf(
+                "t05_lainnya_purchases",
                 "t05_lainnya_stock_inventory",
                 "t05_lainnya_stock_adjustment"
             ),
@@ -420,8 +431,8 @@ class LainnyaCategoryNavigationTest {
 
         currentCategory = LainnyaCategory.PURCHASES_INVENTORY
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("t05_lainnya_purchases").assertCountEquals(0)
-        composeRule.onAllNodesWithText("Catat Pembelian").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_lainnya_purchases").assertIsDisplayed()
+        composeRule.onNodeWithText("Catat Pembelian").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_lainnya_stock_inventory").assertIsDisplayed()
         composeRule.onAllNodesWithText("Manajemen Stok").assertCountEquals(1)
         composeRule.onNodeWithText("Saldo & Riwayat Stok").assertIsDisplayed()
@@ -494,7 +505,7 @@ class LainnyaCategoryNavigationTest {
 
         currentCategory = LainnyaCategory.PURCHASES_INVENTORY
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("t05_lainnya_purchases").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_lainnya_purchases").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_lainnya_stock_inventory").performClick()
         assertTrue(lockedClicks.contains("Saldo & Riwayat Stok"))
 

@@ -1232,6 +1232,11 @@ fun T05RootScreen(
                                             },
                                             activeCashierCount = userMgmtState?.cashiers?.count { it.user.isActive },
                                             totalCashierCount = userMgmtState?.cashiers?.size,
+                                            onOpenPurchases = if (t06ViewModel != null) {
+                                                { openLainnyaSubScreen(LainnyaSubScreen.PURCHASES, preserveCategory = true) }
+                                            } else {
+                                                null
+                                            },
                                             onOpenStockInventory = if (t06ViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.STOCK_INVENTORY, preserveCategory = true) }
                                             } else {
@@ -1967,7 +1972,7 @@ fun T05RootScreen(
                                         onOpenBlendAssistant = if (t21ViewModel != null) {
                                             { profile ->
                                                 t21ViewModel.openForCustomer(profile)
-                                                selectedLainnyaCategory = LainnyaCategory.PRODUCTS_RECIPES
+                                                selectedLainnyaCategory = LainnyaCategory.FRAGRANCE_INTELLIGENCE
                                                 destination = MainWorkspaceDestination.LAINNYA
                                                 lainnyaSubScreen = LainnyaSubScreen.BLEND_ASSISTANT
                                             }

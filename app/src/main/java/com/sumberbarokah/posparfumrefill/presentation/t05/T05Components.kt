@@ -114,7 +114,7 @@ internal fun licenseSummaryChipText(summary: LicenseSummaryUi?): String = when {
     summary.clockAnomaly -> "Periksa Waktu"
     summary.isNotYetActive -> "Belum Aktif"
     summary.status == SubscriptionStatus.DEMO ->
-        summary.remainingDays?.let { "Demo • $it hr" } ?: "Demo 14 Hari"
+        summary.remainingDays?.let { "Demo • $it hari" } ?: "Demo 14 Hari"
     summary.status == SubscriptionStatus.ACTIVE ->
         summary.remainingDays?.let { "Aktif • $it hr" } ?: "Lisensi Aktif"
     summary.status == SubscriptionStatus.GRACE_PERIOD ->

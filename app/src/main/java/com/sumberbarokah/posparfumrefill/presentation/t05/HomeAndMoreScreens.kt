@@ -991,6 +991,12 @@ private fun LainnyaCategoryItemRow(
             }
         )
 
+        LainnyaCategory.FRAGRANCE_INTELLIGENCE -> Triple(
+            Icons.Rounded.Star,
+            posBrandAccentColor(),
+            null
+        )
+
         LainnyaCategory.TRANSACTIONS_SERVICES -> Triple(
             Icons.Rounded.Build,
             posSuccessInkColor(),
@@ -1114,20 +1120,20 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                         modifier = Modifier.testTag("t05_lainnya_account_group")
                     ) {
                         T05ActionListRow(
-                            title = "Profil Toko & Pengaturan Struk",
-                            subtitle = "Nama toko, nama tampilan struk, alamat toko, dan nomor kontak",
+                            title = "Profil Toko & Struk",
+                            subtitle = "Atur identitas toko, alamat, kontak, dan tampilan struk.",
                             icon = Icons.Rounded.Edit,
                             onClick = { onOpenStoreProfile?.invoke() },
                             accentColor = posBrandAccentColor(),
                             enabled = state.isOwner && onOpenStoreProfile != null,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Profil Toko & Pengaturan Struk") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Profil Toko & Struk") },
                             modifier = Modifier.testTag("t05_account_profile_button")
                         )
 
                         T05ActionListRow(
-                            title = "Status Lisensi & Hak Akses",
-                            subtitle = "Paket aktif, sisa masa berlaku, dan diagnostik perangkat",
+                            title = "Status Lisensi",
+                            subtitle = "Lihat paket aktif, masa berlaku, dan informasi perangkat.",
                             icon = Icons.Rounded.Info,
                             onClick = onOpenLicenseStatus,
                             badgeText = licenseSummaryChipText(licenseSummary),
@@ -1136,27 +1142,27 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                         )
 
                         T05ActionListRow(
-                            title = "Aktivasi / Perpanjang QR",
-                            subtitle = "Buat permintaan QR atau revalidasi status lisensi",
+                            title = "Aktivasi & Perpanjangan",
+                            subtitle = "Buat QR aktivasi atau ajukan perpanjangan lisensi.",
                             icon = Icons.Rounded.Refresh,
                             onClick = { onOpenQrActivation?.invoke() },
                             accentColor = posSuccessInkColor(),
                             enabled = state.isOwner && onOpenQrActivation != null,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Aktivasi / Perpanjang QR") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Aktivasi & Perpanjangan") },
                             modifier = Modifier.testTag("t05_account_qr_button")
                         )
 
                         T05ActionListRow(
-                            title = "Backup & Restore Data",
+                            title = "Cadangkan & Pulihkan Data",
                             subtitle = backupRestoreSubtitle
-                                ?: "Backup terenkripsi otomatis/manual, ekspor file, dan pemulihan aman",
+                                ?: "Kelola pencadangan dan pemulihan data toko.",
                             icon = Icons.Rounded.Lock,
                             onClick = { onOpenBackupRestore?.invoke() },
                             accentColor = posWarningInkColor(),
                             enabled = state.isOwner && onOpenBackupRestore != null,
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Backup & Restore Data") },
+                            onDisabledClick = { onOwnerOnlyLockedClick("Cadangkan & Pulihkan Data") },
                             modifier = Modifier.testTag("t13_lainnya_backup_restore")
                         )
                     }
@@ -1192,15 +1198,15 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Kelola katalog toko, katalog pusat premium, harga jual, resep racikan, dan batas bahan."
+                            "Kelola katalog toko, katalog pusat premium, harga jual, resep racikan, dan batas takaran bahan."
                         } else {
-                            "Kasir dapat membuka Katalog & simulasi takaran. Pengaturan bertanda Khusus Pemilik hanya untuk OWNER."
+                            "Kasir dapat membuka Katalog Toko & simulasi takaran. Pengaturan bertanda Khusus Pemilik hanya untuk OWNER."
                         },
                         modifier = Modifier.testTag("t05_lainnya_ops_group")
                     ) {
                         T05ActionListRow(
-                            title = "Katalog & Harga Jual",
-                            subtitle = "Cari parfum, brand, gender, notes, harga jual, dan simulasi takaran refill",
+                            title = "Katalog Toko",
+                            subtitle = "Kelola daftar parfum, merek, karakter aroma, harga jual, dan informasi produk.",
                             icon = Icons.Rounded.ShoppingCart,
                             onClick = onOpenCatalog,
                             badgeText = if (!state.isLoading && isCatalogUnfiltered) "$activeCatalogCount aktif" else null,
@@ -1208,10 +1214,77 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                             modifier = Modifier.testTag("t05_lainnya_catalog")
                         )
 
+                        if (onOpenCentralCatalog != null) {
+                            T05ActionListRow(
+                                title = "Katalog Pusat Premium",
+                                subtitle = "Jelajahi katalog parfum bawaan aplikasi dan pilih produk yang ingin ditampilkan di Katalog Toko.",
+                                icon = Icons.Rounded.Search,
+                                onClick = onOpenCentralCatalog,
+                                accentColor = posBrandAccentColor(),
+                                enabled = state.isOwner,
+                                lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                                onDisabledClick = { onOwnerOnlyLockedClick("Katalog Pusat Premium") },
+                                modifier = Modifier.testTag("t15_lainnya_central_catalog")
+                            )
+                        }
+
+                        if (onOpenCentralUnpriced != null) {
+                            T05ActionListRow(
+                                title = "Harga Jual Belum Diatur",
+                                subtitle = "Atur harga jual per ml untuk parfum katalog pusat yang telah dipilih.",
+                                icon = Icons.Rounded.Edit,
+                                onClick = onOpenCentralUnpriced,
+                                badgeText = if (state.isOwner && centralUnpricedCount > 0) "$centralUnpricedCount item" else null,
+                                accentColor = posWarningInkColor(),
+                                enabled = state.isOwner,
+                                lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                                onDisabledClick = { onOwnerOnlyLockedClick("Harga Jual Belum Diatur") },
+                                modifier = Modifier.testTag("t15_lainnya_central_unpriced")
+                            )
+                        }
+
+                        T05ActionListRow(
+                            title = "Resep Racikan",
+                            subtitle = "Buat dan kelola formula racikan dengan total komposisi maksimal 100%.",
+                            icon = Icons.Rounded.Build,
+                            onClick = onOpenRecipes,
+                            badgeText = if (state.isOwner && !state.isLoading) "$activeRecipesCount aktif" else null,
+                            accentColor = posSuccessInkColor(),
+                            enabled = state.isOwner,
+                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Resep Racikan") },
+                            modifier = Modifier.testTag("t05_lainnya_recipes")
+                        )
+
+                        T05ActionListRow(
+                            title = "Batas Takaran Bahan",
+                            subtitle = "Atur batas maksimal penggunaan bahan per baris transaksi kasir.",
+                            icon = Icons.Rounded.Settings,
+                            onClick = onOpenUsageLimits,
+                            badgeText = if (state.isOwner && !state.isLoading) "$activeLimitsCount diatur" else null,
+                            accentColor = posWarningInkColor(),
+                            enabled = state.isOwner,
+                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Batas Takaran Bahan") },
+                            modifier = Modifier.testTag("t05_lainnya_usage_limits")
+                        )
+                    }
+                }
+
+                LainnyaCategory.FRAGRANCE_INTELLIGENCE -> {
+                    T05SectionGroup(
+                        title = category.title,
+                        subtitle = if (state.isOwner) {
+                            "Teknologi dan bantuan cerdas untuk eksplorasi serta formulasi aroma."
+                        } else {
+                            "Kasir dapat menggunakan Asisten Racik Aroma. Essential Oil Intelligence khusus Pemilik Toko (OWNER)."
+                        },
+                        modifier = Modifier.testTag("t05_lainnya_fragrance_intelligence_group")
+                    ) {
                         if (onOpenBlendAssistant != null) {
                             T05ActionListRow(
                                 title = "Asisten Racik Aroma",
-                                subtitle = "Eksplorasi kombinasi notes parfum, hitung ml Largest Remainder, dan simpan ke pelanggan",
+                                subtitle = "Bantu menyusun kombinasi aroma, menghitung takaran bahan, dan menyimpan rancangan racikan.",
                                 icon = Icons.Rounded.Star,
                                 onClick = onOpenBlendAssistant,
                                 accentColor = posBrandAccentColor(),
@@ -1245,7 +1318,7 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                                             text = if (isEssentialOilModuleEnabled) {
                                                 "Aktif khusus OWNER • terpisah dari POS"
                                             } else {
-                                                "Nonaktif • sembunyikan asisten essential oil"
+                                                "Nonaktif • sembunyikan Essential Oil Intelligence"
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1262,8 +1335,8 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
 
                         if (state.isOwner && isEssentialOilModuleEnabled && onOpenEssentialOilAssistant != null) {
                             T05ActionListRow(
-                                title = "Asisten Essential Oil",
-                                subtitle = "Master bahan essential oil, referensi keselamatan eksternal, Blending & Layering (OWNER)",
+                                title = "Essential Oil Intelligence",
+                                subtitle = "Jelajahi informasi essential oil dan gunakan bantuan cerdas untuk formulasi aroma berbasis essential oil.",
                                 icon = Icons.Rounded.Star,
                                 onClick = onOpenEssentialOilAssistant,
                                 accentColor = posBrandAccentColor(),
@@ -1271,61 +1344,6 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                                 modifier = Modifier.testTag("t22_lainnya_essential_oil_assistant")
                             )
                         }
-
-                        if (onOpenCentralCatalog != null) {
-                            T05ActionListRow(
-                                title = "Katalog Pusat Premium",
-                                subtitle = "Jelajahi katalog parfum tertanam offline (read-only) & aktifkan pilihan toko",
-                                icon = Icons.Rounded.Search,
-                                onClick = onOpenCentralCatalog,
-                                accentColor = posBrandAccentColor(),
-                                enabled = state.isOwner,
-                                lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                                onDisabledClick = { onOwnerOnlyLockedClick("Katalog Pusat Premium") },
-                                modifier = Modifier.testTag("t15_lainnya_central_catalog")
-                            )
-                        }
-
-                        if (onOpenCentralUnpriced != null) {
-                            T05ActionListRow(
-                                title = "Harga Belum Diatur",
-                                subtitle = "Atur harga jual per ml satuan atau massal untuk parfum katalog pusat aktif",
-                                icon = Icons.Rounded.Edit,
-                                onClick = onOpenCentralUnpriced,
-                                badgeText = if (state.isOwner && centralUnpricedCount > 0) "$centralUnpricedCount item" else null,
-                                accentColor = posWarningInkColor(),
-                                enabled = state.isOwner,
-                                lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                                onDisabledClick = { onOwnerOnlyLockedClick("Harga Belum Diatur") },
-                                modifier = Modifier.testTag("t15_lainnya_central_unpriced")
-                            )
-                        }
-
-                        T05ActionListRow(
-                            title = "Resep Racikan",
-                            subtitle = "Susun formula persentase bahan (total 100%) dan versi resep",
-                            icon = Icons.Rounded.Build,
-                            onClick = onOpenRecipes,
-                            badgeText = if (state.isOwner && !state.isLoading) "$activeRecipesCount aktif" else null,
-                            accentColor = posSuccessInkColor(),
-                            enabled = state.isOwner,
-                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Resep Racikan") },
-                            modifier = Modifier.testTag("t05_lainnya_recipes")
-                        )
-
-                        T05ActionListRow(
-                            title = "Batas Pemakaian Bahan Kasir",
-                            subtitle = "Tetapkan batas maksimal ml bahan per baris transaksi",
-                            icon = Icons.Rounded.Settings,
-                            onClick = onOpenUsageLimits,
-                            badgeText = if (state.isOwner && !state.isLoading) "$activeLimitsCount diatur" else null,
-                            accentColor = posWarningInkColor(),
-                            enabled = state.isOwner,
-                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Batas Pemakaian Bahan") },
-                            modifier = Modifier.testTag("t05_lainnya_usage_limits")
-                        )
                     }
                 }
 
@@ -1407,6 +1425,18 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                         },
                         modifier = Modifier.testTag("t05_lainnya_inventory_group")
                     ) {
+                        T05ActionListRow(
+                            title = "Catat Pembelian",
+                            subtitle = "Catat pembelian berbagai jenis stok dan simpan nota penerimaan barang.",
+                            icon = Icons.Rounded.Add,
+                            onClick = { onOpenPurchases?.invoke() },
+                            accentColor = posSuccessInkColor(),
+                            enabled = state.isOwner && onOpenPurchases != null,
+                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
+                            onDisabledClick = { onOwnerOnlyLockedClick("Catat Pembelian") },
+                            modifier = Modifier.testTag("t05_lainnya_purchases")
+                        )
+
                         T05ActionListRow(
                             title = "Saldo & Riwayat Stok",
                             subtitle = "Lihat jumlah stok, batch FIFO, dan riwayat pergerakan stok.",

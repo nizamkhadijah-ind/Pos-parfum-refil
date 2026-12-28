@@ -92,6 +92,11 @@ enum class LainnyaCategory(
         description = "Kelola produk, harga, katalog parfum, dan resep racikan.",
         testTag = "t05_lainnya_cat_products"
     ),
+    FRAGRANCE_INTELLIGENCE(
+        title = "Fragrance Intelligence",
+        description = "Teknologi dan bantuan cerdas untuk eksplorasi serta formulasi aroma.",
+        testTag = "t05_lainnya_cat_fragrance_intelligence"
+    ),
     TRANSACTIONS_SERVICES(
         title = "Transaksi & Kasir",
         description = "Pengaturan diskon, promo, dan sesi kasir.",

@@ -169,7 +169,7 @@ class T22EssentialOilUiTest {
         composeRule.setContent {
             PosParfumTheme {
                 WorkspaceLainnyaCategoryDetailScreen(
-                    category = LainnyaCategory.PRODUCTS_RECIPES,
+                    category = LainnyaCategory.FRAGRANCE_INTELLIGENCE,
                     state = T05UiState(
                         session = session(UserRole.CASHIER, "cashier-1"),
                         storeName = "Toko EO",
