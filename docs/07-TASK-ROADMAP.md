@@ -677,7 +677,8 @@ Addendum ini mengikat tugas katalog dan menggantikan referensi roadmap lama yang
 - DEBUG memakai keypair penandatanganan dan content key uji yang terpisah dari produksi; debug asset juga terpisah dari production asset.
 - Simulator menampilkan label SIMULASI DEBUG — BUKAN LISENSI PRODUKSI.
 - Pengujian DEBUG tetap melewati signature verification, challenge, expiry, anti-replay, binding product/tenant/device, entitlement Premium, dan AES-256-GCM authentication; tidak ada bypass aturan.
-- Build RELEASE tidak memuat simulator/private key/content key DEBUG dan tidak menerima payload DEBUG. Tanpa trust anchor dan material produksi resmi, katalog RELEASE harus tetap terkunci (fail-closed).
+- APK RELEASE memuat ciphertext + metadata katalog produksi, tetapi tidak memuat content key. Kunci produksi diberikan melalui QR lisensi resmi bertanda tangan dan disimpan terbungkus Android Keystore.
+- Simulator, private signing key, dan content key DEBUG tidak boleh masuk RELEASE. Tanpa trust anchor/QR valid/material kunci yang cocok, katalog tetap fail-closed.
 - Selama entitlement Premium DEBUG masih valid, tutup-buka aplikasi dan restart perangkat secara offline tidak meminta QR berulang.
 - QR resmi tetap hanya dibutuhkan untuk aktivasi awal atau pembaruan otorisasi; bukan setiap app launch.
 - Integrasi Platform Administrator App tetap dependency produksi terpisah dan tidak boleh dinyatakan selesai hanya karena simulator DEBUG lulus.
