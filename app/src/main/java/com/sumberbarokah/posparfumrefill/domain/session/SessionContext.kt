@@ -74,7 +74,8 @@ data class SessionContext(
     val deviceId: DeviceId,
     val licenseState: LicenseEntitlementSnapshot,
     val effectivePermissions: Set<String> = emptySet(),
-    val isAuthenticated: Boolean = true
+    val isAuthenticated: Boolean = true,
+    val deviceFingerprint: String? = null
 ) {
     fun hasPermission(permissionCode: String): Boolean {
         if (!isAuthenticated || permissionCode.isBlank()) return false

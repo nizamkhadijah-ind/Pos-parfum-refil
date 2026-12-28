@@ -2595,16 +2595,11 @@ class RoomCheckoutRepository(
 
         // Evaluate live device_binding in DB when bindings exist for tenant
         val bindings = onboardingDao.getDeviceBindingsByTenant(tenantId)
-        if (bindings.isNotEmpty()) {
-            val hasMatchedActive = bindings.any {
-                it.bindingStatus == "ACTIVE" && it.deviceFingerprint == session.deviceId.value
-            }
-            if (!hasMatchedActive) {
-                return DomainResult.Failure(
-                    code = ErrorCode.PERMISSION_DENIED,
-                    safeMessage = "Perangkat ini tidak memiliki binding aktif untuk melakukan transaksi."
-                )
-            }
+        if (!LiveAccessGuard.matchesActiveDeviceBinding(bindings, session)) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Perangkat ini tidak memiliki binding aktif untuk melakukan transaksi."
+            )
         }
 
         return DomainResult.Success(Unit)

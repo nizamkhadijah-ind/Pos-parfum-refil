@@ -1,6 +1,7 @@
 package com.sumberbarokah.posparfumrefill.data.repository
 
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
+import com.sumberbarokah.posparfumrefill.data.local.entity.DeviceBindingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LicenseStateEntity
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.license.LicensePolicyEvaluator
@@ -112,20 +113,38 @@ internal object LiveAccessGuard {
         }
 
         val bindings = onboardingDao.getDeviceBindingsByTenant(tenantId)
-        if (bindings.isNotEmpty()) {
-            val hasMatchedActive = bindings.any {
-                it.bindingStatus == "ACTIVE" && it.deviceFingerprint == session.deviceId.value
-            }
-            if (!hasMatchedActive) {
-                return DomainResult.Failure(
-                    code = ErrorCode.PERMISSION_DENIED,
-                    safeMessage = "Perangkat ini tidak memiliki binding aktif untuk mengakses data toko.",
-                    retryable = false
-                )
-            }
+        if (!matchesActiveDeviceBinding(bindings, session)) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Perangkat ini tidak memiliki binding aktif untuk mengakses data toko.",
+                retryable = false
+            )
         }
 
         return DomainResult.Success(Unit)
+    }
+
+    /**
+     * Memastikan tenant memiliki tepat satu `device_binding` berstatus ACTIVE yang cocok
+     * dengan fingerprint perangkat sesi aktif (SHA-256 penuh dari instalasi lokal).
+     * Bila `deviceFingerprint` belum diisi pada konstruksi sesi lama/unit test, dibandingkan
+     * terhadap `session.deviceId.value` secara fail-closed (tidak cocok dengan hash 64-hex
+     * apabila `deviceId` berformat `dev-<16 hex>`).
+     */
+    internal fun matchesActiveDeviceBinding(
+        bindings: List<DeviceBindingEntity>,
+        session: SessionContext
+    ): Boolean {
+        if (bindings.isEmpty()) return true
+        val activeBindings = bindings.filter { it.bindingStatus == "ACTIVE" }
+        if (activeBindings.size != 1) return false
+        val boundFingerprint = activeBindings.single().deviceFingerprint
+        val sessionFingerprint = session.deviceFingerprint?.trim()?.takeIf { it.isNotEmpty() }
+        return if (sessionFingerprint != null) {
+            boundFingerprint == sessionFingerprint
+        } else {
+            boundFingerprint == session.deviceId.value
+        }
     }
 
     private fun LicenseStateEntity.toGuardRecord(): LicenseStateRecord = LicenseStateRecord(

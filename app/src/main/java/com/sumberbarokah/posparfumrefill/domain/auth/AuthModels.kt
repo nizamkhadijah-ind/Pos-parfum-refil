@@ -90,7 +90,8 @@ data class UserPermissionOverride(
 data class VerifiedAuthContext(
     val tenantId: TenantId,
     val deviceId: DeviceId,
-    val licenseState: LicenseEntitlementSnapshot
+    val licenseState: LicenseEntitlementSnapshot,
+    val deviceFingerprint: String? = null
 )
 
 /**

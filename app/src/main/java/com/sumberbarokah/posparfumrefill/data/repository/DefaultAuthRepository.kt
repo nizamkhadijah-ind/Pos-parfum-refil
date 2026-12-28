@@ -158,7 +158,8 @@ class DefaultAuthRepository(
                 deviceId = context.deviceId,
                 licenseState = context.licenseState,
                 effectivePermissions = effectivePermissions,
-                isAuthenticated = true
+                isAuthenticated = true,
+                deviceFingerprint = context.deviceFingerprint
             )
 
             validateSessionContext(

@@ -722,6 +722,7 @@ class T04ViewModel(
                 val authOutcome = withContext(ioDispatcher) {
                     val now = currentDeps.clockProvider()
                     val deviceId = currentDeps.deviceFingerprintProvider.currentDeviceId()
+                    val deviceFingerprint = currentDeps.deviceFingerprintProvider.currentDeviceFingerprint()
 
                     val bindingCheck = currentDeps.validateDeviceBindingUseCase.execute(tenant.id)
                     if (bindingCheck is DomainResult.Failure) {
@@ -758,7 +759,8 @@ class T04ViewModel(
                     val verifiedContext = com.sumberbarokah.posparfumrefill.domain.auth.VerifiedAuthContext(
                         tenantId = tenant.id,
                         deviceId = deviceId,
-                        licenseState = snapshot
+                        licenseState = snapshot,
+                        deviceFingerprint = deviceFingerprint
                     )
                     currentDeps.authRepository.authenticate(
                         userId = selectedUserId,
