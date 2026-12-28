@@ -182,6 +182,8 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
 
       - name: Build release APK
+        env:
+          CENTRAL_CATALOG_PRODUCTION_KEY_B64: ${{ secrets.CENTRAL_CATALOG_PRODUCTION_KEY_B64 }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Verify RELEASE isolation (source sets, bytecode, and APK DEX)
@@ -358,8 +360,10 @@ jobs:
                   assert "package: name='com.sumberbarokah.parfummatrix'" in badging, "RELEASE APK badging applicationId mismatch"
               with zipfile.ZipFile(apk_path) as zf:
                   names = set(zf.namelist())
+                  assert "assets/central_catalog/central_catalog_production.enc" in names, "Missing production central catalog ciphertext in RELEASE APK"
+                  assert "assets/central_catalog/central_catalog_production_meta.json" in names, "Missing production central catalog metadata in RELEASE APK"
                   assert "assets/central_catalog/central_catalog_debug.enc" not in names, "DEBUG central catalog enc leaked into RELEASE APK"
-                  assert "assets/central_catalog/central_catalog_debug_meta.json" not in names, "DEBUG central catalog meta leaked into RELEASE APK"
+                  assert "assets/central_catalog/central_catalog_debug_meta.json" not in names, "DEBUG central catalog metadata leaked into RELEASE APK"
                   dex_names = [n for n in zf.namelist() if n.endswith(".dex")]
                   dex_bytes = b"".join(zf.read(n) for n in dex_names)
                   arsc_bytes = zf.read("resources.arsc") if "resources.arsc" in zf.namelist() else b""
