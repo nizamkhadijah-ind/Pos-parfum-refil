@@ -90,6 +90,22 @@ class ReleaseIsolationBoundaryTest {
     }
 
     @Test
+    fun releaseCentralCatalogEnvironment_loadsProductionAssetsWithoutEmbeddingContentKey() {
+        val appDir = resolveAppDir()
+        val releaseCatalogEnv = File(
+            appDir,
+            "src/release/java/com/sumberbarokah/posparfumrefill/platform/centralcatalog/PlatformCentralCatalogEnvironment.kt"
+        ).readText()
+
+        assertTrue(releaseCatalogEnv.contains("central_catalog/central_catalog_production.enc"))
+        assertTrue(releaseCatalogEnv.contains("central_catalog/central_catalog_production_meta.json"))
+        assertTrue(releaseCatalogEnv.contains("isAssetAvailableForBuild: Boolean = true"))
+        assertTrue(releaseCatalogEnv.contains("isDebugCatalogSimulation: Boolean = false"))
+        assertFalse(releaseCatalogEnv.contains("DEBUG_ONLY_CONTENT_KEY_B64"))
+        assertFalse(releaseCatalogEnv.contains("DebugCentralCatalogKeyMaterial"))
+    }
+
+    @Test
     fun backupArchiveCrypto_onlyImplementsEcdhBackupEncryption_neverQrLicenseSigning() {
         val appDir = resolveAppDir()
         val backupCryptoFile = File(
