@@ -521,8 +521,10 @@ Model ini menggantikan endpoint/use case download dan import katalog pusat pada 
 - T15 memakai T04-D sebagai satu-satunya simulator lisensi/QR selama pengembangan; jangan menambah endpoint, database lisensi, atau simulator independen.
 - Simulator hanya aktif pada build DEBUG dan menghasilkan payload uji bertanda environment/debug yang ditandatangani keypair DEBUG terpisah.
 - Payload uji harus mengikuti struktur dan validasi kontrak lisensi yang sama: challenge, expiry, sequence, replay identity, product_id, tenant_id, device_id, entitlement Premium, dan identitas/versi asset katalog.
-- Material kunci untuk asset DEBUG hanya boleh dipakai pada build DEBUG. Tidak boleh ada jalur penerimaan material DEBUG pada RELEASE.
-- RELEASE menerima hanya otorisasi resmi yang lolos trust registry resmi. Jika public key resmi/material produksi belum tersedia, gunakan error domain LICENSE_TRUST_UNAVAILABLE atau setara dan katalog pusat tetap terkunci; jangan menganggap simulator sebagai keberhasilan produksi.
+- Material kunci DEBUG hanya boleh dipakai pada build DEBUG dan tidak boleh diterima RELEASE.
+- APK RELEASE membawa ciphertext + metadata produksi sebagai asset offline. Content key produksi diberikan melalui field `catalog_key_b64` pada QR Response resmi yang tanda tangannya lolos trust registry; `catalog_version` dan `catalog_asset_sha256` wajib cocok dengan metadata asset tertanam.
+- Kunci produksi disimpan terbungkus Android Keystore per tenant. Kunci tidak boleh ditanam dalam APK, source, resource, atau BuildConfig.
+- Jika trust anchor resmi belum terpasang, QR belum tervalidasi, entitlement tidak aktif, atau versi/hash/key tidak cocok, katalog RELEASE tetap fail-closed dengan error eksplisit. Keberadaan asset tidak memberi hak akses.
 - QR aktivasi/perpanjangan resmi tidak diperlukan pada setiap peluncuran aplikasi. Entitlement lokal yang valid mengizinkan penggunaan offline sampai batas masa berlaku/kebijakan offline.
 - Gagal verifikasi atau GCM authentication harus fail-closed untuk katalog pusat dan tidak boleh mengubah data operasional toko.
 
