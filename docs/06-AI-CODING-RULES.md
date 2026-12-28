@@ -303,7 +303,8 @@ Aturan ini mengikat seluruh implementasi katalog dan mengesampingkan instruksi l
 - Semua kode simulator, private signing key DEBUG, test entitlement, dan test catalog decryption key wajib berada di source set/build variant DEBUG saja.
 - Dilarang menaruh debug key, debug entitlement, atau flag bypass dalam src/main, src/release, resource bersama, BuildConfig RELEASE, atau kode yang dapat dipanggil dari RELEASE.
 - Debug asset harus terpisah dari production asset dan dienkripsi dengan material uji khusus DEBUG. Jangan menggunakan debug content key untuk mengenkripsi asset produksi.
-- Build RELEASE harus fail-closed jika trust anchor resmi atau otorisasi/kunci produksi belum tersedia. Tidak boleh fallback ke debug key, unsigned payload, atau entitlement hardcoded.
+- APK RELEASE wajib menyertakan ciphertext + metadata katalog produksi terenkripsi untuk akses offline. Content key produksi hanya diterima dari QR lisensi resmi bertanda tangan, diverifikasi melalui trust registry, lalu dibungkus Android Keystore; dilarang menanam content key ke APK/source/resource/BuildConfig.
+- Build RELEASE tetap fail-closed bila trust anchor resmi, QR valid, entitlement, atau material kunci produksi belum tersedia. Tidak boleh fallback ke debug key, unsigned payload, atau entitlement hardcoded.
 - Jalur DEBUG wajib melewati signature verifier, challenge/expiry, anti-replay, binding product/tenant/device, entitlement evaluator, dan autentikasi AES-GCM yang sama. Hanya sumber trust/key provisioning yang berbeda dan diisolasi.
 - Tampilkan indikator permanen yang jelas pada UI/status diagnostik: SIMULASI DEBUG — BUKAN LISENSI PRODUKSI.
 - Jangan log plaintext katalog, key, payload rahasia, PIN, atau material sensitif. Jangan menulis hasil dekripsi ke file permanen.
