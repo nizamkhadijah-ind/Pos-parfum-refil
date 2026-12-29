@@ -504,3 +504,19 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - Checklist AI-01 sampai AI-07 dan pengujian Gateway/provider lainnya adalah **pengujian Backlog V2**, bukan gerbang kelulusan MVP/T23.
 - Untuk MVP, yang wajib diuji adalah formula/data T21/T22 tetap dapat dibaca, dibuat, divalidasi, disimpan, dan digunakan offline sesuai kontrak lokal; kegagalan jaringan tidak boleh memengaruhi POS.
 - Pengujian endpoint, autentikasi Gateway, rate limit, usage cap, provider, secret server, dan respons AI cloud baru dijalankan pada V2-10 setelah Gateway disetujui.
+
+## P2 — Secure Central Catalog Key Provisioning
+
+- [ ] POS menghasilkan device signing identity ECDSA P-256 non-exportable.
+- [ ] POS membuat ECDH P-256 request key pair; public key tercakup dalam request signature.
+- [ ] Pairing code tampil di POS dan sama dengan yang dihitung Admin; mismatch membatalkan enrollment.
+- [ ] Request berikutnya ditandatangani device identity yang sudah terikat; key mismatch ditolak.
+- [ ] POS memverifikasi signature Admin atas seluruh metadata dan envelope.
+- [ ] Envelope valid dibuka hanya pada perangkat yang memiliki private key request terkait.
+- [ ] Salah perangkat, private key hilang, response kedaluwarsa, replay, atau challenge mismatch menghasilkan penolakan fail-closed.
+- [ ] AAD mismatch, metadata asset mismatch, ciphertext/tag/IV/salt/ephemeral-key tampering tidak menghasilkan key tersimpan.
+- [ ] Catalog AES key disimpan melalui Android Keystore dan tidak pernah ditulis ke log/database biasa/SharedPreferences.
+- [ ] Request ECDH private key sementara dihapus setelah response diterapkan atau request expired.
+- [ ] Release APK tetap berisi encrypted central catalog asset dan tidak mengandung AES key plaintext.
+- [ ] Jalur response v1 dengan `catalog_key_b64` ditolak; tidak ada fallback plaintext pada Release.
+- [ ] Interoperability test Admin ↔ POS lulus sebelum secret produksi dibuat.
