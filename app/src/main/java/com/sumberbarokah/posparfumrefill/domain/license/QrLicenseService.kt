@@ -46,6 +46,22 @@ class TrustedPublicKeyRegistry(
     fun containsKey(keyId: String): Boolean = keysById.containsKey(keyId.trim())
 }
 
+data class PosQrDeviceSigningIdentity(
+    val publicKeySpkiB64Url: String,
+    val fingerprintSha256: String,
+)
+
+data class PosQrRequestEcdhIdentity(
+    val publicKeySpkiB64Url: String,
+)
+
+interface PosQrDeviceKeyProvider {
+    fun stableSigningIdentity(): PosQrDeviceSigningIdentity
+    fun createRequestEcdhKeyPair(requestId: String): PosQrRequestEcdhIdentity
+    fun signRequest(canonicalRequestBytes: ByteArray): ByteArray
+    fun deleteRequestEcdhKeyPair(requestId: String)
+}
+
 /**
  * Serialisasi kanonik deterministik versi v1 untuk permintaan dan balasan QR lisensi.
  * Menggunakan format length-prefixed UTF-8 untuk mencegah tabrakan delimiter.
@@ -61,21 +77,44 @@ object QrPayloadSerializer {
     private const val WIRE_PREFIX_REQ = "POSQR-REQ"
     private const val WIRE_PREFIX_RES = "POSQR-RES"
 
-    fun canonicalRequestBytes(request: QrLicenseRequest): ByteArray = encodeCanonical(
-        listOf(
-            "schema_version" to request.schemaVersion,
-            "request_id" to request.requestId,
-            "challenge_id" to request.challengeId,
-            "issued_at" to request.issuedAtEpochMillis.toString(),
-            "expires_at" to request.expiresAtEpochMillis.toString(),
-            "product_id" to request.productId,
-            "tenant_id" to request.tenantId.value,
-            "device_id" to request.deviceId.value,
-            "device_fingerprint" to request.deviceFingerprint,
-            "request_type" to request.requestType.name,
-            "current_sequence" to request.currentSequence.toString()
-        )
+    private fun requestV1Fields(request: QrLicenseRequest): List<Pair<String, String>> = listOf(
+        "schema_version" to request.schemaVersion,
+        "request_id" to request.requestId,
+        "challenge_id" to request.challengeId,
+        "issued_at" to request.issuedAtEpochMillis.toString(),
+        "expires_at" to request.expiresAtEpochMillis.toString(),
+        "product_id" to request.productId,
+        "tenant_id" to request.tenantId.value,
+        "device_id" to request.deviceId.value,
+        "device_fingerprint" to request.deviceFingerprint,
+        "request_type" to request.requestType.name,
+        "current_sequence" to request.currentSequence.toString(),
     )
+
+    private fun requestV2BaseFields(request: QrLicenseRequest): List<Pair<String, String>> =
+        requestV1Fields(request) + listOf(
+            "device_signing_public_key_spki_b64" to requireNotNull(request.deviceSigningPublicKeySpkiB64),
+            "device_signing_key_fingerprint_sha256" to requireNotNull(request.deviceSigningKeyFingerprintSha256),
+            "request_ecdh_public_key_spki_b64" to requireNotNull(request.requestEcdhPublicKeySpkiB64),
+        )
+
+    fun canonicalRequestBytesForPairing(request: QrLicenseRequest): ByteArray =
+        encodeCanonical(requestV2BaseFields(request))
+
+    fun canonicalRequestBytesForSignature(request: QrLicenseRequest): ByteArray =
+        encodeCanonical(requestV2BaseFields(request) + ("pairing_code" to requireNotNull(request.pairingCode)))
+
+    fun canonicalRequestBytes(request: QrLicenseRequest): ByteArray =
+        if (request.schemaVersion == "v2") {
+            encodeCanonical(
+                requestV2BaseFields(request) +
+                    ("pairing_code" to requireNotNull(request.pairingCode)) +
+                    ("request_signature_b64url" to Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(requireNotNull(request.requestSignature)))
+            )
+        } else {
+            encodeCanonical(requestV1Fields(request))
+        }
 
     fun canonicalResponseBytes(response: QrLicenseResponse): ByteArray {
         val pairs = mutableListOf(
