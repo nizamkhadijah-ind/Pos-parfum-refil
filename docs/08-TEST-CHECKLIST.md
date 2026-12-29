@@ -82,7 +82,10 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-141 / T05** — Harga bibit/refill dihitung per ml dan terpisah dari harga modal batch; harga bahan alkohol/DPG/fixative 0 berarti gratis tetapi pemakaian stok/HPP tetap tercatat.
 - [ ] **TC-142 / T05** — Resep hanya menerima persentase integer 0–100 dengan total tepat 100; nilai negatif, pecahan, di atas 100, dan total tidak 100 ditolak.
 - [ ] **TC-143 / T05** — PURE_SEED tidak meminta/menggunakan resep; kalkulasi refill memakai volume aktual, bukan kapasitas wadah.
-- [ ] **TC-144 / T05** — Largest Remainder menghasilkan komponen ml integer dengan jumlah tepat sama dengan volume aktual pada kombinasi persentase dan volume uji.
+- [ ] **TC-144 / T05** — Largest Remainder menghasilkan komponen ml integer dengan jumlah tepat sama dengan volume aktual pada kombinasi persentase dan volume uji; hasil per bahan menjadi batas maksimal pemakaian pada cart line.
+- [ ] **TC-166 / T05** — Resep full bibit (bibit 100%, alkohol/DPG/fixative 0%) memakai seluruh volume aktual sebagai bibit dan tidak mengurangi stok bahan campuran.
+- [ ] **TC-167 / T07-T09** — Kasir tidak memiliki layar/pengaturan limit manual per aroma/bahan maupun approval pemakaian; kebutuhan bahan dihitung otomatis dari resep dan volume aktual.
+- [ ] **TC-168 / T07-T09** — Volume aktual tidak boleh melebihi kapasitas botol; jika stok salah satu bahan hasil kalkulasi tidak cukup, seluruh checkout ditolak tanpa pengurangan stok parsial.
 - [ ] **TC-145 / T05** — Perubahan harga atau resep tidak mengubah snapshot transaksi historis.
 - [ ] **TC-146 / T05** — Pencarian Brand/Nama Parfum/metadata aroma mengembalikan UUID parfum yang benar tanpa membuat identitas duplikat.
 - [ ] **TC-147 / T06** — Koreksi harga batch yang telah terpakai sebagian memperbarui `remaining_acquisition_cost_total` sesuai delta stok tersisa; biaya awal dan alokasi historis immutable.
@@ -175,7 +178,6 @@ Jangan memakai data produksi nyata untuk pengujian destruktif. Gunakan tenant da
 - [ ] **TC-109 / T08** — Snapshot policy, cakupan item, tipe, nilai, kondisi, dan manfaat aktual tersimpan; perubahan policy tidak mengubah histori.
 - [ ] **TC-111 / T08** — Dua policy sama-sama eligible tidak dapat ditumpuk; KASIR hanya dapat memilih satu, atau melanjutkan tanpa diskon.
 - [ ] **TC-112 / T08** — Policy yang tidak eligible atau diubah/nonaktif setelah ditampilkan ditolak saat validasi checkout; tidak ada diskon diterapkan.
-- [ ] **TC-110 / T09** — Pemakaian bahan di atas batas membuat approval PENDING; pending tidak mengurangi stok, keputusan OWNER tercatat, dan stok kurang tetap menolak checkout.
 - [ ] **TC-053 / T09** — Pembayaran CASH, TRANSFER, QRIS, dan campuran; total tepat sama dengan grand total.
 - [ ] **TC-054 / T09** — Transfer/QRIS hanya dicatat manual; tidak ada klaim verifikasi bank otomatis.
 - [ ] **TC-055 / T09** — Checkout valid mengcommit transaksi, payment, stok, FIFO allocation, service, dan audit atomik.
