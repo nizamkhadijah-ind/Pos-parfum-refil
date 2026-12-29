@@ -512,8 +512,8 @@ Model ini menggantikan endpoint/use case download dan import katalog pusat pada 
 - Simulator hanya aktif pada build DEBUG dan menghasilkan payload uji bertanda environment/debug yang ditandatangani keypair DEBUG terpisah.
 - Payload uji harus mengikuti struktur dan validasi kontrak lisensi yang sama: challenge, expiry, sequence, replay identity, product_id, tenant_id, device_id, entitlement Premium, dan identitas/versi asset katalog.
 - Material kunci DEBUG hanya boleh dipakai pada build DEBUG dan tidak boleh diterima RELEASE.
-- APK RELEASE membawa ciphertext + metadata produksi sebagai asset offline. Content key produksi diberikan melalui field `catalog_key_b64` pada QR Response resmi yang tanda tangannya lolos trust registry; `catalog_version` dan `catalog_asset_sha256` wajib cocok dengan metadata asset tertanam.
-- Kunci produksi disimpan terbungkus Android Keystore per tenant. Kunci tidak boleh ditanam dalam APK, source, resource, atau BuildConfig.
+- APK RELEASE membawa ciphertext + metadata produksi sebagai asset offline. Kunci AES-256 katalog diterima melalui envelope QR v2 yang ditandatangani Administrator dan dibungkus khusus untuk perangkat POS; `catalog_version` dan `catalog_asset_sha256` wajib cocok dengan metadata asset tertanam.
+- Setelah envelope valid dibuka, kunci produksi disimpan terbungkus Android Keystore per tenant/perangkat. Kunci tidak boleh ditanam dalam APK POS, source POS, resource POS, atau BuildConfig POS.
 - Jika trust anchor resmi belum terpasang, QR belum tervalidasi, entitlement tidak aktif, atau versi/hash/key tidak cocok, katalog RELEASE tetap fail-closed dengan error eksplisit. Keberadaan asset tidak memberi hak akses.
 - QR aktivasi/perpanjangan resmi tidak diperlukan pada setiap peluncuran aplikasi. Entitlement lokal yang valid mengizinkan penggunaan offline sampai batas masa berlaku/kebijakan offline.
 - Gagal verifikasi atau GCM authentication harus fail-closed untuk katalog pusat dan tidak boleh mengubah data operasional toko.
@@ -699,7 +699,7 @@ Endpoint AI Gateway pada addendum 2026-12-26 merupakan **kontrak kandidat Backlo
 
 ### Status dan prinsip keamanan
 - Addendum ini menetapkan kontrak produksi lintas aplikasi untuk menggantikan pengiriman `catalog_key_b64` plaintext pada `POSQR-RES|v1|`. Payload v1 yang membawa `catalog_key_b64` dinyatakan LEGACY-INSECURE dan wajib ditolak oleh jalur produksi setelah implementasi v2 aktif.
-- Katalog pusat tetap wajib disertakan sebagai asset terenkripsi dalam APK Release. Kunci AES-256 tidak boleh ditanam di APK, repository, log, QR plaintext, atau database biasa.
+- Katalog pusat tetap wajib disertakan sebagai asset terenkripsi dalam APK POS Release. Kunci AES-256 ditanam hanya pada APK Administrator Release sesuai keputusan risiko MVP; kunci tidak boleh ditanam pada APK POS atau repository, dan tidak boleh muncul pada log, QR plaintext, atau database biasa.
 - Admin ECDSA P-256 tetap menandatangani seluruh payload respons. Tanda tangan mengautentikasi isi, bukan mengenkripsi kunci.
 - Identitas perangkat memakai pasangan kunci ECDSA P-256 non-exportable di Android Keystore untuk autentikasi perangkat; bukan UUID/hash instalasi saja.
 - Untuk setiap permintaan aktivasi, POS membuat pasangan ECDH P-256 sementara khusus request di Android Keystore. Private key sementara dipertahankan sampai response berhasil diterapkan atau request kedaluwarsa.
