@@ -780,7 +780,7 @@ Urutan field canonical wajib:
 17. `pairing_code`
 18. `request_signature_b64url`
 
-- Public key SPKI memakai DER/Base64URL tanpa padding. Stable device signing key P-256 non-exportable disimpan di Android Keystore; request ECDH P-256 dibuat khusus per request.
+- Public key SPKI memakai DER/Base64URL tanpa padding. Stable device signing key P-256 non-exportable disimpan di Android Keystore; request ECDH P-256 dibuat khusus per request. Aktivasi Release v2 membutuhkan Android 12 (API 31)+ dan Android Keystore yang mendukung ECDH; perangkat yang tidak mendukung harus mendapat error dan tidak boleh fallback ke v1.
 - `catalog_version` dan `catalog_asset_sha256` dibaca dari metadata aset katalog lokal dan ikut ditandatangani agar Admin membungkus kunci untuk aset yang benar.
 - Pairing code 8 digit dihitung dari SHA-256 UTF-8 domain `POS-PARFUM-PAIRING-V2\n` + canonical 16 field pertama. Ambil 4 byte pertama sebagai unsigned big-endian, modulo 100.000.000, format 8 digit.
 - Device menandatangani canonical 17 field pertama (termasuk pairing_code), tanpa field signature. Admin wajib memverifikasi proof-of-possession dan pairing code.
