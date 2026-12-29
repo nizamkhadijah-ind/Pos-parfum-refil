@@ -290,7 +290,8 @@ class DebugQrSimulatorIsolationTest {
             publicKeyRegistry = TrustedPublicKeyRegistry(bridge.trustedPublicKeysForBuild()),
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = deps.licenseRepository,
-            clockProvider = { now }
+            clockProvider = { now },
+            allowLegacyPlaintextCatalogKey = true
         )
         val expectedProductMismatchResult = otherAppProductUseCase.executeWire(validWire, pending)
         assertEquals(ErrorCode.QR_BINDING_MISMATCH, (expectedProductMismatchResult as DomainResult.Failure).code)
