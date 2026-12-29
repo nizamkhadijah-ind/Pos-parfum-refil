@@ -200,7 +200,10 @@ class ReleaseIsolationBoundaryTest {
         ).readText()
 
         assertTrue(releaseEnv.contains("isDebugSimulationAvailable: Boolean = false"))
-        assertTrue(releaseEnv.contains("trustedPublicKeysForBuild(): List<TrustedPublicKeyEntry> = emptyList()"))
+        assertTrue(releaseEnv.contains("trustedPublicKeysForBuild(): List<TrustedPublicKeyEntry>"))
+        assertTrue(releaseEnv.contains("adm-a88d1f1c78ca"))
+        assertTrue(releaseEnv.contains("SHA256withECDSA"))
+        assertTrue(releaseEnv.contains("Base64.getDecoder().decode(ADMIN_PUBLIC_KEY_SPKI_BASE64)"))
         assertTrue(releaseEnv.contains("): String? = null"))
         assertFalse(releaseEnv.contains("java.security."))
 
@@ -214,4 +217,34 @@ class ReleaseIsolationBoundaryTest {
         assertFalse(verifierSrc.contains("KeyPairGenerator"))
         assertFalse(verifierSrc.contains("ECPrivateKey"))
     }
+    @Test
+    fun releaseTrustedAdministratorKey_matchesPublishedFingerprint_andRejectsInvalidSignature() {
+        val entries = PlatformQrLicenseEnvironment.bridge.trustedPublicKeysForBuild()
+        assertEquals(1, entries.size)
+        val entry = entries.single()
+        assertEquals("adm-a88d1f1c78ca", entry.keyId)
+        assertEquals(EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM, entry.algorithm)
+        assertFalse(entry.revoked)
+
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(entry.spkiPublicKeyBytes)
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(
+            "19aadc59724bf21f7deb03c1ecc6594a0d0435244c2ef7be63bbce109cc01483",
+            fingerprint
+        )
+
+        val verifier = EcdsaQrSignatureVerifier()
+        assertFalse(
+            verifier.verify(
+                payloadBytes = "POSQR-RES|v1|test".toByteArray(),
+                signatureBytes = byteArrayOf(1, 2, 3),
+                keyEntry = entry
+            )
+        )
+        val registry = com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry(entries)
+        assertEquals(null, registry.findActive("unknown-admin-key"))
+        assertEquals(entry, registry.findActive(entry.keyId))
+    }
+
 }
