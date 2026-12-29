@@ -20,6 +20,7 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.util.Base64
 
 class QrLicenseServiceTest {
     private val productId = "pos-parfum-refill"
