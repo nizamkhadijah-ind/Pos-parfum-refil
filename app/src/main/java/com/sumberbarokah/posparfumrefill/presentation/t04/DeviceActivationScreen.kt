@@ -215,6 +215,19 @@ internal fun DeviceActivationScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (!pending.pairingCode.isNullOrBlank()) {
+                            Text(
+                                text = "Kode pencocokan perangkat: ${pending.pairingCode}",
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("qr_device_pairing_code")
+                            )
+                            Text(
+                                text = "Pastikan kode ini sama dengan kode pada Aplikasi Administrator sebelum melakukan pengikatan perangkat.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
                             text = pending.wirePayload,
                             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -235,7 +248,7 @@ internal fun DeviceActivationScreen(
 
         T04SectionCard(title = "2. Verifikasi Balasan QR (Admin → POS)") {
             Text(
-                text = "Tempelkan payload POSQR-RES|v1|... resmi dari Aplikasi Administrator Platform. Pemindaian kamera QR belum tersedia karena library scanner belum disetujui pada build ini.",
+                text = "Tempelkan payload POSQR-RES|v1|... atau POSQR-RES|v2|... resmi dari Aplikasi Administrator Platform. Pemindaian kamera QR belum tersedia karena library scanner belum disetujui pada build ini.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -244,7 +257,7 @@ internal fun DeviceActivationScreen(
                 value = state.qrResponseInput,
                 onValueChange = onQrResponseChange,
                 label = { Text("Payload QR Balasan Resmi") },
-                placeholder = { Text("POSQR-RES|v1|...") },
+                placeholder = { Text("POSQR-RES|v1|... atau POSQR-RES|v2|...") },
                 minLines = 3,
                 maxLines = 6,
                 shape = MaterialTheme.shapes.small,
