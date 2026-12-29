@@ -1,6 +1,7 @@
 package com.sumberbarokah.posparfumrefill.presentation.t04
 
 import android.content.Context
+import com.sumberbarokah.posparfumrefill.BuildConfig
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.repository.RoomAuthRepository
 import com.sumberbarokah.posparfumrefill.data.repository.RoomCartRepository
@@ -477,7 +478,8 @@ class T04AppContainer(context: Context) {
                         } else {
                             PosCatalogKeyEnvelopeUnwrapper(deviceKeyStore).unwrap(envelope, pendingRequest)
                         }
-                    }
+                    },
+                    allowLegacyPlaintextCatalogKey = BuildConfig.DEBUG
                 ),
                 qrDebugBridge = qrBridge
             )
