@@ -374,12 +374,9 @@ Untuk PURE_SEED, tampilkan volume bibit dan harga per ml tanpa form resep refill
 - Jangan sediakan tombol hapus permanen, pembuatan OWNER tambahan, atau pengubahan role CASHIER menjadi OWNER.
 - KASIR tidak dapat membuka layar atau menjalankan mutasi, termasuk melalui deep link/callback langsung.
 
-### 4.13 Diskon OWNER dan batas pemakaian bahan
+### 4.13 Diskon OWNER
 - Layar Diskon OWNER: daftar policy, status aktif/periode, tipe nominal/persentase, nilai, item/parfum sasaran, syarat, dan form tambah/edit/nonaktif.
 - Pada keranjang/checkout, KASIR melihat daftar policy yang sedang eligible dan boleh memilih maksimal satu. Tampilkan nilai/manfaat hasil perhitungan sebelum transaksi diselesaikan. KASIR tidak dapat membuat/mengubah policy atau mengetik nominal/persentase diskon sendiri; pilihan policy divalidasi ulang oleh domain.
-- Pengaturan batas pemakaian: OWNER menetapkan batas integer ml per bahan untuk setiap sale line refill.
-- Antrian persetujuan pemakaian: tampilkan bahan, volume yang diminta, batas, kasir, transaksi/cart terkait, dan aksi setujui/tolak dengan autentikasi OWNER.
-- Status pending tidak mengurangi stok. Jika stok tidak cukup, checkout tetap ditolak meskipun batas pemakaian disetujui.
 
 ### 4.14 Katalog Pusat Premium (MVP Lanjutan)
 - Search/filter Brand, Nama Parfum, Gender, notes, keluarga aroma, dan keyword.
@@ -543,7 +540,7 @@ Halaman bottom navigation **Lainnya** disederhanakan menjadi navigasi dua tingka
 Menampilkan **hanya** 7 kategori pengaturan dengan ikon, judul, deskripsi singkat, dan indikator buka:
 1. **Pengaturan Toko**: Profil Toko & Pengaturan Struk, Status Lisensi & Hak Akses, Aktivasi / Perpanjang QR, dan Backup & Restore Data.
 2. **Karyawan & Hak Akses**: satu entri **Pengguna & Hak Akses** untuk pengelolaan akun kasir, PIN individual, ubah nama, reset PIN, status aktif/nonaktif, dan izin individual.
-3. **Produk & Racikan**: Katalog & Harga Jual, Katalog Pusat Premium, Harga Belum Diatur, Resep Racikan, dan Batas Pemakaian Bahan Kasir.
+3. **Produk & Racikan**: Katalog & Harga Jual, Katalog Pusat Premium, Harga Belum Diatur, dan Resep Racikan.
 4. **Transaksi & Layanan**: Diskon Dasar (OWNER), Cuci Botol Gratis (T07), dan Sesi Kas Kasir (T10). Layanan berbayar **Layanan Cuci Botol Metanol** dihapus dari menu ini maupun dari layar Katalog.
 5. **Manajemen Stok**: hub tunggal **Manajemen Stok** (`Tambah Stok`, `Riwayat Pembelian`, `Saldo & Batch` FIFO, dan `Riwayat Stok`), ditambah `Penyesuaian Stok`, `Stock Opname`, dan `Pengeluaran Non-Penjualan`. Menu terpisah `Catat Pembelian` dihapus agar penambahan stok dilakukan langsung dari `Manajemen Stok → Tambah Stok → Form Pembelian → Konfirmasi`. Halaman **Katalog** hanya mengelola identitas & informasi produk tanpa aksi pembelian atau penambahan stok.
 6. **Laporan**: Laporan Keuangan & Stok.
