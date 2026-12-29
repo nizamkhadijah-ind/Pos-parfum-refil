@@ -397,7 +397,8 @@ class T04ViewModel(
                                 wirePayload = wire,
                                 issuedAtEpochMillis = req.issuedAtEpochMillis,
                                 expiresAtEpochMillis = req.expiresAtEpochMillis,
-                                currentSequence = req.currentSequence
+                                currentSequence = req.currentSequence,
+                                pairingCode = req.pairingCode,
                             ),
                             banner = FeedbackBanner(
                                 message = "Permintaan QR berhasil dibuat dan berlaku 10 menit. Kirimkan ke Aplikasi Administrator Platform.",
