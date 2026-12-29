@@ -272,7 +272,8 @@ jobs:
           env_javap = subprocess.check_output(["javap", "-c", "-p", release_env_classes[0]], text=True)
           assert "isDebugSimulationAvailable" in env_javap, "Missing isDebugSimulationAvailable"
           assert "aconst_null" in env_javap, "simulateSignedResponseWire must return null in RELEASE"
-          assert "emptyList" in env_javap, "trustedPublicKeysForBuild must return emptyList in RELEASE fail-closed mode"
+          assert "adm-a88d1f1c78ca" in env_javap, "RELEASE trusted Platform Administrator key ID missing"
+          assert "emptyList" not in env_javap, "RELEASE trusted key registry must not be empty"
           for bad in ["KeyPairGenerator", "ECGenParameterSpec", "PKCS8EncodedKeySpec", "initSign", "ECPrivateKey", "Signature"]:
               assert bad not in env_javap, f"Unexpected token '{bad}' found in RELEASE PlatformQrLicenseEnvironment bytecode"
 
