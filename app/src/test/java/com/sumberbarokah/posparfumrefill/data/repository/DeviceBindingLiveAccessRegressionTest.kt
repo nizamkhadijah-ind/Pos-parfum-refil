@@ -140,7 +140,8 @@ class DeviceBindingLiveAccessRegressionTest {
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = licenseRepo,
             clockProvider = clock,
-            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) }
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         ).executeWire(
             wirePayload = wire,
             pendingRequest = pending,
