@@ -125,7 +125,9 @@ class PosQrDeviceKeyStore(
 
     companion object {
         fun createIfSupported(): PosQrDeviceKeyStore? {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                Build.FINGERPRINT.contains("robolectric", ignoreCase = true)
+            ) return null
             return runCatching {
                 KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
             }.getOrNull()?.let { PosQrDeviceKeyStore() }
