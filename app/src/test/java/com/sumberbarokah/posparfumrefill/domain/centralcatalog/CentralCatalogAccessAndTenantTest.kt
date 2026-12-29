@@ -461,9 +461,16 @@ class CentralCatalogAccessAndTenantTest {
                 provisionedCount++
                 if (!hasEnt) {
                     keyStore.clearKey(tid)
+                    DomainResult.Success(Unit)
                 } else if (!ver.isNullOrBlank() && !sha.isNullOrBlank() && !keyB64.isNullOrBlank()) {
                     keyStore.saveKey(
                         CentralCatalogKeyMaterial(tid, ver, sha, Base64.getDecoder().decode(keyB64))
+                    )
+                } else {
+                    DomainResult.Failure(
+                        code = ErrorCode.VALIDATION_ERROR,
+                        safeMessage = "Material kunci katalog simulasi tidak lengkap.",
+                        retryable = false
                     )
                 }
             }
