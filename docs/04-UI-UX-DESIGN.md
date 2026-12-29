@@ -227,6 +227,14 @@ Wireframe berikut menetapkan struktur dan prioritas informasi, bukan pixel-perfe
 - Tampilkan error aktivasi, lisensi, atau PIN secara spesifik tanpa membocorkan detail rahasia.
 - Jangan tampilkan halaman transaksi sebelum tenant, perangkat, dan sesi pengguna valid.
 
+#### Aktivasi perangkat v2 dan pencocokan Admin
+
+- Setelah membuat QR Request, layar menampilkan QR dan **Kode pencocokan perangkat 8 digit** dalam tipografi monospace tepat di bawah QR.
+- Tampilkan instruksi singkat: "Cocokkan kode ini dengan kode pada Aplikasi Administrator sebelum perangkat diikat."
+- Kode tidak dapat diedit. Jangan tampilkan private key, ECDH material, atau katalog key.
+- Form tempel QR Response menerima response v1/v2. Untuk entitlement katalog Premium, response v2 wajib; kegagalan verifikasi tidak mengaktifkan lisensi atau katalog.
+- Setelah aktivasi berhasil, tampilkan status lisensi dan akses katalog sesuai entitlement. Tidak ada langkah scan QR katalog kedua.
+
 ### 4.2 Beranda Operasional (OWNER dan KASIR)
 
 Susunan HP:
