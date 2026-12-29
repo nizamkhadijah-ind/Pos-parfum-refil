@@ -2,12 +2,19 @@ package com.sumberbarokah.posparfumrefill.presentation.t07
 
 import android.content.Context
 import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
@@ -91,6 +98,7 @@ import com.sumberbarokah.posparfumrefill.presentation.t05.T05ViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -119,9 +127,12 @@ class T07CartAutoRefreshTest {
     private val clock = ClockProvider { now }
     private val ownerPin = "123456"
     private val pinHasher = Pbkdf2PinHasher()
+    private lateinit var viewModelStore: ViewModelStore
     private var activeT05Vm: T05ViewModel? = null
     private var activeT06Vm: T06InventoryViewModel? = null
     private var activeT07Vm: T07CartViewModel? = null
+    private var mountRootScreen by mutableStateOf(true)
+    private var contentMounted = false
 
     private val ownerSession = SessionContext(
         tenantId = tenantId,
@@ -140,6 +151,9 @@ class T07CartAutoRefreshTest {
 
     @Before
     fun setUp() = runBlocking {
+        viewModelStore = ViewModelStore()
+        mountRootScreen = true
+        contentMounted = false
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, PosParfumDatabase::class.java)
             .addCallback(PosParfumDatabase.createIntegrityCallback())
@@ -180,22 +194,40 @@ class T07CartAutoRefreshTest {
 
     @After
     fun tearDown() {
-        runCatching {
-            val start = System.currentTimeMillis()
-            while ((activeT05Vm?.uiState?.value?.isLoading == true ||
-                    activeT06Vm?.uiState?.value?.isLoading == true ||
-                    activeT07Vm?.uiState?.value?.isLoading == true) &&
-                System.currentTimeMillis() - start < 5_000L
-            ) {
+        try {
+            if (contentMounted) {
+                composeRule.runOnIdle { mountRootScreen = false }
+                composeRule.waitForIdle()
+                contentMounted = false
+            }
+
+            val scopeJobs = listOfNotNull(activeT05Vm, activeT06Vm, activeT07Vm)
+                .mapNotNull { it.viewModelScope.coroutineContext[Job] }
+
+            if (::viewModelStore.isInitialized) {
+                viewModelStore.clear()
+            }
+
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (scopeJobs.any { !it.isCompleted }) {
                 drainLooper()
-                Thread.sleep(10)
+                if (System.currentTimeMillis() >= deadline) {
+                    val pendingCount = scopeJobs.count { !it.isCompleted }
+                    throw IllegalStateException(
+                        "Timed out waiting for $pendingCount ViewModel scope job(s) to complete before closing database."
+                    )
+                }
+                Thread.yield()
             }
             drainLooper()
+        } finally {
+            activeT05Vm = null
+            activeT06Vm = null
+            activeT07Vm = null
+            if (::database.isInitialized) {
+                database.close()
+            }
         }
-        activeT05Vm = null
-        activeT06Vm = null
-        activeT07Vm = null
-        database.close()
     }
 
     private fun drainLooper() {
@@ -232,7 +264,10 @@ class T07CartAutoRefreshTest {
             }
         }
 
-        val cartVm = T07CartViewModel(buildT07Deps(fakeCartRepo), ownerSession).also { activeT07Vm = it }
+        val cartVm = ViewModelProvider(
+            viewModelStore,
+            T07CartViewModel.Factory(buildT07Deps(fakeCartRepo), ownerSession)
+        )["t07-refresh-test", T07CartViewModel::class.java].also { activeT07Vm = it }
         val startDeadline = System.currentTimeMillis() + 5_000
         while (System.currentTimeMillis() < startDeadline && (cartVm.uiState.value.cartId == null || cartVm.uiState.value.catalogOptions.isEmpty())) {
             drainLooper()
@@ -332,30 +367,39 @@ class T07CartAutoRefreshTest {
         val readRepo = RoomInventoryReadRepository(database, correctionRepo)
         val cartRepo = RoomCartRepository(database)
 
-        val t05Vm = T05ViewModel(
-            deps = T05Dependencies(
-                searchCatalogUseCase = SearchCatalogUseCase(catalogRepo),
-                getCatalogItemDetailUseCase = GetCatalogItemDetailUseCase(catalogRepo),
-                listInventoryItemsUseCase = ListInventoryItemsUseCase(catalogRepo),
-                createLocalCatalogItemUseCase = CreateLocalCatalogItemUseCase(catalogRepo, clock),
-                updateLocalCatalogItemUseCase = UpdateLocalCatalogItemUseCase(catalogRepo, clock),
-                setCatalogItemActiveUseCase = SetCatalogItemActiveUseCase(catalogRepo, clock),
-                deleteCatalogItemUseCase = DeleteCatalogItemUseCase(catalogRepo, clock),
-                manageProductAliasesUseCase = ManageProductAliasesUseCase(catalogRepo, clock),
-                setItemSellPriceUseCase = SetItemSellPriceUseCase(catalogRepo, catalogRepo, clock),
-                getSellingPriceUseCase = GetSellingPriceUseCase(catalogRepo),
-                createRecipeUseCase = CreateRecipeUseCase(catalogRepo, recipeRepo, clock),
-                updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
-                setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
-                getRecipesUseCase = GetRecipesUseCase(recipeRepo),
-                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo)
-            ),
-            session = ownerSession,
-            storeName = "Toko Wangi",
-            ioDispatcher = Dispatchers.Unconfined
-        ).also { activeT05Vm = it }
+        val t05Deps = T05Dependencies(
+            searchCatalogUseCase = SearchCatalogUseCase(catalogRepo),
+            getCatalogItemDetailUseCase = GetCatalogItemDetailUseCase(catalogRepo),
+            listInventoryItemsUseCase = ListInventoryItemsUseCase(catalogRepo),
+            createLocalCatalogItemUseCase = CreateLocalCatalogItemUseCase(catalogRepo, clock),
+            updateLocalCatalogItemUseCase = UpdateLocalCatalogItemUseCase(catalogRepo, clock),
+            setCatalogItemActiveUseCase = SetCatalogItemActiveUseCase(catalogRepo, clock),
+            deleteCatalogItemUseCase = DeleteCatalogItemUseCase(catalogRepo, clock),
+            manageProductAliasesUseCase = ManageProductAliasesUseCase(catalogRepo, clock),
+            setItemSellPriceUseCase = SetItemSellPriceUseCase(catalogRepo, catalogRepo, clock),
+            getSellingPriceUseCase = GetSellingPriceUseCase(catalogRepo),
+            createRecipeUseCase = CreateRecipeUseCase(catalogRepo, recipeRepo, clock),
+            updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
+            setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
+            getRecipesUseCase = GetRecipesUseCase(recipeRepo),
+            calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo)
+        )
+        val t05Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                require(modelClass.isAssignableFrom(T05ViewModel::class.java))
+                return T05ViewModel(
+                    deps = t05Deps,
+                    session = ownerSession,
+                    storeName = "Toko Wangi",
+                    ioDispatcher = Dispatchers.Unconfined
+                ) as T
+            }
+        }
+        val t05Vm = ViewModelProvider(viewModelStore, t05Factory)["t05-root-test", T05ViewModel::class.java]
+            .also { activeT05Vm = it }
 
-        val t06Vm = T06InventoryViewModel(
+        val t06Factory = T06InventoryViewModel.Factory(
             deps = T06InventoryDependencies(
                 clockProvider = clock,
                 listInventoryItemsUseCase = ListInventoryItemsUseCase(catalogRepo),
@@ -371,18 +415,26 @@ class T07CartAutoRefreshTest {
             ),
             session = ownerSession,
             ioDispatcher = Dispatchers.Unconfined
-        ).also { activeT06Vm = it }
+        )
+        val t06Vm = ViewModelProvider(viewModelStore, t06Factory)["t06-root-test", T06InventoryViewModel::class.java]
+            .also { activeT06Vm = it }
 
-        val t07Vm = T07CartViewModel(buildT07Deps(cartRepo), ownerSession).also { activeT07Vm = it }
+        val t07Vm = ViewModelProvider(
+            viewModelStore,
+            T07CartViewModel.Factory(buildT07Deps(cartRepo), ownerSession)
+        )["t07-root-test", T07CartViewModel::class.java].also { activeT07Vm = it }
 
+        contentMounted = true
         composeRule.setContent {
-            PosParfumTheme {
-                T05RootScreen(
-                    viewModel = t05Vm,
-                    onExitWorkspace = {},
-                    t06ViewModel = t06Vm,
-                    t07ViewModel = t07Vm
-                )
+            if (mountRootScreen) {
+                PosParfumTheme {
+                    T05RootScreen(
+                        viewModel = t05Vm,
+                        onExitWorkspace = {},
+                        t06ViewModel = t06Vm,
+                        t07ViewModel = t07Vm
+                    )
+                }
             }
         }
         composeRule.waitUntil(5_000) {
