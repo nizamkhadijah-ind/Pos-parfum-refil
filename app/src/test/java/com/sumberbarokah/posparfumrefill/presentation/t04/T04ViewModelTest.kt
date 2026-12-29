@@ -43,6 +43,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
+import java.util.Base64
 import org.robolectric.annotation.Config
 import java.security.KeyPair
 import java.security.KeyPairGenerator
