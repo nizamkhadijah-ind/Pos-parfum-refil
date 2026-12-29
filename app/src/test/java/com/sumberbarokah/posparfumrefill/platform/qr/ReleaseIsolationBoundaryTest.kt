@@ -218,31 +218,51 @@ class ReleaseIsolationBoundaryTest {
         assertFalse(verifierSrc.contains("ECPrivateKey"))
     }
     @Test
-    fun releaseTrustedAdministratorKey_matchesPublishedFingerprint_andRejectsInvalidSignature() {
-        val entries = PlatformQrLicenseEnvironment.bridge.trustedPublicKeysForBuild()
-        assertEquals(1, entries.size)
-        val entry = entries.single()
-        assertEquals("adm-a88d1f1c78ca", entry.keyId)
-        assertEquals(EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM, entry.algorithm)
-        assertFalse(entry.revoked)
+    fun releaseTrustedAdministratorKey_sourceMatchesPublishedFingerprint_andRejectsInvalidSignature() {
+        // Unit tests execute the DEBUG source set. Read the RELEASE source directly so this
+        // assertion verifies the actual production registry rather than the debug simulator.
+        val appDir = resolveAppDir()
+        val releaseEnv = File(
+            appDir,
+            "src/release/java/com/sumberbarokah/posparfumrefill/platform/qr/PlatformQrLicenseEnvironment.kt"
+        ).readText()
+        val keyId = Regex("""ADMIN_KEY_ID = "([^"]+)"""")
+            .find(releaseEnv)?.groupValues?.get(1)
+        val algorithm = Regex("""ADMIN_SIGNATURE_ALGORITHM = "([^"]+)"""")
+            .find(releaseEnv)?.groupValues?.get(1)
+        val keyB64 = Regex("""ADMIN_PUBLIC_KEY_SPKI_BASE64 =\s*((?:"[^"]*"\s*\+?\s*)+)""")
+            .find(releaseEnv)?.groupValues?.get(1)
+            ?.let { Regex(""""([^"]+)"""").findAll(it).joinToString("") { match -> match.groupValues[1] } }
+            ?: error("Release trusted public key Base64 tidak ditemukan.")
 
+        assertEquals("adm-a88d1f1c78ca", keyId)
+        assertEquals(EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM, algorithm)
+        assertTrue(releaseEnv.contains("listOf(trustedAdministratorKey)"))
+        assertFalse(releaseEnv.contains("emptyList()"))
+
+        val spkiBytes = java.util.Base64.getDecoder().decode(keyB64)
         val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(entry.spkiPublicKeyBytes)
+            .digest(spkiBytes)
             .joinToString("") { "%02x".format(it) }
         assertEquals(
             "19aadc59724bf21f7deb03c1ecc6594a0d0435244c2ef7be63bbce109cc01483",
             fingerprint
         )
 
-        val verifier = EcdsaQrSignatureVerifier()
+        val entry = TrustedPublicKeyEntry(
+            keyId = requireNotNull(keyId),
+            algorithm = requireNotNull(algorithm),
+            spkiPublicKeyBytes = spkiBytes,
+            revoked = false
+        )
         assertFalse(
-            verifier.verify(
+            EcdsaQrSignatureVerifier().verify(
                 payloadBytes = "POSQR-RES|v1|test".toByteArray(),
                 signatureBytes = byteArrayOf(1, 2, 3),
                 keyEntry = entry
             )
         )
-        val registry = com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry(entries)
+        val registry = com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry(listOf(entry))
         assertEquals(null, registry.findActive("unknown-admin-key"))
         assertEquals(entry, registry.findActive(entry.keyId))
     }
