@@ -309,7 +309,7 @@ Aturan:
 
 ## 7. Kontrak Pembelian dan Persediaan
 
-**Use cases:** `RecordPurchase`, `GetPurchaseDetail`, `CorrectPurchase`, `GetPurchaseCorrectionHistory`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`, `CreateStockOpname`, `ApproveStockOpname`, `RecordNonSaleStockOut`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
+**Use cases:** `RecordPurchase`, `GetPurchaseDetail`, `CorrectPurchase`, `GetPurchaseCorrectionHistory`, `GetInventoryBalance`, `GetInventoryLedger`, `CreateStockAdjustment`, `CreateStockOpname`, `ApproveStockOpname`, `RecordNonSaleStockOut`.
 
 - Pembelian dan perubahan stok masuk hanya OWNER.
 - OWNER menyimpan satu nota pembelian multi-baris secara langsung; penyimpanan membuat `purchase`, `purchase_line`, `inventory_batch`, dan `inventory_ledger` dalam satu transaksi atomik. Tidak ada antrean persetujuan penerimaan stok.
