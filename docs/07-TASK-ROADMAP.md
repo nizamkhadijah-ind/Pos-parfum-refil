@@ -803,14 +803,15 @@ Acceptance Criteria tambahan:
 - Test interop dengan Admin lulus untuk valid device, wrong device, tampering, replay, mismatch, dan retry.
 - Secret produksi belum dipasang sebelum interop test kedua repo lulus.
 
-## P2-A — Provisioning Envelope Kunci Katalog untuk Administrator
+## P2-A — Sinkronisasi Kunci Katalog untuk Build POS dan Administrator
 
-**Prasyarat:** Admin P2-A import envelope telah selesai; Admin public key provisioning sudah diekspor dan diverifikasi.
-**Target file:** workflow POS catalog generation; script pipeline catalog; artifact upload; workflow assertions dan pipeline tests.
+**Prasyarat:** Admin P2 issuer envelope dan POS P2 unwrap/device binding telah LULUS.
+**Target file:** workflow Administrator Release; provider kunci tertanam; workflow POS catalog generation; script pipeline; workflow assertions dan tests.
 **Acceptance Criteria:**
-- Workflow memakai secret `CENTRAL_CATALOG_PRODUCTION_KEY_B64` dan `ADMIN_CATALOG_PROVISIONING_PUBLIC_KEY_B64` hanya di runner.
-- Kedua secret tidak pernah dicetak, disimpan sebagai artifact plaintext, atau dimasukkan ke APK/source.
-- Workflow menghasilkan encrypted catalog asset untuk POS dan provisioning envelope untuk Admin dari AES key/catalog version/hash yang sama.
-- Provisioning envelope dienkripsi untuk Admin public key fingerprint yang ditetapkan dan diunggah sebagai artifact terpisah.
-- Missing/invalid secret, public key fingerprint mismatch, key length bukan 32 byte, atau asset metadata mismatch membuat Release gagal tertutup.
-- Build Release tetap menyertakan encrypted central catalog; tidak ada fallback Debug/plaintext.
+- Workflow Administrator memakai secret `ADMIN_CATALOG_PRODUCTION_KEY_B64`; workflow POS memakai `CENTRAL_CATALOG_PRODUCTION_KEY_B64`.
+- Kedua secrets berisi byte AES-256 yang sama (32 byte); fingerprint diverifikasi terhadap metadata katalog.
+- Kunci ditanam hanya ke APK Administrator; APK POS hanya memuat asset katalog terenkripsi.
+- Tidak ada provisioning artifact atau public key provisioning Admin.
+- Missing/invalid secret, key length salah, fingerprint mismatch, atau metadata asset mismatch membuat kedua build gagal tertutup.
+- Tidak ada plaintext key di Git, log, artifact perantara, database, backup, atau APK POS.
+- Risiko ekstraksi kunci dari APK Administrator diterima dan didokumentasikan; tidak boleh diklaim mustahil diekstrak.
