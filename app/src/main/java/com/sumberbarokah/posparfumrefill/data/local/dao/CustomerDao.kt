@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.sumberbarokah.posparfumrefill.data.local.entity.CustomerProfileEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleTransactionEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CustomerDao {
@@ -25,6 +26,15 @@ interface CustomerDao {
         """
     )
     suspend fun getById(tenantId: String, customerId: String): CustomerProfileEntity?
+
+    @Query(
+        """
+        SELECT * FROM customer_profile
+        WHERE tenant_id = :tenantId AND id = :customerId
+        LIMIT 1
+        """
+    )
+    fun observeById(tenantId: String, customerId: String): Flow<CustomerProfileEntity?>
 
     @Query(
         """
@@ -79,6 +89,39 @@ interface CustomerDao {
 
     @Query(
         """
+        SELECT * FROM customer_profile
+        WHERE tenant_id = :tenantId
+          AND (:activeOnly = 0 OR is_active = 1)
+          AND (:inactiveOnly = 0 OR is_active = 0)
+          AND (
+              :hasQuery = 0
+              OR LOWER(member_number) LIKE :textPattern ESCAPE '\'
+              OR LOWER(name) LIKE :textPattern ESCAPE '\'
+              OR (
+                  phone IS NOT NULL AND (
+                      phone LIKE :rawPhonePattern ESCAPE '\'
+                      OR (:hasNormalizedPhone = 1 AND phone LIKE :normalizedPhonePattern ESCAPE '\')
+                  )
+              )
+          )
+        ORDER BY is_active DESC, member_number DESC
+        LIMIT :limit
+        """
+    )
+    fun observeCustomers(
+        tenantId: String,
+        activeOnly: Int,
+        inactiveOnly: Int,
+        hasQuery: Int,
+        textPattern: String,
+        rawPhonePattern: String,
+        hasNormalizedPhone: Int,
+        normalizedPhonePattern: String,
+        limit: Int
+    ): Flow<List<CustomerProfileEntity>>
+
+    @Query(
+        """
         SELECT member_number FROM customer_profile
         WHERE tenant_id = :tenantId
         """
@@ -98,6 +141,20 @@ interface CustomerDao {
         customerId: String,
         limit: Int = 50
     ): List<SaleTransactionEntity>
+
+    @Query(
+        """
+        SELECT * FROM sale_transaction
+        WHERE tenant_id = :tenantId AND customer_id = :customerId
+        ORDER BY settled_at DESC, created_at DESC
+        LIMIT :limit
+        """
+    )
+    fun observeTransactionsForCustomer(
+        tenantId: String,
+        customerId: String,
+        limit: Int = 50
+    ): Flow<List<SaleTransactionEntity>>
 
     @Query(
         """

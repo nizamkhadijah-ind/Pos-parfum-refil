@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
@@ -79,7 +78,6 @@ fun T16CustomerScreen(
     isWide: Boolean,
     onSearchChange: (String) -> Unit,
     onSelectFilter: (CustomerStatusFilter) -> Unit,
-    onRefresh: () -> Unit,
     onOpenCreate: () -> Unit,
     onSelectCustomer: (String) -> Unit,
     onCloseDetail: () -> Unit,
@@ -158,7 +156,6 @@ fun T16CustomerScreen(
                     state = state,
                     onSearchChange = onSearchChange,
                     onSelectFilter = onSelectFilter,
-                    onRefresh = onRefresh,
                     onOpenCreate = onOpenCreate,
                     onOpenCrmHub = onOpenCrmHub,
                     onSelectCustomer = onSelectCustomer,
@@ -247,7 +244,6 @@ fun T16CustomerScreen(
                     state = state,
                     onSearchChange = onSearchChange,
                     onSelectFilter = onSelectFilter,
-                    onRefresh = onRefresh,
                     onOpenCreate = onOpenCreate,
                     onOpenCrmHub = onOpenCrmHub,
                     onSelectCustomer = onSelectCustomer,
@@ -265,7 +261,6 @@ private fun CustomerListPane(
     state: T16CustomerUiState,
     onSearchChange: (String) -> Unit,
     onSelectFilter: (CustomerStatusFilter) -> Unit,
-    onRefresh: () -> Unit,
     onOpenCreate: () -> Unit,
     onOpenCrmHub: (() -> Unit)? = null,
     onSelectCustomer: (String) -> Unit,
@@ -290,15 +285,6 @@ private fun CustomerListPane(
                     text = "Format nomor member tetap: CST",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(
-                onClick = onRefresh,
-                modifier = Modifier.testTag("t16_refresh_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Muat ulang daftar pelanggan"
                 )
             }
             if (state.isOwner) {
@@ -403,7 +389,7 @@ private fun CustomerListPane(
             }
         }
 
-        if (state.isLoading) {
+        if (state.isLoading && state.customers.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

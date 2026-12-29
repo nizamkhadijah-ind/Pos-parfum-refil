@@ -8,6 +8,8 @@ import com.sumberbarokah.posparfumrefill.domain.customer.CustomerTransactionSumm
 import com.sumberbarokah.posparfumrefill.domain.customer.GetCustomerDetailUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.LinkAnonymousTransactionUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.ListUnlinkedTransactionsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.ObserveCustomerDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.ObserveCustomersUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.SetCustomerActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.UpdateCustomerUseCase
@@ -17,7 +19,9 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 
 data class T16Dependencies(
     val searchCustomersUseCase: SearchCustomersUseCase,
+    val observeCustomersUseCase: ObserveCustomersUseCase,
     val getCustomerDetailUseCase: GetCustomerDetailUseCase,
+    val observeCustomerDetailUseCase: ObserveCustomerDetailUseCase,
     val createCustomerUseCase: CreateCustomerUseCase,
     val updateCustomerUseCase: UpdateCustomerUseCase,
     val setCustomerActiveUseCase: SetCustomerActiveUseCase,

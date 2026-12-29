@@ -30,6 +30,13 @@ import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
@@ -79,30 +86,17 @@ class RoomCustomerRepository(
         if (guard is DomainResult.Failure) {
             guard
         } else {
-            val isOwner = session.role == UserRole.OWNER
-            val effectiveFilter = if (isOwner) statusFilter else CustomerStatusFilter.ACTIVE_ONLY
-            val activeOnly = if (effectiveFilter == CustomerStatusFilter.ACTIVE_ONLY) 1 else 0
-            val inactiveOnly = if (effectiveFilter == CustomerStatusFilter.INACTIVE_ONLY) 1 else 0
-            val safeLimit = limit.coerceIn(1, 500)
-
-            val queryTrimmed = query.trim()
-            val hasQuery = if (queryTrimmed.isEmpty()) 0 else 1
-            val textPattern = if (hasQuery == 1) toContainsLikePattern(queryTrimmed.lowercase()) else ""
-            val rawPhonePattern = if (hasQuery == 1) toContainsLikePattern(queryTrimmed) else ""
-            val phoneQuery = if (hasQuery == 1) CustomerPhoneNormalizer.normalizeForSearch(queryTrimmed) else null
-            val hasNormalizedPhone = if (phoneQuery != null) 1 else 0
-            val normalizedPhonePattern = if (phoneQuery != null) toContainsLikePattern(phoneQuery) else ""
-
+            val params = buildCustomerSearchParams(session, query, statusFilter, limit)
             val rows = customerDao.listCustomers(
                 tenantId = session.tenantId.value,
-                activeOnly = activeOnly,
-                inactiveOnly = inactiveOnly,
-                hasQuery = hasQuery,
-                textPattern = textPattern,
-                rawPhonePattern = rawPhonePattern,
-                hasNormalizedPhone = hasNormalizedPhone,
-                normalizedPhonePattern = normalizedPhonePattern,
-                limit = safeLimit
+                activeOnly = params.activeOnly,
+                inactiveOnly = params.inactiveOnly,
+                hasQuery = params.hasQuery,
+                textPattern = params.textPattern,
+                rawPhonePattern = params.rawPhonePattern,
+                hasNormalizedPhone = params.hasNormalizedPhone,
+                normalizedPhonePattern = params.normalizedPhonePattern,
+                limit = params.limit
             )
             DomainResult.Success(rows.map { it.toDomainRecord() })
         }
@@ -113,6 +107,57 @@ class RoomCustomerRepository(
             code = ErrorCode.DATABASE_WRITE_FAILED,
             safeMessage = "Gagal membaca daftar pelanggan dari penyimpanan lokal."
         )
+    }
+
+    override fun observeCustomers(
+        session: SessionContext,
+        query: String,
+        statusFilter: CustomerStatusFilter,
+        limit: Int
+    ): Flow<DomainResult<List<CustomerProfileRecord>>> = flow {
+        val guard = LiveAccessGuard.verify(
+            database = database,
+            session = session,
+            nowEpochMillis = clockProvider.nowEpochMillis(),
+            requireOwner = false,
+            requiredPermissions = setOf(CustomerConstants.PERMISSION_VIEW_CUSTOMERS),
+            requiredEntitlement = LicenseEntitlement.VIEW_HISTORY,
+            expectedMonotonicWallTimeMillis = monotonicExpectedWallTimeProvider()
+        )
+        if (guard is DomainResult.Failure) {
+            emit(guard)
+            return@flow
+        }
+        val params = buildCustomerSearchParams(session, query, statusFilter, limit)
+        emitAll(
+            customerDao.observeCustomers(
+                tenantId = session.tenantId.value,
+                activeOnly = params.activeOnly,
+                inactiveOnly = params.inactiveOnly,
+                hasQuery = params.hasQuery,
+                textPattern = params.textPattern,
+                rawPhonePattern = params.rawPhonePattern,
+                hasNormalizedPhone = params.hasNormalizedPhone,
+                normalizedPhonePattern = params.normalizedPhonePattern,
+                limit = params.limit
+            )
+                .distinctUntilChanged()
+                .map { rows ->
+                    DomainResult.Success(rows.map { it.toDomainRecord() }) as DomainResult<List<CustomerProfileRecord>>
+                }
+        )
+    }.catch { error ->
+        if (error is CancellationException) throw error
+        if (error is SQLiteException) {
+            emit(
+                DomainResult.Failure(
+                    code = ErrorCode.DATABASE_WRITE_FAILED,
+                    safeMessage = "Gagal membaca daftar pelanggan dari penyimpanan lokal."
+                )
+            )
+        } else {
+            throw error
+        }
     }
 
     override suspend fun getCustomerDetail(
@@ -164,6 +209,70 @@ class RoomCustomerRepository(
             code = ErrorCode.DATABASE_WRITE_FAILED,
             safeMessage = "Gagal memuat detail pelanggan dari penyimpanan lokal."
         )
+    }
+
+    override fun observeCustomerDetail(
+        session: SessionContext,
+        customerId: String
+    ): Flow<DomainResult<CustomerDetailRecord>> = flow {
+        val guard = LiveAccessGuard.verify(
+            database = database,
+            session = session,
+            nowEpochMillis = clockProvider.nowEpochMillis(),
+            requireOwner = false,
+            requiredPermissions = setOf(CustomerConstants.PERMISSION_VIEW_CUSTOMERS),
+            requiredEntitlement = LicenseEntitlement.VIEW_HISTORY,
+            expectedMonotonicWallTimeMillis = monotonicExpectedWallTimeProvider()
+        )
+        if (guard is DomainResult.Failure) {
+            emit(guard)
+            return@flow
+        }
+        val cleanId = customerId.trim()
+        if (cleanId.isEmpty()) {
+            emit(
+                DomainResult.Failure(
+                    code = ErrorCode.CUSTOMER_NOT_FOUND,
+                    safeMessage = "Profil pelanggan tidak ditemukan pada toko aktif."
+                )
+            )
+            return@flow
+        }
+        val tenantId = session.tenantId.value
+        val detailFlow = combine(
+            customerDao.observeById(tenantId, cleanId).distinctUntilChanged(),
+            customerDao.observeTransactionsForCustomer(tenantId, cleanId, limit = 50).distinctUntilChanged()
+        ) { entity, transactions ->
+            when {
+                entity == null -> DomainResult.Failure(
+                    code = ErrorCode.CUSTOMER_NOT_FOUND,
+                    safeMessage = "Profil pelanggan tidak ditemukan pada toko aktif."
+                )
+                session.role != UserRole.OWNER && entity.isActive != 1 -> DomainResult.Failure(
+                    code = ErrorCode.CUSTOMER_INACTIVE,
+                    safeMessage = "Profil pelanggan sedang nonaktif."
+                )
+                else -> DomainResult.Success(
+                    CustomerDetailRecord(
+                        profile = entity.toDomainRecord(),
+                        recentTransactions = transactions.map { it.toCustomerTransactionSummary() }
+                    )
+                )
+            }
+        }.distinctUntilChanged()
+        emitAll(detailFlow)
+    }.catch { error ->
+        if (error is CancellationException) throw error
+        if (error is SQLiteException) {
+            emit(
+                DomainResult.Failure(
+                    code = ErrorCode.DATABASE_WRITE_FAILED,
+                    safeMessage = "Gagal memuat detail pelanggan dari penyimpanan lokal."
+                )
+            )
+        } else {
+            throw error
+        }
     }
 
     override suspend fun createCustomer(
@@ -737,4 +846,47 @@ class RoomCustomerRepository(
             grandTotal = grandTotal,
             settledAtEpochMillis = settledAt
         )
+
+    private data class CustomerSearchParams(
+        val activeOnly: Int,
+        val inactiveOnly: Int,
+        val hasQuery: Int,
+        val textPattern: String,
+        val rawPhonePattern: String,
+        val hasNormalizedPhone: Int,
+        val normalizedPhonePattern: String,
+        val limit: Int
+    )
+
+    private fun buildCustomerSearchParams(
+        session: SessionContext,
+        query: String,
+        statusFilter: CustomerStatusFilter,
+        limit: Int
+    ): CustomerSearchParams {
+        val isOwner = session.role == UserRole.OWNER
+        val effectiveFilter = if (isOwner) statusFilter else CustomerStatusFilter.ACTIVE_ONLY
+        val activeOnly = if (effectiveFilter == CustomerStatusFilter.ACTIVE_ONLY) 1 else 0
+        val inactiveOnly = if (effectiveFilter == CustomerStatusFilter.INACTIVE_ONLY) 1 else 0
+        val safeLimit = limit.coerceIn(1, 500)
+
+        val queryTrimmed = query.trim()
+        val hasQuery = if (queryTrimmed.isEmpty()) 0 else 1
+        val textPattern = if (hasQuery == 1) toContainsLikePattern(queryTrimmed.lowercase()) else ""
+        val rawPhonePattern = if (hasQuery == 1) toContainsLikePattern(queryTrimmed) else ""
+        val phoneQuery = if (hasQuery == 1) CustomerPhoneNormalizer.normalizeForSearch(queryTrimmed) else null
+        val hasNormalizedPhone = if (phoneQuery != null) 1 else 0
+        val normalizedPhonePattern = if (phoneQuery != null) toContainsLikePattern(phoneQuery) else ""
+
+        return CustomerSearchParams(
+            activeOnly = activeOnly,
+            inactiveOnly = inactiveOnly,
+            hasQuery = hasQuery,
+            textPattern = textPattern,
+            rawPhonePattern = rawPhonePattern,
+            hasNormalizedPhone = hasNormalizedPhone,
+            normalizedPhonePattern = normalizedPhonePattern,
+            limit = safeLimit
+        )
+    }
 }

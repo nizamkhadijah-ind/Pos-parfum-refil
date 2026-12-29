@@ -76,6 +76,8 @@ import com.sumberbarokah.posparfumrefill.domain.customer.CreateCustomerUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.GetCustomerDetailUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.LinkAnonymousTransactionUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.ListUnlinkedTransactionsUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.ObserveCustomerDetailUseCase
+import com.sumberbarokah.posparfumrefill.domain.customer.ObserveCustomersUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.SetCustomerActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.customer.UpdateCustomerUseCase
@@ -969,7 +971,9 @@ class T04AppContainer(context: Context) {
         return DomainResult.Success(
             T16Dependencies(
                 searchCustomersUseCase = SearchCustomersUseCase(customerRepo),
+                observeCustomersUseCase = ObserveCustomersUseCase(customerRepo),
                 getCustomerDetailUseCase = GetCustomerDetailUseCase(customerRepo),
+                observeCustomerDetailUseCase = ObserveCustomerDetailUseCase(customerRepo),
                 createCustomerUseCase = CreateCustomerUseCase(customerRepo),
                 updateCustomerUseCase = UpdateCustomerUseCase(customerRepo),
                 setCustomerActiveUseCase = SetCustomerActiveUseCase(customerRepo),

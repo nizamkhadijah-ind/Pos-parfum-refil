@@ -2,6 +2,7 @@ package com.sumberbarokah.posparfumrefill.domain.customer
 
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+import kotlinx.coroutines.flow.Flow
 
 interface CustomerRepository {
     suspend fun searchCustomers(
@@ -11,10 +12,22 @@ interface CustomerRepository {
         limit: Int = 200
     ): DomainResult<List<CustomerProfileRecord>>
 
+    fun observeCustomers(
+        session: SessionContext,
+        query: String = "",
+        statusFilter: CustomerStatusFilter = CustomerStatusFilter.ALL,
+        limit: Int = 200
+    ): Flow<DomainResult<List<CustomerProfileRecord>>>
+
     suspend fun getCustomerDetail(
         session: SessionContext,
         customerId: String
     ): DomainResult<CustomerDetailRecord>
+
+    fun observeCustomerDetail(
+        session: SessionContext,
+        customerId: String
+    ): Flow<DomainResult<CustomerDetailRecord>>
 
     suspend fun createCustomer(
         session: SessionContext,
@@ -53,12 +66,30 @@ class SearchCustomersUseCase(private val repository: CustomerRepository) {
         repository.searchCustomers(session, query, statusFilter, limit)
 }
 
+class ObserveCustomersUseCase(private val repository: CustomerRepository) {
+    fun execute(
+        session: SessionContext,
+        query: String = "",
+        statusFilter: CustomerStatusFilter = CustomerStatusFilter.ALL,
+        limit: Int = 200
+    ): Flow<DomainResult<List<CustomerProfileRecord>>> =
+        repository.observeCustomers(session, query, statusFilter, limit)
+}
+
 class GetCustomerDetailUseCase(private val repository: CustomerRepository) {
     suspend fun execute(
         session: SessionContext,
         customerId: String
     ): DomainResult<CustomerDetailRecord> =
         repository.getCustomerDetail(session, customerId)
+}
+
+class ObserveCustomerDetailUseCase(private val repository: CustomerRepository) {
+    fun execute(
+        session: SessionContext,
+        customerId: String
+    ): Flow<DomainResult<CustomerDetailRecord>> =
+        repository.observeCustomerDetail(session, customerId)
 }
 
 class CreateCustomerUseCase(private val repository: CustomerRepository) {

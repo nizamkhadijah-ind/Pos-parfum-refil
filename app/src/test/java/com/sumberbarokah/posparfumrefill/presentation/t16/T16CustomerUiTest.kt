@@ -3,6 +3,8 @@ package com.sumberbarokah.posparfumrefill.presentation.t16
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -85,7 +87,6 @@ class T16CustomerUiTest {
                     isWide = false,
                     onSearchChange = {},
                     onSelectFilter = {},
-                    onRefresh = {},
                     onOpenCreate = { addClicked = true },
                     onSelectCustomer = {},
                     onCloseDetail = {},
@@ -104,6 +105,12 @@ class T16CustomerUiTest {
         assertEquals(0, composeRule.onAllNodesWithText("Gabung", substring = true).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("CSV", substring = true).fetchSemanticsNodes().size)
 
+        assertEquals(0, composeRule.onAllNodesWithTag("t16_refresh_button").fetchSemanticsNodes().size)
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithContentDescription("Muat ulang daftar pelanggan").fetchSemanticsNodes().size
+        )
+
         composeRule.onNodeWithTag("t16_add_customer_button").performClick()
         assertTrue(addClicked)
     }
@@ -120,7 +127,6 @@ class T16CustomerUiTest {
                     isWide = false,
                     onSearchChange = {},
                     onSelectFilter = {},
-                    onRefresh = {},
                     onOpenCreate = {},
                     onSelectCustomer = {},
                     onCloseDetail = {},
@@ -134,6 +140,7 @@ class T16CustomerUiTest {
 
         composeRule.onNodeWithTag("t16_cashier_readonly_badge").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Tambah").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("t16_refresh_button").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -174,7 +181,6 @@ class T16CustomerUiTest {
                     isWide = false,
                     onSearchChange = {},
                     onSelectFilter = {},
-                    onRefresh = {},
                     onOpenCreate = {},
                     onSelectCustomer = {},
                     onCloseDetail = {},
@@ -220,7 +226,6 @@ class T16CustomerUiTest {
                     isWide = false,
                     onSearchChange = {},
                     onSelectFilter = {},
-                    onRefresh = {},
                     onOpenCreate = {},
                     onSelectCustomer = {},
                     onCloseDetail = {},

@@ -32,6 +32,7 @@ import com.sumberbarokah.posparfumrefill.domain.customer.LinkAnonymousTransactio
 import com.sumberbarokah.posparfumrefill.domain.customer.PhoneNormalizationResult
 import com.sumberbarokah.posparfumrefill.domain.customer.SetCustomerActiveInput
 import com.sumberbarokah.posparfumrefill.domain.customer.UpdateCustomerInput
+import com.sumberbarokah.posparfumrefill.domain.customer.merge.MergeCustomersInput
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryCostConstants
 import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
@@ -55,7 +56,10 @@ import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapsh
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -529,6 +533,127 @@ class RoomCustomerRepositoryTest {
         val capped = (customerRepo.listUnlinkedTransactions(ownerA, query = "", limit = 200) as DomainResult.Success).data
         assertEquals(200, capped.size)
         assertEquals("TRX-BULK-000225", capped.first().transactionNumber)
+    }
+
+    @Test
+    fun observeCustomersAndDetail_reactAutomaticallyToCreateUpdateStatusMergeLinkAndFilters() = runBlocking {
+        val ownerA = ownerSession(tenantA, ownerA, deviceA)
+        val cashierA = cashierSession(tenantA, cashierA, deviceA)
+        val ownerB = ownerSession(tenantB, ownerB, deviceB)
+        val mergeRepo = RoomCustomerMergeRepository(database, clock, idGenerator = { "mrg-${++seq}" })
+
+        val ownerAllFlow = customerRepo.observeCustomers(ownerA, query = "", statusFilter = CustomerStatusFilter.ALL)
+        val ownerActiveSariFlow = customerRepo.observeCustomers(ownerA, query = "Sari", statusFilter = CustomerStatusFilter.ACTIVE_ONLY)
+        val cashierAllRequestedFlow = customerRepo.observeCustomers(cashierA, query = "", statusFilter = CustomerStatusFilter.ALL)
+        val tenantBFlow = customerRepo.observeCustomers(ownerB, query = "", statusFilter = CustomerStatusFilter.ALL)
+
+        // 1. Initial emission is empty
+        val initial = withTimeout(5_000L) { ownerAllFlow.first() } as DomainResult.Success
+        assertTrue(initial.data.isEmpty())
+
+        // 2. Create customer -> emitted automatically
+        val c1 = (customerRepo.createCustomer(ownerA, CreateCustomerInput(name = "Sari Melati", phone = "081211110001")) as DomainResult.Success).data
+        val afterCreate = withTimeout(5_000L) {
+            ownerAllFlow.first { it is DomainResult.Success && it.data.any { r -> r.id == c1.id } }
+        } as DomainResult.Success
+        assertEquals(listOf(c1.id), afterCreate.data.map { it.id })
+
+        // Filtered Flow matches Sari; adding unrelated customer keeps filter intact
+        val c2 = (customerRepo.createCustomer(ownerA, CreateCustomerInput(name = "Budi Santoso", phone = "081211110002")) as DomainResult.Success).data
+        val filteredAfterC2 = withTimeout(5_000L) { ownerActiveSariFlow.first() } as DomainResult.Success
+        assertEquals(listOf(c1.id), filteredAfterC2.data.map { it.id })
+
+        // Tenant B remains isolated
+        val tenantBRows = withTimeout(5_000L) { tenantBFlow.first() } as DomainResult.Success
+        assertTrue(tenantBRows.data.isEmpty())
+
+        // 3. Update profile -> list and detail Flows update automatically
+        val c1DetailFlow = customerRepo.observeCustomerDetail(ownerA, c1.id)
+        val c1CashierDetailFlow = customerRepo.observeCustomerDetail(cashierA, c1.id)
+        customerRepo.updateCustomer(
+            ownerA,
+            UpdateCustomerInput(c1.id, name = "Sari Wijaya", phone = "081211119999", address = "Jl. Baru 10", whatsappMarketingConsent = false)
+        )
+        val updatedList = withTimeout(5_000L) {
+            ownerAllFlow.first { it is DomainResult.Success && it.data.any { r -> r.id == c1.id && r.name == "Sari Wijaya" } }
+        } as DomainResult.Success
+        assertEquals(updatedList.data.size, updatedList.data.distinctBy { it.id }.size)
+        val updatedDetail = withTimeout(5_000L) {
+            c1DetailFlow.first { it is DomainResult.Success && it.data.profile.name == "Sari Wijaya" }
+        } as DomainResult.Success
+        assertEquals("6281211119999", updatedDetail.data.profile.normalizedPhone)
+
+        // 4. Link anonymous transaction -> detail Flow reflects it automatically
+        OpenCashSessionUseCase(cashRepo).execute(cashierA, OpenCashSessionInput(Rupiah(100_000L)))
+        val cart = (GetOrCreateActiveCartUseCase(cartRepo, clock).execute(cashierA) as DomainResult.Success).data
+        AddCartLineUseCase(cartRepo, clock).execute(
+            cashierA,
+            AddCartLineInput(
+                cartId = cart.id,
+                productId = bottleProdId,
+                inventoryItemId = invBottleId,
+                itemType = SaleItemType.BOTTLE,
+                quantity = 1,
+                unitPriceSnapshot = Rupiah(15_000L)
+            )
+        )
+        val tx = (CheckoutCartUseCase(checkoutRepo).execute(
+            cashierA,
+            CheckoutCartInput(
+                cartId = cart.id,
+                checkoutAttemptId = "attempt-reactive-link-1",
+                customerName = "Pelanggan Umum",
+                customerContact = "081299990000",
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(15_000L)))
+            )
+        ) as DomainResult.Success).data
+        assertTrue(
+            customerRepo.linkAnonymousTransaction(
+                ownerA,
+                LinkAnonymousTransactionInput(tx.transactionId, c1.id, "Klaim struk")
+            ) is DomainResult.Success
+        )
+        val detailWithTx = withTimeout(5_000L) {
+            c1DetailFlow.first { it is DomainResult.Success && it.data.recentTransactions.any { t -> t.transactionId == tx.transactionId } }
+        } as DomainResult.Success
+        assertEquals(tx.transactionNumber, detailWithTx.data.recentTransactions.first().transactionNumber)
+
+        // 5. Deactivate c1 -> ACTIVE_ONLY filter and CASHIER view exclude c1 automatically
+        customerRepo.setCustomerActive(ownerA, SetCustomerActiveInput(c1.id, isActive = false, reason = "Sementara nonaktif"))
+        val sariActiveAfterDeactivate = withTimeout(5_000L) {
+            ownerActiveSariFlow.first { it is DomainResult.Success && it.data.isEmpty() }
+        } as DomainResult.Success
+        assertTrue(sariActiveAfterDeactivate.data.isEmpty())
+        val cashierListAfterDeactivate = withTimeout(5_000L) {
+            cashierAllRequestedFlow.first { it is DomainResult.Success && it.data.none { r -> r.id == c1.id } }
+        } as DomainResult.Success
+        assertEquals(listOf(c2.id), cashierListAfterDeactivate.data.map { it.id })
+        val cashierInactiveDetail = withTimeout(5_000L) {
+            c1CashierDetailFlow.filter { it is DomainResult.Failure }.first()
+        } as DomainResult.Failure
+        assertEquals(ErrorCode.CUSTOMER_INACTIVE, cashierInactiveDetail.code)
+
+        // 6. Reactivate c1 and merge duplicate source c2 -> c1; source reflects inactive automatically
+        customerRepo.setCustomerActive(ownerA, SetCustomerActiveInput(c1.id, isActive = true, reason = "Aktif lagi"))
+        val mergeRes = mergeRepo.mergeCustomers(
+            ownerA,
+            MergeCustomersInput(
+                targetCustomerId = c1.id,
+                sourceCustomerId = c2.id,
+                reason = "Profil duplikat",
+                adoptSourcePhoneIfTargetEmpty = false
+            )
+        )
+        assertTrue(mergeRes is DomainResult.Success)
+        val afterMerge = withTimeout(5_000L) {
+            ownerAllFlow.first { res ->
+                res is DomainResult.Success &&
+                    res.data.any { it.id == c1.id && it.isActive } &&
+                    res.data.any { it.id == c2.id && !it.isActive }
+            }
+        } as DomainResult.Success
+        assertEquals(2, afterMerge.data.size)
+        assertEquals(afterMerge.data.size, afterMerge.data.distinctBy { it.id }.size)
     }
 
     private suspend fun seedBaseData() {

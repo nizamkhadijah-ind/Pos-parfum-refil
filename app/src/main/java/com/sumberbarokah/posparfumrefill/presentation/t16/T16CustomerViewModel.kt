@@ -17,13 +17,19 @@ import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class T16CustomerViewModel(
     private val deps: T16Dependencies,
     private val session: SessionContext
@@ -38,73 +44,122 @@ class T16CustomerViewModel(
     private val _uiState = MutableStateFlow(
         T16CustomerUiState(
             session = session,
-            statusFilter = initialFilter
+            statusFilter = initialFilter,
+            isLoading = true
         )
     )
     val uiState: StateFlow<T16CustomerUiState> = _uiState.asStateFlow()
 
-    private var loadJob: Job? = null
+    private val queryFlow = MutableStateFlow("")
+    private val filterFlow = MutableStateFlow(initialFilter)
+    private val selectedCustomerIdFlow = MutableStateFlow<String?>(null)
+    private var hasLoadedCustomersOnce = false
     private var unlinkedJob: Job? = null
 
     init {
-        loadCustomers()
+        observeCustomers()
+        observeSelectedDetail()
     }
 
-    fun loadCustomers() {
-        loadJob?.cancel()
-        val current = _uiState.value
-        loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            when (
-                val res = deps.searchCustomersUseCase.execute(
-                    session = session,
-                    query = current.searchQuery,
-                    statusFilter = if (current.isOwner) current.statusFilter else CustomerStatusFilter.ACTIVE_ONLY
-                )
-            ) {
-                is DomainResult.Success -> _uiState.update {
-                    it.copy(isLoading = false, customers = res.data)
+    private fun observeCustomers() {
+        viewModelScope.launch {
+            combine(
+                queryFlow,
+                filterFlow
+            ) { query, filter ->
+                val effectiveFilter = if (session.role == UserRole.OWNER) {
+                    filter
+                } else {
+                    CustomerStatusFilter.ACTIVE_ONLY
                 }
-                is DomainResult.Failure -> _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        banner = T16Banner(res.safeMessage, MessageSeverity.ERROR)
+                query to effectiveFilter
+            }
+                .distinctUntilChanged()
+                .flatMapLatest { (query, effectiveFilter) ->
+                    if (!hasLoadedCustomersOnce) {
+                        _uiState.update { it.copy(isLoading = true) }
+                    }
+                    deps.observeCustomersUseCase.execute(
+                        session = session,
+                        query = query,
+                        statusFilter = effectiveFilter
                     )
                 }
-            }
+                .collect { res ->
+                    hasLoadedCustomersOnce = true
+                    when (res) {
+                        is DomainResult.Success -> _uiState.update {
+                            it.copy(isLoading = false, customers = res.data)
+                        }
+                        is DomainResult.Failure -> _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                banner = T16Banner(res.safeMessage, MessageSeverity.ERROR)
+                            )
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun observeSelectedDetail() {
+        viewModelScope.launch {
+            selectedCustomerIdFlow
+                .flatMapLatest { customerId ->
+                    if (customerId == null) {
+                        flowOf(null)
+                    } else {
+                        deps.observeCustomerDetailUseCase.execute(session, customerId)
+                    }
+                }
+                .collect { res ->
+                    if (res == null) return@collect
+                    when (res) {
+                        is DomainResult.Success -> _uiState.update {
+                            it.copy(isLoadingDetail = false, selectedDetail = res.data)
+                        }
+                        is DomainResult.Failure -> {
+                            val clearDetail = res.code == ErrorCode.CUSTOMER_INACTIVE ||
+                                res.code == ErrorCode.CUSTOMER_NOT_FOUND
+                            if (clearDetail) {
+                                selectedCustomerIdFlow.value = null
+                            }
+                            _uiState.update {
+                                it.copy(
+                                    isLoadingDetail = false,
+                                    selectedDetail = if (clearDetail) null else it.selectedDetail,
+                                    banner = T16Banner(res.safeMessage, MessageSeverity.ERROR)
+                                )
+                            }
+                        }
+                    }
+                }
         }
     }
 
     fun updateSearchQuery(query: String) {
-        _uiState.update { it.copy(searchQuery = query.take(80)) }
-        loadCustomers()
+        val limited = query.take(80)
+        _uiState.update { it.copy(searchQuery = limited) }
+        queryFlow.value = limited
     }
 
     fun selectStatusFilter(filter: CustomerStatusFilter) {
         if (!_uiState.value.isOwner) return
         _uiState.update { it.copy(statusFilter = filter) }
-        loadCustomers()
+        filterFlow.value = filter
     }
 
     fun openCustomerDetail(customerId: String) {
-        viewModelScope.launch {
+        val alreadyLoaded = _uiState.value.selectedDetail?.profile?.id == customerId
+        if (!alreadyLoaded) {
             _uiState.update { it.copy(isLoadingDetail = true) }
-            when (val res = deps.getCustomerDetailUseCase.execute(session, customerId)) {
-                is DomainResult.Success -> _uiState.update {
-                    it.copy(isLoadingDetail = false, selectedDetail = res.data)
-                }
-                is DomainResult.Failure -> _uiState.update {
-                    it.copy(
-                        isLoadingDetail = false,
-                        banner = T16Banner(res.safeMessage, MessageSeverity.ERROR)
-                    )
-                }
-            }
         }
+        selectedCustomerIdFlow.value = customerId
     }
 
     fun closeCustomerDetail() {
-        _uiState.update { it.copy(selectedDetail = null) }
+        selectedCustomerIdFlow.value = null
+        _uiState.update { it.copy(selectedDetail = null, isLoadingDetail = false) }
     }
 
     fun openCreateForm() {
@@ -259,10 +314,6 @@ class T16CustomerViewModel(
                             )
                         )
                     }
-                    loadCustomers()
-                    if (_uiState.value.selectedDetail?.profile?.id == saved.id) {
-                        openCustomerDetail(saved.id)
-                    }
                 }
                 is DomainResult.Failure -> {
                     val isPhoneErr = result.code == ErrorCode.DUPLICATE_CUSTOMER_PHONE ||
@@ -345,10 +396,6 @@ class T16CustomerViewModel(
                                 MessageSeverity.SUCCESS
                             )
                         )
-                    }
-                    loadCustomers()
-                    if (_uiState.value.selectedDetail?.profile?.id == saved.id) {
-                        openCustomerDetail(saved.id)
                     }
                 }
                 is DomainResult.Failure -> _uiState.update {

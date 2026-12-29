@@ -613,8 +613,6 @@ fun T05RootScreen(
                 t09ViewModel?.refreshOpenAttemptForCart(t07State?.cartId)
             } else if (target == MainWorkspaceDestination.RIWAYAT) {
                 t11ViewModel?.loadTransactions()
-            } else if (target == MainWorkspaceDestination.PELANGGAN) {
-                t16ViewModel?.loadCustomers()
             }
         }
     }
@@ -1997,7 +1995,6 @@ fun T05RootScreen(
                                         isWide = isWide,
                                         onSearchChange = t16ViewModel::updateSearchQuery,
                                         onSelectFilter = t16ViewModel::selectStatusFilter,
-                                        onRefresh = t16ViewModel::loadCustomers,
                                         onOpenCreate = t16ViewModel::openCreateForm,
                                         onSelectCustomer = t16ViewModel::openCustomerDetail,
                                         onCloseDetail = t16ViewModel::closeCustomerDetail,
@@ -2568,7 +2565,7 @@ fun T05RootScreen(
                 onRefreshPreview = t19ViewModel::refreshImportPreview,
                 onExecuteImport = {
                     t19ViewModel.executeImport(
-                        onCustomersChanged = { t16ViewModel?.loadCustomers() }
+                        onCustomersChanged = {}
                     )
                 },
                 onClearImportDraft = t19ViewModel::clearImportDraft,
@@ -2578,7 +2575,7 @@ fun T05RootScreen(
                 onRetryFailedRows = { jobId ->
                     t19ViewModel.retryFailedRows(
                         jobId = jobId,
-                        onCustomersChanged = { t16ViewModel?.loadCustomers() }
+                        onCustomersChanged = {}
                     )
                 },
                 onUpdateExportFormat = t19ViewModel::updateExportFormat,
@@ -2629,7 +2626,6 @@ fun T05RootScreen(
                 onSubmit = {
                     t19ViewModel.submitMerge(
                         onMergeCompleted = { res ->
-                            t16ViewModel?.loadCustomers()
                             t16ViewModel?.openCustomerDetail(res.targetCustomerId)
                             t17ViewModel?.loadCustomerLoyalty(res.targetCustomerId)
                             t11ViewModel?.loadTransactions(forceRefresh = true)
