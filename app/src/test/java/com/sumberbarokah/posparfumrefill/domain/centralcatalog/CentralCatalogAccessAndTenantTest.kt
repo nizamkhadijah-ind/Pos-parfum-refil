@@ -473,7 +473,8 @@ class CentralCatalogAccessAndTenantTest {
                         retryable = false
                     )
                 }
-            }
+            },
+            allowLegacyPlaintextCatalogKey = true
         )
 
         // 1. DEMO_14_DAYS provisions key
