@@ -828,11 +828,11 @@ Acceptance Criteria tambahan:
 **Acceptance Criteria:**
 - Satu QR request v2 dibuat dengan proof-of-possession, ECDH public key per request, dan pairing code yang dapat dihitung Admin secara identik.
 - POS menampilkan pairing code yang harus cocok dengan hasil Admin.
-- Satu QR response v2 diverifikasi lalu menerapkan aktivasi dan membuka envelope katalog bila entitlement valid.
+- Satu QR response diverifikasi. Jika entitlement CENTRAL_CATALOG aktif, response v2 membawa envelope; jika tidak, response v1 tanpa envelope tetap dapat mengaktifkan akun/perangkat.
 - Key hanya tersimpan melalui protected key provider; tidak ada plaintext di persistent storage/log/backup.
 - Tidak ada alur provisioning katalog, QR tambahan, import file, atau plaintext key.
-- Tanpa entitlement katalog, aktivasi akun/perangkat tetap selesai tanpa envelope.
+- Response v1 hanya diterima untuk request v2 bila tidak ada entitlement CENTRAL_CATALOG; jika entitlement aktif, response v1 ditolak.
 - Mismatch, tampering, replay, expiry, signature invalid, dan wrong-device ditolak fail-closed.
-- Aktivasi dan key application atomik saat entitlement katalog ada; retry idempoten.
+- Unwrap dan simpan key dilakukan sebelum commit aktivasi; jika commit gagal, key dikompensasi/dibersihkan dan ECDH private key dipertahankan untuk retry. Setelah commit sukses, ECDH private key dihapus. Retry response yang sama tidak menggandakan durasi/sequence.
 - Debug simulator tidak dapat menggantikan verifikasi signature Admin pada Release.
 - Unit/interoperability tests lulus; uji dua perangkat fisik dilakukan pada verifikasi akhir.
