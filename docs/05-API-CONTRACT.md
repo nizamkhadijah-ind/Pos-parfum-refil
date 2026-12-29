@@ -750,3 +750,30 @@ Urutan field, batas ukuran, canonicalization, Base64URL tanpa padding, validasi 
 - Administrator menggunakan kunci tertanam hanya sementara di memori untuk membungkusnya bagi perangkat POS melalui ECDH P-256 + HKDF-SHA256 + AES-256-GCM.
 - QR tidak boleh memuat `catalog_key_b64` plaintext. Signature ECDSA mengautentikasi response; envelope mengenkripsi kunci untuk perangkat POS.
 - Kunci tidak boleh dicetak ke log, ditulis ke database/backup, atau dimasukkan ke APK POS. Rotasi memerlukan pembaruan kedua secrets dan rebuild asset serta APK Administrator yang kompatibel.
+
+
+## P2-C — Aktivasi Tenant/Perangkat dan Katalog dalam Satu Pertukaran
+
+Keputusan final: POS tidak membuat request provisioning katalog terpisah. Satu QR request aktivasi dikirim ke Administrator; satu QR response mengembalikan hasil aktivasi dan encrypted catalog key envelope jika entitlement katalog valid.
+
+### Request v2
+- Wire prefix POSQR-REQ|v2|.
+- Ordered length-prefixed UTF-8 mengikuti urutan field kontrak P2-B.
+- Sertakan request_id, challenge_id, timestamp/expiry, product_id, tenant_id, device_id, stable ECDSA P-256 device signing public key/fingerprint, ephemeral ECDH P-256 request public key, dan proof-of-possession signature.
+- Pairing code 8 digit: SHA-256 atas domain UTF-8 POS-PARFUM-PAIRING-V2\n ditambah canonical request bytes tanpa pairing_code dan request_signature_b64url; 4 byte pertama unsigned big-endian modulo 100.000.000, zero-padded. Request signature dihitung atas canonical fields tanpa field signature.
+- Private device signing key stabil non-exportable di Android Keystore; private ECDH key per-request sementara dan dihapus setelah response sukses atau expiry.
+
+### Response v2
+- Wire prefix POSQR-RES|v2|; canonical ordered length-prefixed UTF-8; signature ECDSA P-256/SHA-256 DER.
+- Claim aktivasi mengikat response/request/challenge/product/tenant/device, license/plan/subscription/entitlements, timestamp, sequence, dan key_id.
+- Jika entitlement katalog pusat valid, field tambahan berurutan: catalog_version, catalog_asset_sha256, catalog_key_fingerprint_sha256, envelope_version, admin_ephemeral_public_key_spki_b64url, hkdf_salt_b64url, aes_gcm_iv_b64url, encrypted_catalog_key_b64url.
+- Jika tidak entitled, seluruh field envelope tidak disertakan. Aktivasi akun/perangkat tetap dapat selesai.
+- Signature Admin mencakup seluruh canonical response termasuk metadata envelope.
+- AAD canonical order: envelope_version, product_id, tenant_id, device_id, request_id, challenge_id, device_signing_key_fingerprint_sha256, catalog_version, catalog_asset_sha256.
+- Envelope: ECDH P-256 (Admin ephemeral response key × POS request ECDH key), HKDF-SHA256, AES-256-GCM nonce 12 byte/tag 128 bit. Public key SPKI DER Base64URL tanpa padding; signature ECDSA DER Base64URL tanpa padding.
+- POS memverifikasi signature Admin, binding/expiry/replay/sequence, device signing fingerprint, metadata katalog, dan GCM tag sebelum menerapkan response.
+- Bila entitlement katalog ada, aktivasi dan key application commit atomik. Gagal unwrap/metadata verification berarti tidak ada aktivasi parsial atau key tersimpan.
+- Tolak catalog_key_b64 plaintext dan jangan fallback ke response v1 pada jalur produksi.
+- Tidak ada scan QR kedua, import file, provisioning artifact, atau public-key provisioning. Retry idempoten.
+
+Urutan UI: POS tampilkan satu QR request → Admin scan dan validasi → operator cocokkan pairing code → Admin tampilkan satu QR response → POS scan sekali → aktivasi dan katalog diterapkan sesuai entitlement.
