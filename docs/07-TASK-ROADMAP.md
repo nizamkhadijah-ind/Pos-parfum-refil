@@ -38,9 +38,9 @@ Pemetaan berikut mengacu persis pada nama tabel di `03-DATABASE-SCHEMA.md`. Task
 |---|---|
 | T02–T04 | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
 | T05-USER-01 | `app_user`, `user_credential`, `user_permission`, `audit_log` |
-| T05 | `product_catalog`, `local_fragrance_profile`, `inventory_item`, `item_pricing`, `methanol_wash_config`, `refill_recipe`, `recipe_component`, `cashier_usage_limit` |
+| T05 | `product_catalog`, `local_fragrance_profile`, `inventory_item`, `item_pricing`, `methanol_wash_config`, `refill_recipe`, `recipe_component` |
 | T06 | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment` |
-| T07 | `cart`, `cart_line`, `stock_usage_approval`, `sale_line_service` |
+| T07 | `cart`, `cart_line`, `sale_line_service` |
 | T08 | `discount_policy`, `discount_application` |
 | T09 | `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment`, `inventory_ledger`, `stock_batch_allocation`, `audit_log` |
 | T10 | `cash_session`, `cash_movement` |
@@ -64,7 +64,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 |---|---|
 | T04 | `tenant.tenant_code`, `tenant.store_name`, `tenant.owner_name`, `store_profile.store_address`, `app_user.role`, `user_credential.pin_hash`, `device_binding.device_fingerprint`, `license_state.subscription_status`, `used_license_challenge.challenge_id`, `app_metadata.key` |
 | T05-USER-01 | `app_user.display_name`, `app_user.role`, `app_user.is_active`, `user_credential.pin_hash`, `user_credential.salt`, `user_permission.permission_code`, `user_permission.is_allowed`, `audit_log.actor_user_id`, `audit_log.action` |
-| T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.is_active`, `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `methanol_wash_config.ml_per_bottle`, `methanol_wash_config.enabled`, `recipe_component.percentage`, `cashier_usage_limit.max_ml_per_sale_line` |
+| T05 | `product_catalog.product_type`, `product_catalog.product_name`, `local_fragrance_profile.is_active`, `inventory_item.inventory_category`, `item_pricing.price_type`, `item_pricing.sell_price`, `methanol_wash_config.ml_per_bottle`, `methanol_wash_config.enabled`, `recipe_component.percentage` |
 | T06 | `supplier.supplier_name`, `purchase.purchase_number`, `purchase_line.purchase_price_total`, `inventory_batch.purchase_line_id`, `inventory_batch.source_stock_adjustment_id`, `inventory_batch.remaining_quantity`, `inventory_batch.unit_cost_scaled`, `inventory_ledger.movement_type`, `inventory_ledger.quantity_delta`, `stock_batch_allocation.allocated_cost_total`, `stock_adjustment.adjustment_direction`, `stock_adjustment.acquisition_cost_total`, `stock_adjustment.reason_category` |
 | T07 | `cart.status`, `cart_line.item_type`, `cart_line.quantity`, `cart_line.actual_fill_ml`, `cart_line.container_capacity_ml`, `cart_line.methanol_wash_enabled`, `sale_line_service.ml_per_bottle`, `sale_line_service.total_ml` |
 | T08 | `discount_policy.discount_type`, `discount_policy.value`, `discount_policy.conditions_json`, `discount_application.policy_name_snapshot`, `discount_application.value_snapshot`, `discount_application.actual_discount` |
@@ -183,7 +183,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T05 — Katalog Lokal, Harga, dan Resep
 **Prasyarat:** T03 dan T04 Foundation LULUS; T04 QR Cross-App Integration tidak menghalangi pengujian fitur lokal T05.  
-**Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, `domain/usage/**`, `data/local/entity/CashierUsageLimit*`, DAO/repository, screen OWNER/KASIR terkait.  
+**Target file:** `data/local/entity/Product*`, `InventoryItem*`, `ItemPricing*`, `Recipe*`, DAO/repository terkait, `domain/catalog/**`, `domain/pricing/**`, `domain/recipe/**`, DAO/repository, screen OWNER/KASIR terkait.  
 **Target:** Katalog lokal toko, pencarian Brand/Nama Parfum/notes, harga jual per ml, harga bahan, resep integer persen, versi resep.  
 **Acceptance Criteria:**
 - OWNER dapat membuat/mengubah/nonaktifkan katalog lokal; tidak ada pengelolaan alias parfum pada MVP.
@@ -198,7 +198,7 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 ### T05-UI-01 — App Shell, Beranda, dan Penyegaran Workspace Operasional
 
 **Prasyarat:** T04 Foundation LULUS; implementasi T05 tersedia di branch aktif. Task ini hanya mengubah presentasi dan navigasi UI; tidak mengubah aturan bisnis T05. Tidak ada uji perangkat fisik sebagai prasyarat atau acceptance task ini; seluruh uji fisik aplikasi ditunda ke fase verifikasi akhir setelah semua modul aplikasi selesai.  
-**Target file:** `app/src/main/java/com/sumberbarokah/posparfumrefill/MainActivity.kt`, `presentation/t04/T04RootScreen.kt`, `presentation/t04/LoginAndLicenseScreens.kt` hanya untuk integrasi akses status/akun bila diperlukan, `presentation/t05/T05RootScreen.kt`, `CatalogAndDetailScreens.kt`, `OwnerFormsAndDialogs.kt`, `RecipeAndLimitScreens.kt`, `T05Components.kt`, dan `T05Models.kt` hanya jika state UI murni diperlukan. Jangan menyentuh data/domain/repository/DAO/database/schema/licensing contract.  
+**Target file:** `app/src/main/java/com/sumberbarokah/posparfumrefill/MainActivity.kt`, `presentation/t04/T04RootScreen.kt`, `presentation/t04/LoginAndLicenseScreens.kt` hanya untuk integrasi akses status/akun bila diperlukan, `presentation/t05/T05RootScreen.kt`, `CatalogAndDetailScreens.kt`, `OwnerFormsAndDialogs.kt`, `RecipeScreens.kt`, `T05Components.kt`, dan `T05Models.kt` hanya jika state UI murni diperlukan. Jangan menyentuh data/domain/repository/DAO/database/schema/licensing contract.  
 **Target:** Membentuk workspace operasional modern dengan lima navigasi bawah konsisten untuk OWNER/KASIR, Beranda berisi header toko/role, pencarian produk, dan ringkasan nyata; pengaturan dikelompokkan di Lainnya dengan item OWNER-only tetap terlihat tetapi terkunci bagi KASIR.  
 **Acceptance Criteria:**
 - Setelah login valid dan gate tenant/perangkat/lisensi terpenuhi, pengguna masuk ke Beranda; Recovery Mode tetap mengikuti gate dan pembatasan yang sudah ada.
@@ -270,13 +270,14 @@ Daftar berikut adalah field database penting; seluruh kolom lain tetap mengikuti
 
 ### T07 — Cart, Kalkulasi Refill, dan Cuci Botol Gratis
 **Prasyarat:** T05–T06 LULUS.  
-**Target file:** `domain/cart/**`, `domain/calculation/**`, `domain/service/**`, `data/local/entity/Cart*`, `StockUsageApproval*`, repository/DAO, ViewModel dan Compose POS/keranjang.  
+**Target file:** `domain/cart/**`, `domain/calculation/**`, `domain/service/**`, `data/local/entity/Cart*`, repository/DAO, ViewModel dan Compose POS/keranjang.  
 **Target:** Lima jenis item, per botol refill, resep/volume, harga komponen, dan pilihan cuci botol gratis (T07).  
 **Acceptance Criteria:**
 - Tipe item hanya REFILL, PURE_SEED, BOTTLE, PERFUME_BAG, ACCESSORY.
 - Satu botol refill direpresentasikan satu cart line.
 - Volume input integer ml, >0, dan tidak melebihi kapasitas.
-- Komposisi dihitung dari resep dan Largest Remainder; jumlah ml tepat sama dengan volume aktual.
+- Komposisi dihitung otomatis dari resep OWNER × volume aktual menggunakan Largest Remainder; hasil tiap bahan menjadi batas maksimal pemakaian pada cart line tersebut, tanpa pengaturan limit manual atau approval.
+- Resep full bibit (bibit 100%, bahan lain 0%) menghasilkan pemakaian bibit sebesar volume aktual dan tidak mengonsumsi bahan campuran.
 - Harga refill menjumlahkan bibit dan bahan alkohol/DPG/fixative yang ditagihkan; bahan gratis tetap HPP/stok.
 - OWNER dapat mengaktifkan/menonaktifkan cuci botol dan mengatur takaran tetap integer ml/botol melalui `methanol_wash_config`; tidak ada harga layanan.
 - Jika fitur aktif, KASIR dapat memilih cuci botol secara terpisah pada setiap cart line refill/botol; default nonaktif. Takaran tidak mengikuti kapasitas botol.
