@@ -400,7 +400,7 @@ class CreateQrLicenseRequestUseCase(
                 deviceSigningKeyFingerprintSha256 = signingIdentity.fingerprintSha256,
                 requestEcdhPublicKeySpkiB64 = ecdhIdentity.publicKeySpkiB64Url,
             )
-            val pairingInput = "POS-PARFUM-PAIRING-V2\\n".toByteArray(StandardCharsets.UTF_8) +
+            val pairingInput = "POS-PARFUM-PAIRING-V2\n".toByteArray(StandardCharsets.UTF_8) +
                 QrPayloadSerializer.canonicalRequestBytesForPairing(unsigned)
             val pairingDigest = MessageDigest.getInstance("SHA-256").digest(pairingInput)
             val pairingNumber = (
