@@ -536,15 +536,21 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 
 ## P2-C — Satu QR Aktivasi dan Katalog
 
-- [ ] P2C-01 — POS membuat satu QR request v2 berisi device identity, request ECDH public key, proof-of-possession, challenge, dan pairing code.
-- [ ] P2C-02 — Pairing code POS dan Admin identik; mismatch menghentikan proses tanpa binding.
-- [ ] P2C-03 — POS menerima satu QR response v2 bertanda tangan yang memuat aktivasi dan envelope katalog bila berhak.
-- [ ] P2C-04 — Tanpa entitlement katalog, response tanpa envelope tetap berhasil mengaktifkan akun/perangkat.
-- [ ] P2C-05 — Dengan entitlement katalog, satu scan response membuka katalog pusat yang dapat dicari offline.
-- [ ] P2C-06 — Signature invalid, payload tampered, tenant/device/request/challenge mismatch, expiry/replay, dan sequence rollback ditolak.
-- [ ] P2C-07 — Interoperability ECDH/HKDF/AES-GCM lulus; AAD, IV, salt, ciphertext/tag, ephemeral key, fingerprint, asset hash, atau version salah ditolak.
-- [ ] P2C-08 — Gagal unwrap tidak mengubah status aktivasi/entitlement dan tidak menyimpan key parsial.
-- [ ] P2C-09 — Tidak ada plaintext key di QR, database, DataStore, SharedPreferences, backup, file biasa, atau log.
-- [ ] P2C-10 — Retry response sama tidak memperpanjang masa aktif atau menerapkan sequence dua kali.
-- [ ] P2C-11 — Uji fisik: POS request → Admin scan → pairing cocok → Admin response → POS scan → aktivasi dan katalog tersedia.
-- [ ] P2C-12 — Tidak ada layar/tombol/instruksi provisioning katalog terpisah.
+- [ ] P2C-01 — POS membuat request v2 dengan 18 field sesuai urutan kontrak; metadata versi/hash katalog berasal dari asset lokal.
+- [ ] P2C-02 — Device signing key stabil dan request ECDH key dibuat di Android Keystore; private key tidak dapat diekspor.
+- [ ] P2C-03 — Pairing code POS sama dengan hasil Admin; pairing mismatch menghentikan binding.
+- [ ] P2C-04 — Admin memverifikasi proof-of-possession, product/tenant/device, expiry, challenge, replay, dan P-256 sebelum binding.
+- [ ] P2C-05 — Admin menyimpan SPKI perangkat; request berikutnya dengan SPKI berbeda ditolak sampai transfer/re-enrollment resmi.
+- [ ] P2C-06 — Jika entitlement CENTRAL_CATALOG aktif, Admin menerbitkan response v2 berisi envelope 8 field sesuai kontrak dan signature mencakup seluruh payload.
+- [ ] P2C-07 — Jika entitlement tidak aktif, Admin menerbitkan response v1 tanpa envelope dan tanpa plaintext catalog key; POS menerima hanya jika entitlement katalog tidak ada.
+- [ ] P2C-08 — Release POS menolak setiap response yang memuat `catalog_key_b64` plaintext; jalur plaintext hanya untuk simulasi DEBUG.
+- [ ] P2C-09 — POS memverifikasi signature Admin, binding, request/challenge, expiry, sequence, entitlement, metadata asset, fingerprint, GCM tag, dan panjang key sebelum commit.
+- [ ] P2C-10 — Envelope wrong-device, AAD mismatch, curve bukan secp256r1, fingerprint/version/hash mismatch, salt/IV/ciphertext/tag tampered, atau private key hilang ditolak fail-closed.
+- [ ] P2C-11 — Jika unwrap/penyimpanan key/DB commit gagal, aktivasi tidak dianggap sukses; key yang sempat tersimpan dibersihkan dan ECDH private key dipertahankan untuk retry.
+- [ ] P2C-12 — Setelah commit sukses, request ECDH private key dihapus; request baru membersihkan alias lama yang tertinggal.
+- [ ] P2C-13 — Retry request yang sama mengembalikan response tersimpan yang sama dan tidak menambah durasi langganan atau sequence.
+- [ ] P2C-14 — Tidak ada plaintext key di QR, log, database biasa, DataStore, SharedPreferences, backup, atau file biasa.
+- [ ] P2C-15 — Release APK POS hanya berisi asset katalog terenkripsi; tidak mengandung AES catalog key plaintext.
+- [ ] P2C-16 — Uji fisik: POS request + pairing code → Admin scan → pairing cocok → satu response → POS tempel/pindai → aktivasi dan katalog Premium dapat dipakai offline.
+- [ ] P2C-17 — Tidak ada layar, QR kedua, file import, atau langkah provisioning katalog terpisah.
+- [ ] P2C-18 — Laundry tetap DISABLED_PENDING_CONTRACT dan tidak dapat memakai adapter POS.
