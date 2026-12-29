@@ -520,3 +520,13 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Release APK tetap berisi encrypted central catalog asset dan tidak mengandung AES key plaintext.
 - [ ] Jalur response v1 dengan `catalog_key_b64` ditolak; tidak ada fallback plaintext pada Release.
 - [ ] Interoperability test Admin ↔ POS lulus sebelum secret produksi dibuat.
+
+## P2-A — Provisioning Envelope Kunci Katalog untuk Administrator
+
+- [ ] Workflow menolak secret AES yang tidak valid atau panjang selain 32 byte.
+- [ ] Workflow menolak public key provisioning malformed/non-P-256.
+- [ ] Encrypted catalog asset dan provisioning envelope menggunakan key/version/hash yang sama.
+- [ ] Provisioning artifact hanya berisi envelope terenkripsi; tidak ada plaintext AES key di artifact/log.
+- [ ] Artifact envelope hanya dapat dibuka oleh Admin private key yang cocok; Admin lain gagal.
+- [ ] APK Release memuat encrypted catalog asset dan tidak memuat AES key plaintext.
+- [ ] Secret tidak muncul pada build logs, generated source, BuildConfig, APK, atau Git history.
