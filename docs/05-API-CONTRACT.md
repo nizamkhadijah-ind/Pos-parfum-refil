@@ -743,6 +743,21 @@ Urutan field, batas ukuran, canonicalization, Base64URL tanpa padding, validasi 
 
 ### P2-A — Bootstrap Kunci Katalog Administrator (wajib sebelum POS Release)
 
+### Format provisioning artifact Admin v1 (normatif)
+File artifact UTF-8 JSON dengan field wajib dan tanpa field tambahan:
+- `envelope_version`: `POS-CATALOG-ADMIN-PROVISION-V1`
+- `product_id`: `POS_PARFUM`
+- `catalog_version`: versi asset yang akan dipakai POS
+- `catalog_asset_sha256`: 64 karakter lowercase hex
+- `recipient_key_fingerprint_sha256`: 64 karakter lowercase hex dari public key provisioning Admin
+- `ephemeral_public_key_spki_b64`: Base64 standar tanpa whitespace dari X.509 SPKI P-256 public key CI ephemeral
+- `salt_b64`: Base64 standar dari salt acak 32 byte
+- `iv_b64`: Base64 standar dari nonce 12 byte
+- `ciphertext_b64`: Base64 standar dari ciphertext AES-GCM termasuk tag 16 byte
+
+AAD dan HKDF info suffix menggunakan canonical length-prefixed UTF-8 dengan urutan: `envelope_version`, `product_id`, `catalog_version`, `catalog_asset_sha256`, `recipient_key_fingerprint_sha256`. Domain separator HKDF info adalah UTF-8 `POS-CATALOG-ADMIN-PROVISION-V1\n`. Plaintext tepat 32 byte. Reject JSON duplicate/unknown fields, invalid Base64, malformed SPKI, fingerprint mismatch, ukuran salah, dan tag invalid. File tidak boleh memuat raw key atau signature/plaintext lain.
+
+
 **Pemisahan tanggung jawab dan alur provisioning:**
 1. Administrator membuat pasangan ECDH P-256 khusus provisioning katalog di Android Keystore. Private key non-exportable; aplikasi hanya menampilkan/mengekspor public key SPKI Base64 dan fingerprint SHA-256.
 2. Operator memasukkan public key tersebut ke GitHub Actions secret POS bernama `ADMIN_CATALOG_PROVISIONING_PUBLIC_KEY_B64`. Public key bukan rahasia, tetapi harus dipastikan berasal dari instalasi Administrator yang benar.
