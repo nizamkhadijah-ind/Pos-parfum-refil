@@ -144,16 +144,27 @@ object QrPayloadSerializer {
             "valid_from" to response.validFromEpochMillis.toString(),
             "valid_until" to response.validUntilEpochMillis.toString(),
             "sequence_number" to response.sequenceNumber.toString(),
-            "key_id" to response.keyId
+            "key_id" to response.keyId,
         )
-        if (!response.catalogVersion.isNullOrBlank()) {
-            pairs += "catalog_version" to response.catalogVersion.trim()
-        }
-        if (!response.catalogAssetSha256.isNullOrBlank()) {
-            pairs += "catalog_asset_sha256" to response.catalogAssetSha256.trim()
-        }
-        if (!response.catalogKeyB64.isNullOrBlank()) {
-            pairs += "catalog_key_b64" to response.catalogKeyB64.trim()
+        val envelope = response.catalogEnvelope
+        if (envelope != null) {
+            require(response.schemaVersion == "v2") { "Catalog envelope requires response schema v2." }
+            require(response.catalogKeyB64.isNullOrBlank()) { "Plaintext catalog key is forbidden with v2 envelope." }
+            pairs += listOf(
+                "envelope_version" to envelope.envelopeVersion,
+                "admin_ephemeral_public_key_spki_b64url" to envelope.adminEphemeralPublicKeySpkiB64Url,
+                "salt_b64url" to envelope.saltB64Url,
+                "iv_b64url" to envelope.ivB64Url,
+                "ciphertext_with_tag_b64url" to envelope.ciphertextWithTagB64Url,
+                "catalog_version" to envelope.catalogVersion,
+                "catalog_asset_sha256" to envelope.catalogAssetSha256,
+                "key_fingerprint_sha256" to envelope.keyFingerprintSha256,
+            )
+        } else {
+            require(response.schemaVersion == "v1") { "Response schema v2 requires an encrypted catalog envelope." }
+            if (!response.catalogVersion.isNullOrBlank()) pairs += "catalog_version" to response.catalogVersion.trim()
+            if (!response.catalogAssetSha256.isNullOrBlank()) pairs += "catalog_asset_sha256" to response.catalogAssetSha256.trim()
+            if (!response.catalogKeyB64.isNullOrBlank()) pairs += "catalog_key_b64" to response.catalogKeyB64.trim()
         }
         return encodeCanonical(pairs)
     }
@@ -190,7 +201,7 @@ object QrPayloadSerializer {
         }
 
         val version = parts[1]
-        if (version != SUPPORTED_SCHEMA_VERSION) {
+        if (version !in setOf("v1", "v2")) {
             return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Versi format QR lisensi tidak didukung.",
@@ -232,6 +243,31 @@ object QrPayloadSerializer {
                 safeMessage = "Struktur data QR lisensi tidak valid.",
                 retryable = false
             )
+        val mandatoryOrder = listOf(
+            "schema_version", "response_id", "request_id", "challenge_id", "product_id",
+            "tenant_id", "device_id", "license_id", "plan_code", "subscription_status",
+            "entitlements", "issued_at", "valid_from", "valid_until", "sequence_number", "key_id",
+        )
+        val expectedOrder = if (version == "v2") {
+            mandatoryOrder + listOf(
+                "envelope_version", "admin_ephemeral_public_key_spki_b64url", "salt_b64url",
+                "iv_b64url", "ciphertext_with_tag_b64url", "catalog_version",
+                "catalog_asset_sha256", "key_fingerprint_sha256",
+            )
+        } else {
+            mandatoryOrder + listOfNotNull(
+                "catalog_version".takeIf { fields.containsKey(it) },
+                "catalog_asset_sha256".takeIf { fields.containsKey(it) },
+                "catalog_key_b64".takeIf { fields.containsKey(it) },
+            )
+        }
+        if (fields.keys.toList() != expectedOrder) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Urutan field QR lisensi tidak sesuai kontrak.",
+                retryable = false,
+            )
+        }
 
         return try {
             val entitlementsRaw = fields["entitlements"].orEmpty()
@@ -260,7 +296,17 @@ object QrPayloadSerializer {
                 signature = signatureBytes,
                 catalogVersion = fields["catalog_version"]?.takeIf { it.isNotBlank() },
                 catalogAssetSha256 = fields["catalog_asset_sha256"]?.takeIf { it.isNotBlank() },
-                catalogKeyB64 = fields["catalog_key_b64"]?.takeIf { it.isNotBlank() }
+                catalogKeyB64 = fields["catalog_key_b64"]?.takeIf { it.isNotBlank() },
+                catalogEnvelope = if (version == "v2") QrCatalogKeyEnvelope(
+                    envelopeVersion = requireField(fields, "envelope_version"),
+                    adminEphemeralPublicKeySpkiB64Url = requireField(fields, "admin_ephemeral_public_key_spki_b64url"),
+                    saltB64Url = requireField(fields, "salt_b64url"),
+                    ivB64Url = requireField(fields, "iv_b64url"),
+                    ciphertextWithTagB64Url = requireField(fields, "ciphertext_with_tag_b64url"),
+                    catalogVersion = requireField(fields, "catalog_version"),
+                    catalogAssetSha256 = requireField(fields, "catalog_asset_sha256"),
+                    keyFingerprintSha256 = requireField(fields, "key_fingerprint_sha256"),
+                ) else null
             )
             if (response.schemaVersion != version) {
                 DomainResult.Failure(
