@@ -217,8 +217,8 @@ jobs:
               "central_catalog_debug",
           ]
 
-          # 2. Keygen / PKCS#8 private-key parsing tokens: forbidden in release/ and everywhere in main/
-          #    EXCEPT the audited backup archive encryption module (ECDH + AES-GCM, zero QR signing).
+          # 2. Scoped cryptography is allowed only in three audited boundaries:
+          #    backup archive crypto, non-exportable Android Keystore device identity, and catalog envelope unwrap.
           scoped_crypto_tokens = [
               "KeyPairGenerator",
               "ECGenParameterSpec",
@@ -226,6 +226,7 @@ jobs:
           ]
           allowed_backup_crypto_rel = "app/src/main/java/com/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto.kt"
           allowed_device_qr_crypto_rel = "app/src/main/java/com/sumberbarokah/posparfumrefill/platform/device/PosQrDeviceKeyStore.kt"
+          allowed_envelope_crypto_rel = "app/src/main/java/com/sumberbarokah/posparfumrefill/platform/centralcatalog/PosCatalogKeyEnvelopeUnwrapper.kt"
 
           for src_root in ["app/src/main", "app/src/release"]:
               for path in glob.glob(f"{src_root}/**/*", recursive=True):
@@ -238,7 +239,7 @@ jobs:
                       if token in content:
                           print(f"FAIL: Forbidden token '{token}' found in {norm_path}")
                           sys.exit(1)
-                  if norm_path not in [allowed_backup_crypto_rel, allowed_device_qr_crypto_rel]:
+                  if norm_path not in [allowed_backup_crypto_rel, allowed_device_qr_crypto_rel, allowed_envelope_crypto_rel]:
                       for token in scoped_crypto_tokens:
                           if token in content:
                               print(f"FAIL: Scoped crypto token '{token}' found outside BackupArchiveCrypto in {norm_path}")
@@ -251,6 +252,13 @@ jobs:
               assert required_tok in device_qr_crypto_src, f"POS device key boundary missing {required_tok}"
           for forbidden_in_device_key in ["PKCS8EncodedKeySpec", "ECPrivateKey", "privateKey.encoded", "getEncoded()"]:
               assert forbidden_in_device_key not in device_qr_crypto_src, f"Device private key export forbidden: {forbidden_in_device_key}"
+
+          with open(allowed_envelope_crypto_rel, "r", encoding="utf-8") as f:
+              envelope_crypto_src = f.read()
+          for required_tok in ["HmacSHA256", "AES/GCM/NoPadding", "agreeWithAdminEphemeralPublicKeyForRequest"]:
+              assert required_tok in envelope_crypto_src, f"POS envelope crypto boundary missing {required_tok}"
+          for forbidden_in_envelope in ["initSign", "PKCS8EncodedKeySpec", "ECPrivateKey", "privateKey.encoded"]:
+              assert forbidden_in_envelope not in envelope_crypto_src, f"Forbidden envelope operation: {forbidden_in_envelope}"
 
           # Audit BackupArchiveCrypto.kt to guarantee it stays strictly ECDH/AES-GCM backup crypto with zero QR signing
           with open(allowed_backup_crypto_rel, "r", encoding="utf-8") as f:
@@ -302,22 +310,43 @@ jobs:
           assert all_release_classes, "Missing compiled RELEASE classes"
 
           backup_crypto_classes = []
-          non_backup_classes = []
+          device_qr_crypto_classes = []
+          envelope_crypto_classes = []
+          other_crypto_classes = []
           for cls_path in all_release_classes:
               cls_norm = cls_path.replace("\\", "/")
               if cls_norm.endswith("/platform/backup/BackupArchiveCrypto.class") or "/platform/backup/BackupArchiveCrypto$" in cls_norm:
                   backup_crypto_classes.append(cls_path)
+              elif cls_norm.endswith("/platform/device/PosQrDeviceKeyStore.class") or "/platform/device/PosQrDeviceKeyStore$" in cls_norm:
+                  device_qr_crypto_classes.append(cls_path)
+              elif cls_norm.endswith("/platform/centralcatalog/PosCatalogKeyEnvelopeUnwrapper.class") or "/platform/centralcatalog/PosCatalogKeyEnvelopeUnwrapper$" in cls_norm:
+                  envelope_crypto_classes.append(cls_path)
               else:
-                  non_backup_classes.append(cls_path)
+                  other_crypto_classes.append(cls_path)
 
           assert backup_crypto_classes, "Missing compiled RELEASE BackupArchiveCrypto classes"
+          assert device_qr_crypto_classes, "Missing compiled RELEASE POS device Keystore classes"
+          assert envelope_crypto_classes, "Missing compiled RELEASE catalog envelope unwrap classes"
+
           backup_javap = subprocess.check_output(["javap", "-c", "-p", *backup_crypto_classes], text=True)
           for bad in ["initSign", "ECPrivateKey", "runtimeDebugKeyPair", "java/security/Signature"]:
               assert bad not in backup_javap, f"Forbidden signing/QR token '{bad}' in RELEASE BackupArchiveCrypto bytecode"
 
+          device_qavap = subprocess.check_output(["javap", "-c", "-p", *device_qr_crypto_classes], text=True)
+          for required in ["initSign", "AndroidKeyStore", "SHA256withECDSA", "KeyAgreement"]:
+              assert required in device_qavap, f"POS device key boundary missing {required}"
+          for bad in ["ECPrivateKey", "PKCS8EncodedKeySpec", "runtimeDebugKeyPair"]:
+              assert bad not in device_qavap, f"Forbidden device private-key export token '{bad}'"
+
+          envelope_javap = subprocess.check_output(["javap", "-c", "-p", *envelope_crypto_classes], text=True)
+          for required in ["AES/GCM/NoPadding", "HmacSHA256", "agreeWithAdminEphemeralPublicKeyForRequest"]:
+              assert required in envelope_javap, f"Catalog envelope boundary missing {required}"
+          for bad in ["initSign", "ECPrivateKey", "PKCS8EncodedKeySpec", "runtimeDebugKeyPair"]:
+              assert bad not in envelope_javap, f"Forbidden envelope crypto token '{bad}'"
+
           batch_forbidden = ["initSign", "ECPrivateKey", "runtimeDebugKeyPair"] + scoped_crypto_tokens
-          for i in range(0, len(non_backup_classes), 200):
-              batch = non_backup_classes[i:i + 200]
+          for i in range(0, len(other_crypto_classes), 200):
+              batch = other_crypto_classes[i:i + 200]
               batch_out = subprocess.check_output(["javap", "-c", "-p", *batch], text=True)
               if any(tok in batch_out for tok in batch_forbidden):
                   for cls_path in batch:
@@ -333,7 +362,6 @@ jobs:
 
           forbidden_apk_bytes = [
               b"runtimeDebugKeyPair",
-              b"initSign",
               b"ECPrivateKey",
               b"SIMULASI DEBUG",
               b"BUKAN LISENSI PRODUKSI",
@@ -402,13 +430,24 @@ jobs:
                                       current_cls == "Lcom/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto;"
                                       or current_cls.startswith("Lcom/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto$")
                                   )
-                                  for forbidden in ["initSign", "ECPrivateKey", "runtimeDebugKeyPair"]:
+                                  is_device_qr_crypto_cls = (
+                                      current_cls == "Lcom/sumberbarokah/posparfumrefill/platform/device/PosQrDeviceKeyStore;"
+                                      or current_cls.startswith("Lcom/sumberbarokah/posparfumrefill/platform/device/PosQrDeviceKeyStore$")
+                                  )
+                                  is_envelope_crypto_cls = (
+                                      current_cls == "Lcom/sumberbarokah/posparfumrefill/platform/centralcatalog/PosCatalogKeyEnvelopeUnwrapper;"
+                                      or current_cls.startswith("Lcom/sumberbarokah/posparfumrefill/platform/centralcatalog/PosCatalogKeyEnvelopeUnwrapper$")
+                                  )
+                                  for forbidden in ["ECPrivateKey", "runtimeDebugKeyPair"]:
                                       assert forbidden not in line, f"Forbidden DEX ref '{forbidden}' in {current_cls}"
-                                  if not is_backup_crypto_cls:
+                                  if not is_device_qr_crypto_cls:
+                                      assert "initSign" not in line, f"Device signing API leaked into {current_cls}"
+                                  if not (is_backup_crypto_cls or is_device_qr_crypto_cls or is_envelope_crypto_cls):
                                       for tok in scoped_crypto_tokens:
                                           assert tok not in line, f"Scoped crypto DEX ref '{tok}' leaked into {current_cls}"
-                                  else:
+                                  if is_backup_crypto_cls:
                                       assert "Ljava/security/Signature;" not in line, f"Signature API leaked into {current_cls}"
+
 
               print(f"PASS: RELEASE isolation and identity verified for {apk_path}")
           PY
