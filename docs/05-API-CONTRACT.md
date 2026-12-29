@@ -694,3 +694,44 @@ Endpoint AI Gateway pada addendum 2026-12-26 merupakan **kontrak kandidat Backlo
 - Tidak ada base URL produksi, deployment, credential, atau pemanggilan HTTP Gateway yang menjadi syarat build/rilis MVP.
 - Use case T21/T22 yang termasuk MVP tetap lokal/offline sebagaimana kontrak domainnya.
 - Endpoint analisis generatif T21/T22 hanya boleh diimplementasikan setelah V2 disetujui dan kontrak, provider, biaya, privasi, serta keamanan ditinjau kembali.
+
+## Addendum P2 — Provisioning Kunci Katalog Terikat Perangkat (2026-12-29)
+
+### Status dan prinsip keamanan
+- Addendum ini menetapkan kontrak produksi lintas aplikasi untuk menggantikan pengiriman `catalog_key_b64` plaintext pada `POSQR-RES|v1|`. Payload v1 yang membawa `catalog_key_b64` dinyatakan LEGACY-INSECURE dan wajib ditolak oleh jalur produksi setelah implementasi v2 aktif.
+- Katalog pusat tetap wajib disertakan sebagai asset terenkripsi dalam APK Release. Kunci AES-256 tidak boleh ditanam di APK, repository, log, QR plaintext, atau database biasa.
+- Admin ECDSA P-256 tetap menandatangani seluruh payload respons. Tanda tangan mengautentikasi isi, bukan mengenkripsi kunci.
+- Identitas perangkat memakai pasangan kunci ECDSA P-256 non-exportable di Android Keystore untuk autentikasi perangkat; bukan UUID/hash instalasi saja.
+- Untuk setiap permintaan aktivasi, POS membuat pasangan ECDH P-256 sementara khusus request di Android Keystore. Private key sementara dipertahankan sampai response berhasil diterapkan atau request kedaluwarsa.
+
+### POSQR-REQ v2
+Request memuat seluruh identitas dan challenge v1, ditambah:
+- `device_signing_public_key_spki_b64`: public key ECDSA P-256 stabil (X.509 SPKI).
+- `device_signing_key_fingerprint_sha256`: SHA-256 dari SPKI, lowercase hex.
+- `request_ecdh_public_key_spki_b64`: public key ECDH P-256 sementara untuk request ini.
+- `request_signature_b64url`: signature ECDSA/SHA256 atas seluruh field request kanonis selain signature itu sendiri.
+- `pairing_code`: kode pencocokan pendek yang diturunkan secara deterministik dari hash canonical request dan kedua public-key fingerprint; hanya untuk verifikasi manusia, bukan pengganti signature.
+
+Urutan field, batas ukuran, canonicalization, Base64URL tanpa padding, validasi P-256/SPKI, dan format wire harus didefinisikan identik pada kedua repositori. Jangan menerima field duplikat, field tak dikenal, ukuran berlebihan, signature kosong, atau versi selain yang didukung.
+
+### Trust-on-first-use dan binding perangkat
+- Pada pendaftaran pertama, Admin memverifikasi struktur dan signature request, lalu menampilkan pairing_code. POS menampilkan pairing_code yang sama pada layar aktivasi.
+- Operator wajib membandingkan kode pada kedua perangkat secara langsung sebelum menyetujui binding. Jika berbeda, batalkan tanpa menyimpan key atau menerbitkan lisensi.
+- Setelah disetujui, Admin menyimpan signing public key SPKI dan fingerprint pada record `devices`. Binding tidak boleh berubah otomatis.
+- Request berikutnya wajib memiliki fingerprint yang sama dan signature valid dari key terikat. Key berbeda ditolak sebagai DEVICE_KEY_MISMATCH; pergantian perangkat memerlukan alur transfer/revoke eksplisit.
+- Public key ECDH sementara harus tercakup dalam signature perangkat; Admin tidak menerima recipient key yang tidak terautentikasi.
+
+### POSQR-RES v2 dan pembungkusan kunci
+- Hilangkan field `catalog_key_b64`. Ganti dengan `catalog_key_envelope_version`, `catalog_key_ephemeral_public_key_spki_b64`, `catalog_key_salt_b64`, `catalog_key_iv_b64`, dan `catalog_key_ciphertext_b64`.
+- Admin membuat pasangan ECDH P-256 ephemeral, menghitung shared secret dengan request ECDH public key yang sudah terautentikasi, lalu HKDF-SHA256 menurunkan wrapping key.
+- AES-256-GCM membungkus tepat 32-byte catalog AES key. AAD canonical wajib mengikat product_id, tenant_id, device_id, request_id, challenge_id, catalog_version, asset_sha256, envelope_version, dan fingerprint kunci perangkat.
+- Seluruh envelope dan metadata katalog termasuk dalam canonical payload yang ditandatangani ECDSA Administrator.
+- POS memverifikasi signature Admin, identitas tenant/perangkat/request/challenge, expiry dan anti-replay sebelum membuka envelope. GCM tag, AAD, versi, fingerprint, dan ukuran kunci wajib diverifikasi; kegagalan apa pun fail-closed.
+- Setelah key berhasil dipasang ke Android Keystore, POS menghapus private key ECDH sementara request dan membersihkan buffer shared secret/wrapping key.
+- Retry idempotent harus mengembalikan envelope yang sama untuk request yang sama atau membuat request baru; jangan membuat response baru yang tidak dapat dibuka oleh private key request sebelumnya.
+
+### Error dan larangan
+- `DEVICE_KEY_MISMATCH`, `DEVICE_PROOF_INVALID`, `PAIRING_CODE_MISMATCH`, `KEY_ENVELOPE_INVALID`, `KEY_ENVELOPE_AUTH_FAILED`, `KEY_ENVELOPE_EXPIRED` adalah error domain non-retryable kecuali request baru memang dibuat.
+- Jangan pernah fallback ke `catalog_key_b64`, hardcoded key, Debug key, atau plaintext provisioning pada Release.
+- QR v1 tanpa katalog boleh dipertahankan hanya untuk kompatibilitas yang secara eksplisit diizinkan; v1 dengan `catalog_key_b64` harus ditolak.
+- Secret `CENTRAL_CATALOG_PRODUCTION_KEY_B64` baru boleh dibuat/dipasang setelah seluruh test lintas aplikasi v2 lulus.
