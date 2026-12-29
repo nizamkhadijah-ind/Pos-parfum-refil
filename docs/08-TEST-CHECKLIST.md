@@ -521,12 +521,14 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Jalur response v1 dengan `catalog_key_b64` ditolak; tidak ada fallback plaintext pada Release.
 - [ ] Interoperability test Admin ↔ POS lulus sebelum secret produksi dibuat.
 
-## P2-A — Provisioning Envelope Kunci Katalog untuk Administrator
+## P2-A — Sinkronisasi Kunci Build POS dan Administrator
 
-- [ ] Workflow menolak secret AES yang tidak valid atau panjang selain 32 byte.
-- [ ] Workflow menolak public key provisioning malformed/non-P-256.
-- [ ] Encrypted catalog asset dan provisioning envelope menggunakan key/version/hash yang sama.
-- [ ] Provisioning artifact hanya berisi envelope terenkripsi; tidak ada plaintext AES key di artifact/log.
-- [ ] Artifact envelope hanya dapat dibuka oleh Admin private key yang cocok; Admin lain gagal.
-- [ ] APK Release memuat encrypted catalog asset dan tidak memuat AES key plaintext.
-- [ ] Secret tidak muncul pada build logs, generated source, BuildConfig, APK, atau Git history.
+- [ ] Workflow Administrator menolak secret hilang, Base64 malformed, atau hasil decode selain 32 byte.
+- [ ] Workflow POS menolak secret hilang, Base64 malformed, atau hasil decode selain 32 byte.
+- [ ] Kedua workflow memverifikasi fingerprint SHA-256 kunci yang sama terhadap metadata katalog.
+- [ ] APK Administrator Release memuat material kunci untuk issuer; risiko ekstraksi reverse engineering diterima dan dicatat.
+- [ ] APK POS hanya memuat asset katalog terenkripsi dan tidak memuat kunci AES plaintext.
+- [ ] Tidak ada provisioning artifact, public key provisioning Admin, atau import file.
+- [ ] Kunci tidak muncul di Git, log CI, artifact perantara, database, backup, atau log runtime.
+- [ ] Fingerprint/version/hash mismatch menyebabkan build gagal tertutup.
+- [ ] Envelope QR v2 hanya dapat dibuka perangkat POS yang terikat; tidak ada field plaintext `catalog_key_b64`.
