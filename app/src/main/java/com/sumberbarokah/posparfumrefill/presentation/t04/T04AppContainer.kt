@@ -412,7 +412,8 @@ class T04AppContainer(context: Context) {
                                 retryable = false,
                             )
                         }
-                    }
+                    },
+                    requireDeviceV2 = !BuildConfig.DEBUG
                 ),
                 verifyAndApplyQrResponseUseCase = VerifyAndApplyQrResponseUseCase(
                     expectedProductId = DEFAULT_PRODUCT_ID,
