@@ -67,6 +67,14 @@ class PosQrDeviceKeyStore(
         return PosQrRequestEcdhIdentity(base64Url(pair.public.encoded))
     }
 
+    fun agreeWithAdminEphemeralPublicKeyForRequest(
+        requestId: String,
+        adminEphemeralPublicKey: java.security.PublicKey,
+    ): ByteArray {
+        require(requestId.matches(Regex("[A-Za-z0-9-]{1,64}"))) { "Invalid request id." }
+        return agreeWithAdminEphemeralPublicKey("$EPHEMERAL_ALIAS_PREFIX$requestId", adminEphemeralPublicKey)
+    }
+
     fun agreeWithAdminEphemeralPublicKey(
         requestAlias: String,
         adminEphemeralPublicKey: java.security.PublicKey,
