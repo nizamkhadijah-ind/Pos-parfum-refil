@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
@@ -75,6 +77,7 @@ class T22EssentialOilUiTest {
     private val now = 1_800_000_000_000L
     private val clock = ClockProvider { now }
     private lateinit var deps: T22Dependencies
+    private lateinit var viewModelStore: ViewModelStore
     private lateinit var ownerViewModel: T22EssentialOilViewModel
 
     private fun session(role: UserRole, userId: String) = SessionContext(
@@ -143,12 +146,42 @@ class T22EssentialOilUiTest {
             setFormulaStatusUseCase = SetEssentialOilFormulaStatusUseCase(repo),
             prepareAiContextUseCase = PrepareEssentialOilAiContextUseCase(repo)
         )
-        ownerViewModel = T22EssentialOilViewModel(deps, session(UserRole.OWNER, "owner-1"))
+        viewModelStore = ViewModelStore()
+        ownerViewModel = ViewModelProvider(
+            viewModelStore,
+            T22EssentialOilViewModel.Factory(deps, session(UserRole.OWNER, "owner-1"))
+        )["owner", T22EssentialOilViewModel::class.java]
     }
 
     @After
     fun tearDown() {
-        database.close()
+        try {
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < deadline && hasInFlightOperations()) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        } finally {
+            if (::viewModelStore.isInitialized) {
+                viewModelStore.clear()
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            if (::database.isInitialized) {
+                database.close()
+            }
+        }
+    }
+
+    private fun hasInFlightOperations(): Boolean {
+        if (!::ownerViewModel.isInitialized) return false
+        val state = ownerViewModel.uiState.value
+        return state.isLoadingModuleStatus ||
+            state.isLoadingIngredients ||
+            state.isLoadingIngredientDetail ||
+            state.isLoadingFormulas ||
+            state.isLoadingFormulaDetail ||
+            state.isSubmitting
     }
 
     private fun drainMain() {
@@ -281,7 +314,10 @@ class T22EssentialOilUiTest {
 
     @Test
     fun cashierViewModelCannotExposeDataEvenWhenInstantiatedDirectly() {
-        val cashierVm = T22EssentialOilViewModel(deps, session(UserRole.CASHIER, "cashier-1"))
+        val cashierVm = ViewModelProvider(
+            viewModelStore,
+            T22EssentialOilViewModel.Factory(deps, session(UserRole.CASHIER, "cashier-1"))
+        )["cashier", T22EssentialOilViewModel::class.java]
         composeRule.setContent {
             PosParfumTheme {
                 val state by cashierVm.uiState.collectAsState()
