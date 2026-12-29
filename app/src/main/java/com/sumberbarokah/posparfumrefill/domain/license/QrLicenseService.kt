@@ -518,7 +518,8 @@ class VerifyAndApplyQrResponseUseCase(
     private val clockProvider: ClockProvider,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
     private val onVerifiedCatalogKeyMaterial: ((TenantId, Boolean, String?, String?, String?) -> DomainResult<Unit>)? = null,
-    private val onVerifiedCatalogKeyEnvelope: ((QrCatalogKeyEnvelope, PendingQrRequest) -> DomainResult<String>)? = null
+    private val onVerifiedCatalogKeyEnvelope: ((QrCatalogKeyEnvelope, PendingQrRequest) -> DomainResult<String>)? = null,
+    private val allowLegacyPlaintextCatalogKey: Boolean = false
 ) {
     suspend fun executeWire(
         wirePayload: String,
@@ -547,6 +548,14 @@ class VerifyAndApplyQrResponseUseCase(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Versi QR lisensi tidak didukung.",
                 retryable = false
+            )
+        }
+
+        if (!allowLegacyPlaintextCatalogKey && !response.catalogKeyB64.isNullOrBlank()) {
+            return DomainResult.Failure(
+                code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                safeMessage = "Kunci katalog plaintext dilarang pada build produksi.",
+                retryable = false,
             )
         }
 
