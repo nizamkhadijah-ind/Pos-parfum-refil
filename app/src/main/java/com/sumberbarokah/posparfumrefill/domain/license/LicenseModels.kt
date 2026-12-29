@@ -155,7 +155,10 @@ data class PendingQrRequest(
     val tenantId: TenantId,
     val deviceId: DeviceId,
     val deviceFingerprint: String,
-    val requestType: QrRequestType
+    val requestType: QrRequestType,
+    val deviceSigningKeyFingerprintSha256: String? = null,
+    val catalogVersion: String? = null,
+    val catalogAssetSha256: String? = null,
 ) {
     companion object {
         fun fromRequest(request: QrLicenseRequest): PendingQrRequest = PendingQrRequest(
@@ -166,7 +169,10 @@ data class PendingQrRequest(
             tenantId = request.tenantId,
             deviceId = request.deviceId,
             deviceFingerprint = request.deviceFingerprint,
-            requestType = request.requestType
+            requestType = request.requestType,
+            deviceSigningKeyFingerprintSha256 = request.deviceSigningKeyFingerprintSha256,
+            catalogVersion = request.catalogVersion,
+            catalogAssetSha256 = request.catalogAssetSha256,
         )
     }
 }
