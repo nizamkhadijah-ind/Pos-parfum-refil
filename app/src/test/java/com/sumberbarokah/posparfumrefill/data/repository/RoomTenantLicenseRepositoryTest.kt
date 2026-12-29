@@ -57,6 +57,7 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.util.Base64
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -274,7 +275,9 @@ class RoomTenantLicenseRepositoryTest {
             ),
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = licenseRepo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
         val reqA = (CreateQrLicenseRequestUseCase(productId, licenseRepo, deviceA, clock)
             .execute(onboard.tenant.id, QrRequestType.ACTIVATE_LICENSE) as DomainResult.Success).data
@@ -292,6 +295,9 @@ class RoomTenantLicenseRepositoryTest {
                 planCode = PlanCode.PREMIUM,
                 subscriptionStatus = SubscriptionStatus.ACTIVE,
                 entitlements = setOf("POS_TRANSACTION", "CENTRAL_CATALOG"),
+                catalogVersion = "test-catalog-v1",
+                catalogAssetSha256 = "a".repeat(64),
+                catalogKeyB64 = Base64.getEncoder().encodeToString(ByteArray(32) { 7 }),
                 issuedAtEpochMillis = baseTime,
                 validFromEpochMillis = baseTime,
                 validUntilEpochMillis = baseTime + 30L * dayMillis,
