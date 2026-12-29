@@ -62,6 +62,15 @@ interface PosQrDeviceKeyProvider {
     fun deleteRequestEcdhKeyPair(requestId: String)
 }
 
+data class PosQrCatalogAssetMetadata(
+    val catalogVersion: String,
+    val catalogAssetSha256: String,
+)
+
+fun interface PosQrCatalogMetadataProvider {
+    fun getMetadata(): DomainResult<PosQrCatalogAssetMetadata>
+}
+
 /**
  * Serialisasi kanonik deterministik versi v1 untuk permintaan dan balasan QR lisensi.
  * Menggunakan format length-prefixed UTF-8 untuk mencegah tabrakan delimiter.
@@ -96,6 +105,8 @@ object QrPayloadSerializer {
             "device_signing_public_key_spki_b64" to requireNotNull(request.deviceSigningPublicKeySpkiB64),
             "device_signing_key_fingerprint_sha256" to requireNotNull(request.deviceSigningKeyFingerprintSha256),
             "request_ecdh_public_key_spki_b64" to requireNotNull(request.requestEcdhPublicKeySpkiB64),
+            "catalog_version" to requireNotNull(request.catalogVersion),
+            "catalog_asset_sha256" to requireNotNull(request.catalogAssetSha256),
         )
 
     fun canonicalRequestBytesForPairing(request: QrLicenseRequest): ByteArray =
@@ -356,7 +367,8 @@ class CreateQrLicenseRequestUseCase(
     private val clockProvider: ClockProvider,
     private val secureRandom: SecureRandom = SecureRandom(),
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
-    private val deviceKeyProvider: PosQrDeviceKeyProvider? = null
+    private val deviceKeyProvider: PosQrDeviceKeyProvider? = null,
+    private val catalogMetadataProvider: PosQrCatalogMetadataProvider? = null
 ) {
     suspend fun execute(
         tenantId: TenantId,
@@ -393,12 +405,23 @@ class CreateQrLicenseRequestUseCase(
         )
         val provider = deviceKeyProvider ?: return DomainResult.Success(base)
         return try {
+            val catalogMetadata = when (val metadataResult = catalogMetadataProvider?.getMetadata()) {
+                is DomainResult.Success -> metadataResult.data
+                is DomainResult.Failure -> return metadataResult
+                null -> return DomainResult.Failure(
+                    code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                    safeMessage = "Metadata katalog pusat tidak tersedia untuk QR v2.",
+                    retryable = false,
+                )
+            }
             val signingIdentity = provider.stableSigningIdentity()
             val ecdhIdentity = provider.createRequestEcdhKeyPair(requestId)
             val unsigned = base.copy(
                 deviceSigningPublicKeySpkiB64 = signingIdentity.publicKeySpkiB64Url,
                 deviceSigningKeyFingerprintSha256 = signingIdentity.fingerprintSha256,
                 requestEcdhPublicKeySpkiB64 = ecdhIdentity.publicKeySpkiB64Url,
+                catalogVersion = catalogMetadata.catalogVersion,
+                catalogAssetSha256 = catalogMetadata.catalogAssetSha256,
             )
             val pairingInput = "POS-PARFUM-PAIRING-V2\n".toByteArray(StandardCharsets.UTF_8) +
                 QrPayloadSerializer.canonicalRequestBytesForPairing(unsigned)
