@@ -248,6 +248,7 @@ data class QrLicenseResponse(
         result = 31 * result + sequenceNumber.hashCode()
         result = 31 * result + keyId.hashCode()
         result = 31 * result + signature.contentHashCode()
+        result = 31 * result + (catalogEnvelope?.hashCode() ?: 0)
         return result
     }
 
