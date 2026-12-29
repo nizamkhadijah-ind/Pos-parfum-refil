@@ -519,6 +519,7 @@ class VerifyAndApplyQrResponseUseCase(
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
     private val onVerifiedCatalogKeyMaterial: ((TenantId, Boolean, String?, String?, String?) -> DomainResult<Unit>)? = null,
     private val onVerifiedCatalogKeyEnvelope: ((QrCatalogKeyEnvelope, PendingQrRequest) -> DomainResult<String>)? = null,
+    private val onQrRequestCompleted: ((PendingQrRequest) -> Unit)? = null,
     private val allowLegacyPlaintextCatalogKey: Boolean = false
 ) {
     suspend fun executeWire(
@@ -806,8 +807,12 @@ class VerifyAndApplyQrResponseUseCase(
         if (applyResult is DomainResult.Failure && hasCatalogEntitlement) {
             // Best-effort compensation: a failed license transaction must not leave an orphan key.
             onVerifiedCatalogKeyMaterial?.invoke(response.tenantId, false, null, null, null)
-        } else if (applyResult is DomainResult.Success && !hasCatalogEntitlement) {
-            onVerifiedCatalogKeyMaterial?.invoke(response.tenantId, false, null, null, null)
+        } else if (applyResult is DomainResult.Success) {
+            if (!hasCatalogEntitlement) {
+                onVerifiedCatalogKeyMaterial?.invoke(response.tenantId, false, null, null, null)
+            }
+            // Keep the ECDH private key available until the DB commit has succeeded.
+            onQrRequestCompleted?.invoke(pendingRequest)
         }
         return applyResult
     }
