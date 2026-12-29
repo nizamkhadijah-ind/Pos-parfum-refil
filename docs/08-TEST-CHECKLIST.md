@@ -356,7 +356,7 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Build RELEASE tidak memuat kelas simulator, private signing key DEBUG, test content key, tombol simulasi, maupun flag bypass.
 - [ ] APK RELEASE memuat `central_catalog_production.enc` dan metadata produksi; kedua asset tidak kosong dan SHA-256 ciphertext cocok dengan metadata.
 - [ ] APK RELEASE tidak memuat asset/kunci DEBUG maupun content key produksi.
-- [ ] QR Response produksi bertanda tangan valid dengan `catalog_version` + `catalog_asset_sha256` + `catalog_key_b64` yang cocok membuka katalog; key salah/hash salah/versi salah ditolak.
+- [ ] QR Response produksi bertanda tangan valid dengan envelope v2, `catalog_version`, dan `catalog_asset_sha256` yang cocok membuka katalog; key salah/hash salah/versi salah ditolak.
 - [ ] RELEASE menolak payload/entitlement DEBUG dan tidak pernah fallback ke debug key.
 - [ ] RELEASE tanpa trust anchor/QR valid/material kunci produksi tetap fail-closed tanpa crash dan tanpa mengubah data toko.
 - [ ] Debug asset dan production asset dibedakan; debug content key tidak dapat membuka production asset.
