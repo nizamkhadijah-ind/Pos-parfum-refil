@@ -140,7 +140,7 @@ class QrLicenseServiceTest {
         licenseId = "lic-001",
         planCode = plan,
         subscriptionStatus = status,
-        entitlements = setOf("POS_TRANSACTION", "CENTRAL_CATALOG"),
+        entitlements = setOf("POS_TRANSACTION"),
         issuedAtEpochMillis = baseTime + 1_000L,
         validFromEpochMillis = validFrom,
         validUntilEpochMillis = validUntil,
