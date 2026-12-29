@@ -113,13 +113,13 @@ class PosQrDeviceKeyStore(
             KeyProperties.KEY_ALGORITHM_EC,
             ANDROID_KEY_STORE,
         )
-        generator.initialize(
-            KeyGenParameterSpec.Builder(alias, purposes)
-                .setAlgorithmParameterSpec(ECGenParameterSpec(EC_CURVE))
-                .setDigests(KeyProperties.DIGEST_SHA256)
-                .setUserAuthenticationRequired(false)
-                .build(),
-        )
+        val builder = KeyGenParameterSpec.Builder(alias, purposes)
+            .setAlgorithmParameterSpec(ECGenParameterSpec(EC_CURVE))
+            .setUserAuthenticationRequired(false)
+        if (purposes and KeyProperties.PURPOSE_SIGN != 0) {
+            builder.setDigests(KeyProperties.DIGEST_SHA256)
+        }
+        generator.initialize(builder.build())
         return generator.generateKeyPair()
     }
 
