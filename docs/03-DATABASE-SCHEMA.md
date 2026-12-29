@@ -93,7 +93,7 @@
 - `id`, `tenant_id` UNIQUE NOT NULL; `enabled` INTEGER CHECK 0/1; `ml_per_bottle` INTEGER NOT NULL CHECK >= 0; `updated_by` TEXT; `created_at`; `updated_at`.
 - Satu konfigurasi per tenant, dikelola OWNER. `enabled=0` menonaktifkan pilihan cuci botol untuk KASIR. Jika aktif, `ml_per_bottle` wajib > 0. Tidak ada kolom harga jual/biaya layanan karena cuci botol selalu gratis bagi pelanggan.
 
-## 5. Resep dan Batas Pemakaian
+## 5. Resep Racikan
 
 ### 5.1 refill_recipe
 - `id`, `tenant_id`; `recipe_name` TEXT; `version_number` INTEGER; `is_active` INTEGER; `created_by`; `created_at`.
@@ -103,14 +103,6 @@
 - `id`, `tenant_id`; `recipe_id`; `inventory_item_id`; `percentage` INTEGER CHECK 0..100; `component_order` INTEGER.
 - Total persentase seluruh komponen aktif pada resep harus tepat 100. Integer persen tanpa desimal. Bahan yang tidak digunakan dapat tidak dimasukkan atau bernilai 0 sesuai validasi domain. Resep bibit murni diperbolehkan.
 - Volume hasil disimpan integer ml. Hitung presisi internal lalu Largest Remainder; total hasil harus tepat sama dengan volume aktual. Tie-breaker memakai urutan komponen resep.
-
-### 5.3 cashier_usage_limit
-- `id`, `tenant_id`; `inventory_item_id`; `max_ml_per_sale_line` INTEGER; `is_active` INTEGER; `updated_by`; `updated_at`.
-- Batas dihitung per bahan untuk setiap refill/baris pemakaian, bukan total gabungan bahan. Pemakaian di atas batas memerlukan otorisasi OWNER sesuai alur yang benar-benar ditetapkan PRD.
-
-### 5.4 stock_usage_approval
-- `id`, `tenant_id`; `request_reference`; `inventory_item_id`; `requested_ml` INTEGER; `cashier_user_id`; `status` TEXT CHECK PENDING/APPROVED/REJECTED; `decided_by` NULL; `decided_at` NULL; `reason` TEXT NULL; `created_at`.
-- MVP Utama. Batas diperiksa per bahan per sale line refill. Pending tidak mengurangi stok; persetujuan OWNER hanya mengatasi batas kasir dan tidak mengesahkan stok kurang. Keputusan dicatat audit.
 
 ## 6. Supplier, Pembelian, Batch, dan Stok
 
@@ -287,7 +279,7 @@
 - tenant 1:1 store_profile.
 - app_user 1:1 user_credential; app_user 1:N user_permission, cash_session, audit_log.
 - product_catalog 0..1:1 local_fragrance_profile sesuai aturan identitas; product_catalog/inventory_item 1:N item_pricing.
-- refill_recipe 1:N recipe_component; inventory_item 1:N recipe_component/cashier_usage_limit/inventory_batch/inventory_ledger.
+- refill_recipe 1:N recipe_component; inventory_item 1:N recipe_component/inventory_batch/inventory_ledger.
 - purchase 1:N purchase_line; purchase_line 1:1 inventory_batch.
 - inventory_batch 1:N stock_batch_allocation; inventory_ledger 1:N stock_batch_allocation.
 - cart 1:N cart_line dan checkout_attempt; checkout_attempt 0..1:1 sale_transaction.
@@ -343,7 +335,7 @@
 
 ## 14. Tahap Implementasi Database
 
-**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, local_fragrance_profile, inventory_item, item_pricing, methanol_wash_config, refill_recipe, recipe_component, cashier_usage_limit, stock_usage_approval, supplier opsional, purchase, purchase_line, `purchase_correction`, `purchase_correction_line`, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
+**MVP Utama (selaras PRD):** tenant, store_profile, app_user, user_credential, user_permission, device_binding, license_state, used_license_challenge, product_catalog lokal, local_fragrance_profile, inventory_item, item_pricing, methanol_wash_config, refill_recipe, recipe_component, supplier opsional, purchase, purchase_line, `purchase_correction`, `purchase_correction_line`, inventory_batch, inventory_ledger, stock_batch_allocation, stock_adjustment, cart, cart_line, checkout_attempt, sale_transaction, sale_line, sale_line_component, sale_line_service, payment, discount_policy, discount_application, cash_session, cash_movement, refund, refund_line, refund_payment, audit_log, app_metadata.
 
 **Batas inventori MVP Utama:** pembelian, batch, ledger, FIFO/HPP, koreksi nota, dan penyesuaian stok OWNER adalah fondasi transaksi sesuai PRD 5.1.F. `stock_opname`, `stock_opname_line`, dan `non_sale_stock_out` tetap MVP Lanjutan.
 
