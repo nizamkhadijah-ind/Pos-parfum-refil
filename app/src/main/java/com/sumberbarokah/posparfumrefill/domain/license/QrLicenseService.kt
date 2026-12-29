@@ -355,7 +355,8 @@ class CreateQrLicenseRequestUseCase(
     private val deviceFingerprintProvider: DeviceFingerprintProvider,
     private val clockProvider: ClockProvider,
     private val secureRandom: SecureRandom = SecureRandom(),
-    private val idGenerator: () -> String = { UUID.randomUUID().toString() }
+    private val idGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val deviceKeyProvider: PosQrDeviceKeyProvider? = null
 ) {
     suspend fun execute(
         tenantId: TenantId,
@@ -376,9 +377,10 @@ class CreateQrLicenseRequestUseCase(
         secureRandom.nextBytes(challengeBytes)
         val challengeId = Base64.getUrlEncoder().withoutPadding().encodeToString(challengeBytes)
 
-        val request = QrLicenseRequest(
-            schemaVersion = QrPayloadSerializer.SUPPORTED_SCHEMA_VERSION,
-            requestId = idGenerator(),
+        val requestId = idGenerator()
+        val base = QrLicenseRequest(
+            schemaVersion = if (deviceKeyProvider == null) "v1" else "v2",
+            requestId = requestId,
             challengeId = challengeId,
             issuedAtEpochMillis = now,
             expiresAtEpochMillis = now + ttlMillis,
@@ -387,9 +389,39 @@ class CreateQrLicenseRequestUseCase(
             deviceId = deviceFingerprintProvider.currentDeviceId(),
             deviceFingerprint = deviceFingerprintProvider.currentDeviceFingerprint(),
             requestType = requestType,
-            currentSequence = currentState?.lastSequence ?: 0L
+            currentSequence = currentState?.lastSequence ?: 0L,
         )
-        return DomainResult.Success(request)
+        val provider = deviceKeyProvider ?: return DomainResult.Success(base)
+        return try {
+            val signingIdentity = provider.stableSigningIdentity()
+            val ecdhIdentity = provider.createRequestEcdhKeyPair(requestId)
+            val unsigned = base.copy(
+                deviceSigningPublicKeySpkiB64 = signingIdentity.publicKeySpkiB64Url,
+                deviceSigningKeyFingerprintSha256 = signingIdentity.fingerprintSha256,
+                requestEcdhPublicKeySpkiB64 = ecdhIdentity.publicKeySpkiB64Url,
+            )
+            val pairingInput = "POS-PARFUM-PAIRING-V2\\n".toByteArray(StandardCharsets.UTF_8) +
+                QrPayloadSerializer.canonicalRequestBytesForPairing(unsigned)
+            val pairingDigest = MessageDigest.getInstance("SHA-256").digest(pairingInput)
+            val pairingNumber = (
+                ((pairingDigest[0].toLong() and 0xffL) shl 24) or
+                    ((pairingDigest[1].toLong() and 0xffL) shl 16) or
+                    ((pairingDigest[2].toLong() and 0xffL) shl 8) or
+                    (pairingDigest[3].toLong() and 0xffL)
+                ) % 100_000_000L
+            val withPairing = unsigned.copy(pairingCode = pairingNumber.toString().padStart(8, '0'))
+            val signature = provider.signRequest(
+                QrPayloadSerializer.canonicalRequestBytesForSignature(withPairing),
+            )
+            DomainResult.Success(withPairing.copy(requestSignature = signature))
+        } catch (_: Exception) {
+            provider.deleteRequestEcdhKeyPair(requestId)
+            DomainResult.Failure(
+                code = ErrorCode.QR_SIGNATURE_INVALID,
+                safeMessage = "Identitas keamanan perangkat tidak dapat menyiapkan QR aktivasi v2.",
+                retryable = false,
+            )
+        }
     }
 
     companion object {
