@@ -154,6 +154,14 @@ Ketentuan:
 
 Versi dependency dan konfigurasi build ditetapkan ketika proyek kode dibuat. Dokumen ini tidak mengunci nomor versi library yang dapat cepat usang.
 
+### Persyaratan perangkat untuk aktivasi aman v2
+
+- Build Release wajib membuat POS QR Request v2 menggunakan stable ECDSA P-256 dan request ECDH P-256 di Android Keystore.
+- Pembuatan ECDH non-exportable menggunakan `PURPOSE_AGREE_KEY`, sehingga aktivasi v2 membutuhkan Android 12 (API 31) atau lebih baru dan Android Keystore yang mendukung P-256 ECDH.
+- Pada Release, provider/key/metadata yang tidak tersedia harus menghasilkan error yang jelas; dilarang fallback diam-diam ke QR v1.
+- QR v1/plaintext catalog key hanya diizinkan pada simulator DEBUG terisolasi, tidak pada APK Release.
+- Aplikasi tetap dapat berjalan untuk operasi POS offline pada perangkat yang lebih lama, tetapi aktivasi/renewal platform v2 tidak tersedia sampai perangkat mendukung persyaratan tersebut.
+
 ### 3.3 Lapisan dan alur data
 
 1. Compose mengirim intent pengguna ke ViewModel.
