@@ -257,6 +257,9 @@ class T04ViewModelTest {
                 planCode = PlanCode.PREMIUM,
                 subscriptionStatus = SubscriptionStatus.DEMO,
                 entitlements = setOf("POS_TRANSACTION", "CENTRAL_CATALOG"),
+                catalogVersion = "test-catalog-v1",
+                catalogAssetSha256 = "a".repeat(64),
+                catalogKeyB64 = Base64.getEncoder().encodeToString(ByteArray(32) { 7 }),
                 issuedAtEpochMillis = now,
                 validFromEpochMillis = now,
                 validUntilEpochMillis = now + 14L * dayMillis,
@@ -268,7 +271,7 @@ class T04ViewModelTest {
         trustedVm.updateQrResponseInput(QrPayloadSerializer.encodeResponseToWire(demoResponse))
         trustedVm.submitQrResponse()
         drainMain(trustedVm) { it.currentScreen == T04Screen.LOGIN }
-        assertEquals(T04Screen.LOGIN, trustedVm.uiState.value.currentScreen)
+        assertEquals("Demo activation rejected: ${trustedVm.uiState.value.banner}", T04Screen.LOGIN, trustedVm.uiState.value.currentScreen)
         assertTrue(trustedVm.uiState.value.canNavigateToLogin)
 
         // Login dengan PIN OWNER -> LICENSE_STATUS menampilkan DEMO 14 hari
