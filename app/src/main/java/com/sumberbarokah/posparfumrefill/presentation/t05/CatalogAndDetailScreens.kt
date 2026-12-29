@@ -177,11 +177,11 @@ internal fun CatalogScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Identitas parfum terpisah dari harga, stok & pemasok toko.",
+                text = "Kelola produk dan informasi parfum toko.",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (state.catalogItems.isNotEmpty()) {
@@ -276,7 +276,7 @@ internal fun CatalogScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .testTag("t05_catalog_list"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     items(state.catalogItems, key = { it.productId.value }) { item ->
@@ -302,7 +302,6 @@ internal fun CatalogScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CatalogItemCard(
     item: CatalogSearchItem,
@@ -315,7 +314,7 @@ internal fun CatalogItemCard(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("t05_catalog_item_${item.productId.value}"),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         color = if (selected) {
             posActiveMenuColor()
         } else {
@@ -326,144 +325,104 @@ internal fun CatalogItemCard(
             color = if (selected) {
                 posBrandAccentColor()
             } else {
-                MaterialTheme.colorScheme.outline
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)
             }
         )
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Bagian 1: Identitas Parfum (ID Parfum/PMTX & UUID disembunyikan)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = item.productName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                    val brandAndType = listOfNotNull(
-                        item.brand?.takeIf { it.isNotBlank() },
-                        productTypeLabel(item.productType)
-                    )
-                    Text(
-                        text = brandAndType.joinToString(" • "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (!item.isActive) {
+                        T05StatusChip(
+                            text = "Nonaktif",
+                            severity = MessageSeverity.ERROR
+                        )
+                    }
                 }
-                if (!item.isActive) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    T05StatusChip(
-                        text = "Nonaktif",
-                        severity = MessageSeverity.ERROR
-                    )
-                }
-            }
-
-            if (item.productType.supportsFragranceProfile) {
-                val metaBadges = listOfNotNull(
-                    item.gender?.takeIf { it.isNotBlank() },
-                    item.fragranceFamily?.takeIf { it.isNotBlank() },
-                    item.seasonRecommendation?.takeIf { it.isNotBlank() }?.let { "Musim: $it" },
-                    item.timeOfDayRecommendation?.takeIf { it.isNotBlank() }?.let { "Waktu: $it" }
+                val brandAndType = listOfNotNull(
+                    item.brand?.takeIf { it.isNotBlank() },
+                    productTypeLabel(item.productType)
                 )
-                if (metaBadges.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        metaBadges.forEach { badge ->
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-                            ) {
-                                Text(
-                                    text = badge,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
+                Text(
+                    text = brandAndType.joinToString(" • "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val priceLabel = when {
+                    item.activeSellPrice == null -> "Harga belum diatur"
+                    item.activeSellPrice == Rupiah.ZERO && item.activePriceType == PriceType.MATERIAL_SELL_PER_ML ->
+                        "Gratis (Rp 0/ml)"
+                    else -> "${formatRupiahId(item.activeSellPrice)}${priceTypeUnitSuffix(item.activePriceType)}"
                 }
-
-                // Tampilkan notes asli apa adanya tanpa mengubah angka voting menjadi persentase
-                item.overallNotes?.takeIf { it.isNotBlank() }?.let { notes ->
-                    Text(
-                        text = notes,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            T05SubtleDivider()
-
-            // Bagian 2: Informasi Operasional Toko (terpisah dari identitas katalog)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val priceLabel = when {
-                        item.activeSellPrice == null -> "Harga belum diatur"
-                        item.activeSellPrice == Rupiah.ZERO && item.activePriceType == PriceType.MATERIAL_SELL_PER_ML ->
-                            "Gratis (Rp 0/ml)"
-                        else -> "${formatRupiahId(item.activeSellPrice)}${priceTypeUnitSuffix(item.activePriceType)}"
-                    }
                     Text(
                         text = priceLabel,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (item.activeSellPrice == null) posWarningInkColor() else MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = if (item.activeSellPrice == null) posWarningInkColor() else MaterialTheme.colorScheme.primary,
+                        maxLines = 1
                     )
                     if (inventoryBalance != null) {
                         val unitLabel = inventoryBalance.item.unitType.name.lowercase()
                         val stockLine = buildString {
-                            append("Stok: ${inventoryBalance.totalRemainingQuantity} $unitLabel")
+                            append("Stok ${inventoryBalance.totalRemainingQuantity} $unitLabel")
                             inventoryBalance.latestSupplierName?.takeIf { it.isNotBlank() }?.let {
-                                append(" • Pemasok: $it")
+                                append(" • $it")
                             }
                         }
                         Text(
                             text = stockLine,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = "Detail",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+            }
+            TextButton(
+                onClick = onClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("t05_catalog_detail_button_${item.productId.value}")
+            ) {
+                Text(
+                    text = "Detail",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

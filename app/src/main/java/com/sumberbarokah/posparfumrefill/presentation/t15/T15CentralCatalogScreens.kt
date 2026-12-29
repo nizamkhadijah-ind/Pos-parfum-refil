@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
@@ -42,7 +45,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -67,7 +69,6 @@ import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05StatusChip
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05SubtleDivider
 import com.sumberbarokah.posparfumrefill.presentation.t05.UnifiedSearchFilterRow
-import com.sumberbarokah.posparfumrefill.presentation.t05.formatRupiahId
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
@@ -117,8 +118,8 @@ fun T15CentralCatalogScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = if (isWide) 920.dp else 640.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             state.banner?.let { banner ->
                 T15BannerCard(banner = banner, onDismiss = onDismissBanner)
@@ -182,8 +183,8 @@ fun T15CentralCatalogScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -265,8 +266,8 @@ fun T15CentralCatalogScreen(
                             .fillMaxWidth()
                             .weight(1f)
                             .testTag("t15_catalog_list"),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 16.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
                     ) {
                         if (state.items.isEmpty() && !state.isLoading) {
                             item {
@@ -699,36 +700,45 @@ private fun CentralCatalogRowCard(
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit
 ) {
+    val isSelected = item.isSelectedByTenant
+    val successInk = posSuccessInkColor()
+    val metaLine = listOf(item.gender, item.fragranceFamily)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString(" • ")
+        .ifEmpty { "Profil aroma standar" }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("t15_catalog_item_card"),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (item.isSelectedByTenant) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            color = if (isSelected) {
+                successInk.copy(alpha = 0.40f)
             } else {
-                MaterialTheme.colorScheme.outline
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
             }
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .heightIn(min = 84.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
                     text = item.brand.ifBlank { "Tanpa Brand" },
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -737,15 +747,11 @@ private fun CentralCatalogRowCard(
                     text = item.name,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = listOf(item.gender, item.fragranceFamily)
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                        .joinToString(" • ")
-                        .ifEmpty { "Profil aroma standar" },
+                    text = metaLine,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -755,34 +761,65 @@ private fun CentralCatalogRowCard(
                     Text(
                         text = item.displayOverallNotes,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (item.isSelectedByTenant) {
-                    val priceText = item.activeSellPricePerMl?.let {
-                        "${formatRupiahId(it)}/ml"
-                    } ?: "Harga belum diatur"
+            }
+            if (isSelected) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = successInk.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, successInk.copy(alpha = 0.30f)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(enabled = !isMutating, onClick = onClick)
+                        .testTag("t15_added_item_status")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = successInk,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Sudah ditambahkan",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = successInk,
+                            maxLines = 1
+                        )
+                    }
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { onToggle(true) },
+                    enabled = !isMutating,
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("t15_add_item_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
                     Text(
-                        text = "Aktif di Toko • $priceText",
+                        text = "Tambahkan",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (item.activeSellPricePerMl != null) {
-                            posSuccessInkColor()
-                        } else {
-                            posWarningInkColor()
-                        }
+                        maxLines = 1
                     )
                 }
             }
-            Switch(
-                checked = item.isSelectedByTenant,
-                onCheckedChange = onToggle,
-                enabled = !isMutating,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("t15_toggle_item_switch")
-            )
         }
     }
 }

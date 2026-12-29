@@ -813,4 +813,108 @@ class BerandaOrderAndCentralCatalogUiTest {
         assertEquals("Siang", appliedTime)
         assertNotNull(appliedGender)
     }
+
+    @Test
+    fun centralCatalogScreen_compactRowShowsAddOrAddedStatus_andHidesLongMetadata() {
+        val selectedItem = CentralCatalogDisplayItem(
+            uuidInternal = "uuid-selected",
+            brand = "Dior",
+            name = "Sauvage Elixir",
+            gender = "Pria",
+            fragranceFamily = "Woody",
+            topNotes = "Cinnamon, Nutmeg, Cardamom, Grapefruit",
+            middleNotes = "Lavender",
+            baseNotes = "Licorice, Sandalwood, Amber",
+            displayOverallNotes = "Spicy Warm Woody Aromatic",
+            seasonRecommendation = "Hujan",
+            timeOfDayRecommendation = "Malam",
+            isSelectedByTenant = true,
+            linkedProductId = ProductId("p-sel"),
+            activeSellPricePerMl = Rupiah(6_000)
+        )
+        val unselectedItem = CentralCatalogDisplayItem(
+            uuidInternal = "uuid-unselected",
+            brand = "Chanel",
+            name = "Bleu de Chanel",
+            gender = "Pria",
+            fragranceFamily = "Citrus Woody",
+            topNotes = "Grapefruit, Lemon",
+            middleNotes = "Ginger",
+            baseNotes = "Incense, Vetiver",
+            displayOverallNotes = "Fresh Citrus Woody",
+            seasonRecommendation = "Panas",
+            timeOfDayRecommendation = "Siang",
+            isSelectedByTenant = false,
+            linkedProductId = null,
+            activeSellPricePerMl = null
+        )
+        val state = T15UiState(
+            accessState = CentralCatalogAccessState.Unlocked(
+                catalogVersion = "2026.01",
+                recordCount = 3000,
+                isSimulationBadgeVisible = false,
+                simulationBadgeText = null
+            ),
+            items = listOf(selectedItem, unselectedItem),
+            totalMatching = 2,
+            totalCatalogRecords = 3000
+        )
+
+        var toggledItemUuid: String? = null
+        var toggledTargetState: Boolean? = null
+        var openedDetailUuid: String? = null
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T15CentralCatalogScreen(
+                    state = state,
+                    isWide = false,
+                    onRefresh = {},
+                    onSearchQueryChange = {},
+                    onSelectStatusFilter = {},
+                    onSelectGender = {},
+                    onSelectFamily = {},
+                    onSelectSeason = {},
+                    onSelectTime = {},
+                    onResetFilters = {},
+                    onLoadNextPage = {},
+                    onOpenDetail = { openedDetailUuid = it.uuidInternal },
+                    onCloseDetail = {},
+                    onToggleSelection = { item, enable ->
+                        toggledItemUuid = item.uuidInternal
+                        toggledTargetState = enable
+                    },
+                    onOpenUnpricedScreen = {},
+                    onOpenQrActivation = null,
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        // Selected item displays "Sudah ditambahkan" without old switch or "Aktif di Toko"
+        composeRule.onNodeWithText("Dior").assertIsDisplayed()
+        composeRule.onNodeWithText("Sauvage Elixir").assertIsDisplayed()
+        composeRule.onNodeWithText("Pria • Woody").assertIsDisplayed()
+        composeRule.onNodeWithText("Spicy Warm Woody Aromatic").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_added_item_status").assertIsDisplayed()
+        composeRule.onNodeWithText("Sudah ditambahkan").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t15_toggle_item_switch").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Aktif di Toko").assertCountEquals(0)
+
+        // Season & time recommendations must not appear on the list row
+        composeRule.onAllNodesWithText("Hujan", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Malam", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Panas", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Siang", substring = true).assertCountEquals(0)
+
+        // Unselected item displays "Tambahkan" button and triggers activation
+        composeRule.onNodeWithText("Bleu de Chanel").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_add_item_button").assertIsDisplayed().performClick()
+        assertEquals("uuid-unselected", toggledItemUuid)
+        assertEquals(true, toggledTargetState)
+
+        // Tapping "Sudah ditambahkan" opens detail dialog where deactivation lives
+        composeRule.onNodeWithTag("t15_added_item_status").performClick()
+        assertEquals("uuid-selected", openedDetailUuid)
+    }
 }

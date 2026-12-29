@@ -22,9 +22,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -32,6 +37,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -44,8 +53,12 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryBalanceSummary
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
+import com.sumberbarokah.posparfumrefill.domain.model.UnitType
 import com.sumberbarokah.posparfumrefill.domain.pricing.PriceType
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownItemColors
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownMenuBorder
+import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownMenuContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
 import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
@@ -62,7 +75,7 @@ private val MATERIAL_CATEGORIES = listOf(
 
 private val COMMON_GENDERS = listOf("Pria", "Wanita", "Unisex")
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun CatalogItemFormDialog(
     form: CatalogItemFormState,
@@ -76,6 +89,7 @@ internal fun CatalogItemFormDialog(
 ) {
     val isEdit = form.editingProductId != null
     val chipColors = posFilterChipColors()
+    var typeDropdownExpanded by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -125,37 +139,73 @@ internal fun CatalogItemFormDialog(
                     )
 
                     if (!isEdit) {
-                        Text(
-                            text = "Jenis Produk *",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ExposedDropdownMenuBox(
+                            expanded = typeDropdownExpanded,
+                            onExpandedChange = {
+                                if (!isSubmitting) typeDropdownExpanded = !typeDropdownExpanded
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            ProductType.entries.forEach { type ->
-                                val selected = form.productType == type
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = {
-                                        onUpdateForm {
-                                            it.copy(
-                                                productType = type,
-                                                inventoryCategory = type.defaultInventoryCategory,
-                                                fieldErrors = emptyMap()
+                            OutlinedTextField(
+                                value = productTypeLabel(form.productType),
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                label = { Text("Jenis Produk *") },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeDropdownExpanded)
+                                },
+                                shape = MaterialTheme.shapes.medium,
+                                colors = posOutlinedTextFieldColors(),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("t05_form_type_dropdown")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = typeDropdownExpanded,
+                                onDismissRequest = { typeDropdownExpanded = false },
+                                containerColor = posDropdownMenuContainerColor(),
+                                border = posDropdownMenuBorder()
+                            ) {
+                                ProductType.entries.forEach { type ->
+                                    val selected = form.productType == type
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = productTypeLabel(type),
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                             )
-                                        }
-                                    },
-                                    label = { Text(productTypeLabel(type)) },
-                                    colors = chipColors,
-                                    border = posFilterChipBorder(selected = selected),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("t05_form_type_${type.name.lowercase()}")
-                                )
+                                        },
+                                        colors = posDropdownItemColors(selected = selected),
+                                        onClick = {
+                                            typeDropdownExpanded = false
+                                            onUpdateForm {
+                                                it.copy(
+                                                    productType = type,
+                                                    inventoryCategory = type.defaultInventoryCategory,
+                                                    fieldErrors = emptyMap()
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("t05_form_type_${type.name.lowercase()}")
+                                    )
+                                }
                             }
                         }
+
+                        val autoUnitLabel = when (form.inventoryCategory.defaultUnitType) {
+                            UnitType.ML -> "ml"
+                            UnitType.UNIT -> "pcs"
+                        }
+                        Text(
+                            text = "Satuan otomatis: $autoUnitLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("t05_form_auto_unit_label")
+                        )
 
                         if (form.productType == ProductType.MATERIAL) {
                             Text(
@@ -182,7 +232,7 @@ internal fun CatalogItemFormDialog(
                                 }
                             }
                             Text(
-                                text = "Satuan otomatis: Alkohol, DPG, Fixative, Metanol = ml; Lainnya = pcs. Nama duplikat dalam kategori sama ditolak otomatis.",
+                                text = "Alkohol, DPG, Fixative, Metanol = ml; Lainnya = pcs. Nama duplikat dalam kategori sama ditolak otomatis.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
