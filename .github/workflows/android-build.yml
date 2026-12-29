@@ -239,6 +239,9 @@ jobs:
                       if token in content:
                           print(f"FAIL: Forbidden token '{token}' found in {norm_path}")
                           sys.exit(1)
+                  if norm_path != allowed_device_qr_crypto_rel and "initSign" in content:
+                      print(f"FAIL: Device signing API initSign found outside Android Keystore boundary in {norm_path}")
+                      sys.exit(1)
                   if norm_path not in [allowed_backup_crypto_rel, allowed_device_qr_crypto_rel, allowed_envelope_crypto_rel]:
                       for token in scoped_crypto_tokens:
                           if token in content:
