@@ -815,3 +815,24 @@ Acceptance Criteria tambahan:
 - Missing/invalid secret, key length salah, fingerprint mismatch, atau metadata asset mismatch membuat kedua build gagal tertutup.
 - Tidak ada plaintext key di Git, log, artifact perantara, database, backup, atau APK POS.
 - Risiko ekstraksi kunci dari APK Administrator diterima dan didokumentasikan; tidak boleh diklaim mustahil diekstrak.
+
+
+## P2-C — Integrasi Satu QR Aktivasi dan Kunci Katalog
+
+**Prasyarat:** P2-A build key synchronization LULUS; P2-B device-bound crypto contract tersedia pada Admin dan POS; APK Administrator Release terbaru terpasang. Jangan membuat ulang secret atau provisioning artifact.
+
+**Target file:** Source set QR request generator/serializer, device signing/ECDH keystore provider, pairing-code calculator, response codec/verifier/decryptor, activation/license use case/repository, catalog key provider, dependency injection, dan unit/instrumentation tests yang sudah ada. Identifikasi path aktual sebelum mengedit; gunakan implementasi existing dan hindari codec/provider duplikat.
+
+**Target:** Menyatukan aktivasi tenant/perangkat dan penerimaan catalog key envelope dalam satu request-response QR.
+
+**Acceptance Criteria:**
+- Satu QR request v2 dibuat dengan proof-of-possession, ECDH public key per request, dan pairing code yang dapat dihitung Admin secara identik.
+- POS menampilkan pairing code yang harus cocok dengan hasil Admin.
+- Satu QR response v2 diverifikasi lalu menerapkan aktivasi dan membuka envelope katalog bila entitlement valid.
+- Key hanya tersimpan melalui protected key provider; tidak ada plaintext di persistent storage/log/backup.
+- Tidak ada alur provisioning katalog, QR tambahan, import file, atau plaintext key.
+- Tanpa entitlement katalog, aktivasi akun/perangkat tetap selesai tanpa envelope.
+- Mismatch, tampering, replay, expiry, signature invalid, dan wrong-device ditolak fail-closed.
+- Aktivasi dan key application atomik saat entitlement katalog ada; retry idempoten.
+- Debug simulator tidak dapat menggantikan verifikasi signature Admin pada Release.
+- Unit/interoperability tests lulus; uji dua perangkat fisik dilakukan pada verifikasi akhir.
