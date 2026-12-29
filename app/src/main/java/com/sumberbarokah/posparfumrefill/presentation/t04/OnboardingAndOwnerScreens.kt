@@ -1,9 +1,8 @@
 package com.sumberbarokah.posparfumrefill.presentation.t04
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,26 +10,29 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,13 +40,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +62,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.R
@@ -77,8 +87,14 @@ internal fun OnboardingScreen(
     modifier: Modifier = Modifier
 ) {
     val form = state.onboardingForm
-    var receiptSectionExpanded by rememberSaveable { mutableStateOf(false) }
     val fieldColors = onboardingTextFieldColors()
+    val focusManager = LocalFocusManager.current
+    val nextAction = remember(focusManager) {
+        KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
+    }
+    val doneAction = remember(focusManager) {
+        KeyboardActions(onDone = { focusManager.clearFocus() })
+    }
 
     OnboardingFocusedScaffold(
         modifier = modifier.testTag("onboarding_screen"),
@@ -91,7 +107,7 @@ internal fun OnboardingScreen(
                 testTag = "onboarding_submit_button"
             )
         }
-    ) {
+    ) { imeBottomPx ->
         OnboardingCompactHeader(
             currentStep = 1,
             totalSteps = 2,
@@ -128,10 +144,12 @@ internal fun OnboardingScreen(
                     capitalization = KeyboardCapitalization.Words,
                     imeAction = ImeAction.Next
                 ),
+                keyboardActions = nextAction,
                 shape = MaterialTheme.shapes.small,
                 colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
                     .testTag("onboarding_store_name_input")
             )
 
@@ -147,10 +165,12 @@ internal fun OnboardingScreen(
                     capitalization = KeyboardCapitalization.Words,
                     imeAction = ImeAction.Next
                 ),
+                keyboardActions = nextAction,
                 shape = MaterialTheme.shapes.small,
                 colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
                     .testTag("onboarding_owner_name_input")
             )
 
@@ -166,12 +186,14 @@ internal fun OnboardingScreen(
                 },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Phone,
-                    imeAction = ImeAction.Done
+                    imeAction = ImeAction.Next
                 ),
+                keyboardActions = nextAction,
                 shape = MaterialTheme.shapes.small,
                 colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
                     .testTag("onboarding_whatsapp_input")
             )
         }
@@ -182,130 +204,95 @@ internal fun OnboardingScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Informasi Struk (Opsional)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Alamat, nama pada struk, nomor telepon, dan WhatsApp toko",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            OutlinedTextField(
+                value = form.storeAddress,
+                onValueChange = onStoreAddressChange,
+                label = { Text("Alamat Toko") },
+                placeholder = { Text("Alamat yang tampil pada struk") },
+                minLines = 2,
+                maxLines = 3,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences
+                ),
+                shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable { receiptSectionExpanded = !receiptSectionExpanded }
-                    .padding(vertical = 4.dp)
-                    .testTag("onboarding_receipt_section_toggle"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = "Informasi Struk (Opsional)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Alamat, nama pada struk, telepon, dan WhatsApp toko",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = if (receiptSectionExpanded) "Tutup" else "Isi",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = if (receiptSectionExpanded) {
-                            Icons.Rounded.KeyboardArrowUp
-                        } else {
-                            Icons.Rounded.KeyboardArrowDown
-                        },
-                        contentDescription = if (receiptSectionExpanded) {
-                            "Tutup informasi struk opsional"
-                        } else {
-                            "Buka informasi struk opsional"
-                        },
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
+                    .testTag("onboarding_address_input")
+            )
 
-            AnimatedVisibility(visible = receiptSectionExpanded) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedTextField(
-                        value = form.storeAddress,
-                        onValueChange = onStoreAddressChange,
-                        label = { Text("Alamat Toko") },
-                        placeholder = { Text("Alamat yang tampil pada struk") },
-                        minLines = 2,
-                        maxLines = 3,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences
-                        ),
-                        shape = MaterialTheme.shapes.small,
-                        colors = fieldColors,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("onboarding_address_input")
-                    )
+            OutlinedTextField(
+                value = form.receiptStoreName,
+                onValueChange = onReceiptStoreNameChange,
+                label = { Text("Nama pada Struk") },
+                placeholder = { Text("Kosongkan jika sama dengan nama toko") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = nextAction,
+                shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
+                    .testTag("onboarding_receipt_name_input")
+            )
 
-                    OutlinedTextField(
-                        value = form.receiptStoreName,
-                        onValueChange = onReceiptStoreNameChange,
-                        label = { Text("Nama Tampilan pada Struk") },
-                        placeholder = { Text("Kosongkan jika sama dengan nama toko") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Next
-                        ),
-                        shape = MaterialTheme.shapes.small,
-                        colors = fieldColors,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("onboarding_receipt_name_input")
-                    )
+            OutlinedTextField(
+                value = form.storePhone,
+                onValueChange = onStorePhoneChange,
+                label = { Text("Nomor Telepon Toko") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = nextAction,
+                shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
+                    .testTag("onboarding_store_phone_input")
+            )
 
-                    OutlinedTextField(
-                        value = form.storePhone,
-                        onValueChange = onStorePhoneChange,
-                        label = { Text("Telepon Toko") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Phone,
-                            imeAction = ImeAction.Next
-                        ),
-                        shape = MaterialTheme.shapes.small,
-                        colors = fieldColors,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("onboarding_store_phone_input")
-                    )
-
-                    OutlinedTextField(
-                        value = form.storeWhatsapp,
-                        onValueChange = onStoreWhatsappChange,
-                        label = { Text("WhatsApp Toko pada Struk") },
-                        placeholder = { Text("Kosongkan jika sama dengan WhatsApp pemilik") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Phone,
-                            imeAction = ImeAction.Done
-                        ),
-                        shape = MaterialTheme.shapes.small,
-                        colors = fieldColors,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("onboarding_store_whatsapp_input")
-                    )
-                }
-            }
+            OutlinedTextField(
+                value = form.storeWhatsapp,
+                onValueChange = onStoreWhatsappChange,
+                label = { Text("WhatsApp Toko") },
+                placeholder = { Text("Kosongkan jika sama dengan WhatsApp pemilik") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = doneAction,
+                shape = MaterialTheme.shapes.small,
+                colors = fieldColors,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
+                    .testTag("onboarding_store_whatsapp_input")
+            )
         }
     }
 }
@@ -323,6 +310,15 @@ internal fun OwnerSetupScreen(
     val form = state.ownerSetupForm
     val tenant = state.tenant
     val fieldColors = onboardingTextFieldColors()
+    val focusManager = LocalFocusManager.current
+    val nextAction = remember(focusManager) {
+        KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
+    }
+    val doneAction = remember(focusManager) {
+        KeyboardActions(onDone = { focusManager.clearFocus() })
+    }
+    var showPin by rememberSaveable { mutableStateOf(false) }
+    var showConfirmPin by rememberSaveable { mutableStateOf(false) }
 
     OnboardingFocusedScaffold(
         modifier = modifier.testTag("owner_setup_screen"),
@@ -335,7 +331,7 @@ internal fun OwnerSetupScreen(
                 testTag = "owner_setup_submit_button"
             )
         }
-    ) {
+    ) { imeBottomPx ->
         OnboardingCompactHeader(
             currentStep = 2,
             totalSteps = 2,
@@ -346,7 +342,9 @@ internal fun OwnerSetupScreen(
 
         if (tenant != null) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("owner_setup_registered_store_badge"),
                 shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -354,38 +352,29 @@ internal fun OwnerSetupScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
+                        contentDescription = "Toko terdaftar",
                         tint = posSuccessInkColor(),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Toko Terdaftar",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = tenant.storeName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = "Toko terdaftar: ${tenant.storeName}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
 
-        if (state.banner != null) {
+        if (state.banner != null && !(tenant != null && state.banner.severity == MessageSeverity.SUCCESS)) {
             T04FeedbackBannerView(banner = state.banner, onDismiss = onDismissBanner)
         }
 
@@ -413,10 +402,12 @@ internal fun OwnerSetupScreen(
                     capitalization = KeyboardCapitalization.Words,
                     imeAction = ImeAction.Next
                 ),
+                keyboardActions = nextAction,
                 shape = MaterialTheme.shapes.small,
                 colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
                     .testTag("owner_name_input")
             )
 
@@ -426,7 +417,22 @@ internal fun OwnerSetupScreen(
                 label = { Text("PIN Pemilik (min. 6 digit) *") },
                 placeholder = { Text("Minimal 6 digit angka") },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(
+                        onClick = { showPin = !showPin },
+                        modifier = Modifier.testTag("owner_pin_visibility_toggle")
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                id = if (showPin) R.drawable.ic_visibility_off else R.drawable.ic_visibility
+                            ),
+                            contentDescription = if (showPin) "Sembunyikan PIN" else "Tampilkan PIN",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                },
                 isError = form.fieldErrors.containsKey("pin"),
                 supportingText = {
                     Text(
@@ -438,10 +444,12 @@ internal fun OwnerSetupScreen(
                     keyboardType = KeyboardType.NumberPassword,
                     imeAction = ImeAction.Next
                 ),
+                keyboardActions = nextAction,
                 shape = MaterialTheme.shapes.small,
                 colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
                     .testTag("owner_pin_input")
             )
 
@@ -451,17 +459,38 @@ internal fun OwnerSetupScreen(
                 label = { Text("Ulangi PIN Pemilik *") },
                 placeholder = { Text("Masukkan ulang PIN yang sama") },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showConfirmPin) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(
+                        onClick = { showConfirmPin = !showConfirmPin },
+                        modifier = Modifier.testTag("owner_confirm_pin_visibility_toggle")
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                id = if (showConfirmPin) R.drawable.ic_visibility_off else R.drawable.ic_visibility
+                            ),
+                            contentDescription = if (showConfirmPin) {
+                                "Sembunyikan konfirmasi PIN"
+                            } else {
+                                "Tampilkan konfirmasi PIN"
+                            },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                },
                 isError = form.fieldErrors.containsKey("confirm_pin"),
                 supportingText = form.fieldErrors["confirm_pin"]?.let { msg -> { Text(msg) } },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.NumberPassword,
                     imeAction = ImeAction.Done
                 ),
+                keyboardActions = doneAction,
                 shape = MaterialTheme.shapes.small,
                 colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bringFieldIntoViewOnFocus(imeBottomPx)
                     .testTag("owner_confirm_pin_input")
             )
         }
@@ -472,8 +501,10 @@ internal fun OwnerSetupScreen(
 private fun OnboardingFocusedScaffold(
     bottomAction: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.(imeBottomPx: Int) -> Unit
 ) {
+    val imeBottomPx = WindowInsets.ime.getBottom(LocalDensity.current)
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -496,7 +527,7 @@ private fun OnboardingFocusedScaffold(
                         .widthIn(max = 560.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    content()
+                    content(imeBottomPx)
                     if (!useStickyBottomBar) {
                         Spacer(modifier = Modifier.height(4.dp))
                         bottomAction()
@@ -622,3 +653,23 @@ private fun OnboardingCompactHeader(
 
 @Composable
 private fun onboardingTextFieldColors(): TextFieldColors = posOutlinedTextFieldColors()
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.bringFieldIntoViewOnFocus(imeBottomPx: Int): Modifier {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isFocused, imeBottomPx) {
+        if (isFocused) {
+            withFrameNanos { }
+            bringIntoViewRequester.bringIntoView()
+        }
+    }
+
+    return this
+        .bringIntoViewRequester(bringIntoViewRequester)
+        .onFocusChanged { focusState ->
+            isFocused = focusState.isFocused
+        }
+}

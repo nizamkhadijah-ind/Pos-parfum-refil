@@ -137,6 +137,20 @@ class T04ViewModel(
         _uiState.update { it.copy(isSubmitting = true, banner = null) }
 
         viewModelScope.launch {
+            val existingTenantRes = withContext(ioDispatcher) {
+                currentDeps.installationStore.getInstalledTenantId()
+            }
+            if (existingTenantRes is DomainResult.Success && existingTenantRes.data != null) {
+                refreshLocalState(
+                    preserveSession = false,
+                    bannerAfter = FeedbackBanner(
+                        message = "Toko terdaftar. Lanjutkan buat akun & PIN pemilik.",
+                        severity = MessageSeverity.SUCCESS
+                    )
+                )
+                return@launch
+            }
+
             val result = withContext(ioDispatcher) {
                 currentDeps.registerTenantUseCase.execute(
                     RegisterTenantInput(
@@ -189,7 +203,7 @@ class T04ViewModel(
                     refreshLocalState(
                         preserveSession = false,
                         bannerAfter = FeedbackBanner(
-                            message = "Toko berhasil didaftarkan. Lanjutkan pembuatan akun dan PIN pemilik.",
+                            message = "Toko terdaftar. Lanjutkan buat akun & PIN pemilik.",
                             severity = MessageSeverity.SUCCESS
                         )
                     )
@@ -248,7 +262,9 @@ class T04ViewModel(
         } else if (form.pin.any { !it.isDigit() }) {
             localErrors["pin"] = "PIN hanya boleh berisi angka."
         }
-        if (form.confirmPin != form.pin) {
+        if (form.confirmPin.isEmpty() && form.pin.isNotEmpty()) {
+            localErrors["confirm_pin"] = "Ulangi PIN pemilik untuk konfirmasi."
+        } else if (form.confirmPin != form.pin) {
             localErrors["confirm_pin"] = "Konfirmasi PIN tidak sama dengan PIN."
         }
 
