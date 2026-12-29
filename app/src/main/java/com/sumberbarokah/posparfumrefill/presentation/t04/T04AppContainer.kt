@@ -210,6 +210,8 @@ import com.sumberbarokah.posparfumrefill.domain.inventory.ListPurchasesUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.ListSuppliersUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.RecordPurchaseUseCase
 import com.sumberbarokah.posparfumrefill.domain.license.CreateQrLicenseRequestUseCase
+import com.sumberbarokah.posparfumrefill.domain.license.PosQrCatalogAssetMetadata
+import com.sumberbarokah.posparfumrefill.domain.license.PosQrCatalogMetadataProvider
 import com.sumberbarokah.posparfumrefill.domain.license.LicenseRepository
 import com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry
 import com.sumberbarokah.posparfumrefill.domain.license.VerifyAndApplyQrResponseUseCase
@@ -394,7 +396,22 @@ class T04AppContainer(context: Context) {
                     licenseRepository = licenseRepository,
                     deviceFingerprintProvider = deviceFingerprintProvider,
                     clockProvider = clock,
-                    deviceKeyProvider = PosQrDeviceKeyStore.createIfSupported()
+                    deviceKeyProvider = PosQrDeviceKeyStore.createIfSupported(),
+                    catalogMetadataProvider = PosQrCatalogMetadataProvider {
+                        when (val metadata = centralCatalogAssetSource.readMetadata()) {
+                            is DomainResult.Success -> DomainResult.Success(
+                                PosQrCatalogAssetMetadata(
+                                    catalogVersion = metadata.data.catalogVersion,
+                                    catalogAssetSha256 = metadata.data.ciphertextSha256,
+                                ),
+                            )
+                            is DomainResult.Failure -> DomainResult.Failure(
+                                code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                                safeMessage = metadata.safeMessage,
+                                retryable = false,
+                            )
+                        }
+                    }
                 ),
                 verifyAndApplyQrResponseUseCase = VerifyAndApplyQrResponseUseCase(
                     expectedProductId = DEFAULT_PRODUCT_ID,
