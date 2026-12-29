@@ -146,7 +146,10 @@ class QrLicenseServiceTest {
         validUntilEpochMillis = validUntil,
         sequenceNumber = sequence,
         keyId = keyId,
-        signature = ByteArray(0)
+        signature = ByteArray(0),
+        catalogVersion = "test-catalog-v1",
+        catalogAssetSha256 = "a".repeat(64),
+        catalogKeyB64 = Base64.getEncoder().encodeToString(ByteArray(32) { 7 })
     )
 
     @Test
@@ -195,7 +198,9 @@ class QrLicenseServiceTest {
             publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = repo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
 
         now = baseTime + 60_000L
@@ -229,7 +234,9 @@ class QrLicenseServiceTest {
             publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
             signatureVerifier = verifier,
             licenseRepository = repo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
         val tampered = signed.copy(planCode = PlanCode.BIASA)
         val tamperedResult = verifyValidKey.execute(tampered, PendingQrRequest.fromRequest(req))
@@ -246,7 +253,9 @@ class QrLicenseServiceTest {
             publicKeyRegistry = publicKeyRegistry("key-2026-01", kp, revoked = true),
             signatureVerifier = verifier,
             licenseRepository = repo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
         val revokedRes = verifyRevokedKey.execute(signed, PendingQrRequest.fromRequest(req))
         assertEquals(ErrorCode.QR_SIGNATURE_INVALID, (revokedRes as DomainResult.Failure).code)
@@ -270,7 +279,9 @@ class QrLicenseServiceTest {
             publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = repo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
         val pending = PendingQrRequest.fromRequest(req)
 
@@ -305,7 +316,9 @@ class QrLicenseServiceTest {
             publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = repo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
 
         // TTL > 10 menit ditolak
@@ -368,7 +381,9 @@ class QrLicenseServiceTest {
             publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = repo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
         val res = verifyUseCase.execute(response, PendingQrRequest.fromRequest(req))
         assertTrue(res is DomainResult.Success)
@@ -397,7 +412,9 @@ class QrLicenseServiceTest {
             publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
             signatureVerifier = EcdsaQrSignatureVerifier(),
             licenseRepository = repo,
-            clockProvider = clock
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
         )
 
         val futureFrom = baseTime + 2L * dayMillis
