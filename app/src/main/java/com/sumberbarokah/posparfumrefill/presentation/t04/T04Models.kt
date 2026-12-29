@@ -85,7 +85,8 @@ data class PendingQrUiState(
     val wirePayload: String,
     val issuedAtEpochMillis: Long,
     val expiresAtEpochMillis: Long,
-    val currentSequence: Long
+    val currentSequence: Long,
+    val pairingCode: String? = null,
 )
 
 data class LoginFormState(
