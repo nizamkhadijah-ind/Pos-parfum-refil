@@ -812,7 +812,11 @@ class VerifyAndApplyQrResponseUseCase(
                 onVerifiedCatalogKeyMaterial?.invoke(response.tenantId, false, null, null, null)
             }
             // Keep the ECDH private key available until the DB commit has succeeded.
-            onQrRequestCompleted?.invoke(pendingRequest)
+            try {
+                onQrRequestCompleted?.invoke(pendingRequest)
+            } catch (_: Exception) {
+                // Cleanup is best-effort and must not turn a committed activation into a UI failure.
+            }
         }
         return applyResult
     }
