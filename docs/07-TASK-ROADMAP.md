@@ -802,3 +802,15 @@ Acceptance Criteria tambahan:
 - Plaintext `catalog_key_b64` ditolak; tidak ada fallback pada Release.
 - Test interop dengan Admin lulus untuk valid device, wrong device, tampering, replay, mismatch, dan retry.
 - Secret produksi belum dipasang sebelum interop test kedua repo lulus.
+
+## P2-A — Provisioning Envelope Kunci Katalog untuk Administrator
+
+**Prasyarat:** Admin P2-A import envelope telah selesai; Admin public key provisioning sudah diekspor dan diverifikasi.
+**Target file:** workflow POS catalog generation; script pipeline catalog; artifact upload; workflow assertions dan pipeline tests.
+**Acceptance Criteria:**
+- Workflow memakai secret `CENTRAL_CATALOG_PRODUCTION_KEY_B64` dan `ADMIN_CATALOG_PROVISIONING_PUBLIC_KEY_B64` hanya di runner.
+- Kedua secret tidak pernah dicetak, disimpan sebagai artifact plaintext, atau dimasukkan ke APK/source.
+- Workflow menghasilkan encrypted catalog asset untuk POS dan provisioning envelope untuk Admin dari AES key/catalog version/hash yang sama.
+- Provisioning envelope dienkripsi untuk Admin public key fingerprint yang ditetapkan dan diunggah sebagai artifact terpisah.
+- Missing/invalid secret, public key fingerprint mismatch, key length bukan 32 byte, atau asset metadata mismatch membuat Release gagal tertutup.
+- Build Release tetap menyertakan encrypted central catalog; tidak ada fallback Debug/plaintext.
