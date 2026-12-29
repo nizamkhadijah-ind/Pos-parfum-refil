@@ -394,7 +394,7 @@ class T04AppContainer(context: Context) {
                     licenseRepository = licenseRepository,
                     deviceFingerprintProvider = deviceFingerprintProvider,
                     clockProvider = clock,
-                    deviceKeyProvider = PosQrDeviceKeyStore()
+                    deviceKeyProvider = PosQrDeviceKeyStore.createIfSupported()
                 ),
                 verifyAndApplyQrResponseUseCase = VerifyAndApplyQrResponseUseCase(
                     expectedProductId = DEFAULT_PRODUCT_ID,
