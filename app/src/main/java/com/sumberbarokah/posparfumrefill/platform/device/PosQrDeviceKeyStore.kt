@@ -60,6 +60,8 @@ class PosQrDeviceKeyStore(
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             "ECDH Android Keystore requires Android 12 or newer."
         }
+        // Only one activation request is active in the MVP; discard stale request keys.
+        deleteExpiredRequestKeys(emptySet())
         val alias = "$EPHEMERAL_ALIAS_PREFIX$requestId"
         val keyStore = keyStoreProvider()
         if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
