@@ -404,24 +404,45 @@ class T04AppContainer(context: Context) {
                         if (!hasCatalogEntitlement) {
                             centralCatalogRepo.clearMemoryCache()
                             centralCatalogKeyStore.clearKey(tenantId)
-                        } else if (!catalogVersion.isNullOrBlank() &&
-                            !assetSha256.isNullOrBlank() &&
-                            !catalogKeyB64.isNullOrBlank()
-                        ) {
-                            runCatching { Base64.getDecoder().decode(catalogKeyB64) }.getOrNull()?.let { keyBytes ->
-                                val material = CentralCatalogKeyMaterial(
-                                    tenantId = tenantId,
-                                    catalogVersion = catalogVersion,
-                                    assetSha256 = assetSha256,
-                                    keyBytes = keyBytes
+                            DomainResult.Success(Unit)
+                        } else {
+                            if (catalogVersion.isNullOrBlank() ||
+                                assetSha256.isNullOrBlank() ||
+                                catalogKeyB64.isNullOrBlank()
+                            ) {
+                                DomainResult.Failure(
+                                    code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                                    safeMessage = "Data kunci katalog pusat pada QR tidak lengkap.",
+                                    retryable = false
                                 )
-                                try {
-                                    centralCatalogKeyStore.saveKey(material)
-                                } finally {
-                                    material.wipe()
+                            } else {
+                                val keyBytes = try {
+                                    Base64.getDecoder().decode(catalogKeyB64)
+                                } catch (_: IllegalArgumentException) {
+                                    null
+                                }
+                                if (keyBytes == null || keyBytes.size != 32) {
+                                    DomainResult.Failure(
+                                        code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                                        safeMessage = "Kunci katalog pusat pada QR tidak valid.",
+                                        retryable = false
+                                    )
+                                } else {
+                                    val material = CentralCatalogKeyMaterial(
+                                        tenantId = tenantId,
+                                        catalogVersion = catalogVersion,
+                                        assetSha256 = assetSha256,
+                                        keyBytes = keyBytes
+                                    )
+                                    try {
+                                        centralCatalogKeyStore.saveKey(material).also {
+                                            centralCatalogRepo.clearMemoryCache()
+                                        }
+                                    } finally {
+                                        material.wipe()
+                                    }
                                 }
                             }
-                            centralCatalogRepo.clearMemoryCache()
                         }
                     }
                 ),
