@@ -92,9 +92,7 @@ data class RefillPreviewComponentLine(
     val sellPricePerMl: Rupiah,
     val hasExplicitPriceConfigured: Boolean,
     val isFreeForCustomer: Boolean,
-    val billedAmount: Rupiah,
-    val cashierUsageLimitMl: Milliliter?,
-    val exceedsCashierUsageLimit: Boolean
+    val billedAmount: Rupiah
 )
 
 data class RefillCompositionPreview(

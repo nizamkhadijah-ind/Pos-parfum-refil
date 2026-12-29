@@ -82,8 +82,6 @@ import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import com.sumberbarokah.posparfumrefill.platform.security.Pbkdf2PinHasher
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.t04.T06InventoryDependencies
@@ -350,9 +348,7 @@ class T07CartAutoRefreshTest {
                 updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
                 setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
                 getRecipesUseCase = GetRecipesUseCase(recipeRepo),
-                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo, recipeRepo),
-                setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
-                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo)
+                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo)
             ),
             session = ownerSession,
             storeName = "Toko Wangi",

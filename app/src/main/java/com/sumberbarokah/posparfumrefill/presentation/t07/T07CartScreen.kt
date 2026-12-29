@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,13 +61,18 @@ import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSortOption
+import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountType
 import com.sumberbarokah.posparfumrefill.domain.discount.EligibleDiscountOptionUi
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
+import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeVolumeAllocator
+import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
+import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import com.sumberbarokah.posparfumrefill.presentation.t05.OrderCatalogFilterBottomSheet
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05EmptyStateCard
@@ -111,7 +118,8 @@ fun T07CartScreen(
     t09Banner: T09Banner? = null,
     onDismissT09Banner: (() -> Unit)? = null,
     onReconcileCheckout: (() -> Unit)? = null,
-    onOpenCheckout: (() -> Unit)? = null
+    onOpenCheckout: (() -> Unit)? = null,
+    onAddRefillWithRecipe: ((CartCatalogOption, Int, Int, RecipeId?, Boolean) -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -203,8 +211,12 @@ fun T07CartScreen(
                 else -> {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         state.cartLines.forEach { line ->
+                            val recipeName = line.recipeId?.let { id ->
+                                state.activeRecipes.firstOrNull { it.id == id }?.recipeName
+                            }
                             CartLineCard(
                                 line = line,
+                                recipeName = recipeName,
                                 isWashConfigActive = state.isMethanolWashAvailable,
                                 isMutating = state.isMutatingCart,
                                 onUpdateQuantity = onUpdateQuantity,
@@ -383,6 +395,7 @@ fun T07CartScreen(
     if (state.showAddItemDialog) {
         AddCartItemDialog(
             options = state.catalogOptions,
+            activeRecipes = state.activeRecipes,
             cartLines = state.cartLines,
             banner = state.banner,
             isWashAvailable = state.isMethanolWashAvailable,
@@ -390,7 +403,8 @@ fun T07CartScreen(
             addItemSuccessCount = state.addItemSuccessCount,
             onDismissBanner = onDismissBanner,
             onDismiss = onCloseAddItem,
-            onConfirm = onAddCatalogItem
+            onConfirm = onAddCatalogItem,
+            onConfirmRefillWithRecipe = onAddRefillWithRecipe
         )
     }
 }
@@ -398,6 +412,7 @@ fun T07CartScreen(
 @Composable
 private fun CartLineCard(
     line: CartLineDisplayUi,
+    recipeName: String?,
     isWashConfigActive: Boolean,
     isMutating: Boolean,
     onUpdateQuantity: (String, Int) -> Unit,
@@ -436,8 +451,17 @@ private fun CartLineCard(
                         append(saleItemTypeLabel(line.itemType))
                         if (line.itemType == SaleItemType.REFILL) {
                             append(" • 1 botol")
-                            if (line.actualFillMl != null && line.actualFillMl > 0) {
-                                append(" (${line.actualFillMl} ml)")
+                            val cap = line.containerCapacityMl
+                            val fill = line.actualFillMl
+                            if (cap != null && cap > 0 && fill != null && fill > 0) {
+                                append(" (Botol $cap ml • Isi $fill ml)")
+                            } else if (fill != null && fill > 0) {
+                                append(" ($fill ml)")
+                            }
+                            if (line.recipeId != null) {
+                                append(" • ${recipeName ?: "Resep"}")
+                            } else {
+                                append(" • Bibit Murni 100%")
                             }
                         } else {
                             append(" • ${formatRupiahId(line.unitPrice)}/${line.unitType.name.lowercase()}")
@@ -567,9 +591,11 @@ private fun CartLineCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddCartItemDialog(
     options: List<CartCatalogOption>,
+    activeRecipes: List<RefillRecipeRecord>,
     cartLines: List<CartLineDisplayUi>,
     banner: T07Banner?,
     isWashAvailable: Boolean,
@@ -577,7 +603,8 @@ private fun AddCartItemDialog(
     addItemSuccessCount: Int,
     onDismissBanner: () -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: (CartCatalogOption, SaleItemType, Int, Int?, Boolean) -> Unit
+    onConfirm: (CartCatalogOption, SaleItemType, Int, Int?, Boolean) -> Unit,
+    onConfirmRefillWithRecipe: ((CartCatalogOption, Int, Int, RecipeId?, Boolean) -> Unit)? = null
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedTypeFilter by remember { mutableStateOf<ProductType?>(null) }
@@ -597,7 +624,9 @@ private fun AddCartItemDialog(
         selectedType = selectedOption.allowedSaleItemTypes.firstOrNull()
     }
     var qtyRaw by remember { mutableStateOf("1") }
+    var capacityMlRaw by remember { mutableStateOf("30") }
     var fillMlRaw by remember { mutableStateOf("30") }
+    var selectedRecipeId by remember { mutableStateOf<RecipeId?>(null) }
     var washSelected by remember { mutableStateOf(false) }
     var lastHandledSuccessCount by remember { mutableStateOf(addItemSuccessCount) }
 
@@ -607,7 +636,9 @@ private fun AddCartItemDialog(
             selectedProductId = null
             selectedType = null
             qtyRaw = "1"
+            capacityMlRaw = "30"
             fillMlRaw = "30"
+            selectedRecipeId = null
             washSelected = false
             searchQuery = ""
         }
@@ -656,8 +687,29 @@ private fun AddCartItemDialog(
     val opt = selectedOption
     val type = selectedType
     val qty = qtyRaw.toIntOrNull() ?: 0
+    val capacityMl = capacityMlRaw.toIntOrNull() ?: 0
     val fillMl = fillMlRaw.toIntOrNull() ?: 0
-    val isFormValid = opt != null && type != null && if (type == SaleItemType.REFILL) fillMl > 0 else qty > 0
+    val selectedRecipe = remember(activeRecipes, selectedRecipeId) {
+        selectedRecipeId?.let { rid -> activeRecipes.firstOrNull { it.id == rid } }
+    }
+    if (selectedRecipeId != null && selectedRecipe == null) {
+        selectedRecipeId = null
+    }
+    val volumeErrorMessage = if (type == SaleItemType.REFILL) {
+        when {
+            capacityMl <= 0 -> "Kapasitas botol wajib lebih dari 0 ml."
+            fillMl <= 0 -> "Isi aktual wajib lebih dari 0 ml."
+            fillMl > capacityMl -> "Isi aktual ($fillMl ml) tidak boleh melebihi kapasitas botol ($capacityMl ml)."
+            else -> null
+        }
+    } else {
+        null
+    }
+    val isFormValid = opt != null && type != null && if (type == SaleItemType.REFILL) {
+        capacityMl > 0 && fillMl > 0 && fillMl <= capacityMl
+    } else {
+        qty > 0
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -892,6 +944,9 @@ private fun AddCartItemDialog(
                                         onClick = {
                                             selectedProductId = itemOption.productId
                                             selectedType = itemOption.allowedSaleItemTypes.firstOrNull()
+                                            capacityMlRaw = "30"
+                                            fillMlRaw = "30"
+                                            selectedRecipeId = null
                                             washSelected = false
                                             searchQuery = ""
                                         }
@@ -1037,16 +1092,162 @@ private fun AddCartItemDialog(
                             }
 
                             if (selectedType == SaleItemType.REFILL) {
-                                OutlinedTextField(
-                                    value = fillMlRaw,
-                                    onValueChange = { fillMlRaw = it.filter(Char::isDigit).take(4) },
-                                    label = { Text("Isi refill (ml)") },
-                                    supportingText = { Text("1 baris REFILL selalu mewakili 1 botol.") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    colors = posOutlinedTextFieldColors(),
-                                    modifier = Modifier.fillMaxWidth()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = capacityMlRaw,
+                                        onValueChange = { capacityMlRaw = it.filter(Char::isDigit).take(4) },
+                                        label = { Text("Kapasitas botol (ml)") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        colors = posOutlinedTextFieldColors(),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("t07_add_capacity_ml_input")
+                                    )
+                                    OutlinedTextField(
+                                        value = fillMlRaw,
+                                        onValueChange = { fillMlRaw = it.filter(Char::isDigit).take(4) },
+                                        label = { Text("Isi aktual (ml)") },
+                                        singleLine = true,
+                                        isError = fillMl > capacityMl && capacityMl > 0,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        colors = posOutlinedTextFieldColors(),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("t07_add_actual_fill_ml_input")
+                                    )
+                                }
+
+                                if (volumeErrorMessage != null) {
+                                    Text(
+                                        text = volumeErrorMessage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.testTag("t07_add_volume_error")
+                                    )
+                                } else {
+                                    Text(
+                                        text = "1 baris REFILL mewakili 1 botol • batas bahan dihitung otomatis dari isi aktual.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Text(
+                                    text = "Pilih Resep Racikan",
+                                    style = MaterialTheme.typography.labelLarge
                                 )
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = selectedRecipeId == null,
+                                        onClick = { selectedRecipeId = null },
+                                        label = { Text("Bibit Murni (100%)") },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("t07_add_recipe_pure")
+                                    )
+                                    activeRecipes.forEach { recipe ->
+                                        FilterChip(
+                                            selected = selectedRecipeId == recipe.id,
+                                            onClick = { selectedRecipeId = recipe.id },
+                                            label = { Text("${recipe.recipeName} (v${recipe.versionNumber})") },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("t07_add_recipe_${recipe.id.value}")
+                                        )
+                                    }
+                                }
+
+                                if (volumeErrorMessage == null && fillMl > 0 && opt != null) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("t07_add_auto_breakdown_card"),
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "Kebutuhan Bahan Otomatis",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (selectedRecipe == null) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text(
+                                                        text = "Bibit (${opt.productName}) • 100%",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "$fillMl ml",
+                                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            } else {
+                                                when (val allocResult = RecipeVolumeAllocator.allocate(
+                                                    containerCapacityMl = capacityMl,
+                                                    actualFillMl = fillMl,
+                                                    components = selectedRecipe.components
+                                                )) {
+                                                    is DomainResult.Success -> {
+                                                        allocResult.data.forEach { comp ->
+                                                            val displayName = if (comp.inventoryCategory == InventoryCategory.SEED) {
+                                                                "Bibit (${opt.productName})"
+                                                            } else {
+                                                                comp.componentName
+                                                            }
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.SpaceBetween
+                                                            ) {
+                                                                Text(
+                                                                    text = "$displayName • ${comp.percentage.value}%",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurface
+                                                                )
+                                                                Text(
+                                                                    text = "${comp.quantityMl.value} ml",
+                                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                                    color = MaterialTheme.colorScheme.primary
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    is DomainResult.Failure -> {
+                                                        Text(
+                                                            text = allocResult.safeMessage,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.error
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = "Dihitung otomatis dari isi aktual ($fillMl ml) dengan pembulatan presisi.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
                             } else if (selectedType != null) {
                                 OutlinedTextField(
                                     value = qtyRaw,
@@ -1109,13 +1310,24 @@ private fun AddCartItemDialog(
                     Button(
                         onClick = {
                             if (!isSubmitting && opt != null && type != null) {
-                                onConfirm(
-                                    opt,
-                                    type,
-                                    if (type == SaleItemType.REFILL) 1 else qty,
-                                    if (type == SaleItemType.REFILL) fillMl else null,
-                                    supportsWash && isWashAvailable && washSelected
-                                )
+                                val washFlag = supportsWash && isWashAvailable && washSelected
+                                if (type == SaleItemType.REFILL && onConfirmRefillWithRecipe != null) {
+                                    onConfirmRefillWithRecipe(
+                                        opt,
+                                        capacityMl,
+                                        fillMl,
+                                        selectedRecipeId,
+                                        washFlag
+                                    )
+                                } else {
+                                    onConfirm(
+                                        opt,
+                                        type,
+                                        if (type == SaleItemType.REFILL) 1 else qty,
+                                        if (type == SaleItemType.REFILL) fillMl else null,
+                                        washFlag
+                                    )
+                                }
                             }
                         },
                         enabled = isFormValid && !isSubmitting,

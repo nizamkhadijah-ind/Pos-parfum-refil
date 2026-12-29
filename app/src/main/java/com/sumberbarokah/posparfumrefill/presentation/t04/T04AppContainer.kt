@@ -38,11 +38,8 @@ import com.sumberbarokah.posparfumrefill.domain.discount.ListDiscountPoliciesUse
 import com.sumberbarokah.posparfumrefill.domain.discount.UpdateDiscountPolicyUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t08.T08Dependencies
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.GetOpenCheckoutAttemptUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.ListPendingStockUsageApprovalsUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.ReconcileCheckoutAttemptUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t09.T09Dependencies
 import com.sumberbarokah.posparfumrefill.domain.cash.CloseCashSessionUseCase
 import com.sumberbarokah.posparfumrefill.domain.cash.GetActiveCashSessionUseCase
@@ -229,8 +226,6 @@ import com.sumberbarokah.posparfumrefill.domain.tenant.RegisterTenantUseCase
 import com.sumberbarokah.posparfumrefill.domain.tenant.TenantRepository
 import com.sumberbarokah.posparfumrefill.domain.tenant.UpdateStoreProfileUseCase
 import com.sumberbarokah.posparfumrefill.domain.tenant.ValidateDeviceBindingUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import com.sumberbarokah.posparfumrefill.domain.user.CreateCashierAccountUseCase
 import com.sumberbarokah.posparfumrefill.domain.user.ListCashierAccountsUseCase
 import com.sumberbarokah.posparfumrefill.domain.user.ResetCashierPinUseCase
@@ -464,11 +459,8 @@ class T04AppContainer(context: Context) {
                 calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(
                     catalogRepository = catalogPricingRepo,
                     pricingRepository = catalogPricingRepo,
-                    recipeRepository = recipeUsageRepo,
-                    usageLimitRepository = recipeUsageRepo
+                    recipeRepository = recipeUsageRepo
                 ),
-                setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogPricingRepo, recipeUsageRepo, clock),
-                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeUsageRepo),
                 getDashboardSalesSummaryUseCase = GetDashboardSalesSummaryUseCase(dashboardSalesRepo, clock)
             )
         )
@@ -592,6 +584,7 @@ class T04AppContainer(context: Context) {
 
         val washConfigRepo = RoomMethanolWashConfigRepository(database = db)
         val cartRepo = RoomCartRepository(database = db)
+        val recipeUsageRepo = RoomRecipeUsageRepository(db)
 
         return DomainResult.Success(
             T07Dependencies(
@@ -602,7 +595,8 @@ class T04AppContainer(context: Context) {
                 addCartLineUseCase = AddCartLineUseCase(cartRepo, clock),
                 updateCartLineQuantityUseCase = UpdateCartLineQuantityUseCase(cartRepo, clock),
                 setCartLineMethanolWashUseCase = SetCartLineMethanolWashUseCase(cartRepo, clock),
-                removeCartLineUseCase = RemoveCartLineUseCase(cartRepo, clock)
+                removeCartLineUseCase = RemoveCartLineUseCase(cartRepo, clock),
+                getRecipesUseCase = GetRecipesUseCase(recipeUsageRepo)
             )
         )
     }
@@ -656,9 +650,6 @@ class T04AppContainer(context: Context) {
                 checkoutCartUseCase = CheckoutCartUseCase(checkoutRepo),
                 getOpenCheckoutAttemptUseCase = GetOpenCheckoutAttemptUseCase(checkoutRepo),
                 reconcileCheckoutAttemptUseCase = ReconcileCheckoutAttemptUseCase(checkoutRepo),
-                requestStockUsageApprovalUseCase = RequestStockUsageApprovalUseCase(checkoutRepo),
-                decideStockUsageApprovalUseCase = DecideStockUsageApprovalUseCase(checkoutRepo),
-                listPendingStockUsageApprovalsUseCase = ListPendingStockUsageApprovalsUseCase(checkoutRepo),
                 clockProvider = clock,
                 searchCustomersUseCase = SearchCustomersUseCase(customerRepo),
                 previewCheckoutBenefitsUseCase = PreviewCheckoutBenefitsUseCase(promoLoyaltyRepo),

@@ -38,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,15 +52,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryItemRecord
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryBalanceSummary
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeAllowedComponents
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
-import com.sumberbarokah.posparfumrefill.presentation.t09.T09Banner
-import com.sumberbarokah.posparfumrefill.presentation.t09.T09OwnerPendingApprovalsCard
 import com.sumberbarokah.posparfumrefill.presentation.theme.posElevatedSurfaceColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
@@ -759,213 +755,4 @@ private fun RecipeOutOfStockWarningRow(
             }
         }
     }
-}
-
-@Composable
-internal fun UsageLimitsScreen(
-    state: T05UiState,
-    onOpenEditor: (InventoryItemId, String, InventoryCategory) -> Unit,
-    onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier,
-    pendingApprovals: List<StockUsageApprovalRecord> = emptyList(),
-    isMutatingApproval: Boolean = false,
-    t09Banner: T09Banner? = null,
-    onDismissT09Banner: (() -> Unit)? = null,
-    onApproveUsage: ((String) -> Unit)? = null,
-    onRejectUsage: ((String) -> Unit)? = null
-) {
-    val limitsByItem = state.usageLimits.associateBy { it.inventoryItemId }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (t09Banner != null && onDismissT09Banner != null) {
-            T05BannerView(
-                banner = T05Banner(t09Banner.message, t09Banner.severity),
-                onDismiss = onDismissT09Banner
-            )
-        }
-        if (state.banner != null) {
-            T05BannerView(banner = state.banner, onDismiss = onDismissBanner)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = "Batas Pemakaian Bahan Kasir",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "Tetapkan batas maksimal ml per baris transaksi untuk kasir dan kelola persetujuan permintaan kasir.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (onApproveUsage != null && onRejectUsage != null) {
-            T09OwnerPendingApprovalsCard(
-                approvals = pendingApprovals,
-                isMutating = isMutatingApproval,
-                onApprove = onApproveUsage,
-                onReject = onRejectUsage
-            )
-        }
-
-        if (state.mlInventoryItems.isEmpty()) {
-            T05EmptyStateCard(
-                title = "Belum Ada Bahan Cair (ML)",
-                subtitle = "Tambahkan item bibit atau bahan campuran (Alkohol, DPG, Fixative) di tab Katalog terlebih dahulu.",
-                testTag = "t05_limits_empty_state"
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .testTag("t05_limits_list"),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                items(state.mlInventoryItems, key = { it.id.value }) { item ->
-                    val limit = limitsByItem[item.id]
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("t05_limit_card_${item.id.value}"),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = item.itemName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = inventoryCategoryLabel(item.inventoryCategory),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                val limitLabel = when {
-                                    limit == null -> "Belum dibatasi"
-                                    limit.isActive -> "Maksimal ${limit.maxMlPerSaleLine.value} ml / baris"
-                                    else -> "Nonaktif (terakhir: ${limit.maxMlPerSaleLine.value} ml / baris)"
-                                }
-                                T05StatusChip(
-                                    text = limitLabel,
-                                    severity = when {
-                                        limit == null -> MessageSeverity.INFO
-                                        limit.isActive -> MessageSeverity.SUCCESS
-                                        else -> MessageSeverity.WARNING
-                                    }
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(
-                                onClick = { onOpenEditor(item.id, item.itemName, item.inventoryCategory) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t05_edit_limit_${item.id.value}")
-                            ) {
-                                Text(if (limit == null) "Atur Batas" else "Ubah")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun UsageLimitEditorDialog(
-    editor: UsageLimitEditorState,
-    isSubmitting: Boolean,
-    onChangeMaxMl: (String) -> Unit,
-    onChangeActive: (Boolean) -> Unit,
-    onSubmit: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = posElevatedSurfaceColor(),
-        title = { Text("Atur Batas Kasir — ${editor.itemName}") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Masukkan volume maksimal (bilangan bulat ml > 0) yang dapat dipakai kasir per baris transaksi.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = editor.maxMlRaw,
-                    onValueChange = onChangeMaxMl,
-                    label = { Text("Maksimal ml per baris transaksi *") },
-                    singleLine = true,
-                    isError = editor.fieldError != null,
-                    supportingText = editor.fieldError?.let { err -> { Text(err) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = posOutlinedTextFieldColors(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t05_limit_max_ml_input")
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Batas Aktif",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
-                    )
-                    Switch(
-                        checked = editor.isActive,
-                        onCheckedChange = onChangeActive,
-                        modifier = Modifier.testTag("t05_limit_active_switch")
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onSubmit,
-                enabled = !isSubmitting,
-                colors = posPrimaryButtonColors(),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("t05_limit_save_button")
-            ) {
-                Text("Simpan Batas")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text("Batal")
-            }
-        }
-    )
 }

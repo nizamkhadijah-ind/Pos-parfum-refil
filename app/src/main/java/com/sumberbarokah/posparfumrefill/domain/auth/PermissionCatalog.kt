@@ -22,7 +22,6 @@ object PermissionCatalog {
         "REPRINT_RECEIPT",
         "MANAGE_OWN_CASH_SESSION",
         "RECORD_CASH_MOVEMENT",
-        "REQUEST_STOCK_USAGE_APPROVAL",
         "VIEW_CUSTOMERS",
         "VIEW_PROMOTIONS",
         "VIEW_LOYALTY"

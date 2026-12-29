@@ -53,8 +53,6 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.SetRecipeActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import com.sumberbarokah.posparfumrefill.domain.user.CreateCashierAccountUseCase
 import com.sumberbarokah.posparfumrefill.domain.user.ListCashierAccountsUseCase
 import com.sumberbarokah.posparfumrefill.domain.user.ResetCashierPinUseCase
@@ -152,6 +150,7 @@ class LainnyaCategoryNavigationTest {
 
     @After
     fun tearDown() {
+        runCatching { drainMain() }
         database.close()
     }
 
@@ -210,11 +209,8 @@ class LainnyaCategoryNavigationTest {
             calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(
                 catalogRepository = catalogRepo,
                 pricingRepository = catalogRepo,
-                recipeRepository = recipeRepo,
-                usageLimitRepository = recipeRepo
+                recipeRepository = recipeRepo
             ),
-            setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
-            getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo),
             getDashboardSalesSummaryUseCase = GetDashboardSalesSummaryUseCase(dashboardRepo, clock, zoneId)
         )
     }
@@ -338,7 +334,6 @@ class LainnyaCategoryNavigationTest {
                     },
                     onOpenCatalog = { clickedActions += "catalog" },
                     onOpenRecipes = { clickedActions += "recipes" },
-                    onOpenUsageLimits = { clickedActions += "limits" },
                     onOpenLicenseStatus = { clickedActions += "license" },
                     onOpenUsers = { clickedActions += "users" },
                     activeCashierCount = 1,
@@ -380,8 +375,7 @@ class LainnyaCategoryNavigationTest {
                 "t05_lainnya_catalog",
                 "t15_lainnya_central_catalog",
                 "t15_lainnya_central_unpriced",
-                "t05_lainnya_recipes",
-                "t05_lainnya_usage_limits"
+                "t05_lainnya_recipes"
             ),
             LainnyaCategory.FRAGRANCE_INTELLIGENCE to listOf(
                 "t21_lainnya_blend_assistant",
@@ -419,6 +413,7 @@ class LainnyaCategoryNavigationTest {
             allTags.filterNot { it in expectedTags }.forEach { otherTag ->
                 composeRule.onAllNodesWithTag(otherTag).assertCountEquals(0)
             }
+            composeRule.onAllNodesWithTag("t05_lainnya_usage_limits").assertCountEquals(0)
             composeRule.onAllNodesWithTag("t05_lainnya_service_pricing").assertCountEquals(0)
             composeRule.onAllNodesWithText("Layanan Cuci Botol Metanol").assertCountEquals(0)
             composeRule.onAllNodesWithTag("t05_account_logout_button").assertCountEquals(0)
@@ -476,7 +471,6 @@ class LainnyaCategoryNavigationTest {
                     onSelectThemeMode = {},
                     onOpenCatalog = { catalogOpened = true },
                     onOpenRecipes = {},
-                    onOpenUsageLimits = {},
                     onOpenLicenseStatus = {},
                     onOpenUsers = { usersOpened = true },
                     onOpenPurchases = {},
@@ -517,8 +511,8 @@ class LainnyaCategoryNavigationTest {
 
     @Test
     fun rootScreenCategoryNavigationAndBackReturnsThroughCategoryDetail() {
-        val t05Vm = T05ViewModel(buildT05Deps(), sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Main)
-        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Main)
+        val t05Vm = T05ViewModel(buildT05Deps(), sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Unconfined)
+        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Unconfined)
         drainMain()
 
         composeRule.setContent {
@@ -565,9 +559,9 @@ class LainnyaCategoryNavigationTest {
         var role by mutableStateOf(UserRole.OWNER)
         var displayName by mutableStateOf("Owner Toko")
         val t05Deps = buildT05Deps()
-        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Main)
-        val ownerVm = T05ViewModel(t05Deps, sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Main)
-        val cashierVm = T05ViewModel(t05Deps, sessionFor(UserRole.CASHIER), "Toko Wangi", Dispatchers.Main)
+        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Unconfined)
+        val ownerVm = T05ViewModel(t05Deps, sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Unconfined)
+        val cashierVm = T05ViewModel(t05Deps, sessionFor(UserRole.CASHIER), "Toko Wangi", Dispatchers.Unconfined)
         drainMain()
 
         composeRule.setContent {
@@ -658,8 +652,8 @@ class LainnyaCategoryNavigationTest {
 
     @Test
     fun rootScreenReturningToLainnyaFromBerandaAlwaysShowsMainMenu() {
-        val t05Vm = T05ViewModel(buildT05Deps(), sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Main)
-        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Main)
+        val t05Vm = T05ViewModel(buildT05Deps(), sessionFor(UserRole.OWNER), "Toko Wangi", Dispatchers.Unconfined)
+        val userVm = UserManagementViewModel(buildUserDeps(), sessionFor(UserRole.OWNER), Dispatchers.Unconfined)
         drainMain()
 
         composeRule.setContent {

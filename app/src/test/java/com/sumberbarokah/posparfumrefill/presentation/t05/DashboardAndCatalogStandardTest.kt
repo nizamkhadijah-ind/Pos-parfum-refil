@@ -48,8 +48,6 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -129,11 +127,8 @@ class DashboardAndCatalogStandardTest {
             calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(
                 catalogRepository = catalogRepo,
                 pricingRepository = catalogRepo,
-                recipeRepository = recipeRepo,
-                usageLimitRepository = recipeRepo
+                recipeRepository = recipeRepo
             ),
-            setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
-            getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo),
             getDashboardSalesSummaryUseCase = GetDashboardSalesSummaryUseCase(dashboardRepo, clock, zoneId)
         )
     }

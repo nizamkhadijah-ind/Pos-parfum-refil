@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
 import com.sumberbarokah.posparfumrefill.data.local.entity.AppUserEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DeviceBindingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountPolicyEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryBatchEntity
@@ -36,14 +35,15 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptStatus
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutReconciliationOutcome
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalInput
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.GetOpenCheckoutAttemptUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.ReconcileCheckoutAttemptUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalInput
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalStatus
+import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeUseCase
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
+import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeInput
+import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountConditions
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountConditionsCodec
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountTargetScope
@@ -568,103 +568,231 @@ class RoomCheckoutRepositoryTest {
     }
 
     @Test
-    fun tc058AndTc059CashierUsageLimitApprovalIsSingleUseAndAuditTracked() = runBlocking {
-        val owner = ownerSession()
+    fun tc171LegacyUsageLimitRowIgnoredAndCashierSettlesByRecipeWithoutManualApproval() = runBlocking {
         val cashier = cashierSession()
         val cashRepo = RoomCashSessionRepository(database, clock)
         OpenCashSessionUseCase(cashRepo).execute(
             cashier,
             OpenCashSessionInput(openingCash = Rupiah(100_000L))
         )
-        // Set limit max 10ml for invSeedId
-        database.t05CatalogRecipeDao().insertUsageLimit(
-            CashierUsageLimitEntity("lim-1", tenantA.value, invSeedId.value, maxMlPerSaleLine = 10, isActive = 1, updatedBy = ownerA.value, updatedAt = now)
+        // Legacy manual limit row exists in DB (max 10ml), while recipe 50:40:10 @ 30ml requires 15ml seed.
+        // Business rule update: manual limits and owner approvals are removed; Cashier settles directly!
+        database.openHelper.writableDatabase.execSQL(
+            """
+            INSERT INTO cashier_usage_limit (id, tenant_id, inventory_item_id, max_ml_per_sale_line, is_active, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """.trimIndent(),
+            arrayOf<Any>("lim-legacy", tenantA.value, invSeedId.value, 10, 1, ownerA.value, now)
         )
 
-        val cartId = setupSampleCart(cashier) // Line 1 uses 15ml seed > 10ml limit
-        val cartLines = database.checkoutDao().getCartLines(tenantA.value, cartId)
-        val refillLine = cartLines.first { it.itemType == SaleItemType.REFILL.name }
-
-        val repo = checkoutRepo()
-        val checkoutUc = CheckoutCartUseCase(repo)
-
-        // Attempt 1 blocked with USAGE_LIMIT_EXCEEDED
-        val blocked = checkoutUc.execute(
+        val cartId = setupSampleCart(cashier)
+        val ok = CheckoutCartUseCase(checkoutRepo()).execute(
             cashier,
             CheckoutCartInput(
                 cartId = cartId,
-                checkoutAttemptId = "att-lim-1",
-                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(144_000L)))
-            )
-        )
-        assertTrue(blocked is DomainResult.Failure)
-        assertEquals(ErrorCode.USAGE_LIMIT_EXCEEDED, (blocked as DomainResult.Failure).code)
-
-        // Cashier requests approval
-        val reqUc = RequestStockUsageApprovalUseCase(repo)
-        val reqRes = reqUc.execute(
-            cashier,
-            RequestStockUsageApprovalInput(
-                cartId = cartId,
-                cartLineId = refillLine.id,
-                inventoryItemId = invSeedId,
-                requestedMl = 15,
-                reason = "Pelanggan minta isi 30ml"
-            )
-        ) as DomainResult.Success
-        assertEquals(StockUsageApprovalStatus.PENDING, reqRes.data.status)
-
-        // Cashier cannot decide own approval
-        val decideUc = DecideStockUsageApprovalUseCase(repo)
-        val cashierDecide = decideUc.execute(cashier, DecideStockUsageApprovalInput(reqRes.data.id, true))
-        assertTrue(cashierDecide is DomainResult.Failure)
-        assertEquals(ErrorCode.PERMISSION_DENIED, (cashierDecide as DomainResult.Failure).code)
-
-        // Owner approves
-        val ownerApprove = decideUc.execute(owner, DecideStockUsageApprovalInput(reqRes.data.id, true, "OK"))
-        assertTrue(ownerApprove is DomainResult.Success)
-        assertEquals(StockUsageApprovalStatus.APPROVED, (ownerApprove as DomainResult.Success).data.status)
-
-        // Now Cashier checkout succeeds!
-        val ok = checkoutUc.execute(
-            cashier,
-            CheckoutCartInput(
-                cartId = cartId,
-                checkoutAttemptId = "att-lim-2",
+                checkoutAttemptId = "att-tc171",
                 payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(144_000L)))
             )
         )
         assertTrue(ok is DomainResult.Success)
+        val refillLine = (ok as DomainResult.Success).data.lines.first { it.itemType == SaleItemType.REFILL }
+        assertEquals(listOf(15, 12, 3), refillLine.components.map { it.quantityMl.value })
+    }
 
-        // Start a 2nd cart requiring 15ml seed: same approval CANNOT be reused!
-        val cart2 = (GetOrCreateActiveCartUseCase(cartRepo(), clock).execute(cashier) as DomainResult.Success).data
+    @Test
+    fun tc170FullBibitRecipeWithZeroPercentMixSucceedsWhenMixStockZeroAndDeductsOnlySeed() = runBlocking {
+        val owner = ownerSession()
+        val recipeRepo = RoomRecipeUsageRepository(database)
+        val catalogRepo = RoomCatalogPricingRepository(database)
+
+        // Drain alcohol batch to 0 ml and make a 100% Seed + 0% Alcohol recipe
+        val alcBatch = database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, invAlcoholId.value).single()
+        database.catalogStockCoreDao().consumeInventoryBatchOptimistic(
+            tenantId = tenantA.value,
+            batchId = alcBatch.id,
+            expectedRemainingQuantity = alcBatch.remainingQuantity,
+            expectedRemainingAcquisitionCostTotal = alcBatch.remainingAcquisitionCostTotal,
+            newRemainingQuantity = 0,
+            newRemainingAcquisitionCostTotal = 0L
+        )
+        val fullSeedRecipe = (CreateRecipeUseCase(catalogRepo, recipeRepo, clock).execute(
+            owner,
+            CreateRecipeInput(
+                recipeName = "Full Bibit 100%",
+                components = listOf(
+                    RecipeComponentInput(RecipeSeedSlot.itemIdForTenant(tenantA), 100, 1),
+                    RecipeComponentInput(invAlcoholId, 0, 2)
+                )
+            )
+        ) as DomainResult.Success).data
+
+        val cart = (GetOrCreateActiveCartUseCase(cartRepo(), clock).execute(owner) as DomainResult.Success).data
         assertTrue(
             AddCartLineUseCase(cartRepo(), clock).execute(
-                cashier,
+                owner,
                 AddCartLineInput(
-                    cartId = cart2.id,
+                    cartId = cart.id,
+                    productId = fragranceProdId,
+                    inventoryItemId = invSeedId,
+                    itemType = SaleItemType.REFILL,
+                    quantity = 1,
+                    unitPriceSnapshot = Rupiah(3_000L),
+                    recipeId = fullSeedRecipe.id,
+                    containerCapacityMl = 50,
+                    actualFillMl = 25,
+                    methanolWashEnabled = false
+                )
+            ) is DomainResult.Success
+        )
+
+        val res = CheckoutCartUseCase(checkoutRepo()).execute(
+            owner,
+            CheckoutCartInput(
+                cartId = cart.id,
+                checkoutAttemptId = "att-tc170-full-bibit",
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(75_000L)))
+            )
+        )
+        assertTrue("Expected full bibit checkout to succeed despite 0 ml mix stock: $res", res is DomainResult.Success)
+        val tx = (res as DomainResult.Success).data
+        val refillLine = tx.lines.single()
+        assertEquals(1, refillLine.components.size)
+        assertEquals(invSeedId, refillLine.components.single().inventoryItemId)
+        assertEquals(25, refillLine.components.single().quantityMl.value)
+
+        // Seed deducted 25ml (batch-1 10ml + batch-2 15ml => 85ml remaining); Alcohol & Fixative untouched!
+        val seedBatches = database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, invSeedId.value)
+        assertEquals(0, seedBatches[0].remainingQuantity)
+        assertEquals(85, seedBatches[1].remainingQuantity)
+        assertEquals(0, database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, invAlcoholId.value).single().remainingQuantity)
+        assertEquals(200, database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, invFixativeId.value).single().remainingQuantity)
+    }
+
+    @Test
+    fun tc172ActualFillExceedingCapacityAndInsufficientMixStockRollBackAtomically() = runBlocking {
+        val owner = ownerSession()
+        val cart = (GetOrCreateActiveCartUseCase(cartRepo(), clock).execute(owner) as DomainResult.Success).data
+
+        // 1. actualFillMl > containerCapacityMl rejected before entering cart
+        val overCap = AddCartLineUseCase(cartRepo(), clock).execute(
+            owner,
+            AddCartLineInput(
+                cartId = cart.id,
+                productId = fragranceProdId,
+                inventoryItemId = invSeedId,
+                itemType = SaleItemType.REFILL,
+                quantity = 1,
+                unitPriceSnapshot = Rupiah(3_000L),
+                recipeId = RecipeId(recipeId),
+                containerCapacityMl = 30,
+                actualFillMl = 35,
+                methanolWashEnabled = false
+            )
+        )
+        assertTrue(overCap is DomainResult.Failure)
+        assertEquals(ErrorCode.CAPACITY_EXCEEDED, (overCap as DomainResult.Failure).code)
+
+        // 2. Add valid 30ml line needing 15ml seed + 12ml alcohol + 3ml fixative; drain alcohol to 5ml
+        assertTrue(
+            AddCartLineUseCase(cartRepo(), clock).execute(
+                owner,
+                AddCartLineInput(
+                    cartId = cart.id,
                     productId = fragranceProdId,
                     inventoryItemId = invSeedId,
                     itemType = SaleItemType.REFILL,
                     quantity = 1,
                     unitPriceSnapshot = Rupiah(3_000L),
                     recipeId = RecipeId(recipeId),
-                    containerCapacityMl = 30,
+                    containerCapacityMl = 50,
                     actualFillMl = 30,
                     methanolWashEnabled = false
                 )
             ) is DomainResult.Success
         )
-        val blockedAgain = checkoutUc.execute(
-            cashier,
+        val alcBatch = database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, invAlcoholId.value).single()
+        database.catalogStockCoreDao().consumeInventoryBatchOptimistic(
+            tenantId = tenantA.value,
+            batchId = alcBatch.id,
+            expectedRemainingQuantity = alcBatch.remainingQuantity,
+            expectedRemainingAcquisitionCostTotal = alcBatch.remainingAcquisitionCostTotal,
+            newRemainingQuantity = 5,
+            newRemainingAcquisitionCostTotal = 500L
+        )
+
+        val failedCheckout = CheckoutCartUseCase(checkoutRepo()).execute(
+            owner,
             CheckoutCartInput(
-                cartId = cart2.id,
-                checkoutAttemptId = "att-lim-3",
+                cartId = cart.id,
+                checkoutAttemptId = "att-tc172-short-alc",
                 payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(90_000L)))
             )
         )
-        assertTrue(blockedAgain is DomainResult.Failure)
-        assertEquals(ErrorCode.USAGE_LIMIT_EXCEEDED, (blockedAgain as DomainResult.Failure).code)
+        assertTrue(failedCheckout is DomainResult.Failure)
+        assertEquals(ErrorCode.INSUFFICIENT_STOCK, (failedCheckout as DomainResult.Failure).code)
+
+        // Atomic rollback: seed and fixative batches completely untouched
+        val seedBatches = database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, invSeedId.value)
+        assertEquals(10, seedBatches[0].remainingQuantity)
+        assertEquals(100, seedBatches[1].remainingQuantity)
+        assertEquals(200, database.catalogStockCoreDao().getBatchesForItemFifo(tenantA.value, invFixativeId.value).single().remainingQuantity)
+    }
+
+    @Test
+    fun tc145RecipeUpdateCreatesNewVersionAndHistoricalCheckoutSnapshotRemainsImmutable() = runBlocking {
+        val owner = ownerSession()
+        val cart = (GetOrCreateActiveCartUseCase(cartRepo(), clock).execute(owner) as DomainResult.Success).data
+        assertTrue(
+            AddCartLineUseCase(cartRepo(), clock).execute(
+                owner,
+                AddCartLineInput(
+                    cartId = cart.id,
+                    productId = fragranceProdId,
+                    inventoryItemId = invSeedId,
+                    itemType = SaleItemType.REFILL,
+                    quantity = 1,
+                    unitPriceSnapshot = Rupiah(3_000L),
+                    recipeId = RecipeId(recipeId),
+                    containerCapacityMl = 50,
+                    actualFillMl = 30,
+                    methanolWashEnabled = false
+                )
+            ) is DomainResult.Success
+        )
+
+        val settled = (CheckoutCartUseCase(checkoutRepo()).execute(
+            owner,
+            CheckoutCartInput(
+                cartId = cart.id,
+                checkoutAttemptId = "att-tc145-v1",
+                payments = listOf(PaymentLineInput(PaymentMethod.CASH, Rupiah(90_000L)))
+            )
+        ) as DomainResult.Success).data
+        val saleLineId = settled.lines.single().id
+
+        // Owner updates recipe to v2 (80% seed, 20% alcohol)
+        now += 5_000L
+        val recipeRepo = RoomRecipeUsageRepository(database)
+        val catalogRepo = RoomCatalogPricingRepository(database)
+        val updatedV2 = (UpdateRecipeUseCase(catalogRepo, recipeRepo, clock).execute(
+            owner,
+            UpdateRecipeInput(
+                recipeId = RecipeId(recipeId),
+                recipeName = "Standar Updated 80:20",
+                components = listOf(
+                    RecipeComponentInput(RecipeSeedSlot.itemIdForTenant(tenantA), 80, 1),
+                    RecipeComponentInput(invAlcoholId, 20, 2)
+                )
+            )
+        ) as DomainResult.Success).data
+        assertEquals(2, updatedV2.versionNumber)
+
+        // Reload persisted sale_line_component snapshots -> MUST still match v1 (50/40/10 -> 15/12/3 ml)!
+        val persistedComponents = database.checkoutDao().getSaleLineComponentsByLines(tenantA.value, listOf(saleLineId))
+        assertEquals(3, persistedComponents.size)
+        assertTrue(persistedComponents.all { it.recipeId == recipeId && it.recipeVersion == 1 })
+        assertEquals(listOf(50, 40, 10), persistedComponents.map { it.percentageSnapshot })
+        assertEquals(listOf(15, 12, 3), persistedComponents.map { it.quantityMl })
     }
 
     @Test

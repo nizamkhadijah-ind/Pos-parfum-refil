@@ -258,7 +258,6 @@ class T17PromotionLoyaltyUiTest {
                     onUpdatePaymentReferenceNote = { _, _ -> },
                     onFillRemaining = {},
                     onSubmitCheckout = {},
-                    onRequestUsageApproval = {},
                     onDismiss = {},
                     onToggleRedeemBisi = {},
                     onSelectBisiCartLine = {}
@@ -296,7 +295,6 @@ class T17PromotionLoyaltyUiTest {
                     onUpdatePaymentReferenceNote = { _, _ -> },
                     onFillRemaining = {},
                     onSubmitCheckout = {},
-                    onRequestUsageApproval = {},
                     onDismiss = {},
                     onToggleRedeemBisi = {},
                     onSelectBisiCartLine = {}

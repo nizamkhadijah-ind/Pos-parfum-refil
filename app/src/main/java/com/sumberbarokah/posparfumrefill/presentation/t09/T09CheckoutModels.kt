@@ -3,19 +3,14 @@ package com.sumberbarokah.posparfumrefill.presentation.t09
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.GetOpenCheckoutAttemptUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.ListPendingStockUsageApprovalsUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.ReconcileCheckoutAttemptUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSummary
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.SearchCustomersUseCase
 import com.sumberbarokah.posparfumrefill.domain.discount.ListDiscountPoliciesUseCase
 import com.sumberbarokah.posparfumrefill.domain.loyalty.BisiRefillAllocation
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
-import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentMethod
@@ -29,9 +24,6 @@ data class T09Dependencies(
     val checkoutCartUseCase: CheckoutCartUseCase,
     val getOpenCheckoutAttemptUseCase: GetOpenCheckoutAttemptUseCase,
     val reconcileCheckoutAttemptUseCase: ReconcileCheckoutAttemptUseCase,
-    val requestStockUsageApprovalUseCase: RequestStockUsageApprovalUseCase,
-    val decideStockUsageApprovalUseCase: DecideStockUsageApprovalUseCase,
-    val listPendingStockUsageApprovalsUseCase: ListPendingStockUsageApprovalsUseCase,
     val clockProvider: ClockProvider,
     val searchCustomersUseCase: SearchCustomersUseCase? = null,
     val previewCheckoutBenefitsUseCase: PreviewCheckoutBenefitsUseCase? = null,
@@ -52,13 +44,6 @@ data class PaymentDraftRow(
     val parsedAmount: Long
         get() = amountRaw.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
 }
-
-data class UsageApprovalCandidateUi(
-    val cartLineId: String,
-    val productName: String,
-    val inventoryItemId: InventoryItemId,
-    val requestedMl: Int
-)
 
 data class BisiRefillLineOptionUi(
     val cartLineId: String,
@@ -104,16 +89,10 @@ data class T09CheckoutUiState(
     val isLoadingBenefitsPreview: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
-    val canRequestUsageApproval: Boolean = false,
-    val approvalCandidates: List<UsageApprovalCandidateUi> = emptyList(),
-    val isRequestingApproval: Boolean = false,
     val lastSettledTransaction: SettledTransactionSummary? = null,
     val openAttemptToReconcile: CheckoutAttemptSummary? = null,
     val isReconciling: Boolean = false,
-    val banner: T09Banner? = null,
-    val pendingApprovals: List<StockUsageApprovalRecord> = emptyList(),
-    val isLoadingApprovals: Boolean = false,
-    val isMutatingApproval: Boolean = false
+    val banner: T09Banner? = null
 ) {
     val isOwner: Boolean
         get() = session.role == UserRole.OWNER

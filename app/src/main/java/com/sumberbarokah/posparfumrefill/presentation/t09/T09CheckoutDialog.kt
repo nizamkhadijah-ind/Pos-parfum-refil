@@ -48,7 +48,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutAttemptSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSummary
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerPhoneNormalizer
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
@@ -80,7 +79,6 @@ fun T09CheckoutDialog(
     onUpdatePaymentReferenceNote: (String, String) -> Unit,
     onFillRemaining: (String) -> Unit,
     onSubmitCheckout: () -> Unit,
-    onRequestUsageApproval: (UsageApprovalCandidateUi) -> Unit,
     onDismiss: () -> Unit,
     onOpenReceipt: ((String) -> Unit)? = null,
     onSearchCustomers: ((String) -> Unit)? = null,
@@ -126,7 +124,6 @@ fun T09CheckoutDialog(
                     onUpdatePaymentAmount = onUpdatePaymentAmount,
                     onUpdatePaymentReferenceNote = onUpdatePaymentReferenceNote,
                     onFillRemaining = onFillRemaining,
-                    onRequestUsageApproval = onRequestUsageApproval,
                     onSearchCustomers = onSearchCustomers,
                     onSelectRegisteredCustomer = onSelectRegisteredCustomer,
                     onClearRegisteredCustomer = onClearRegisteredCustomer,
@@ -206,7 +203,6 @@ private fun CheckoutPaymentFormBody(
     onUpdatePaymentAmount: (String, String) -> Unit,
     onUpdatePaymentReferenceNote: (String, String) -> Unit,
     onFillRemaining: (String) -> Unit,
-    onRequestUsageApproval: (UsageApprovalCandidateUi) -> Unit,
     onSearchCustomers: ((String) -> Unit)? = null,
     onSelectRegisteredCustomer: ((CustomerProfileRecord) -> Unit)? = null,
     onClearRegisteredCustomer: (() -> Unit)? = null,
@@ -642,25 +638,6 @@ private fun CheckoutPaymentFormBody(
                         style = MaterialTheme.typography.bodySmall,
                         color = posErrorInkColor()
                     )
-                    if (state.canRequestUsageApproval && state.approvalCandidates.isNotEmpty()) {
-                        Text(
-                            text = "Ajukan persetujuan batas pemakaian ke Pemilik Toko:",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        state.approvalCandidates.forEach { candidate ->
-                            OutlinedButton(
-                                onClick = { onRequestUsageApproval(candidate) },
-                                enabled = !state.isRequestingApproval,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("t09_request_approval_${candidate.cartLineId}")
-                            ) {
-                                Text("Ajukan Approval: ${candidate.productName}")
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -1027,107 +1004,6 @@ fun T09OpenAttemptReconcileBanner(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(if (isReconciling) "Memeriksa..." else "Rekonsiliasi Status Checkout")
-            }
-        }
-    }
-}
-
-@Composable
-fun T09OwnerPendingApprovalsCard(
-    approvals: List<StockUsageApprovalRecord>,
-    isMutating: Boolean,
-    onApprove: (String) -> Unit,
-    onReject: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("t09_owner_approvals_card"),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Persetujuan Kelebihan Batas Kasir (${approvals.size})",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (approvals.isEmpty()) {
-                Text(
-                    text = "Tidak ada permintaan pemakaian bahan yang menunggu persetujuan.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                approvals.forEach { record ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Permintaan ${record.requestedMl.value} ml (${record.inventoryItemId.value})",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                            )
-                            Text(
-                                text = "Kasir: ${record.cashierUserId.value} • ${record.reason ?: "-"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { onReject(record.id) },
-                                    enabled = !isMutating,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("t09_reject_approval_${record.id}")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Tolak")
-                                }
-                                Button(
-                                    onClick = { onApprove(record.id) },
-                                    enabled = !isMutating,
-                                    colors = posPrimaryButtonColors(),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("t09_approve_approval_${record.id}")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Setujui")
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

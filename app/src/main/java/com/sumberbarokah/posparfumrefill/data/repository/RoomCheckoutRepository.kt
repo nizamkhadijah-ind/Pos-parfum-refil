@@ -21,7 +21,6 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineServiceEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleTransactionEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.StockBatchAllocationEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.StockUsageApprovalEntity
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.cart.CUSTOMER_LABEL_FREE_METHANOL_WASH
 import com.sumberbarokah.posparfumrefill.domain.cart.CartMethanolWashSnapshot
@@ -37,15 +36,11 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutPayloadHasher
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutReconciliationOutcome
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutRepository
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalInput
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleLineComponentSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleLineServiceSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleLineSummary
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
 import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSummary
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalStatus
 import com.sumberbarokah.posparfumrefill.domain.checkout.checkCheckoutSessionAccess
 import com.sumberbarokah.posparfumrefill.domain.discount.ApplicableDiscountEvaluation
 import com.sumberbarokah.posparfumrefill.domain.discount.DiscountApplicationRecord
@@ -479,197 +474,6 @@ class RoomCheckoutRepository(
         }
     }
 
-    override suspend fun requestStockUsageApproval(
-        session: SessionContext,
-        input: RequestStockUsageApprovalInput
-    ): DomainResult<StockUsageApprovalRecord> {
-        val tenantId = session.tenantId.value
-        val cashierUserId = session.userId.value
-
-        return writeMutex.withLock {
-            try {
-                var outcome: DomainResult<StockUsageApprovalRecord>? = null
-                database.withTransaction {
-                    val now = clockProvider.nowEpochMillis()
-                    val liveAuth = requireLiveCheckoutState(session, now)
-                    if (liveAuth is DomainResult.Failure) {
-                        outcome = liveAuth
-                        return@withTransaction
-                    }
-
-                    val cart = checkoutDao.getCartById(tenantId, input.cartId.trim())
-                    if (cart == null) {
-                        outcome = DomainResult.Failure(
-                            code = ErrorCode.TENANT_MISMATCH,
-                            safeMessage = "Keranjang tidak ditemukan pada toko aktif."
-                        )
-                        return@withTransaction
-                    }
-                    val invItem = stockDao.getInventoryItem(tenantId, input.inventoryItemId.value)
-                    if (invItem == null) {
-                        outcome = DomainResult.Failure(
-                            code = ErrorCode.VALIDATION_ERROR,
-                            safeMessage = "Bahan inventori tidak ditemukan pada toko aktif."
-                        )
-                        return@withTransaction
-                    }
-                    if (invItem.unitType != UnitType.ML.name) {
-                        outcome = DomainResult.Failure(
-                            code = ErrorCode.VALIDATION_ERROR,
-                            safeMessage = "Approval pemakaian bahan hanya berlaku untuk item bersatuan ML."
-                        )
-                        return@withTransaction
-                    }
-
-                    val entity = StockUsageApprovalEntity(
-                        id = idGenerator(),
-                        tenantId = tenantId,
-                        requestReference = "cart_line:${input.cartLineId.trim()}",
-                        inventoryItemId = invItem.id,
-                        requestedMl = input.requestedMl,
-                        cashierUserId = cashierUserId,
-                        status = StockUsageApprovalStatus.PENDING.name,
-                        decidedBy = null,
-                        decidedAt = null,
-                        reason = input.reason?.trim()?.ifEmpty { null },
-                        createdAt = now
-                    )
-                    checkoutDao.insertStockUsageApproval(entity)
-
-                    AuditHashChain.append(
-                        dao = onboardingDao,
-                        tenantId = tenantId,
-                        actorUserId = cashierUserId,
-                        action = "STOCK_USAGE_APPROVAL_REQUESTED",
-                        objectType = "stock_usage_approval",
-                        objectId = entity.id,
-                        reason = entity.reason ?: "CASHIER_LIMIT_EXCEEDED",
-                        changeSummary = "item_id=${invItem.id};requested_ml=${entity.requestedMl};ref=${entity.requestReference}",
-                        occurredAt = now,
-                        idGenerator = idGenerator
-                    )
-
-                    outcome = DomainResult.Success(entity.toRecord(), operationId = entity.id)
-                }
-                outcome ?: DomainResult.Failure(
-                    code = ErrorCode.DATABASE_WRITE_FAILED,
-                    safeMessage = "Gagal menyimpan pengajuan approval pemakaian bahan."
-                )
-            } catch (_: SQLiteException) {
-                DomainResult.Failure(
-                    code = ErrorCode.DATABASE_WRITE_FAILED,
-                    safeMessage = "Gagal menyimpan pengajuan approval pemakaian bahan.",
-                    retryable = true
-                )
-            }
-        }
-    }
-
-    override suspend fun decideStockUsageApproval(
-        session: SessionContext,
-        input: DecideStockUsageApprovalInput
-    ): DomainResult<StockUsageApprovalRecord> {
-        val tenantId = session.tenantId.value
-        val ownerUserId = session.userId.value
-
-        return writeMutex.withLock {
-            try {
-                var outcome: DomainResult<StockUsageApprovalRecord>? = null
-                database.withTransaction {
-                    val now = clockProvider.nowEpochMillis()
-                    val tenant = tenantDao.getTenantById(tenantId)
-                    val actor = tenantDao.getUser(tenantId, ownerUserId)
-                    if (tenant == null || tenant.status != TenantStatus.ACTIVE ||
-                        actor == null || actor.isActive != 1 || actor.role != UserRole.OWNER
-                    ) {
-                        outcome = DomainResult.Failure(
-                            code = ErrorCode.PERMISSION_DENIED,
-                            safeMessage = "Hanya Pemilik Toko (OWNER) aktif yang dapat memutuskan approval."
-                        )
-                        return@withTransaction
-                    }
-
-                    val existing = checkoutDao.getStockUsageApprovalById(tenantId, input.approvalId.trim())
-                    if (existing == null) {
-                        outcome = DomainResult.Failure(
-                            code = ErrorCode.VALIDATION_ERROR,
-                            safeMessage = "Permintaan approval pemakaian bahan tidak ditemukan."
-                        )
-                        return@withTransaction
-                    }
-                    if (existing.status != StockUsageApprovalStatus.PENDING.name) {
-                        outcome = DomainResult.Failure(
-                            code = ErrorCode.VALIDATION_ERROR,
-                            safeMessage = "Permintaan approval sudah diputuskan sebelumnya (${existing.status})."
-                        )
-                        return@withTransaction
-                    }
-
-                    val nextStatus = if (input.approve) {
-                        StockUsageApprovalStatus.APPROVED.name
-                    } else {
-                        StockUsageApprovalStatus.REJECTED.name
-                    }
-                    val cleanReason = input.reason?.trim()?.ifEmpty { null }
-                    checkoutDao.updateStockUsageApprovalDecision(
-                        tenantId = tenantId,
-                        approvalId = existing.id,
-                        status = nextStatus,
-                        decidedBy = ownerUserId,
-                        decidedAt = now,
-                        reason = cleanReason
-                    )
-                    val updated = existing.copy(
-                        status = nextStatus,
-                        decidedBy = ownerUserId,
-                        decidedAt = now,
-                        reason = cleanReason ?: existing.reason
-                    )
-
-                    AuditHashChain.append(
-                        dao = onboardingDao,
-                        tenantId = tenantId,
-                        actorUserId = ownerUserId,
-                        action = "STOCK_USAGE_APPROVAL_${nextStatus}",
-                        objectType = "stock_usage_approval",
-                        objectId = existing.id,
-                        reason = updated.reason ?: nextStatus,
-                        changeSummary = "item_id=${existing.inventoryItemId};requested_ml=${existing.requestedMl};status=$nextStatus",
-                        occurredAt = now,
-                        idGenerator = idGenerator
-                    )
-
-                    outcome = DomainResult.Success(updated.toRecord(), operationId = updated.id)
-                }
-                outcome ?: DomainResult.Failure(
-                    code = ErrorCode.DATABASE_WRITE_FAILED,
-                    safeMessage = "Gagal menyimpan keputusan approval."
-                )
-            } catch (_: SQLiteException) {
-                DomainResult.Failure(
-                    code = ErrorCode.DATABASE_WRITE_FAILED,
-                    safeMessage = "Gagal menyimpan keputusan approval.",
-                    retryable = true
-                )
-            }
-        }
-    }
-
-    override suspend fun listPendingStockUsageApprovals(
-        session: SessionContext
-    ): DomainResult<List<StockUsageApprovalRecord>> {
-        return try {
-            val rows = checkoutDao.getPendingStockUsageApprovals(session.tenantId.value)
-            DomainResult.Success(rows.map { it.toRecord() })
-        } catch (_: SQLiteException) {
-            DomainResult.Failure(
-                code = ErrorCode.DATABASE_WRITE_FAILED,
-                safeMessage = "Gagal memuat daftar approval pemakaian bahan.",
-                retryable = true
-            )
-        }
-    }
-
     private data class BisiRedemptionPlan(
         val targetCartLineId: String,
         val allocation: BisiRefillAllocation,
@@ -696,7 +500,6 @@ class RoomCheckoutRepository(
             val discountTotal: Long,
             val grandTotal: Long,
             val plannedLines: List<PlannedSaleLine>,
-            val consumedApprovalIds: List<String>,
             val bisiRedemption: BisiRedemptionPlan?
         ) : PrepareCheckoutResult
     }
@@ -1281,18 +1084,12 @@ class RoomCheckoutRepository(
             null
         }
 
-        // 8. Pre-load usage limits, pricings, and plan each sale line + components + services
-        val activeUsageLimits = if (session.role == UserRole.CASHIER) {
-            checkoutDao.getActiveCashierUsageLimits(tenantId).associateBy { it.inventoryItemId }
-        } else {
-            emptyMap()
-        }
+        // 8. Pre-load pricings, and plan each sale line + components + services
         val activePricesByInvItem = t05Dao.getAllActivePricings(tenantId)
             .filter { it.inventoryItemId != null }
             .groupBy { it.inventoryItemId!! }
             .mapValues { it.value.first() }
 
-        val consumedApprovalIds = mutableListOf<String>()
         val plannedLines = ArrayList<PlannedSaleLine>(cartLines.size + 2)
 
         suspend fun planRefillComponents(
@@ -1301,8 +1098,7 @@ class RoomCheckoutRepository(
             linkedInvItem: InventoryItemEntity?,
             fillMl: Int,
             capacityMl: Int,
-            sliceSubtotal: Long,
-            skipUsageLimitCheck: Boolean
+            sliceSubtotal: Long
         ): DomainResult<List<PlannedComponent>> {
             val resultComponents = mutableListOf<PlannedComponent>()
             if (cartLine.recipeId != null) {
@@ -1378,6 +1174,9 @@ class RoomCheckoutRepository(
 
                 for (compAlloc in allocated) {
                     if (com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot.isGenericSeedId(compAlloc.inventoryItemId.value)) {
+                        if (compAlloc.quantityMl.value == 0) {
+                            continue
+                        }
                         return DomainResult.Failure(
                             code = ErrorCode.VALIDATION_ERROR,
                             safeMessage = "Produk belum terhubung ke item stok bibit aroma untuk resep \"${recipe.recipeName}\"."
@@ -1388,32 +1187,20 @@ class RoomCheckoutRepository(
                             code = ErrorCode.VALIDATION_ERROR,
                             safeMessage = "Komponen bahan ${compAlloc.componentName} tidak ditemukan."
                         )
-                    if (invItem.isActive != 1) {
-                        return DomainResult.Failure(
-                            code = ErrorCode.ITEM_INACTIVE,
-                            safeMessage = "Bahan \"${invItem.itemName}\" sedang nonaktif."
-                        )
-                    }
                     if (invItem.unitType != UnitType.ML.name) {
                         return DomainResult.Failure(
                             code = ErrorCode.VALIDATION_ERROR,
                             safeMessage = "Bahan \"${invItem.itemName}\" harus bersatuan ML."
                         )
                     }
-
-                    if (!skipUsageLimitCheck) {
-                        val approvalCheck = verifyCashierUsageLimitAndApproval(
-                            session = session,
-                            cartLineId = cartLine.id,
-                            inventoryItem = invItem,
-                            neededMl = compAlloc.quantityMl.value,
-                            activeLimits = activeUsageLimits,
-                            alreadyConsumedApprovalIds = consumedApprovalIds
+                    if (compAlloc.quantityMl.value == 0) {
+                        continue
+                    }
+                    if (invItem.isActive != 1) {
+                        return DomainResult.Failure(
+                            code = ErrorCode.ITEM_INACTIVE,
+                            safeMessage = "Bahan \"${invItem.itemName}\" sedang nonaktif."
                         )
-                        if (approvalCheck is DomainResult.Failure) {
-                            return approvalCheck
-                        }
-                        (approvalCheck as DomainResult.Success).data?.let { consumedApprovalIds += it }
                     }
 
                     val unitPricePerMl = if (linkedInvItem != null && invItem.id == linkedInvItem.id) {
@@ -1453,20 +1240,6 @@ class RoomCheckoutRepository(
                         code = ErrorCode.VALIDATION_ERROR,
                         safeMessage = "Item stok \"${seedItem.itemName}\" untuk refill wajib bersatuan ML."
                     )
-                }
-                if (!skipUsageLimitCheck) {
-                    val approvalCheck = verifyCashierUsageLimitAndApproval(
-                        session = session,
-                        cartLineId = cartLine.id,
-                        inventoryItem = seedItem,
-                        neededMl = fillMl,
-                        activeLimits = activeUsageLimits,
-                        alreadyConsumedApprovalIds = consumedApprovalIds
-                    )
-                    if (approvalCheck is DomainResult.Failure) {
-                        return approvalCheck
-                    }
-                    (approvalCheck as DomainResult.Success).data?.let { consumedApprovalIds += it }
                 }
 
                 resultComponents += PlannedComponent(
@@ -1572,22 +1345,6 @@ class RoomCheckoutRepository(
             }
 
             if (bisiPlan != null && line.id == bisiPlan.targetCartLineId) {
-                val fullFillMl = line.actualFillMl!!
-                val fullCapMl = line.containerCapacityMl ?: fullFillMl
-                // Validasi batas pemakaian kasir atas volume total sebelum pemecahan gratis/berbayar
-                when (val limitCheck = planRefillComponents(
-                    cartLine = line,
-                    productName = product.productName,
-                    linkedInvItem = linkedInvItem,
-                    fillMl = fullFillMl,
-                    capacityMl = fullCapMl,
-                    sliceSubtotal = line.subtotal,
-                    skipUsageLimitCheck = false
-                )) {
-                    is DomainResult.Failure -> return PrepareCheckoutResult.ImmediateReturn(limitCheck)
-                    is DomainResult.Success -> Unit
-                }
-
                 val alloc = bisiPlan.allocation
                 val freeCompsRes = planRefillComponents(
                     cartLine = line,
@@ -1595,8 +1352,7 @@ class RoomCheckoutRepository(
                     linkedInvItem = linkedInvItem,
                     fillMl = alloc.freeRefillMl,
                     capacityMl = alloc.freeRefillMl,
-                    sliceSubtotal = alloc.freeValueRupiah,
-                    skipUsageLimitCheck = true
+                    sliceSubtotal = alloc.freeValueRupiah
                 )
                 if (freeCompsRes is DomainResult.Failure) {
                     return PrepareCheckoutResult.ImmediateReturn(freeCompsRes)
@@ -1628,8 +1384,7 @@ class RoomCheckoutRepository(
                         linkedInvItem = linkedInvItem,
                         fillMl = alloc.paidExcessMl,
                         capacityMl = alloc.paidExcessMl,
-                        sliceSubtotal = alloc.paidExcessSubtotalRupiah,
-                        skipUsageLimitCheck = true
+                        sliceSubtotal = alloc.paidExcessSubtotalRupiah
                     )
                     if (excessCompsRes is DomainResult.Failure) {
                         return PrepareCheckoutResult.ImmediateReturn(excessCompsRes)
@@ -1678,8 +1433,7 @@ class RoomCheckoutRepository(
                         linkedInvItem = linkedInvItem,
                         fillMl = fillMl,
                         capacityMl = capacityMl,
-                        sliceSubtotal = line.subtotal,
-                        skipUsageLimitCheck = false
+                        sliceSubtotal = line.subtotal
                     )) {
                         is DomainResult.Failure -> return PrepareCheckoutResult.ImmediateReturn(compsRes)
                         is DomainResult.Success -> plannedComponents += compsRes.data
@@ -1710,18 +1464,6 @@ class RoomCheckoutRepository(
                             )
                         )
                     }
-                    val approvalCheck = verifyCashierUsageLimitAndApproval(
-                        session = session,
-                        cartLineId = line.id,
-                        inventoryItem = seedItem,
-                        neededMl = line.quantity,
-                        activeLimits = activeUsageLimits,
-                        alreadyConsumedApprovalIds = consumedApprovalIds
-                    )
-                    if (approvalCheck is DomainResult.Failure) {
-                        return PrepareCheckoutResult.ImmediateReturn(approvalCheck)
-                    }
-                    (approvalCheck as DomainResult.Success).data?.let { consumedApprovalIds += it }
 
                     plannedComponents += PlannedComponent(
                         recipeId = null,
@@ -1923,7 +1665,6 @@ class RoomCheckoutRepository(
             discountTotal = discountTotal,
             grandTotal = grandTotal,
             plannedLines = plannedLines,
-            consumedApprovalIds = consumedApprovalIds.distinct(),
             bisiRedemption = bisiPlan
         )
     }
@@ -2324,22 +2065,6 @@ class RoomCheckoutRepository(
                 }
             }
 
-            // Consume approved stock usage approvals so they cannot be reused
-            for (approvalId in ready.consumedApprovalIds) {
-                AuditHashChain.append(
-                    dao = onboardingDao,
-                    tenantId = tenantId,
-                    actorUserId = actor.id,
-                    action = AUDIT_ACTION_APPROVAL_CONSUMED,
-                    objectType = "stock_usage_approval",
-                    objectId = approvalId,
-                    reason = "CHECKOUT_SETTLED",
-                    changeSummary = "transaction_id=$txId",
-                    occurredAt = now,
-                    idGenerator = idGenerator
-                )
-            }
-
             // Mark cart COMPLETED and checkout_attempt SUCCEEDED
             checkoutDao.updateCartStatus(
                 tenantId = tenantId,
@@ -2483,60 +2208,6 @@ class RoomCheckoutRepository(
             }
         }
         return DomainResult.Success(Unit)
-    }
-
-    private suspend fun verifyCashierUsageLimitAndApproval(
-        session: SessionContext,
-        cartLineId: String,
-        inventoryItem: InventoryItemEntity,
-        neededMl: Int,
-        activeLimits: Map<String, com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity>,
-        alreadyConsumedApprovalIds: List<String>
-    ): DomainResult<String?> {
-        if (session.role != UserRole.CASHIER) {
-            return DomainResult.Success(null)
-        }
-        val limit = activeLimits[inventoryItem.id] ?: return DomainResult.Success(null)
-        if (neededMl <= limit.maxMlPerSaleLine) {
-            return DomainResult.Success(null)
-        }
-
-        val candidateApprovals = checkoutDao.getStockUsageApprovalsForCashierItem(
-            tenantId = session.tenantId.value,
-            cashierUserId = session.userId.value,
-            inventoryItemId = inventoryItem.id
-        )
-
-        val eligible = candidateApprovals
-            .filter {
-                it.status == StockUsageApprovalStatus.APPROVED.name &&
-                    it.requestedMl >= neededMl &&
-                    it.id !in alreadyConsumedApprovalIds
-            }
-            .sortedByDescending { approval ->
-                val matchesLineRef = approval.requestReference == cartLineId ||
-                    approval.requestReference == "cart_line:$cartLineId"
-                if (matchesLineRef) 1 else 0
-            }
-
-        for (approval in eligible) {
-            val alreadyConsumedAudits = stockDao.getAuditLogsForObject(
-                tenantId = session.tenantId.value,
-                objectType = "stock_usage_approval",
-                objectId = approval.id,
-                action = AUDIT_ACTION_APPROVAL_CONSUMED
-            )
-            if (alreadyConsumedAudits.isEmpty()) {
-                return DomainResult.Success(approval.id)
-            }
-        }
-
-        return DomainResult.Failure(
-            code = ErrorCode.USAGE_LIMIT_EXCEEDED,
-            safeMessage = "Pemakaian \"${inventoryItem.itemName}\" ($neededMl ml) melebihi batas kasir (${limit.maxMlPerSaleLine} ml) dan memerlukan persetujuan Pemilik Toko.",
-            fieldErrors = mapOf("stock_usage_approval" to FieldValidationCode.OUT_OF_RANGE),
-            retryable = false
-        )
     }
 
     private suspend fun requireLiveCheckoutState(
@@ -2808,7 +2479,6 @@ class RoomCheckoutRepository(
         const val REFERENCE_TYPE_SALE_LINE = "SALE_LINE"
         const val REFERENCE_TYPE_SALE_LINE_COMPONENT = "SALE_LINE_COMPONENT"
         const val REFERENCE_TYPE_SALE_LINE_SERVICE = "SALE_LINE_SERVICE"
-        const val AUDIT_ACTION_APPROVAL_CONSUMED = "STOCK_USAGE_APPROVAL_CONSUMED"
     }
 }
 
@@ -2866,20 +2536,6 @@ private fun PaymentEntity.toRecord(): PaymentRecord = PaymentRecord(
     status = PaymentStatus.fromRaw(status) ?: PaymentStatus.RECORDED,
     recordedBy = UserId(recordedBy),
     recordedAtEpochMillis = recordedAt
-)
-
-private fun StockUsageApprovalEntity.toRecord(): StockUsageApprovalRecord = StockUsageApprovalRecord(
-    id = id,
-    tenantId = TenantId(tenantId),
-    requestReference = requestReference,
-    inventoryItemId = InventoryItemId(inventoryItemId),
-    requestedMl = Milliliter(requestedMl),
-    cashierUserId = UserId(cashierUserId),
-    status = StockUsageApprovalStatus.fromRaw(status) ?: StockUsageApprovalStatus.PENDING,
-    decidedBy = decidedBy?.let(::UserId),
-    decidedAtEpochMillis = decidedAt,
-    reason = reason,
-    createdAtEpochMillis = createdAt
 )
 
 private fun InventoryBatchEntity.toBatchRecord(): InventoryBatchRecord = InventoryBatchRecord(

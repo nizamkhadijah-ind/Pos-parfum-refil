@@ -200,7 +200,6 @@ class BerandaOrderAndCentralCatalogUiTest {
                     licenseSummary = licenseSummary,
                     isWide = isWide,
                     userDisplayName = "Pemilik Jaya",
-                    pendingApprovalCount = 0,
                     onOpenCatalogInLainnya = { catalogOpenedCount += 1 },
                     onOpenUnpricedCatalog = { pricingOpenedCount += 1 },
                     onOpenCart = { cartOpenedCount += 1 },
@@ -351,7 +350,6 @@ class BerandaOrderAndCentralCatalogUiTest {
                     licenseSummary = licenseSummary,
                     isWide = false,
                     userDisplayName = "Ali",
-                    pendingApprovalCount = 0,
                     onOpenCatalogInLainnya = {},
                     onOpenUnpricedCatalog = {},
                     onOpenCart = {},
@@ -447,7 +445,25 @@ class BerandaOrderAndCentralCatalogUiTest {
         var isLoading by mutableStateOf(true)
         var salesError by mutableStateOf<String?>(null)
         var summary by mutableStateOf<DashboardSalesSummary?>(null)
-        var pendingApprovals by mutableStateOf(2)
+        var alertLicense by mutableStateOf<LicenseSummaryUi?>(
+            LicenseSummaryUi(
+                status = SubscriptionStatus.GRACE_PERIOD,
+                planCode = PlanCode.PREMIUM,
+                isDemoActive = false,
+                isTransactionAllowed = true,
+                isNotYetActive = false,
+                recoveryMode = false,
+                clockAnomaly = false,
+                demoExpiresAtEpochMillis = null,
+                paidPeriodStartedAtEpochMillis = 1_795_000_000_000L,
+                paidPeriodExpiresAtEpochMillis = 1_797_900_000_000L,
+                graceExpiresAtEpochMillis = 1_798_500_000_000L,
+                lastVerifiedAtEpochMillis = 1_798_000_000_000L,
+                lastSequence = 1L,
+                remainingDays = 2L,
+                entitlements = emptySet()
+            )
+        )
         var retryCount = 0
 
         composeRule.setContent {
@@ -460,10 +476,9 @@ class BerandaOrderAndCentralCatalogUiTest {
                         dashboardSalesError = salesError,
                         dashboardSalesSummary = summary
                     ),
-                    licenseSummary = null,
+                    licenseSummary = alertLicense,
                     isWide = false,
                     userDisplayName = "Pemilik Jaya",
-                    pendingApprovalCount = pendingApprovals,
                     onOpenCatalogInLainnya = {},
                     onOpenUnpricedCatalog = {},
                     onRetryLoad = { retryCount += 1 },
@@ -472,7 +487,7 @@ class BerandaOrderAndCentralCatalogUiTest {
             }
         }
 
-        // Loading skeleton + real notification badge (> 0 pending approvals)
+        // Loading skeleton + real notification badge (active license grace alert)
         composeRule.onNodeWithTag("t05_home_notification_badge", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("t05_home_chart_loading").performScrollTo().assertIsDisplayed()
 
@@ -489,7 +504,7 @@ class BerandaOrderAndCentralCatalogUiTest {
         // Empty state (no transactions recorded -> no fake trend badge, honest empty text)
         composeRule.runOnIdle {
             salesError = null
-            pendingApprovals = 0
+            alertLicense = null
             summary = DashboardSalesSummary()
         }
         composeRule.waitForIdle()

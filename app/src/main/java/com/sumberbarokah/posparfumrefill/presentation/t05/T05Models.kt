@@ -32,9 +32,6 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.SetRecipeActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.CashierUsageLimitRecord
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 
 data class T05Dependencies(
@@ -53,15 +50,12 @@ data class T05Dependencies(
     val setRecipeActiveUseCase: SetRecipeActiveUseCase,
     val getRecipesUseCase: GetRecipesUseCase,
     val calculateRefillCompositionPreviewUseCase: CalculateRefillCompositionPreviewUseCase,
-    val setCashierUsageLimitUseCase: SetCashierUsageLimitUseCase,
-    val getCashierUsageLimitsUseCase: GetCashierUsageLimitsUseCase,
     val getDashboardSalesSummaryUseCase: GetDashboardSalesSummaryUseCase? = null
 )
 
 enum class T05Tab {
     CATALOG,
-    RECIPES,
-    USAGE_LIMITS
+    RECIPES
 }
 
 enum class MainWorkspaceDestination {
@@ -124,7 +118,6 @@ enum class LainnyaSubScreen {
     CATEGORY_DETAIL,
     CATALOG,
     RECIPES,
-    USAGE_LIMITS,
     METHANOL_WASH_CONFIG,
     DISCOUNTS,
     USERS,
@@ -147,7 +140,6 @@ enum class LainnyaSubScreen {
         CATEGORY_DETAIL -> null
         CATALOG -> T05Tab.CATALOG
         RECIPES -> T05Tab.RECIPES
-        USAGE_LIMITS -> T05Tab.USAGE_LIMITS
         METHANOL_WASH_CONFIG,
         DISCOUNTS,
         USERS,
@@ -240,15 +232,6 @@ data class RecipeFormState(
         get() = rows.sumOf { it.percentageRaw.trim().toIntOrNull() ?: 0 }
 }
 
-data class UsageLimitEditorState(
-    val inventoryItemId: InventoryItemId,
-    val itemName: String,
-    val inventoryCategory: InventoryCategory,
-    val maxMlRaw: String = "",
-    val isActive: Boolean = true,
-    val fieldError: String? = null
-)
-
 data class T05UiState(
     val session: SessionContext,
     val storeName: String,
@@ -282,9 +265,7 @@ data class T05UiState(
     val recipeComponentCandidates: List<InventoryItemRecord> = emptyList(),
     val showRecipeForm: Boolean = false,
     val recipeForm: RecipeFormState = RecipeFormState(),
-    val usageLimits: List<CashierUsageLimitRecord> = emptyList(),
     val mlInventoryItems: List<InventoryItemRecord> = emptyList(),
-    val usageLimitEditor: UsageLimitEditorState? = null,
     val catalogDataVersion: Int = 0
 ) {
     val isOwner: Boolean

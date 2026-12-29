@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryItemEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.ItemPricingEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.LocalFragranceProfileEntity
@@ -266,25 +265,6 @@ interface T05CatalogRecipeDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertRecipeComponents(entities: List<RecipeComponentEntity>)
-
-    // Cashier usage limits
-    @Query(
-        """
-        SELECT * FROM cashier_usage_limit
-        WHERE tenant_id = :tenantId AND (:includeInactive = 1 OR is_active = 1)
-        ORDER BY updated_at DESC
-        """
-    )
-    suspend fun getUsageLimits(tenantId: String, includeInactive: Int): List<CashierUsageLimitEntity>
-
-    @Query("SELECT * FROM cashier_usage_limit WHERE tenant_id = :tenantId AND inventory_item_id = :inventoryItemId LIMIT 1")
-    suspend fun getUsageLimitByItem(tenantId: String, inventoryItemId: String): CashierUsageLimitEntity?
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertUsageLimit(entity: CashierUsageLimitEntity)
-
-    @Update
-    suspend fun updateUsageLimit(entity: CashierUsageLimitEntity): Int
 
     // Usage checks (delete protection)
     @Query("SELECT COUNT(*) FROM sale_line WHERE tenant_id = :tenantId AND product_id = :productId")

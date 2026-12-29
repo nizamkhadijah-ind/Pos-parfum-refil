@@ -99,9 +99,6 @@ internal data class DashboardAlertItem(
 
 internal fun buildRealDashboardAlerts(
     licenseSummary: LicenseSummaryUi?,
-    isOwner: Boolean,
-    pendingApprovalCount: Int,
-    onOpenPendingApprovals: (() -> Unit)? = null,
     onOpenLicenseStatus: (() -> Unit)? = null
 ): List<DashboardAlertItem> {
     val alerts = mutableListOf<DashboardAlertItem>()
@@ -137,17 +134,6 @@ internal fun buildRealDashboardAlerts(
                 actionLabel = "Perpanjang"
             )
         }
-    }
-
-    if (isOwner && pendingApprovalCount > 0) {
-        alerts += DashboardAlertItem(
-            id = "pending_stock_approvals",
-            title = "$pendingApprovalCount Persetujuan Bahan Menunggu",
-            message = "Ada permintaan pemakaian bahan melebihi batas kasir yang perlu diputuskan Pemilik.",
-            severity = MessageSeverity.INFO,
-            onActionClick = onOpenPendingApprovals,
-            actionLabel = "Tinjau"
-        )
     }
 
     return alerts

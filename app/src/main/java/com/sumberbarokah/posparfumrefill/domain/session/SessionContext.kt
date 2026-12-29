@@ -26,8 +26,6 @@ object PermissionPolicy {
         "ADJUST_STOCK",
         "APPROVE_STOCK_OPNAME",
         "APPROVE_NON_SALE_STOCK_OUT",
-        "MANAGE_CASHIER_USAGE_LIMIT",
-        "APPROVE_STOCK_USAGE",
         "MANAGE_DISCOUNTS",
         "MANAGE_PROMOTIONS",
         "MANAGE_LOYALTY",

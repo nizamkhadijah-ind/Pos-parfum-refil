@@ -87,8 +87,6 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import com.sumberbarokah.posparfumrefill.platform.security.Pbkdf2PinHasher
 import com.sumberbarokah.posparfumrefill.presentation.t04.T06InventoryDependencies
 import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryViewModel
@@ -164,8 +162,27 @@ class RecipeAndCartFixesUiTest {
         )
     }
 
+    private var activeT05Vm: T05ViewModel? = null
+    private var activeT06Vm: T06InventoryViewModel? = null
+    private val activeCartVms = mutableListOf<T07CartViewModel>()
+
     @After
     fun tearDown() {
+        runCatching {
+            val start = System.currentTimeMillis()
+            while ((activeT05Vm?.uiState?.value?.isLoading == true ||
+                    activeT06Vm?.uiState?.value?.isLoading == true ||
+                    activeCartVms.any { it.uiState.value.isLoading }) &&
+                System.currentTimeMillis() - start < 3_000L
+            ) {
+                drainLooper()
+                Thread.sleep(10)
+            }
+            drainLooper()
+        }
+        activeT05Vm = null
+        activeT06Vm = null
+        activeCartVms.clear()
         database.close()
     }
 
@@ -242,14 +259,12 @@ class RecipeAndCartFixesUiTest {
                 updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
                 setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
                 getRecipesUseCase = GetRecipesUseCase(recipeRepo),
-                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo, recipeRepo),
-                setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
-                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo)
+                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo)
             ),
             session = ownerSession,
             storeName = "Toko Parfum Fix",
             ioDispatcher = Dispatchers.Unconfined
-        )
+        ).also { activeT05Vm = it }
 
         val t06Vm = T06InventoryViewModel(
             deps = T06InventoryDependencies(
@@ -267,7 +282,7 @@ class RecipeAndCartFixesUiTest {
             ),
             session = ownerSession,
             ioDispatcher = Dispatchers.Unconfined
-        )
+        ).also { activeT06Vm = it }
 
         composeRule.setContent {
             PosParfumTheme {
@@ -371,10 +386,11 @@ class RecipeAndCartFixesUiTest {
                 addCartLineUseCase = AddCartLineUseCase(cartRepo, clock),
                 updateCartLineQuantityUseCase = UpdateCartLineQuantityUseCase(cartRepo, clock),
                 setCartLineMethanolWashUseCase = SetCartLineMethanolWashUseCase(cartRepo, clock),
-                removeCartLineUseCase = RemoveCartLineUseCase(cartRepo, clock)
+                removeCartLineUseCase = RemoveCartLineUseCase(cartRepo, clock),
+                getRecipesUseCase = GetRecipesUseCase(RoomRecipeUsageRepository(database))
             ),
             session = cashierSession
-        )
+        ).also { activeCartVms += it }
 
         composeRule.setContent {
             val state by cartVm.uiState.collectAsState()
@@ -385,6 +401,7 @@ class RecipeAndCartFixesUiTest {
                     onOpenAddItem = cartVm::openAddItemDialog,
                     onCloseAddItem = cartVm::closeAddItemDialog,
                     onAddCatalogItem = cartVm::addCatalogItemToCart,
+                    onAddRefillWithRecipe = cartVm::addRefillItemToCart,
                     onUpdateQuantity = cartVm::updateLineQuantity,
                     onToggleWash = cartVm::setLineMethanolWash,
                     onRemoveLine = cartVm::removeLine,
@@ -499,7 +516,7 @@ class RecipeAndCartFixesUiTest {
                 removeCartLineUseCase = RemoveCartLineUseCase(gatedRepo, clock)
             ),
             session = guardSession
-        )
+        ).also { activeCartVms += it }
         composeRule.waitUntil(5_000) {
             drainLooper()
             guardVm.uiState.value.cartId != null && guardVm.uiState.value.catalogOptions.size == 3
@@ -534,6 +551,118 @@ class RecipeAndCartFixesUiTest {
         assertEquals(1, linesAfter - linesBefore)
         assertEquals(1, guardVm.uiState.value.addItemSuccessCount - successBefore)
         assertEquals("frg-3", guardVm.uiState.value.cartLines.single().productId.value)
+    }
+
+    @Test
+    fun refillDialog_autoComputesIngredientBreakdownFromActualFill_andRejectsExceedingCapacity() {
+        val catalogDao = database.catalogStockCoreDao()
+        val recipeRepo = RoomRecipeUsageRepository(database)
+        val catalogRepo = RoomCatalogPricingRepository(database)
+        lateinit var recipeIdValue: String
+        runBlocking {
+            catalogDao.insertProduct(ProductCatalogEntity("p-oud-ui", tenantId.value, ProductType.FRAGRANCE.name, "Oud Royale", "Lokal", 1, now, now))
+            catalogDao.insertInventoryItem(InventoryItemEntity("i-oud-ui", tenantId.value, "p-oud-ui", "Bibit Oud Royale", InventoryCategory.SEED.name, UnitType.ML.name, 1, 1, now, now))
+            catalogDao.insertItemPricing(ItemPricingEntity("prc-oud-ui", tenantId.value, "p-oud-ui", "i-oud-ui", PriceType.SEED_SELL_PER_ML.name, 4_000L, now, null, 1, now))
+
+            catalogDao.insertProduct(ProductCatalogEntity("p-alc-ui", tenantId.value, ProductType.MATERIAL.name, "Alkohol 96%", null, 1, now, now))
+            catalogDao.insertInventoryItem(InventoryItemEntity("i-alc-ui", tenantId.value, "p-alc-ui", "Alkohol 96%", InventoryCategory.ALCOHOL.name, UnitType.ML.name, 1, 1, now, now))
+            catalogDao.insertProduct(ProductCatalogEntity("p-dpg-ui", tenantId.value, ProductType.MATERIAL.name, "DPG Murni", null, 1, now, now))
+            catalogDao.insertInventoryItem(InventoryItemEntity("i-dpg-ui", tenantId.value, "p-dpg-ui", "DPG Murni", InventoryCategory.DPG.name, UnitType.ML.name, 1, 1, now, now))
+
+            val genericSeedId = com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot.itemIdForTenant(tenantId)
+            val created = CreateRecipeUseCase(catalogRepo, recipeRepo, clock).execute(
+                session(UserRole.OWNER),
+                com.sumberbarokah.posparfumrefill.domain.recipe.CreateRecipeInput(
+                    recipeName = "Racikan UI 60:30:10",
+                    components = listOf(
+                        com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput(genericSeedId, 60, 1),
+                        com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput(com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId("i-alc-ui"), 30, 2),
+                        com.sumberbarokah.posparfumrefill.domain.recipe.RecipeComponentInput(com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId("i-dpg-ui"), 10, 3)
+                    )
+                )
+            ) as DomainResult.Success
+            recipeIdValue = created.data.id.value
+        }
+
+        val cartRepo = RoomCartRepository(database)
+        val washRepo = RoomMethanolWashConfigRepository(database)
+        val cashierSession = session(UserRole.CASHIER)
+        val cartVm = T07CartViewModel(
+            deps = T07Dependencies(
+                getMethanolWashConfigUseCase = GetMethanolWashConfigUseCase(washRepo),
+                setMethanolWashConfigUseCase = SetMethanolWashConfigUseCase(washRepo, clock),
+                getOrCreateActiveCartUseCase = GetOrCreateActiveCartUseCase(cartRepo, clock),
+                listCartCatalogOptionsUseCase = ListCartCatalogOptionsUseCase(cartRepo),
+                addCartLineUseCase = AddCartLineUseCase(cartRepo, clock),
+                updateCartLineQuantityUseCase = UpdateCartLineQuantityUseCase(cartRepo, clock),
+                setCartLineMethanolWashUseCase = SetCartLineMethanolWashUseCase(cartRepo, clock),
+                removeCartLineUseCase = RemoveCartLineUseCase(cartRepo, clock),
+                getRecipesUseCase = GetRecipesUseCase(recipeRepo)
+            ),
+            session = cashierSession
+        ).also { activeCartVms += it }
+
+        composeRule.setContent {
+            val state by cartVm.uiState.collectAsState()
+            PosParfumTheme {
+                T07CartScreen(
+                    state = state,
+                    isWide = false,
+                    onOpenAddItem = cartVm::openAddItemDialog,
+                    onCloseAddItem = cartVm::closeAddItemDialog,
+                    onAddCatalogItem = cartVm::addCatalogItemToCart,
+                    onAddRefillWithRecipe = cartVm::addRefillItemToCart,
+                    onUpdateQuantity = cartVm::updateLineQuantity,
+                    onToggleWash = cartVm::setLineMethanolWash,
+                    onRemoveLine = cartVm::removeLine,
+                    onDismissBanner = cartVm::clearBanner
+                )
+            }
+        }
+        composeRule.waitUntil(5_000) {
+            drainLooper()
+            cartVm.uiState.value.cartId != null &&
+                cartVm.uiState.value.catalogOptions.isNotEmpty() &&
+                cartVm.uiState.value.activeRecipes.isNotEmpty()
+        }
+        composeRule.waitForIdle()
+
+        cartVm.openAddItemDialog()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t07_add_search_input").performTextReplacement("Oud")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t07_add_option_p-oud-ui").performClick()
+        composeRule.waitForIdle()
+
+        // Enter capacity 50ml, actual fill 30ml, choose Racikan UI 60:30:10 -> 18 / 9 / 3 ml
+        composeRule.onNodeWithTag("t07_add_capacity_ml_input").performScrollTo().performTextReplacement("50")
+        composeRule.onNodeWithTag("t07_add_actual_fill_ml_input").performScrollTo().performTextReplacement("30")
+        composeRule.onNodeWithTag("t07_add_recipe_$recipeIdValue").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("t07_add_auto_breakdown_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("18 ml").assertIsDisplayed()
+        composeRule.onNodeWithText("9 ml").assertIsDisplayed()
+        composeRule.onNodeWithText("3 ml").assertIsDisplayed()
+
+        // Exceeding capacity (60 > 50) displays inline error and rejects confirm
+        composeRule.onNodeWithTag("t07_add_actual_fill_ml_input").performScrollTo().performTextReplacement("60")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t07_add_volume_error").performScrollTo().assertIsDisplayed()
+        assertTrue(cartVm.uiState.value.cartLines.isEmpty())
+
+        // Restore valid 30ml fill and confirm -> saved with capacity 50, actual 30, and recipeId
+        composeRule.onNodeWithTag("t07_add_actual_fill_ml_input").performScrollTo().performTextReplacement("30")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t07_add_dialog_confirm").performClick()
+        composeRule.waitUntil(5_000) {
+            drainLooper()
+            cartVm.uiState.value.cartLines.size == 1 && !cartVm.uiState.value.isMutatingCart
+        }
+        val savedLine = cartVm.uiState.value.cartLines.single()
+        assertEquals(50, savedLine.containerCapacityMl)
+        assertEquals(30, savedLine.actualFillMl)
+        assertEquals(recipeIdValue, savedLine.recipeId?.value)
     }
 
     private class GatedCartRepository(

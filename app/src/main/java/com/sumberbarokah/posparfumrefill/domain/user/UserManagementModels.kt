@@ -75,9 +75,19 @@ object CashierPermissionCatalog {
             description = "Mencatat pergerakan kas kecil selama shift berjalan."
         ),
         CashierPermissionOption(
-            code = "REQUEST_STOCK_USAGE_APPROVAL",
-            label = "Ajukan Persetujuan Bahan",
-            description = "Mengajukan permintaan persetujuan saat melebihi batas ml."
+            code = "VIEW_CUSTOMERS",
+            label = "Lihat Pelanggan & Member",
+            description = "Melihat daftar pelanggan, profil member, dan riwayat kunjungan."
+        ),
+        CashierPermissionOption(
+            code = "VIEW_PROMOTIONS",
+            label = "Lihat Promosi",
+            description = "Melihat daftar aturan promosi yang berlaku pada transaksi."
+        ),
+        CashierPermissionOption(
+            code = "VIEW_LOYALTY",
+            label = "Lihat Program Loyalitas",
+            description = "Melihat status poin, progres kunjungan, dan reward pelanggan."
         )
     )
 

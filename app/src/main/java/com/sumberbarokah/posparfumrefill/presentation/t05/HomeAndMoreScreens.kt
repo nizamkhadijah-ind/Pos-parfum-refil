@@ -118,9 +118,7 @@ internal fun WorkspaceBerandaScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
     userDisplayName: String = "",
-    pendingApprovalCount: Int = 0,
     onOpenAccountSheet: (() -> Unit)? = null,
-    onOpenPendingApprovals: (() -> Unit)? = null,
     onOpenLicenseStatus: (() -> Unit)? = null,
     onOpenHistory: (() -> Unit)? = null,
     onSearchQueryChange: (String) -> Unit = {},
@@ -141,12 +139,9 @@ internal fun WorkspaceBerandaScreen(
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
-    val alerts = remember(licenseSummary, state.isOwner, pendingApprovalCount) {
+    val alerts = remember(licenseSummary) {
         buildRealDashboardAlerts(
             licenseSummary = licenseSummary,
-            isOwner = state.isOwner,
-            pendingApprovalCount = pendingApprovalCount,
-            onOpenPendingApprovals = onOpenPendingApprovals,
             onOpenLicenseStatus = onOpenLicenseStatus
         )
     }
@@ -1043,7 +1038,6 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     onSelectThemeMode: ((PosThemeMode) -> Unit)?,
     onOpenCatalog: () -> Unit,
     onOpenRecipes: () -> Unit,
-    onOpenUsageLimits: () -> Unit,
     onOpenLicenseStatus: () -> Unit,
     onOpenUsers: (() -> Unit)? = null,
     activeCashierCount: Int? = null,
@@ -1082,7 +1076,6 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
     val isCatalogUnfiltered = state.searchQuery.isBlank() && state.selectedTypeFilter == null
     val activeCatalogCount = if (state.allActiveCatalogCount > 0) state.allActiveCatalogCount else state.catalogItems.count { it.isActive }
     val activeRecipesCount = state.recipes.count { it.isActive }
-    val activeLimitsCount = state.usageLimits.count { it.isActive }
     val cashierBadge = when {
         totalCashierCount != null && totalCashierCount > 0 ->
             "${activeCashierCount ?: 0}/$totalCashierCount aktif"
@@ -1198,7 +1191,7 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Kelola katalog toko, katalog pusat premium, harga jual, resep racikan, dan batas takaran bahan."
+                            "Kelola katalog toko, katalog pusat premium, harga jual, dan resep racikan."
                         } else {
                             "Kasir dapat membuka Katalog Toko & simulasi takaran. Pengaturan bertanda Khusus Pemilik hanya untuk OWNER."
                         },
@@ -1245,7 +1238,7 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
 
                         T05ActionListRow(
                             title = "Resep Racikan",
-                            subtitle = "Buat dan kelola formula racikan dengan total komposisi maksimal 100%.",
+                            subtitle = "Buat dan kelola formula racikan dengan total komposisi tepat 100%.",
                             icon = Icons.Rounded.Build,
                             onClick = onOpenRecipes,
                             badgeText = if (state.isOwner && !state.isLoading) "$activeRecipesCount aktif" else null,
@@ -1254,19 +1247,6 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                             lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
                             onDisabledClick = { onOwnerOnlyLockedClick("Resep Racikan") },
                             modifier = Modifier.testTag("t05_lainnya_recipes")
-                        )
-
-                        T05ActionListRow(
-                            title = "Batas Takaran Bahan",
-                            subtitle = "Atur batas maksimal penggunaan bahan per baris transaksi kasir.",
-                            icon = Icons.Rounded.Settings,
-                            onClick = onOpenUsageLimits,
-                            badgeText = if (state.isOwner && !state.isLoading) "$activeLimitsCount diatur" else null,
-                            accentColor = posWarningInkColor(),
-                            enabled = state.isOwner,
-                            lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                            onDisabledClick = { onOwnerOnlyLockedClick("Batas Takaran Bahan") },
-                            modifier = Modifier.testTag("t05_lainnya_usage_limits")
                         )
                     }
                 }

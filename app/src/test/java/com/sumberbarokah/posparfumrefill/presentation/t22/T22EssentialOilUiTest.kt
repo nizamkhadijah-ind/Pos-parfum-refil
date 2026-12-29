@@ -181,7 +181,6 @@ class T22EssentialOilUiTest {
                     onSelectThemeMode = {},
                     onOpenCatalog = {},
                     onOpenRecipes = {},
-                    onOpenUsageLimits = {},
                     onOpenLicenseStatus = {},
                     isEssentialOilModuleEnabled = true,
                     onToggleEssentialOilModule = {},

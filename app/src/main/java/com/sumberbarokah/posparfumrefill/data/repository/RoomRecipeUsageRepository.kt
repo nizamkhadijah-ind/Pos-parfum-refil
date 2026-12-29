@@ -4,13 +4,11 @@ import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import com.sumberbarokah.posparfumrefill.data.local.database.PosParfumDatabase
-import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryItemEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RecipeComponentEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.RefillRecipeEntity
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
-import com.sumberbarokah.posparfumrefill.domain.model.Milliliter
 import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.RecipePercentage
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
@@ -22,14 +20,12 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.RecipeSeedSlot
 import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
-import com.sumberbarokah.posparfumrefill.domain.usage.CashierUsageLimitRecord
-import com.sumberbarokah.posparfumrefill.domain.usage.UsageLimitRepository
 import java.util.UUID
 
 class RoomRecipeUsageRepository(
     private val database: PosParfumDatabase,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() }
-) : RecipeRepository, UsageLimitRepository {
+) : RecipeRepository {
 
     private val dao get() = database.t05CatalogRecipeDao()
     private val auditDao get() = database.onboardingLicenseDao()
@@ -317,112 +313,6 @@ class RoomRecipeUsageRepository(
             DomainResult.Failure(
                 code = ErrorCode.DATABASE_WRITE_FAILED,
                 safeMessage = "Gagal memperbarui status resep.",
-                retryable = true
-            )
-        }
-    }
-
-    // --- UsageLimitRepository ---
-
-    override suspend fun getUsageLimits(
-        tenantId: TenantId,
-        includeInactive: Boolean
-    ): List<CashierUsageLimitRecord> {
-        val limits = dao.getUsageLimits(tenantId.value, if (includeInactive) 1 else 0)
-        if (limits.isEmpty()) return emptyList()
-
-        val itemIds = limits.map { it.inventoryItemId }.distinct()
-        val itemsById = dao.getInventoryItemsByIds(tenantId.value, itemIds).associateBy { it.id }
-
-        return limits.map { entity ->
-            val item = itemsById[entity.inventoryItemId]
-            CashierUsageLimitRecord(
-                id = entity.id,
-                tenantId = TenantId(entity.tenantId),
-                inventoryItemId = InventoryItemId(entity.inventoryItemId),
-                inventoryItemName = item?.itemName ?: entity.inventoryItemId,
-                inventoryCategory = item?.let { InventoryCategory.fromRaw(it.inventoryCategory) }
-                    ?: InventoryCategory.OTHER,
-                maxMlPerSaleLine = Milliliter(entity.maxMlPerSaleLine),
-                isActive = entity.isActive == 1,
-                updatedBy = UserId(entity.updatedBy),
-                updatedAtEpochMillis = entity.updatedAt
-            )
-        }
-    }
-
-    override suspend fun getUsageLimitForItem(
-        tenantId: TenantId,
-        inventoryItemId: InventoryItemId
-    ): CashierUsageLimitRecord? {
-        val entity = dao.getUsageLimitByItem(tenantId.value, inventoryItemId.value) ?: return null
-        val item = dao.getInventoryItemById(tenantId.value, entity.inventoryItemId)
-        return CashierUsageLimitRecord(
-            id = entity.id,
-            tenantId = TenantId(entity.tenantId),
-            inventoryItemId = InventoryItemId(entity.inventoryItemId),
-            inventoryItemName = item?.itemName ?: entity.inventoryItemId,
-            inventoryCategory = item?.let { InventoryCategory.fromRaw(it.inventoryCategory) }
-                ?: InventoryCategory.OTHER,
-            maxMlPerSaleLine = Milliliter(entity.maxMlPerSaleLine),
-            isActive = entity.isActive == 1,
-            updatedBy = UserId(entity.updatedBy),
-            updatedAtEpochMillis = entity.updatedAt
-        )
-    }
-
-    override suspend fun setUsageLimitAtomic(
-        limitId: String,
-        tenantId: TenantId,
-        inventoryItemId: InventoryItemId,
-        maxMlPerSaleLine: Milliliter,
-        isActive: Boolean,
-        actorUserId: UserId,
-        updatedAtEpochMillis: Long
-    ): DomainResult<CashierUsageLimitRecord> {
-        return try {
-            database.withTransaction {
-                val existing = dao.getUsageLimitByItem(tenantId.value, inventoryItemId.value)
-                val targetId = existing?.id ?: limitId
-                val entity = CashierUsageLimitEntity(
-                    id = targetId,
-                    tenantId = tenantId.value,
-                    inventoryItemId = inventoryItemId.value,
-                    maxMlPerSaleLine = maxMlPerSaleLine.value,
-                    isActive = if (isActive) 1 else 0,
-                    updatedBy = actorUserId.value,
-                    updatedAt = updatedAtEpochMillis
-                )
-                if (existing == null) {
-                    dao.insertUsageLimit(entity)
-                } else {
-                    dao.updateUsageLimit(entity)
-                }
-                AuditHashChain.append(
-                    dao = auditDao,
-                    tenantId = tenantId.value,
-                    actorUserId = actorUserId.value,
-                    action = "CASHIER_USAGE_LIMIT_UPDATED",
-                    objectType = "cashier_usage_limit",
-                    objectId = targetId,
-                    reason = "OWNER_SET_CASHIER_USAGE_LIMIT",
-                    changeSummary = "item=${inventoryItemId.value};max_ml=${maxMlPerSaleLine.value};active=$isActive",
-                    occurredAt = updatedAtEpochMillis,
-                    idGenerator = idGenerator
-                )
-            }
-            val saved = getUsageLimitForItem(tenantId, inventoryItemId)!!
-            DomainResult.Success(saved, operationId = saved.id)
-        } catch (_: SQLiteConstraintException) {
-            DomainResult.Failure(
-                code = ErrorCode.VALIDATION_ERROR,
-                safeMessage = "Batas pemakaian bahan melanggar aturan integritas.",
-                retryable = false
-            )
-        } catch (_: SQLiteException) {
-            DomainResult.Failure(
-                code = ErrorCode.DATABASE_WRITE_FAILED,
-                safeMessage = "Gagal menyimpan batas pemakaian kasir.",
                 retryable = true
             )
         }

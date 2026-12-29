@@ -6,8 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutReconciliationOutcome
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalInput
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalInput
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerStatusFilter
 import com.sumberbarokah.posparfumrefill.domain.discount.ApplicableDiscountEvaluation
@@ -16,7 +14,6 @@ import com.sumberbarokah.posparfumrefill.domain.discount.DiscountCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.loyalty.BisiRefillAllocation
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyCalculator
 import com.sumberbarokah.posparfumrefill.domain.loyalty.LoyaltyConfigRecord
-import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.payment.PaymentLineInput
@@ -149,24 +146,6 @@ class T09CheckoutViewModel(
 
         val safeDiscount = discountTotal.amount.coerceAtLeast(0L).coerceAtMost(grossTotal.amount)
         val grandTotalAmount = (grossTotal.amount - safeDiscount).coerceAtLeast(0L)
-        val catalogByProductId = catalogOptions.associateBy { it.productId.value }
-
-        val approvalCandidates = cartLines.mapNotNull { line ->
-            val opt = catalogByProductId[line.productId.value] ?: return@mapNotNull null
-            val invId = opt.inventoryItemId ?: return@mapNotNull null
-            val mlNeeded = when (line.itemType) {
-                SaleItemType.REFILL -> line.actualFillMl ?: 0
-                SaleItemType.PURE_SEED -> line.quantity
-                else -> 0
-            }
-            if (mlNeeded <= 0) return@mapNotNull null
-            UsageApprovalCandidateUi(
-                cartLineId = line.id,
-                productName = line.productName,
-                inventoryItemId = invId,
-                requestedMl = mlNeeded
-            )
-        }
 
         val bisiEligibleRefillLines = cartLines.mapNotNull { line ->
             if (line.itemType == SaleItemType.REFILL && (line.actualFillMl ?: 0) > 0) {
@@ -225,8 +204,6 @@ class T09CheckoutViewModel(
                 isLoadingBenefitsPreview = deps.previewCheckoutBenefitsUseCase != null,
                 isSubmitting = false,
                 errorMessage = null,
-                canRequestUsageApproval = false,
-                approvalCandidates = approvalCandidates,
                 lastSettledTransaction = null
             )
         }
@@ -240,7 +217,6 @@ class T09CheckoutViewModel(
             it.copy(
                 showCheckoutDialog = false,
                 errorMessage = null,
-                canRequestUsageApproval = false,
                 lastSettledTransaction = null
             )
         }
@@ -644,8 +620,7 @@ class T09CheckoutViewModel(
             _uiState.update {
                 it.copy(
                     isSubmitting = true,
-                    errorMessage = null,
-                    canRequestUsageApproval = false
+                    errorMessage = null
                 )
             }
 
@@ -671,7 +646,6 @@ class T09CheckoutViewModel(
                         it.copy(
                             isSubmitting = false,
                             errorMessage = null,
-                            canRequestUsageApproval = false,
                             openAttemptToReconcile = null,
                             lastSettledTransaction = result.data,
                             banner = T09Banner(
@@ -687,106 +661,12 @@ class T09CheckoutViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = result.safeMessage,
-                            canRequestUsageApproval = result.code == ErrorCode.USAGE_LIMIT_EXCEEDED
+                            errorMessage = result.safeMessage
                         )
                     }
                     if (result.code == ErrorCode.CHECKOUT_IN_PROGRESS) {
                         refreshOpenAttemptForCart(cartId)
                     }
-                }
-            }
-        }
-    }
-
-    fun requestApprovalForCandidate(candidate: UsageApprovalCandidateUi, reason: String? = null) {
-        val current = _uiState.value
-        val cartId = current.cartId ?: return
-        if (current.isRequestingApproval) return
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRequestingApproval = true) }
-            val result = deps.requestStockUsageApprovalUseCase.execute(
-                session = session,
-                input = RequestStockUsageApprovalInput(
-                    cartId = cartId,
-                    cartLineId = candidate.cartLineId,
-                    inventoryItemId = candidate.inventoryItemId,
-                    requestedMl = candidate.requestedMl,
-                    reason = reason?.trim()?.ifEmpty { null }
-                        ?: "Melebihi batas pemakaian kasir untuk ${candidate.productName}"
-                )
-            )
-            when (result) {
-                is DomainResult.Success -> {
-                    lastAttemptFailedNonConflict = true
-                    _uiState.update {
-                        it.copy(
-                            isRequestingApproval = false,
-                            banner = T09Banner(
-                                "Permintaan persetujuan pemakaian ${candidate.productName} telah dikirim ke Pemilik Toko.",
-                                MessageSeverity.INFO
-                            )
-                        )
-                    }
-                }
-                is DomainResult.Failure -> _uiState.update {
-                    it.copy(
-                        isRequestingApproval = false,
-                        errorMessage = result.safeMessage
-                    )
-                }
-            }
-        }
-    }
-
-    fun loadPendingApprovals() {
-        if (!_uiState.value.isOwner) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingApprovals = true) }
-            when (val res = deps.listPendingStockUsageApprovalsUseCase.execute(session)) {
-                is DomainResult.Success -> _uiState.update {
-                    it.copy(isLoadingApprovals = false, pendingApprovals = res.data)
-                }
-                is DomainResult.Failure -> _uiState.update {
-                    it.copy(
-                        isLoadingApprovals = false,
-                        banner = T09Banner(res.safeMessage, MessageSeverity.ERROR)
-                    )
-                }
-            }
-        }
-    }
-
-    fun decideApproval(approvalId: String, approve: Boolean, reason: String? = null) {
-        if (!_uiState.value.isOwner || _uiState.value.isMutatingApproval) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutatingApproval = true) }
-            when (val res = deps.decideStockUsageApprovalUseCase.execute(
-                session = session,
-                input = DecideStockUsageApprovalInput(
-                    approvalId = approvalId,
-                    approve = approve,
-                    reason = reason
-                )
-            )) {
-                is DomainResult.Success -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            isMutatingApproval = false,
-                            pendingApprovals = state.pendingApprovals.filterNot { it.id == approvalId },
-                            banner = T09Banner(
-                                if (approve) "Permintaan pemakaian disetujui untuk satu kali checkout." else "Permintaan pemakaian ditolak.",
-                                if (approve) MessageSeverity.SUCCESS else MessageSeverity.WARNING
-                            )
-                        )
-                    }
-                }
-                is DomainResult.Failure -> _uiState.update {
-                    it.copy(
-                        isMutatingApproval = false,
-                        banner = T09Banner(res.safeMessage, MessageSeverity.ERROR)
-                    )
                 }
             }
         }

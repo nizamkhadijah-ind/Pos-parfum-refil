@@ -58,9 +58,6 @@ import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitInput
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -105,8 +102,6 @@ class T05CatalogPricingRecipeUseCaseTest {
     private lateinit var setRecipeActive: SetRecipeActiveUseCase
     private lateinit var getRecipes: GetRecipesUseCase
     private lateinit var previewRefill: CalculateRefillCompositionPreviewUseCase
-    private lateinit var setUsageLimit: SetCashierUsageLimitUseCase
-    private lateinit var getUsageLimits: GetCashierUsageLimitsUseCase
 
     @Before
     fun setUp() = runBlocking {
@@ -135,11 +130,8 @@ class T05CatalogPricingRecipeUseCaseTest {
         previewRefill = CalculateRefillCompositionPreviewUseCase(
             catalogRepository = catalogPricingRepo,
             pricingRepository = catalogPricingRepo,
-            recipeRepository = recipeUsageRepo,
-            usageLimitRepository = recipeUsageRepo
+            recipeRepository = recipeUsageRepo
         )
-        setUsageLimit = SetCashierUsageLimitUseCase(catalogPricingRepo, recipeUsageRepo, clock)
-        getUsageLimits = GetCashierUsageLimitsUseCase(recipeUsageRepo)
 
         val coreDao = database.tenantCoreDao()
         coreDao.insertTenant(
@@ -338,12 +330,6 @@ class T05CatalogPricingRecipeUseCaseTest {
         )
         assertEquals(ErrorCode.PERMISSION_DENIED, (priceAttempt as DomainResult.Failure).code)
 
-        val limitAttempt = setUsageLimit.execute(
-            cashier,
-            SetCashierUsageLimitInput(seedRes.data.linkedInventoryItem!!.id, 30)
-        )
-        assertEquals(ErrorCode.PERMISSION_DENIED, (limitAttempt as DomainResult.Failure).code)
-
         // Cashier search ignores includeInactive=true
         val cashierList = searchCatalog.execute(cashier, CatalogSearchFilter(includeInactive = true))
         assertTrue(cashierList is DomainResult.Success)
@@ -438,7 +424,7 @@ class T05CatalogPricingRecipeUseCaseTest {
     }
 
     @Test
-    fun tc028_tc029_tc032_tc108_recipeVersioning_pureSeedPreview_andCashierUsageLimit() = runBlocking {
+    fun tc028_tc144_tc145_recipeVersioning_autoCalculationFromActualFill_andPureSeedPreview() = runBlocking {
         val owner = session()
         val cashier = session(userId = cashierA, role = UserRole.CASHIER)
 
@@ -487,27 +473,21 @@ class T05CatalogPricingRecipeUseCaseTest {
         // Attach historical sale_line_component to v1
         insertHistoricalSaleLine(
             productId = seed.product.id.value,
-            inventoryItemId = seed.linkedInventoryItem!!.id.value,
+            inventoryItemId = seed.linkedInventoryItem.id.value,
             recipeId = v1.id.value
         )
 
-        // Set cashier limit 12 ml on seed -> preview at 30 ml (50% = 15 ml) exceeds limit!
-        val limitSaved = setUsageLimit.execute(
-            owner,
-            SetCashierUsageLimitInput(
-                inventoryItemId = seed.linkedInventoryItem.id,
-                maxMlPerSaleLine = 12,
-                isActive = true
-            )
-        )
-        assertTrue(limitSaved is DomainResult.Success)
-
-        // Verify limit <= 0 rejected
-        val invalidLimit = setUsageLimit.execute(
-            owner,
-            SetCashierUsageLimitInput(seed.linkedInventoryItem.id, 0, true)
-        )
-        assertTrue(invalidLimit is DomainResult.Failure)
+        // TC-144: Partial bottle fill (capacity 50 ml, actualFillMl = 30 ml) computes from actualFillMl, NOT containerCapacityMl
+        val partialBottle = (previewRefill.execute(
+            session = cashier,
+            productId = seed.product.id,
+            recipeId = v1.id,
+            containerCapacityMl = 50,
+            actualFillMl = 30,
+            isPureSeedMode = false
+        ) as DomainResult.Success).data
+        assertEquals(30, partialBottle.totalAllocatedMl)
+        assertEquals(listOf(15, 12, 3), partialBottle.components.map { it.allocated.quantityMl.value })
 
         // Preview with recipe at 15 ml (50%=7.5->8ml, 40%=6ml, 10%=1.5->2ml -> remainder ties 50 & 50! 7+6+1=14, rem1 goes to lowest order (seed=1) -> 8,6,1)
         val preview = (previewRefill.execute(
@@ -523,18 +503,7 @@ class T05CatalogPricingRecipeUseCaseTest {
         // Billed = 8 * 4000 + 6 * 0 + 1 * 500 = 32_500
         assertEquals(32_500L, preview.totalBilledAmount.amount)
 
-        // Now preview 30 ml -> seed gets 15 ml (> limit 12 ml) -> exceeds flag is true, no approval rows inserted
-        val preview30 = (previewRefill.execute(
-            session = cashier,
-            productId = seed.product.id,
-            recipeId = v1.id,
-            containerCapacityMl = 30,
-            actualFillMl = 30,
-            isPureSeedMode = false
-        ) as DomainResult.Success).data
-        assertTrue(preview30.components.first().exceedsCashierUsageLimit)
-
-        // Edit recipe creates v2; v1 stays untouched for historical snapshot
+        // TC-145: Edit recipe creates v2; v1 stays untouched for historical snapshot
         now += 2_000L
         val v2 = (updateRecipe.execute(
             owner,
@@ -571,13 +540,11 @@ class T05CatalogPricingRecipeUseCaseTest {
         assertTrue(pureSeed.isPureSeedMode)
         assertEquals(25, pureSeed.totalAllocatedMl)
         assertEquals(100_000L, pureSeed.totalBilledAmount.amount)
-        assertTrue(pureSeed.components.first().exceedsCashierUsageLimit)
 
-        // Tenant B isolation check: cannot see Tenant A's catalog, recipes, or limits
+        // Tenant B isolation check: cannot see Tenant A's catalog or recipes
         val ownerBSession = session(tenantId = tenantB, userId = ownerB)
         assertEquals(0, (searchCatalog.execute(ownerBSession) as DomainResult.Success).data.size)
         assertEquals(0, (getRecipes.execute(ownerBSession, true) as DomainResult.Success).data.size)
-        assertEquals(0, (getUsageLimits.execute(ownerBSession, true) as DomainResult.Success).data.size)
         assertNull((getSellPrice.forProduct(ownerBSession, seed.product.id) as DomainResult.Success).data)
     }
 

@@ -278,7 +278,8 @@ class DomainResultAndSessionTest {
             listOf("REFILL", "PURE_SEED", "BOTTLE", "PERFUME_BAG", "ACCESSORY"),
             SaleItemType.entries.map { it.name }
         )
-        assertEquals(44, ErrorCode.entries.size)
+        assertEquals(43, ErrorCode.entries.size)
+        assertFalse(ErrorCode.entries.map { it.name }.contains("USAGE_LIMIT_EXCEEDED"))
         assertTrue(
             ErrorCode.entries.map { it.name }.containsAll(
                 listOf(

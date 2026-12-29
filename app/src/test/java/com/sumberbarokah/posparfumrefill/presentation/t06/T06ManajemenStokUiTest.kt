@@ -67,8 +67,6 @@ import com.sumberbarokah.posparfumrefill.domain.recipe.SetRecipeActiveUseCase
 import com.sumberbarokah.posparfumrefill.domain.recipe.UpdateRecipeUseCase
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.CorrectPurchaseUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.CreateStockAdjustmentUseCase
 import com.sumberbarokah.posparfumrefill.domain.inventory.GetInventoryBalancesUseCase
@@ -315,9 +313,7 @@ class T06ManajemenStokUiTest {
                 updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
                 setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
                 getRecipesUseCase = GetRecipesUseCase(recipeRepo),
-                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo, recipeRepo),
-                setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
-                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo)
+                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo)
             ),
             session = session,
             storeName = "Toko Manajemen Stok",
@@ -517,9 +513,7 @@ class T06ManajemenStokUiTest {
                 updateRecipeUseCase = UpdateRecipeUseCase(catalogRepo, recipeRepo, clock),
                 setRecipeActiveUseCase = SetRecipeActiveUseCase(recipeRepo, clock),
                 getRecipesUseCase = GetRecipesUseCase(recipeRepo),
-                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo, recipeRepo),
-                setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
-                getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo)
+                calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(catalogRepo, catalogRepo, recipeRepo)
             ),
             session = session,
             storeName = "Toko Manajemen Stok",

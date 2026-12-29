@@ -44,8 +44,6 @@ import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.GetCashierUsageLimitsUseCase
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -114,11 +112,8 @@ class T05ViewModelTest {
             calculateRefillCompositionPreviewUseCase = CalculateRefillCompositionPreviewUseCase(
                 catalogRepository = catalogRepo,
                 pricingRepository = catalogRepo,
-                recipeRepository = recipeRepo,
-                usageLimitRepository = recipeRepo
-            ),
-            setCashierUsageLimitUseCase = SetCashierUsageLimitUseCase(catalogRepo, recipeRepo, clock),
-            getCashierUsageLimitsUseCase = GetCashierUsageLimitsUseCase(recipeRepo)
+                recipeRepository = recipeRepo
+            )
         )
     }
 

@@ -11,20 +11,12 @@ import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartInput
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutCartUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutReconciliationOutcome
 import com.sumberbarokah.posparfumrefill.domain.checkout.CheckoutRepository
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalInput
-import com.sumberbarokah.posparfumrefill.domain.checkout.DecideStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.GetOpenCheckoutAttemptUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.ListPendingStockUsageApprovalsUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.ReconcileCheckoutAttemptUseCase
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalInput
-import com.sumberbarokah.posparfumrefill.domain.checkout.RequestStockUsageApprovalUseCase
 import com.sumberbarokah.posparfumrefill.domain.checkout.SaleTransactionStatus
 import com.sumberbarokah.posparfumrefill.domain.checkout.SettledTransactionSummary
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalRecord
-import com.sumberbarokah.posparfumrefill.domain.checkout.StockUsageApprovalStatus
 import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
 import com.sumberbarokah.posparfumrefill.domain.model.InventoryItemId
-import com.sumberbarokah.posparfumrefill.domain.model.Milliliter
 import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
@@ -105,9 +97,6 @@ class T09CheckoutViewModelTest {
             checkoutCartUseCase = CheckoutCartUseCase(repo),
             getOpenCheckoutAttemptUseCase = GetOpenCheckoutAttemptUseCase(repo),
             reconcileCheckoutAttemptUseCase = ReconcileCheckoutAttemptUseCase(repo),
-            requestStockUsageApprovalUseCase = RequestStockUsageApprovalUseCase(repo),
-            decideStockUsageApprovalUseCase = DecideStockUsageApprovalUseCase(repo),
-            listPendingStockUsageApprovalsUseCase = ListPendingStockUsageApprovalsUseCase(repo),
             clockProvider = clock
         )
         return T09CheckoutViewModel(deps, session) {
@@ -203,11 +192,11 @@ class T09CheckoutViewModelTest {
     }
 
     @Test
-    fun usageLimitFailureEnablesApprovalRequestAndRotatesAttemptAfterError() {
+    fun insufficientStockFailureDisplaysErrorAndRotatesAttemptAfterEdit() {
         val repo = FakeCheckoutRepository().apply {
             nextCheckoutResult = DomainResult.Failure(
-                code = ErrorCode.USAGE_LIMIT_EXCEEDED,
-                safeMessage = "Melebihi batas kasir."
+                code = ErrorCode.INSUFFICIENT_STOCK,
+                safeMessage = "Stok bahan campuran tidak mencukupi."
             )
         }
         val vm = createViewModel(repo)
@@ -249,14 +238,9 @@ class T09CheckoutViewModelTest {
 
         val firstAttempt = vm.uiState.value.activeAttemptId
         vm.submitCheckout()
-        drainMain(vm) { !it.isSubmitting && it.canRequestUsageApproval }
+        drainMain(vm) { !it.isSubmitting && it.errorMessage != null }
 
-        assertTrue(vm.uiState.value.canRequestUsageApproval)
-        assertEquals(1, vm.uiState.value.approvalCandidates.size)
-
-        vm.requestApprovalForCandidate(vm.uiState.value.approvalCandidates.single())
-        drainMain(vm) { !it.isRequestingApproval && it.banner != null }
-        assertEquals(1, repo.approvalRequests.size)
+        assertEquals("Stok bahan campuran tidak mencukupi.", vm.uiState.value.errorMessage)
 
         // Editing after failure rotates attempt ID
         vm.updateCustomerName("Ani")
@@ -295,42 +279,13 @@ class T09CheckoutViewModelTest {
         assertNull(vm.uiState.value.openAttemptToReconcile)
     }
 
-    @Test
-    fun ownerPendingApprovalsCanLoadAndDecide() {
-        val repo = FakeCheckoutRepository().apply {
-            pendingApprovals += StockUsageApprovalRecord(
-                id = "app-1",
-                tenantId = tenantId,
-                requestReference = "cart_line:cl-1",
-                inventoryItemId = InventoryItemId("inv-1"),
-                requestedMl = Milliliter(30),
-                cashierUserId = cashierId,
-                status = StockUsageApprovalStatus.PENDING,
-                decidedBy = null,
-                decidedAtEpochMillis = null,
-                reason = "Isi 30ml",
-                createdAtEpochMillis = 1_000L
-            )
-        }
-        val vm = createViewModel(repo, ownerSession())
-        vm.loadPendingApprovals()
-        drainMain(vm) { !it.isLoadingApprovals && it.pendingApprovals.size == 1 }
-        assertEquals(1, vm.uiState.value.pendingApprovals.size)
-
-        vm.decideApproval("app-1", approve = true)
-        drainMain(vm) { !it.isLoadingApprovals && it.pendingApprovals.isEmpty() }
-        assertTrue(vm.uiState.value.pendingApprovals.isEmpty())
-    }
-
     private inner class FakeCheckoutRepository(
         private val checkoutDelayMs: Long = 0L
     ) : CheckoutRepository {
         val checkoutCalls = mutableListOf<CheckoutCartInput>()
-        val approvalRequests = mutableListOf<RequestStockUsageApprovalInput>()
         var nextCheckoutResult: DomainResult<SettledTransactionSummary>? = null
         var openAttempt: CheckoutAttemptSummary? = null
         var reconcileOutcome: CheckoutReconciliationOutcome = CheckoutReconciliationOutcome.NothingToReconcile
-        val pendingApprovals = mutableListOf<StockUsageApprovalRecord>()
 
         override suspend fun checkoutCart(
             session: SessionContext,
@@ -389,45 +344,5 @@ class T09CheckoutViewModelTest {
             session: SessionContext,
             checkoutAttemptId: String
         ): DomainResult<CheckoutReconciliationOutcome> = DomainResult.Success(reconcileOutcome)
-
-        override suspend fun requestStockUsageApproval(
-            session: SessionContext,
-            input: RequestStockUsageApprovalInput
-        ): DomainResult<StockUsageApprovalRecord> {
-            approvalRequests += input
-            return DomainResult.Success(
-                StockUsageApprovalRecord(
-                    id = "app-new",
-                    tenantId = session.tenantId,
-                    requestReference = "cart_line:${input.cartLineId}",
-                    inventoryItemId = input.inventoryItemId,
-                    requestedMl = Milliliter(input.requestedMl),
-                    cashierUserId = session.userId,
-                    status = StockUsageApprovalStatus.PENDING,
-                    decidedBy = null,
-                    decidedAtEpochMillis = null,
-                    reason = input.reason,
-                    createdAtEpochMillis = clock.nowEpochMillis()
-                )
-            )
-        }
-
-        override suspend fun decideStockUsageApproval(
-            session: SessionContext,
-            input: DecideStockUsageApprovalInput
-        ): DomainResult<StockUsageApprovalRecord> {
-            val found = pendingApprovals.first { it.id == input.approvalId }
-            val updated = found.copy(
-                status = if (input.approve) StockUsageApprovalStatus.APPROVED else StockUsageApprovalStatus.REJECTED,
-                decidedBy = session.userId,
-                decidedAtEpochMillis = clock.nowEpochMillis()
-            )
-            pendingApprovals.removeAll { it.id == input.approvalId }
-            return DomainResult.Success(updated)
-        }
-
-        override suspend fun listPendingStockUsageApprovals(
-            session: SessionContext
-        ): DomainResult<List<StockUsageApprovalRecord>> = DomainResult.Success(pendingApprovals.toList())
     }
 }

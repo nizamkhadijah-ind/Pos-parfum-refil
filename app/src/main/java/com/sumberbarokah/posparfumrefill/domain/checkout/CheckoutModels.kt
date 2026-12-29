@@ -42,17 +42,6 @@ enum class SaleTransactionStatus {
     }
 }
 
-enum class StockUsageApprovalStatus {
-    PENDING,
-    APPROVED,
-    REJECTED;
-
-    companion object {
-        fun fromRaw(raw: String): StockUsageApprovalStatus? =
-            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
-    }
-}
-
 /**
  * Input domain untuk checkout atomik T09 (docs/05-API-CONTRACT.md 5.1).
  * Tenant, actor, dan permission berasal dari SessionContext.
@@ -173,34 +162,6 @@ data class SettledTransactionSummary(
     val bisiPaidExcessMl: Int? = null
 )
 
-data class RequestStockUsageApprovalInput(
-    val cartId: String,
-    val cartLineId: String,
-    val inventoryItemId: InventoryItemId,
-    val requestedMl: Int,
-    val reason: String? = null
-)
-
-data class DecideStockUsageApprovalInput(
-    val approvalId: String,
-    val approve: Boolean,
-    val reason: String? = null
-)
-
-data class StockUsageApprovalRecord(
-    val id: String,
-    val tenantId: TenantId,
-    val requestReference: String,
-    val inventoryItemId: InventoryItemId,
-    val requestedMl: Milliliter,
-    val cashierUserId: UserId,
-    val status: StockUsageApprovalStatus,
-    val decidedBy: UserId?,
-    val decidedAtEpochMillis: Long?,
-    val reason: String?,
-    val createdAtEpochMillis: Long
-)
-
 sealed interface CheckoutReconciliationOutcome {
     data class RecoveredSettledTransaction(
         val transaction: SettledTransactionSummary
@@ -229,18 +190,4 @@ interface CheckoutRepository {
         session: SessionContext,
         checkoutAttemptId: String
     ): DomainResult<CheckoutReconciliationOutcome>
-
-    suspend fun requestStockUsageApproval(
-        session: SessionContext,
-        input: RequestStockUsageApprovalInput
-    ): DomainResult<StockUsageApprovalRecord>
-
-    suspend fun decideStockUsageApproval(
-        session: SessionContext,
-        input: DecideStockUsageApprovalInput
-    ): DomainResult<StockUsageApprovalRecord>
-
-    suspend fun listPendingStockUsageApprovals(
-        session: SessionContext
-    ): DomainResult<List<StockUsageApprovalRecord>>
 }

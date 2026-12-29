@@ -19,7 +19,6 @@ import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.UsageLimitRepository
 import com.sumberbarokah.posparfumrefill.domain.validation.DomainValidators
 import java.util.UUID
 
@@ -176,8 +175,7 @@ class GetRecipesUseCase(
 class CalculateRefillCompositionPreviewUseCase(
     private val catalogRepository: CatalogRepository,
     private val pricingRepository: PricingRepository,
-    private val recipeRepository: RecipeRepository,
-    private val usageLimitRepository: UsageLimitRepository
+    private val recipeRepository: RecipeRepository
 ) {
     suspend fun execute(
         session: SessionContext,
@@ -238,9 +236,6 @@ class CalculateRefillCompositionPreviewUseCase(
             )
         }
 
-        val limitsByItem = usageLimitRepository.getUsageLimits(session.tenantId, includeInactive = false)
-            .associateBy { it.inventoryItemId }
-
         if (isPureSeedMode) {
             val allocated = AllocatedRecipeComponent(
                 inventoryItemId = seedInventoryItem.id,
@@ -253,15 +248,12 @@ class CalculateRefillCompositionPreviewUseCase(
                 quantityMl = validActual
             )
             val billed = Rupiah(Math.multiplyExact(validActual.value.toLong(), seedPrice.sellPrice.amount))
-            val limit = limitsByItem[seedInventoryItem.id]?.maxMlPerSaleLine
             val line = RefillPreviewComponentLine(
                 allocated = allocated,
                 sellPricePerMl = seedPrice.sellPrice,
                 hasExplicitPriceConfigured = true,
                 isFreeForCustomer = billed == Rupiah.ZERO,
-                billedAmount = billed,
-                cashierUsageLimitMl = limit,
-                exceedsCashierUsageLimit = limit != null && validActual.value > limit.value
+                billedAmount = billed
             )
             return DomainResult.Success(
                 RefillCompositionPreview(
@@ -363,15 +355,12 @@ class CalculateRefillCompositionPreviewUseCase(
             val lineBilled = Math.multiplyExact(allocated.quantityMl.value.toLong(), unitPrice.amount)
             totalBilled = Math.addExact(totalBilled, lineBilled)
 
-            val limit = limitsByItem[allocated.inventoryItemId]?.maxMlPerSaleLine
             previewLines += RefillPreviewComponentLine(
                 allocated = allocated,
                 sellPricePerMl = unitPrice,
                 hasExplicitPriceConfigured = resolvedPrice != null,
                 isFreeForCustomer = unitPrice == Rupiah.ZERO,
-                billedAmount = Rupiah(lineBilled),
-                cashierUsageLimitMl = limit,
-                exceedsCashierUsageLimit = limit != null && allocated.quantityMl.value > limit.value
+                billedAmount = Rupiah(lineBilled)
             )
         }
 

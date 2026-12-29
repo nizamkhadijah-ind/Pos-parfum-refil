@@ -30,7 +30,6 @@ import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
-import com.sumberbarokah.posparfumrefill.domain.usage.SetCashierUsageLimitInput
 import com.sumberbarokah.posparfumrefill.domain.validation.DomainValidators
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import kotlinx.coroutines.CoroutineDispatcher
@@ -134,12 +133,6 @@ class T05ViewModel(
                     )
                 )
             }
-            val limitsRes = withContext(ioDispatcher) {
-                deps.getCashierUsageLimitsUseCase.execute(
-                    session = currentSession,
-                    includeInactive = state.isOwner
-                )
-            }
 
             _uiState.update { prev ->
                 val catalogError = (catalogRes as? DomainResult.Failure)?.safeMessage
@@ -171,7 +164,6 @@ class T05ViewModel(
                     }
                     ?: prev.recipeComponentCandidates
                 val mlItems = (mlItemsRes as? DomainResult.Success)?.data ?: prev.mlInventoryItems
-                val limits = (limitsRes as? DomainResult.Success)?.data ?: prev.usageLimits
                 val activeRecipes = recipes.filter { it.isActive }
                 val defaultRecipeId = prev.refillPreview.selectedRecipeId
                     ?.takeIf { id -> activeRecipes.any { it.id == id } }
@@ -191,7 +183,6 @@ class T05ViewModel(
                     recipes = recipes,
                     recipeComponentCandidates = candidates,
                     mlInventoryItems = mlItems,
-                    usageLimits = limits,
                     refillPreview = prev.refillPreview.copy(selectedRecipeId = defaultRecipeId)
                 )
             }
@@ -1217,107 +1208,6 @@ class T05ViewModel(
                             catalogDataVersion = it.catalogDataVersion + 1,
                             banner = T05Banner(
                                 message = if (targetActive) "Resep diaktifkan." else "Resep dinonaktifkan.",
-                                severity = MessageSeverity.SUCCESS
-                            )
-                        )
-                    }
-                    loadAll()
-                }
-            }
-        }
-    }
-
-    // --- OWNER Cashier Usage Limits ---
-
-    fun openUsageLimitEditor(
-        inventoryItemId: InventoryItemId,
-        itemName: String,
-        category: InventoryCategory
-    ) {
-        if (!_uiState.value.isOwner) {
-            emitDenied("Hanya pemilik toko (OWNER) yang dapat mengatur batas pemakaian bahan.")
-            return
-        }
-        val existing = _uiState.value.usageLimits.firstOrNull { it.inventoryItemId == inventoryItemId }
-        _uiState.update {
-            it.copy(
-                usageLimitEditor = UsageLimitEditorState(
-                    inventoryItemId = inventoryItemId,
-                    itemName = itemName,
-                    inventoryCategory = category,
-                    maxMlRaw = existing?.maxMlPerSaleLine?.value?.toString().orEmpty(),
-                    isActive = existing?.isActive ?: true
-                )
-            )
-        }
-    }
-
-    fun updateUsageLimitMaxMl(raw: String) {
-        _uiState.update {
-            it.copy(usageLimitEditor = it.usageLimitEditor?.copy(maxMlRaw = raw, fieldError = null))
-        }
-    }
-
-    fun updateUsageLimitActive(active: Boolean) {
-        _uiState.update {
-            it.copy(usageLimitEditor = it.usageLimitEditor?.copy(isActive = active))
-        }
-    }
-
-    fun closeUsageLimitEditor() = _uiState.update { it.copy(usageLimitEditor = null) }
-
-    fun submitUsageLimitEditor() {
-        val state = _uiState.value
-        val editor = state.usageLimitEditor ?: return
-        if (state.isSubmitting) return
-
-        val mlRes = DomainValidators.validateVolumeMlInput(
-            raw = editor.maxMlRaw,
-            requirePositive = true,
-            fieldName = "max_ml_per_sale_line"
-        )
-        if (mlRes is DomainResult.Failure) {
-            _uiState.update {
-                it.copy(
-                    usageLimitEditor = editor.copy(fieldError = mlRes.safeMessage),
-                    banner = T05Banner(mlRes.safeMessage, MessageSeverity.ERROR, mlRes.code)
-                )
-            }
-            return
-        }
-
-        val maxMl = (mlRes as DomainResult.Success).data.value
-        _uiState.update { it.copy(isSubmitting = true, banner = null) }
-
-        viewModelScope.launch {
-            val result = withContext(ioDispatcher) {
-                deps.setCashierUsageLimitUseCase.execute(
-                    session = state.session,
-                    input = SetCashierUsageLimitInput(
-                        inventoryItemId = editor.inventoryItemId,
-                        maxMlPerSaleLine = maxMl,
-                        isActive = editor.isActive
-                    )
-                )
-            }
-            when (result) {
-                is DomainResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            usageLimitEditor = editor.copy(fieldError = result.safeMessage),
-                            banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
-                        )
-                    }
-                }
-                is DomainResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            usageLimitEditor = null,
-                            catalogDataVersion = it.catalogDataVersion + 1,
-                            banner = T05Banner(
-                                message = "Batas pemakaian kasir untuk ${editor.itemName} tersimpan (${maxMl} ml/baris).",
                                 severity = MessageSeverity.SUCCESS
                             )
                         )

@@ -797,13 +797,6 @@ private fun RefillPreviewSection(
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (line.exceedsCashierUsageLimit) {
-                            Text(
-                                text = "Melebihi batas kasir (${line.cashierUsageLimitMl?.value ?: 0} ml)",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = posWarningInkColor()
-                            )
-                        }
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(

@@ -1,15 +1,12 @@
 package com.sumberbarokah.posparfumrefill.domain.checkout
 
 import com.sumberbarokah.posparfumrefill.domain.inventory.InventoryCostConstants
-import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 
 private const val ENTITLEMENT_POS_TRANSACTION = "POS_TRANSACTION"
-private const val PERMISSION_REQUEST_APPROVAL = "REQUEST_STOCK_USAGE_APPROVAL"
-private const val PERMISSION_APPROVE_USAGE = "APPROVE_STOCK_USAGE"
 
 internal fun checkCheckoutSessionAccess(session: SessionContext): DomainResult<Unit> {
     val authCheck = session.requireAuthenticated()
@@ -101,83 +98,5 @@ class ReconcileCheckoutAttemptUseCase(
             )
         }
         return repository.reconcileCheckoutAttempt(session, cleanAttemptId)
-    }
-}
-
-class RequestStockUsageApprovalUseCase(
-    private val repository: CheckoutRepository
-) {
-    suspend fun execute(
-        session: SessionContext,
-        input: RequestStockUsageApprovalInput
-    ): DomainResult<StockUsageApprovalRecord> {
-        val authCheck = session.requireAuthenticated()
-        if (authCheck is DomainResult.Failure) return authCheck
-
-        val txCheck = session.requireTransactionAllowed()
-        if (txCheck is DomainResult.Failure) return txCheck
-
-        val permCheck = session.requirePermission(PERMISSION_REQUEST_APPROVAL)
-        if (permCheck is DomainResult.Failure) return permCheck
-
-        if (input.cartId.trim().isEmpty() || input.cartLineId.trim().isEmpty()) {
-            return DomainResult.Failure(
-                code = ErrorCode.FIELD_REQUIRED,
-                safeMessage = "Referensi baris keranjang wajib diisi untuk permintaan approval."
-            )
-        }
-        if (input.requestedMl <= 0) {
-            return DomainResult.Failure(
-                code = ErrorCode.VALIDATION_ERROR,
-                safeMessage = "Jumlah ml yang diajukan harus lebih besar dari 0.",
-                fieldErrors = mapOf("requested_ml" to FieldValidationCode.MUST_BE_POSITIVE)
-            )
-        }
-
-        return repository.requestStockUsageApproval(session, input)
-    }
-}
-
-class DecideStockUsageApprovalUseCase(
-    private val repository: CheckoutRepository
-) {
-    suspend fun execute(
-        session: SessionContext,
-        input: DecideStockUsageApprovalInput
-    ): DomainResult<StockUsageApprovalRecord> {
-        val authCheck = session.requireAuthenticated()
-        if (authCheck is DomainResult.Failure) return authCheck
-
-        val roleCheck = session.requireRole(UserRole.OWNER)
-        if (roleCheck is DomainResult.Failure) return roleCheck
-
-        val permCheck = session.requirePermission(PERMISSION_APPROVE_USAGE)
-        if (permCheck is DomainResult.Failure) return permCheck
-
-        if (input.approvalId.trim().isEmpty()) {
-            return DomainResult.Failure(
-                code = ErrorCode.FIELD_REQUIRED,
-                safeMessage = "ID permintaan approval wajib diisi."
-            )
-        }
-
-        return repository.decideStockUsageApproval(session, input)
-    }
-}
-
-class ListPendingStockUsageApprovalsUseCase(
-    private val repository: CheckoutRepository
-) {
-    suspend fun execute(session: SessionContext): DomainResult<List<StockUsageApprovalRecord>> {
-        val authCheck = session.requireAuthenticated()
-        if (authCheck is DomainResult.Failure) return authCheck
-
-        val roleCheck = session.requireRole(UserRole.OWNER)
-        if (roleCheck is DomainResult.Failure) return roleCheck
-
-        val permCheck = session.requirePermission(PERMISSION_APPROVE_USAGE)
-        if (permCheck is DomainResult.Failure) return permCheck
-
-        return repository.listPendingStockUsageApprovals(session)
     }
 }

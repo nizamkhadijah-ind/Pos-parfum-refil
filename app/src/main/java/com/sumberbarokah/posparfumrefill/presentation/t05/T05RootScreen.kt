@@ -453,7 +453,6 @@ fun T05RootScreen(
     LaunchedEffect(state.isOwner, t22State?.moduleEnabled) {
         if (!state.isOwner &&
             (lainnyaSubScreen == LainnyaSubScreen.RECIPES ||
-                lainnyaSubScreen == LainnyaSubScreen.USAGE_LIMITS ||
                 lainnyaSubScreen == LainnyaSubScreen.METHANOL_WASH_CONFIG ||
                 lainnyaSubScreen == LainnyaSubScreen.DISCOUNTS ||
                 lainnyaSubScreen == LainnyaSubScreen.USERS ||
@@ -533,7 +532,6 @@ fun T05RootScreen(
                     LainnyaSubScreen.PROMOTIONS_LOYALTY -> t17ViewModel?.loadAll()
                     LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.refreshOperationalData()
                     LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
-                    LainnyaSubScreen.USAGE_LIMITS -> t09ViewModel?.loadPendingApprovals()
                     else -> Unit
                 }
             }
@@ -649,7 +647,6 @@ fun T05RootScreen(
     fun openLainnyaSubScreen(target: LainnyaSubScreen, preserveCategory: Boolean = false) {
         if (!state.isOwner &&
             (target == LainnyaSubScreen.RECIPES ||
-                target == LainnyaSubScreen.USAGE_LIMITS ||
                 target == LainnyaSubScreen.METHANOL_WASH_CONFIG ||
                 target == LainnyaSubScreen.DISCOUNTS ||
                 target == LainnyaSubScreen.USERS ||
@@ -665,7 +662,6 @@ fun T05RootScreen(
             showOwnerOnlyNotice(
                 when (target) {
                     LainnyaSubScreen.RECIPES -> "Resep Racikan"
-                    LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
                     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis"
                     LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar"
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
@@ -721,7 +717,6 @@ fun T05RootScreen(
                 viewModel.loadAll()
                 t06ViewModel?.loadAll()
             }
-            LainnyaSubScreen.USAGE_LIMITS -> t09ViewModel?.loadPendingApprovals()
             LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.loadAll()
             LainnyaSubScreen.DISCOUNTS -> t08ViewModel?.loadOwnerData()
             LainnyaSubScreen.USERS -> userManagementViewModel?.loadCashiers()
@@ -830,7 +825,6 @@ fun T05RootScreen(
             t08ViewModel != null && t08State?.showForm == true -> {
                 t08ViewModel.closeForm()
             }
-            state.usageLimitEditor != null -> viewModel.closeUsageLimitEditor()
             state.priceEditor != null -> viewModel.closePriceEditor()
             state.aliasEditor != null -> viewModel.closeAliasEditor()
             state.showRecipeForm -> viewModel.closeRecipeForm()
@@ -1228,13 +1222,7 @@ fun T05RootScreen(
                                 },
                                 onDismissBanner = viewModel::clearBanner,
                                 userDisplayName = effectiveDisplayName,
-                                pendingApprovalCount = if (state.isOwner) t09State?.pendingApprovals?.size ?: 0 else 0,
                                 onOpenAccountSheet = { showAccountSheet = true },
-                                onOpenPendingApprovals = if (state.isOwner) {
-                                    { openLainnyaSubScreen(LainnyaSubScreen.USAGE_LIMITS) }
-                                } else {
-                                    null
-                                },
                                 onOpenLicenseStatus = openLicenseAction,
                                 onOpenHistory = if (t11ViewModel != null) {
                                     { navigateBottom(MainWorkspaceDestination.RIWAYAT) }
@@ -1294,9 +1282,6 @@ fun T05RootScreen(
                                             },
                                             onOpenRecipes = {
                                                 openLainnyaSubScreen(LainnyaSubScreen.RECIPES, preserveCategory = true)
-                                            },
-                                            onOpenUsageLimits = {
-                                                openLainnyaSubScreen(LainnyaSubScreen.USAGE_LIMITS, preserveCategory = true)
                                             },
                                             onOpenLicenseStatus = openLicenseAction,
                                             onOpenUsers = if (userManagementViewModel != null) {
@@ -1561,27 +1546,6 @@ fun T05RootScreen(
                                         )
                                     }
                                 }
-
-                                LainnyaSubScreen.USAGE_LIMITS -> {
-                                    if (state.isOwner) {
-                                        UsageLimitsScreen(
-                                            state = state,
-                                            onOpenEditor = viewModel::openUsageLimitEditor,
-                                            onDismissBanner = viewModel::clearBanner,
-                                            pendingApprovals = t09State?.pendingApprovals.orEmpty(),
-                                            isMutatingApproval = t09State?.isMutatingApproval == true,
-                                            t09Banner = t09State?.banner,
-                                            onDismissT09Banner = t09ViewModel?.let { vm -> vm::clearBanner },
-                                            onApproveUsage = t09ViewModel?.let { vm ->
-                                                { approvalId -> vm.decideApproval(approvalId, approve = true) }
-                                            },
-                                            onRejectUsage = t09ViewModel?.let { vm ->
-                                                { approvalId -> vm.decideApproval(approvalId, approve = false) }
-                                            }
-                                        )
-                                    }
-                                }
-
                                 LainnyaSubScreen.METHANOL_WASH_CONFIG -> {
                                     if (state.isOwner && t07ViewModel != null && t07State != null) {
                                         MethanolWashConfigScreen(
@@ -1899,6 +1863,7 @@ fun T05RootScreen(
                                     onOpenAddItem = t07ViewModel::openAddItemDialog,
                                     onCloseAddItem = t07ViewModel::closeAddItemDialog,
                                     onAddCatalogItem = t07ViewModel::addCatalogItemToCart,
+                                    onAddRefillWithRecipe = t07ViewModel::addRefillItemToCart,
                                     onUpdateQuantity = t07ViewModel::updateLineQuantity,
                                     onToggleWash = t07ViewModel::setLineMethanolWash,
                                     onRemoveLine = t07ViewModel::removeLine,
@@ -2262,18 +2227,6 @@ fun T05RootScreen(
             }
         )
     }
-
-    state.usageLimitEditor?.takeIf { state.isOwner }?.let { editor ->
-        UsageLimitEditorDialog(
-            editor = editor,
-            isSubmitting = state.isSubmitting,
-            onChangeMaxMl = viewModel::updateUsageLimitMaxMl,
-            onChangeActive = viewModel::updateUsageLimitActive,
-            onSubmit = viewModel::submitUsageLimitEditor,
-            onDismiss = viewModel::closeUsageLimitEditor
-        )
-    }
-
     if (state.isOwner && userManagementViewModel != null && userMgmtState != null) {
         UserManagementDialogsHost(
             viewModel = userManagementViewModel,
@@ -2361,9 +2314,6 @@ fun T05RootScreen(
                         t17ViewModel?.loadAll()
                     }
                 )
-            },
-            onRequestUsageApproval = { candidate ->
-                t09ViewModel.requestApprovalForCandidate(candidate)
             },
             onDismiss = t09ViewModel::dismissCheckoutDialog,
             onOpenReceipt = t12ViewModel?.let { vm ->
@@ -2826,7 +2776,6 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.CATEGORY_DETAIL -> selectedCategory?.title ?: "Kategori Pengaturan"
     LainnyaSubScreen.CATALOG -> "Katalog & Harga Jual"
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
-    LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
     LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis"
     LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar"
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"

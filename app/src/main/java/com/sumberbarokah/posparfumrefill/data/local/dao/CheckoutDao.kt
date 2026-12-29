@@ -6,7 +6,6 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.sumberbarokah.posparfumrefill.data.local.entity.CartEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CartLineEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.CashierUsageLimitEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.CheckoutAttemptEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.DiscountApplicationEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.InventoryItemEntity
@@ -15,11 +14,10 @@ import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineComponentEnti
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleLineServiceEntity
 import com.sumberbarokah.posparfumrefill.data.local.entity.SaleTransactionEntity
-import com.sumberbarokah.posparfumrefill.data.local.entity.StockUsageApprovalEntity
 
 /**
  * DAO khusus T09 untuk checkout atomik, idempotensi checkout_attempt,
- * pencatatan sale_transaction/lines/components/services/payment, dan stock_usage_approval.
+ * dan pencatatan sale_transaction/lines/components/services/payment.
  * Seluruh operasi terisolasi ketat per tenant_id.
  */
 @Dao
@@ -244,7 +242,7 @@ interface CheckoutDao {
         transactionId: String
     ): List<DiscountApplicationEntity>
 
-    // --- Inventory & Usage Approvals ---
+    // --- Inventory ---
     @Query(
         """
         SELECT * FROM inventory_item
@@ -256,71 +254,4 @@ interface CheckoutDao {
         """
     )
     suspend fun getActiveMethanolItems(tenantId: String): List<InventoryItemEntity>
-
-    @Query(
-        """
-        SELECT * FROM cashier_usage_limit
-        WHERE tenant_id = :tenantId AND is_active = 1
-        """
-    )
-    suspend fun getActiveCashierUsageLimits(tenantId: String): List<CashierUsageLimitEntity>
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertStockUsageApproval(approval: StockUsageApprovalEntity)
-
-    @Query(
-        """
-        SELECT * FROM stock_usage_approval
-        WHERE tenant_id = :tenantId AND id = :approvalId
-        LIMIT 1
-        """
-    )
-    suspend fun getStockUsageApprovalById(
-        tenantId: String,
-        approvalId: String
-    ): StockUsageApprovalEntity?
-
-    @Query(
-        """
-        SELECT * FROM stock_usage_approval
-        WHERE tenant_id = :tenantId
-          AND cashier_user_id = :cashierUserId
-          AND inventory_item_id = :inventoryItemId
-        ORDER BY created_at DESC, id ASC
-        """
-    )
-    suspend fun getStockUsageApprovalsForCashierItem(
-        tenantId: String,
-        cashierUserId: String,
-        inventoryItemId: String
-    ): List<StockUsageApprovalEntity>
-
-    @Query(
-        """
-        SELECT * FROM stock_usage_approval
-        WHERE tenant_id = :tenantId
-          AND status = 'PENDING'
-        ORDER BY created_at DESC, id ASC
-        """
-    )
-    suspend fun getPendingStockUsageApprovals(tenantId: String): List<StockUsageApprovalEntity>
-
-    @Query(
-        """
-        UPDATE stock_usage_approval
-        SET status = :status,
-            decided_by = :decidedBy,
-            decided_at = :decidedAt,
-            reason = COALESCE(:reason, reason)
-        WHERE tenant_id = :tenantId AND id = :approvalId
-        """
-    )
-    suspend fun updateStockUsageApprovalDecision(
-        tenantId: String,
-        approvalId: String,
-        status: String,
-        decidedBy: String,
-        decidedAt: Long,
-        reason: String?
-    ): Int
 }

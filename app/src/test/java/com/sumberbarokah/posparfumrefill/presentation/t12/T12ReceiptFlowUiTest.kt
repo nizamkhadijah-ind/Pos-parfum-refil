@@ -305,7 +305,6 @@ class T12ReceiptFlowUiTest {
                         onUpdatePaymentReferenceNote = { _, _ -> },
                         onFillRemaining = {},
                         onSubmitCheckout = { submitCount++ },
-                        onRequestUsageApproval = {},
                         onDismiss = {},
                         onOpenReceipt = { txId ->
                             openedTxId = txId

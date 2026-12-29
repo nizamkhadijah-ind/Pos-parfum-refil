@@ -29,6 +29,7 @@ import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
 import com.sumberbarokah.posparfumrefill.domain.result.FieldValidationCode
+import com.sumberbarokah.posparfumrefill.domain.validation.DomainValidators
 
 /**
  * Implementasi Room untuk keranjang aktif T07 dengan persistensi snapshot cuci botol metanol
@@ -269,12 +270,32 @@ class RoomCartRepository(
 
             val subtotalAmount = try {
                 if (input.itemType == SaleItemType.REFILL) {
-                    val fillMl = input.actualFillMl ?: 1
-                    if (fillMl <= 0) {
+                    val fillMl = input.actualFillMl ?: 0
+                    val capacityMl = input.containerCapacityMl
+                    if (capacityMl != null) {
+                        val volCheck = DomainValidators.validateRefillVolumes(capacityMl, fillMl)
+                        if (volCheck is DomainResult.Failure) {
+                            return@withTransaction volCheck
+                        }
+                    } else if (fillMl <= 0) {
                         return@withTransaction DomainResult.Failure(
                             code = ErrorCode.INVALID_VOLUME,
-                            safeMessage = "Volume isi refill harus lebih besar dari 0 ml."
+                            safeMessage = "Volume isi refill harus lebih besar dari 0 ml.",
+                            fieldErrors = mapOf("actual_fill_ml" to FieldValidationCode.MUST_BE_POSITIVE)
                         )
+                    }
+                    if (input.recipeId != null) {
+                        val recipe = t05Dao.getRecipeById(tenantId.value, input.recipeId.value)
+                            ?: return@withTransaction DomainResult.Failure(
+                                code = ErrorCode.VALIDATION_ERROR,
+                                safeMessage = "Resep racikan yang dipilih tidak ditemukan."
+                            )
+                        if (recipe.isActive != 1) {
+                            return@withTransaction DomainResult.Failure(
+                                code = ErrorCode.ITEM_INACTIVE,
+                                safeMessage = "Resep \"${recipe.recipeName}\" sedang nonaktif."
+                            )
+                        }
                     }
                     Math.multiplyExact(input.unitPriceSnapshot.amount, fillMl.toLong())
                 } else {

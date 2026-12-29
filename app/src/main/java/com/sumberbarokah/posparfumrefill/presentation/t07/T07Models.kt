@@ -13,10 +13,13 @@ import com.sumberbarokah.posparfumrefill.domain.cart.SetCartLineMethanolWashUseC
 import com.sumberbarokah.posparfumrefill.domain.cart.SetMethanolWashConfigUseCase
 import com.sumberbarokah.posparfumrefill.domain.cart.UpdateCartLineQuantityUseCase
 import com.sumberbarokah.posparfumrefill.domain.model.ProductId
+import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.Rupiah
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.model.UnitType
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
+import com.sumberbarokah.posparfumrefill.domain.recipe.GetRecipesUseCase
+import com.sumberbarokah.posparfumrefill.domain.recipe.RefillRecipeRecord
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 
@@ -28,7 +31,8 @@ data class T07Dependencies(
     val addCartLineUseCase: AddCartLineUseCase,
     val updateCartLineQuantityUseCase: UpdateCartLineQuantityUseCase,
     val setCartLineMethanolWashUseCase: SetCartLineMethanolWashUseCase,
-    val removeCartLineUseCase: RemoveCartLineUseCase
+    val removeCartLineUseCase: RemoveCartLineUseCase,
+    val getRecipesUseCase: GetRecipesUseCase? = null
 )
 
 data class T07Banner(
@@ -50,6 +54,8 @@ data class CartLineDisplayUi(
     val unitPrice: Rupiah,
     val subtotal: Rupiah,
     val actualFillMl: Int?,
+    val containerCapacityMl: Int? = null,
+    val recipeId: RecipeId? = null,
     val supportsMethanolWash: Boolean,
     val isWashSelected: Boolean,
     val washDisplayLabel: String?
@@ -65,6 +71,8 @@ data class CartLineDisplayUi(
             unitPrice = record.unitPriceSnapshot,
             subtotal = record.subtotal,
             actualFillMl = record.actualFillMl,
+            containerCapacityMl = record.containerCapacityMl,
+            recipeId = record.recipeId,
             supportsMethanolWash = record.supportsMethanolWash,
             isWashSelected = record.methanolWashEnabled,
             washDisplayLabel = if (record.methanolWashEnabled) CUSTOMER_LABEL_FREE_METHANOL_WASH else null
@@ -97,6 +105,7 @@ data class T07UiState(
     val selectedWashBottleCount: Int = 0,
     val isMethanolWashAvailable: Boolean = false,
     val catalogOptions: List<CartCatalogOption> = emptyList(),
+    val activeRecipes: List<RefillRecipeRecord> = emptyList(),
     val showAddItemDialog: Boolean = false,
     val addItemSuccessCount: Int = 0,
     val banner: T07Banner? = null,

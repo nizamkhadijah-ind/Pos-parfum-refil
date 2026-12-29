@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.sumberbarokah.posparfumrefill.domain.cart.AddCartLineInput
 import com.sumberbarokah.posparfumrefill.domain.cart.CartCatalogOption
 import com.sumberbarokah.posparfumrefill.domain.cart.SetMethanolWashConfigInput
+import com.sumberbarokah.posparfumrefill.domain.model.RecipeId
 import com.sumberbarokah.posparfumrefill.domain.model.SaleItemType
 import com.sumberbarokah.posparfumrefill.domain.result.DomainResult
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+import com.sumberbarokah.posparfumrefill.domain.validation.DomainValidators
 import com.sumberbarokah.posparfumrefill.presentation.t04.MessageSeverity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -64,6 +66,7 @@ class T07CartViewModel(
 
             val cartResult = deps.getOrCreateActiveCartUseCase.execute(session)
             val optionsResult = deps.listCartCatalogOptionsUseCase.execute(session)
+            val recipesResult = deps.getRecipesUseCase?.execute(session, includeInactive = false)
 
             _uiState.update { current ->
                 var next = current.copy(
@@ -80,6 +83,9 @@ class T07CartViewModel(
                 }
                 if (optionsResult is DomainResult.Success) {
                     next = next.copy(catalogOptions = optionsResult.data)
+                }
+                if (recipesResult is DomainResult.Success) {
+                    next = next.copy(activeRecipes = recipesResult.data)
                 }
                 next
             }
@@ -98,6 +104,7 @@ class T07CartViewModel(
             try {
                 val configResult = deps.getMethanolWashConfigUseCase.execute(session)
                 val optionsResult = deps.listCartCatalogOptionsUseCase.execute(session)
+                val recipesResult = deps.getRecipesUseCase?.execute(session, includeInactive = false)
                 val shouldRefreshCart = !_uiState.value.isMutatingCart && !isAddInFlight.get()
                 val cartResult = if (shouldRefreshCart) {
                     deps.getOrCreateActiveCartUseCase.execute(session)
@@ -123,6 +130,9 @@ class T07CartViewModel(
                     }
                     if (optionsResult is DomainResult.Success) {
                         next = next.copy(catalogOptions = optionsResult.data)
+                    }
+                    if (recipesResult is DomainResult.Success) {
+                        next = next.copy(activeRecipes = recipesResult.data)
                     }
                     if (cartResult is DomainResult.Success && !current.isMutatingCart && !isAddInFlight.get()) {
                         next = T07UiState.fromCart(next, cartResult.data)
@@ -201,6 +211,77 @@ class T07CartViewModel(
                         unitPriceSnapshot = option.sellPrice,
                         containerCapacityMl = if (saleItemType == SaleItemType.REFILL) actualFillMl else null,
                         actualFillMl = if (saleItemType == SaleItemType.REFILL) actualFillMl else null,
+                        methanolWashEnabled = methanolWashEnabled
+                    )
+                )
+                when (result) {
+                    is DomainResult.Success -> _uiState.update { current ->
+                        T07UiState.fromCart(current, result.data).copy(
+                            isMutatingCart = false,
+                            showAddItemDialog = current.showAddItemDialog,
+                            addItemSuccessCount = current.addItemSuccessCount + 1,
+                            banner = T07Banner(
+                                message = "Ditambahkan ke keranjang: ${option.productName}.",
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        )
+                    }
+                    is DomainResult.Failure -> _uiState.update {
+                        it.copy(
+                            isMutatingCart = false,
+                            banner = T07Banner(result.safeMessage, MessageSeverity.ERROR)
+                        )
+                    }
+                }
+            } finally {
+                isAddInFlight.set(false)
+                _uiState.update { current ->
+                    if (current.isMutatingCart) current.copy(isMutatingCart = false) else current
+                }
+            }
+        }
+    }
+    fun addRefillItemToCart(
+        option: CartCatalogOption,
+        containerCapacityMl: Int,
+        actualFillMl: Int,
+        recipeId: RecipeId?,
+        methanolWashEnabled: Boolean
+    ) {
+        val volumeValidation = DomainValidators.validateRefillVolumes(
+            capacityMl = containerCapacityMl,
+            actualFillMl = actualFillMl
+        )
+        if (volumeValidation is DomainResult.Failure) {
+            _uiState.update {
+                it.copy(banner = T07Banner(volumeValidation.safeMessage, MessageSeverity.ERROR))
+            }
+            return
+        }
+        val cartId = _uiState.value.cartId ?: run {
+            _uiState.update {
+                it.copy(banner = T07Banner("Keranjang aktif belum siap. Data sedang disegarkan otomatis.", MessageSeverity.ERROR))
+            }
+            return
+        }
+        if (_uiState.value.isMutatingCart || !isAddInFlight.compareAndSet(false, true)) {
+            return
+        }
+        viewModelScope.launch {
+            try {
+                _uiState.update { it.copy(isMutatingCart = true, banner = null) }
+                val result = deps.addCartLineUseCase.execute(
+                    session = session,
+                    input = AddCartLineInput(
+                        cartId = cartId,
+                        productId = option.productId,
+                        inventoryItemId = option.inventoryItemId,
+                        itemType = SaleItemType.REFILL,
+                        quantity = 1,
+                        unitPriceSnapshot = option.sellPrice,
+                        containerCapacityMl = containerCapacityMl,
+                        actualFillMl = actualFillMl,
+                        recipeId = recipeId,
                         methanolWashEnabled = methanolWashEnabled
                     )
                 )
