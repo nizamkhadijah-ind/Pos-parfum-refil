@@ -780,3 +780,25 @@ Acceptance Criteria tambahan:
 - Target V2-10: repository/backend platform yang disetujui, konfigurasi deployment/secret manager, endpoint AI T21/T22, contract/integration/security tests.
 - Acceptance V2-10: HTTPS; autentikasi tenant/device; role dan entitlement; tenant isolation; schema/payload/token validation; rate limit/usage cap; timeout; provider secret server-side; response validation; minimisasi logging/PII; offline/failure isolation; dan tidak ada dampak terhadap POS lokal.
 - Tidak boleh membuat repository/backend atau mulai V2-10 sebelum T23 selesai dan keputusan V2 disetujui.
+
+## P2 — Secure Central Catalog Key Provisioning (Release Gate)
+
+**Status:** [TERHALANG IMPLEMENTASI] — katalog tetap wajib berada dalam APK Release sebagai asset terenkripsi.
+**Prasyarat:** T15 release hardening dan Admin T11/T15 LULUS; Addendum P2 pada `docs/05-API-CONTRACT.md` diselaraskan dengan Admin App.
+
+**Target file utama:**
+- QR request/response model, canonical serializer/parser, response verifier.
+- Device signing identity dan per-request ECDH key provider Android Keystore.
+- Catalog key envelope unwrap dan integrasi `KeystoreCentralCatalogKeyStore`.
+- Release isolation, crypto interoperability, replay, dan device-binding tests.
+
+**Acceptance Criteria:**
+- Request v2 memiliki device signing SPKI/fingerprint, request ECDH SPKI, dan proof-of-possession.
+- POS menampilkan pairing code yang sama dengan hasil Admin; operator harus mencocokkan sebelum enrollment.
+- Private key tidak diekspor; request key sementara dihapus setelah berhasil/expired.
+- POS memverifikasi Admin ECDSA signature, identitas, expiry, anti-replay, dan device binding sebelum dekripsi envelope.
+- POS membuka AES-256-GCM envelope dengan ECDH P-256 + HKDF-SHA256 dan AAD yang mengikat seluruh identitas serta metadata asset.
+- Kunci katalog disimpan hanya melalui Android Keystore; semua buffer secret dibersihkan setelah digunakan.
+- Plaintext `catalog_key_b64` ditolak; tidak ada fallback pada Release.
+- Test interop dengan Admin lulus untuk valid device, wrong device, tampering, replay, mismatch, dan retry.
+- Secret produksi belum dipasang sebelum interop test kedua repo lulus.
