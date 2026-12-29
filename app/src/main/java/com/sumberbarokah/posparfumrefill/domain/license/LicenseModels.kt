@@ -134,7 +134,12 @@ data class QrLicenseRequest(
     val deviceId: DeviceId,
     val deviceFingerprint: String,
     val requestType: QrRequestType,
-    val currentSequence: Long
+    val currentSequence: Long,
+    val deviceSigningPublicKeySpkiB64: String? = null,
+    val deviceSigningKeyFingerprintSha256: String? = null,
+    val requestEcdhPublicKeySpkiB64: String? = null,
+    val pairingCode: String? = null,
+    val requestSignature: ByteArray? = null
 )
 
 /**
