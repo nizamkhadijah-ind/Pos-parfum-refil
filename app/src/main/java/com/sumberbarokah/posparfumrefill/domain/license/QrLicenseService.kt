@@ -377,7 +377,7 @@ class VerifyAndApplyQrResponseUseCase(
     private val licenseRepository: LicenseRepository,
     private val clockProvider: ClockProvider,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
-    private val onVerifiedCatalogKeyMaterial: ((TenantId, Boolean, String?, String?, String?) -> Unit)? = null
+    private val onVerifiedCatalogKeyMaterial: ((TenantId, Boolean, String?, String?, String?) -> DomainResult<Unit>)? = null
 ) {
     suspend fun executeWire(
         wirePayload: String,
@@ -591,6 +591,25 @@ class VerifyAndApplyQrResponseUseCase(
             QrRequestType.SYNC_LICENSE_STATUS -> null
         }
 
+        // Prepare catalog entitlement before committing activation. A catalog-key failure
+        // must fail closed and must never leave an activated tenant without its catalog key.
+        val evaluated = LicensePolicyEvaluator.evaluate(state = newState, nowEpochMillis = now)
+        val hasCatalogEntitlement = LicenseEntitlement.CENTRAL_CATALOG in evaluated.entitlements
+        if (hasCatalogEntitlement) {
+            val catalogResult = onVerifiedCatalogKeyMaterial?.invoke(
+                response.tenantId,
+                true,
+                response.catalogVersion,
+                response.catalogAssetSha256,
+                response.catalogKeyB64
+            ) ?: DomainResult.Failure(
+                code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                safeMessage = "Persiapan kunci katalog pusat tidak tersedia.",
+                retryable = false
+            )
+            if (catalogResult is DomainResult.Failure) return catalogResult
+        }
+
         val applyResult = licenseRepository.applyVerifiedQrLicenseAtomic(
             newState = newState,
             usedChallenge = usedChallenge,
@@ -599,15 +618,9 @@ class VerifyAndApplyQrResponseUseCase(
             auditAction = "QR_${pendingRequest.requestType.name}",
             auditSummary = "status=${newState.subscriptionStatus.name};plan=${newState.planCode.name};seq=${newState.lastSequence};keyId=${response.keyId}"
         )
-        if (applyResult is DomainResult.Success) {
-            val evaluated = LicensePolicyEvaluator.evaluate(state = applyResult.data, nowEpochMillis = now)
-            val hasCatalogEntitlement = LicenseEntitlement.CENTRAL_CATALOG in evaluated.entitlements
+        if (applyResult is DomainResult.Success && !hasCatalogEntitlement) {
             onVerifiedCatalogKeyMaterial?.invoke(
-                response.tenantId,
-                hasCatalogEntitlement,
-                response.catalogVersion,
-                response.catalogAssetSha256,
-                response.catalogKeyB64
+                response.tenantId, false, null, null, null
             )
         }
         return applyResult
