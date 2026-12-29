@@ -116,7 +116,8 @@ class DebugQrSimulatorIsolationTest {
                 publicKeyRegistry = TrustedPublicKeyRegistry(trustedEntries),
                 signatureVerifier = EcdsaQrSignatureVerifier(),
                 licenseRepository = licenseRepo,
-                clockProvider = clock
+                clockProvider = clock,
+                onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) }
             ),
             qrDebugBridge = qrBridge
         )
