@@ -254,6 +254,7 @@ import com.sumberbarokah.posparfumrefill.domain.centralcatalog.SetTenantCentralC
 import com.sumberbarokah.posparfumrefill.domain.centralcatalog.ListUnpricedCentralCatalogItemsUseCase
 import com.sumberbarokah.posparfumrefill.platform.centralcatalog.CentralCatalogAssetCrypto
 import com.sumberbarokah.posparfumrefill.platform.centralcatalog.KeystoreCentralCatalogKeyStore
+import com.sumberbarokah.posparfumrefill.platform.centralcatalog.PosCatalogKeyEnvelopeUnwrapper
 import com.sumberbarokah.posparfumrefill.platform.centralcatalog.PlatformCentralCatalogEnvironment
 import com.sumberbarokah.posparfumrefill.presentation.t15.T15Dependencies
 import java.util.Base64
@@ -423,6 +424,7 @@ class T04AppContainer(context: Context) {
                         if (!hasCatalogEntitlement) {
                             centralCatalogRepo.clearMemoryCache()
                             centralCatalogKeyStore.clearKey(tenantId)
+                            PosQrDeviceKeyStore.createIfSupported()?.deleteExpiredRequestKeys(emptySet())
                             DomainResult.Success(Unit)
                         } else {
                             if (catalogVersion.isNullOrBlank() ||
@@ -462,6 +464,18 @@ class T04AppContainer(context: Context) {
                                     }
                                 }
                             }
+                        }
+                    },
+                    onVerifiedCatalogKeyEnvelope = { envelope, pendingRequest ->
+                        val deviceKeyStore = PosQrDeviceKeyStore.createIfSupported()
+                        if (deviceKeyStore == null) {
+                            DomainResult.Failure(
+                                code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                                safeMessage = "Android Keystore ECDH tidak tersedia pada perangkat ini.",
+                                retryable = false,
+                            )
+                        } else {
+                            PosCatalogKeyEnvelopeUnwrapper(deviceKeyStore).unwrap(envelope, pendingRequest)
                         }
                     }
                 ),
