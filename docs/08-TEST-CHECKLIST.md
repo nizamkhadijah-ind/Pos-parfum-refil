@@ -532,3 +532,19 @@ Skenario ini menggantikan TC katalog yang menyebut download selektif.
 - [ ] Kunci tidak muncul di Git, log CI, artifact perantara, database, backup, atau log runtime.
 - [ ] Fingerprint/version/hash mismatch menyebabkan build gagal tertutup.
 - [ ] Envelope QR v2 hanya dapat dibuka perangkat POS yang terikat; tidak ada field plaintext `catalog_key_b64`.
+
+
+## P2-C — Satu QR Aktivasi dan Katalog
+
+- [ ] P2C-01 — POS membuat satu QR request v2 berisi device identity, request ECDH public key, proof-of-possession, challenge, dan pairing code.
+- [ ] P2C-02 — Pairing code POS dan Admin identik; mismatch menghentikan proses tanpa binding.
+- [ ] P2C-03 — POS menerima satu QR response v2 bertanda tangan yang memuat aktivasi dan envelope katalog bila berhak.
+- [ ] P2C-04 — Tanpa entitlement katalog, response tanpa envelope tetap berhasil mengaktifkan akun/perangkat.
+- [ ] P2C-05 — Dengan entitlement katalog, satu scan response membuka katalog pusat yang dapat dicari offline.
+- [ ] P2C-06 — Signature invalid, payload tampered, tenant/device/request/challenge mismatch, expiry/replay, dan sequence rollback ditolak.
+- [ ] P2C-07 — Interoperability ECDH/HKDF/AES-GCM lulus; AAD, IV, salt, ciphertext/tag, ephemeral key, fingerprint, asset hash, atau version salah ditolak.
+- [ ] P2C-08 — Gagal unwrap tidak mengubah status aktivasi/entitlement dan tidak menyimpan key parsial.
+- [ ] P2C-09 — Tidak ada plaintext key di QR, database, DataStore, SharedPreferences, backup, file biasa, atau log.
+- [ ] P2C-10 — Retry response sama tidak memperpanjang masa aktif atau menerapkan sequence dua kali.
+- [ ] P2C-11 — Uji fisik: POS request → Admin scan → pairing cocok → Admin response → POS scan → aktivasi dan katalog tersedia.
+- [ ] P2C-12 — Tidak ada layar/tombol/instruksi provisioning katalog terpisah.
