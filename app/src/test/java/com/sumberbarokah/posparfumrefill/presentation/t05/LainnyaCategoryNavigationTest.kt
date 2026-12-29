@@ -414,6 +414,7 @@ class LainnyaCategoryNavigationTest {
                 composeRule.onAllNodesWithTag(otherTag).assertCountEquals(0)
             }
             composeRule.onAllNodesWithTag("t05_lainnya_usage_limits").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("t05_lainnya_usage_limits").assertCountEquals(0)
             composeRule.onAllNodesWithTag("t05_lainnya_service_pricing").assertCountEquals(0)
             composeRule.onAllNodesWithText("Layanan Cuci Botol Metanol").assertCountEquals(0)
             composeRule.onAllNodesWithTag("t05_account_logout_button").assertCountEquals(0)

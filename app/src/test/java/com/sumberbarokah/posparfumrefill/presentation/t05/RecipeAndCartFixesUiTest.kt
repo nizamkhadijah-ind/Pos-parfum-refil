@@ -390,7 +390,7 @@ class RecipeAndCartFixesUiTest {
                 getRecipesUseCase = GetRecipesUseCase(RoomRecipeUsageRepository(database))
             ),
             session = cashierSession
-        ).also { activeCartVms += it }
+        ).also { activeCartVms += it }.also { activeCartVms += it }.also { activeCartVms += it }
 
         composeRule.setContent {
             val state by cartVm.uiState.collectAsState()
@@ -516,7 +516,7 @@ class RecipeAndCartFixesUiTest {
                 removeCartLineUseCase = RemoveCartLineUseCase(gatedRepo, clock)
             ),
             session = guardSession
-        ).also { activeCartVms += it }
+        ).also { activeCartVms += it }.also { activeCartVms += it }
         composeRule.waitUntil(5_000) {
             drainLooper()
             guardVm.uiState.value.cartId != null && guardVm.uiState.value.catalogOptions.size == 3
@@ -600,7 +600,7 @@ class RecipeAndCartFixesUiTest {
                 getRecipesUseCase = GetRecipesUseCase(recipeRepo)
             ),
             session = cashierSession
-        ).also { activeCartVms += it }
+        )
 
         composeRule.setContent {
             val state by cartVm.uiState.collectAsState()
