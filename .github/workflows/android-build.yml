@@ -198,7 +198,6 @@ jobs:
 
           # 1. Globally forbidden anywhere in app/src/main and app/src/release (zero exceptions)
           forbidden_source_tokens = [
-              "initSign",
               "ECPrivateKey",
               "runtimeDebugKeyPair",
               "SIMULASI DEBUG",
@@ -226,6 +225,7 @@ jobs:
               "PKCS8EncodedKeySpec",
           ]
           allowed_backup_crypto_rel = "app/src/main/java/com/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto.kt"
+          allowed_device_qr_crypto_rel = "app/src/main/java/com/sumberbarokah/posparfumrefill/platform/device/PosQrDeviceKeyStore.kt"
 
           for src_root in ["app/src/main", "app/src/release"]:
               for path in glob.glob(f"{src_root}/**/*", recursive=True):
@@ -238,11 +238,19 @@ jobs:
                       if token in content:
                           print(f"FAIL: Forbidden token '{token}' found in {norm_path}")
                           sys.exit(1)
-                  if norm_path != allowed_backup_crypto_rel:
+                  if norm_path not in [allowed_backup_crypto_rel, allowed_device_qr_crypto_rel]:
                       for token in scoped_crypto_tokens:
                           if token in content:
                               print(f"FAIL: Scoped crypto token '{token}' found outside BackupArchiveCrypto in {norm_path}")
                               sys.exit(1)
+
+          # Device identity crypto is permitted only in this audited Android Keystore boundary.
+          with open(allowed_device_qr_crypto_rel, "r", encoding="utf-8") as f:
+              device_qr_crypto_src = f.read()
+          for required_tok in ["AndroidKeyStore", "KeyPairGenerator", "SHA256withECDSA", "KeyAgreement", "PURPOSE_AGREE_KEY"]:
+              assert required_tok in device_qr_crypto_src, f"POS device key boundary missing {required_tok}"
+          for forbidden_in_device_key in ["PKCS8EncodedKeySpec", "ECPrivateKey", "privateKey.encoded", "getEncoded()"]:
+              assert forbidden_in_device_key not in device_qr_crypto_src, f"Device private key export forbidden: {forbidden_in_device_key}"
 
           # Audit BackupArchiveCrypto.kt to guarantee it stays strictly ECDH/AES-GCM backup crypto with zero QR signing
           with open(allowed_backup_crypto_rel, "r", encoding="utf-8") as f:
