@@ -17,8 +17,8 @@ import java.security.SecureRandom
 /**
  * Memverifikasi batas isolasi keamanan antara:
  * 1. Simulator QR Lisensi KHUSUS DEBUG (src/debug) dan source set RELEASE fail-closed (src/release).
- * 2. Kriptografi arsip backup T13 (BackupArchiveCrypto di src/main) yang sah memakai ECDH P-256 +
- *    AES-256-GCM tanpa memiliki kapabilitas penandatanganan lisensi QR (`Signature` / `initSign`).
+ * 2. Kriptografi backup dan QR device hanya berada pada batas Android Keystore yang diaudit;
+ *    private key perangkat tidak pernah diekspor dari Android Keystore.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
