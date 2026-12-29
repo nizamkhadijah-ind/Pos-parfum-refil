@@ -5,6 +5,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import com.sumberbarokah.posparfumrefill.domain.license.PosQrDeviceKeyProvider
+import com.sumberbarokah.posparfumrefill.domain.license.PosQrDeviceSigningIdentity
+import com.sumberbarokah.posparfumrefill.domain.license.PosQrRequestEcdhIdentity
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.Signature
@@ -23,18 +26,9 @@ class PosQrDeviceKeyStore(
     private val keyStoreProvider: () -> KeyStore = {
         KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
     },
-) {
-    data class PublicIdentity(
-        val publicKeySpkiB64Url: String,
-        val fingerprintSha256: String,
-    )
+ ) : PosQrDeviceKeyProvider {
 
-    data class EphemeralAgreement(
-        val alias: String,
-        val publicKeySpkiB64Url: String,
-    )
-
-    fun stableSigningIdentity(): PublicIdentity {
+    override fun stableSigningIdentity(): PosQrDeviceSigningIdentity {
         val keyStore = keyStoreProvider()
         val alias = STABLE_SIGNING_ALIAS
         val pair = keyStore.getEntry(alias, null)?.let { entry ->
@@ -43,13 +37,13 @@ class PosQrDeviceKeyStore(
             }
         } ?: generatePair(alias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
         val encoded = pair.public.encoded
-        return PublicIdentity(
+        return PosQrDeviceSigningIdentity(
             publicKeySpkiB64Url = base64Url(encoded),
             fingerprintSha256 = sha256Hex(encoded),
         )
     }
 
-    fun signRequest(canonicalRequestBytes: ByteArray): ByteArray {
+    override fun signRequest(canonicalRequestBytes: ByteArray): ByteArray {
         require(canonicalRequestBytes.isNotEmpty()) { "Canonical request cannot be empty." }
         val keyStore = keyStoreProvider()
         val entry = keyStore.getEntry(STABLE_SIGNING_ALIAS, null) as? KeyStore.PrivateKeyEntry
@@ -61,7 +55,7 @@ class PosQrDeviceKeyStore(
         }
     }
 
-    fun createRequestEcdhKeyPair(requestId: String): EphemeralAgreement {
+    override fun createRequestEcdhKeyPair(requestId: String): PosQrRequestEcdhIdentity {
         require(requestId.matches(Regex("[A-Za-z0-9-]{1,64}"))) { "Invalid request id." }
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             "ECDH Android Keystore requires Android 12 or newer."
@@ -70,7 +64,7 @@ class PosQrDeviceKeyStore(
         val keyStore = keyStoreProvider()
         if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
         val pair = generatePair(alias, KeyProperties.PURPOSE_AGREE_KEY)
-        return EphemeralAgreement(alias, base64Url(pair.public.encoded))
+        return PosQrRequestEcdhIdentity(base64Url(pair.public.encoded))
     }
 
     fun agreeWithAdminEphemeralPublicKey(
@@ -87,7 +81,7 @@ class PosQrDeviceKeyStore(
         }
     }
 
-    fun deleteRequestEcdhKeyPair(requestId: String) {
+    override fun deleteRequestEcdhKeyPair(requestId: String) {
         if (!requestId.matches(Regex("[A-Za-z0-9-]{1,64}"))) return
         keyStoreProvider().deleteEntry("$EPHEMERAL_ALIAS_PREFIX$requestId")
     }
