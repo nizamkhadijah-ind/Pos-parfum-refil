@@ -233,6 +233,7 @@ import com.sumberbarokah.posparfumrefill.domain.user.SetCashierActiveStatusUseCa
 import com.sumberbarokah.posparfumrefill.domain.user.UpdateCashierDisplayNameUseCase
 import com.sumberbarokah.posparfumrefill.domain.user.UpdateCashierPermissionsUseCase
 import com.sumberbarokah.posparfumrefill.platform.device.LocalInstallationFingerprintProvider
+import com.sumberbarokah.posparfumrefill.platform.device.PosQrDeviceKeyStore
 import com.sumberbarokah.posparfumrefill.platform.qr.EcdsaQrSignatureVerifier
 import com.sumberbarokah.posparfumrefill.platform.qr.PlatformQrLicenseEnvironment
 import com.sumberbarokah.posparfumrefill.platform.qr.QrLicenseDebugBridge
@@ -392,7 +393,8 @@ class T04AppContainer(context: Context) {
                     productId = DEFAULT_PRODUCT_ID,
                     licenseRepository = licenseRepository,
                     deviceFingerprintProvider = deviceFingerprintProvider,
-                    clockProvider = clock
+                    clockProvider = clock,
+                    deviceKeyProvider = PosQrDeviceKeyStore()
                 ),
                 verifyAndApplyQrResponseUseCase = VerifyAndApplyQrResponseUseCase(
                     expectedProductId = DEFAULT_PRODUCT_ID,
