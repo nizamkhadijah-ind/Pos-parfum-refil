@@ -517,7 +517,8 @@ class VerifyAndApplyQrResponseUseCase(
     private val licenseRepository: LicenseRepository,
     private val clockProvider: ClockProvider,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
-    private val onVerifiedCatalogKeyMaterial: ((TenantId, Boolean, String?, String?, String?) -> DomainResult<Unit>)? = null
+    private val onVerifiedCatalogKeyMaterial: ((TenantId, Boolean, String?, String?, String?) -> DomainResult<Unit>)? = null,
+    private val onVerifiedCatalogKeyEnvelope: ((QrCatalogKeyEnvelope, PendingQrRequest) -> DomainResult<String>)? = null
 ) {
     suspend fun executeWire(
         wirePayload: String,
@@ -541,7 +542,7 @@ class VerifyAndApplyQrResponseUseCase(
         val now = clockProvider.nowEpochMillis()
 
         // 1. Schema version check
-        if (response.schemaVersion != QrPayloadSerializer.SUPPORTED_SCHEMA_VERSION) {
+        if (response.schemaVersion !in setOf("v1", "v2")) {
             return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Versi QR lisensi tidak didukung.",
@@ -735,17 +736,52 @@ class VerifyAndApplyQrResponseUseCase(
         // must fail closed and must never leave an activated tenant without its catalog key.
         val evaluated = LicensePolicyEvaluator.evaluate(state = newState, nowEpochMillis = now)
         val hasCatalogEntitlement = LicenseEntitlement.CENTRAL_CATALOG in evaluated.entitlements
+        var verifiedCatalogKeyB64 = response.catalogKeyB64
+        if (response.schemaVersion == "v2") {
+            if (!hasCatalogEntitlement || response.catalogEnvelope == null || !response.catalogKeyB64.isNullOrBlank()) {
+                return DomainResult.Failure(
+                    code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                    safeMessage = "Envelope katalog v2 tidak sesuai dengan hak akses atau memuat kunci plaintext.",
+                    retryable = false,
+                )
+            }
+            verifiedCatalogKeyB64 = when (
+                val unwrapped = onVerifiedCatalogKeyEnvelope?.invoke(response.catalogEnvelope, pendingRequest)
+            ) {
+                is DomainResult.Success -> unwrapped.data
+                is DomainResult.Failure -> return unwrapped
+                null -> return DomainResult.Failure(
+                    code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                    safeMessage = "Pembuka envelope kunci katalog tidak tersedia.",
+                    retryable = false,
+                )
+            }
+        } else if (response.catalogEnvelope != null) {
+            return DomainResult.Failure(
+                code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                safeMessage = "Envelope katalog hanya boleh digunakan pada response v2.",
+                retryable = false,
+            )
+        }
+
         if (hasCatalogEntitlement) {
+            if (verifiedCatalogKeyB64.isNullOrBlank()) {
+                return DomainResult.Failure(
+                    code = ErrorCode.CATALOG_ASSET_CORRUPT,
+                    safeMessage = "Hak katalog aktif tetapi kunci katalog tidak tersedia.",
+                    retryable = false,
+                )
+            }
             val catalogResult = onVerifiedCatalogKeyMaterial?.invoke(
                 response.tenantId,
                 true,
                 response.catalogVersion,
                 response.catalogAssetSha256,
-                response.catalogKeyB64
+                verifiedCatalogKeyB64,
             ) ?: DomainResult.Failure(
                 code = ErrorCode.CATALOG_ASSET_CORRUPT,
                 safeMessage = "Persiapan kunci katalog pusat tidak tersedia.",
-                retryable = false
+                retryable = false,
             )
             if (catalogResult is DomainResult.Failure) return catalogResult
         }
@@ -758,10 +794,11 @@ class VerifyAndApplyQrResponseUseCase(
             auditAction = "QR_${pendingRequest.requestType.name}",
             auditSummary = "status=${newState.subscriptionStatus.name};plan=${newState.planCode.name};seq=${newState.lastSequence};keyId=${response.keyId}"
         )
-        if (applyResult is DomainResult.Success && !hasCatalogEntitlement) {
-            onVerifiedCatalogKeyMaterial?.invoke(
-                response.tenantId, false, null, null, null
-            )
+        if (applyResult is DomainResult.Failure && hasCatalogEntitlement) {
+            // Best-effort compensation: a failed license transaction must not leave an orphan key.
+            onVerifiedCatalogKeyMaterial?.invoke(response.tenantId, false, null, null, null)
+        } else if (applyResult is DomainResult.Success && !hasCatalogEntitlement) {
+            onVerifiedCatalogKeyMaterial?.invoke(response.tenantId, false, null, null, null)
         }
         return applyResult
     }
