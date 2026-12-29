@@ -104,7 +104,6 @@ class PosCatalogKeyEnvelopeUnwrapper(
             ) return failure("Fingerprint kunci katalog hasil dekripsi tidak cocok.")
 
             val encodedKey = Base64.getEncoder().encodeToString(plaintext)
-            deviceKeyStore.deleteRequestEcdhKeyPair(pending.requestId)
             return DomainResult.Success(encodedKey)
         } catch (_: Exception) {
             return failure("Envelope kunci katalog gagal diverifikasi atau dibuka.")
