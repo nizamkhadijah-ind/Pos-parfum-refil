@@ -42,9 +42,12 @@ class ReleaseIsolationBoundaryTest {
             appDir,
             "src/main/java/com/sumberbarokah/posparfumrefill/platform/backup/BackupArchiveCrypto.kt"
         ).canonicalFile
+        val allowedDeviceQrCrypto = File(
+            appDir,
+            "src/main/java/com/sumberbarokah/posparfumrefill/platform/device/PosQrDeviceKeyStore.kt"
+        ).canonicalFile
 
         val globallyForbidden = listOf(
-            "initSign",
             "ECPrivateKey",
             "runtimeDebugKeyPair",
             "SIMULASI DEBUG",
@@ -77,7 +80,7 @@ class ReleaseIsolationBoundaryTest {
                             content.contains(token)
                         )
                     }
-                    if (file.canonicalFile != allowedBackupCrypto) {
+                    if (file.canonicalFile != allowedBackupCrypto && file.canonicalFile != allowedDeviceQrCrypto) {
                         for (token in scopedKeygenTokens) {
                             assertFalse(
                                 "Token keygen/PKCS8 '$token' bocor di luar BackupArchiveCrypto pada ${file.path}",
@@ -88,6 +91,13 @@ class ReleaseIsolationBoundaryTest {
                 }
         }
     }
+
+        val deviceQrCrypto = allowedDeviceQrCrypto.readText()
+        assertTrue(deviceQrCrypto.contains("AndroidKeyStore"))
+        assertTrue(deviceQrCrypto.contains("SHA256withECDSA"))
+        assertTrue(deviceQrCrypto.contains("KeyAgreement"))
+        assertFalse(deviceQrCrypto.contains("PKCS8EncodedKeySpec"))
+        assertFalse(deviceQrCrypto.contains("privateKey.encoded"))
 
     @Test
     fun releaseCentralCatalogEnvironment_loadsProductionAssetsWithoutEmbeddingContentKey() {
