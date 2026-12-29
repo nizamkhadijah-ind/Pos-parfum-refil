@@ -5,13 +5,15 @@ import com.sumberbarokah.posparfumrefill.domain.license.QrCatalogKeyEnvelope
 import com.sumberbarokah.posparfumrefill.platform.device.PosQrDeviceKeyStore
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
+import java.security.AlgorithmParameters
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.interfaces.ECPublicKey
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import javax.crypto.Cipher
-import javax.crypto.KeyAgreement
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -49,9 +51,15 @@ class PosCatalogKeyEnvelopeUnwrapper(
             val adminPublicKey = KeyFactory.getInstance("EC")
                 .generatePublic(X509EncodedKeySpec(adminSpki)) as? ECPublicKey
                 ?: return failure("Kunci publik ECDH administrator tidak valid.")
-            if (adminPublicKey.params.curve.field.fieldSize != 256) {
-                return failure("Kurva kunci ECDH administrator bukan P-256.")
+            val expectedParams = AlgorithmParameters.getInstance("EC").run {
+                init(ECGenParameterSpec("secp256r1"))
+                getParameterSpec(ECParameterSpec::class.java)
             }
+            if (adminPublicKey.params.curve != expectedParams.curve ||
+                adminPublicKey.params.generator != expectedParams.generator ||
+                adminPublicKey.params.order != expectedParams.order ||
+                adminPublicKey.params.cofactor != expectedParams.cofactor
+            ) return failure("Kurva kunci ECDH administrator bukan secp256r1 P-256.")
 
             val salt = decodeBase64Url(envelope.saltB64Url, SALT_BYTES)
             val iv = decodeBase64Url(envelope.ivB64Url, IV_BYTES)
