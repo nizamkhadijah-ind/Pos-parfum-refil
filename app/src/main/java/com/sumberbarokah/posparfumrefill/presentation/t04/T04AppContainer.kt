@@ -424,7 +424,6 @@ class T04AppContainer(context: Context) {
                         if (!hasCatalogEntitlement) {
                             centralCatalogRepo.clearMemoryCache()
                             centralCatalogKeyStore.clearKey(tenantId)
-                            PosQrDeviceKeyStore.createIfSupported()?.deleteExpiredRequestKeys(emptySet())
                             DomainResult.Success(Unit)
                         } else {
                             if (catalogVersion.isNullOrBlank() ||
@@ -477,6 +476,10 @@ class T04AppContainer(context: Context) {
                         } else {
                             PosCatalogKeyEnvelopeUnwrapper(deviceKeyStore).unwrap(envelope, pendingRequest)
                         }
+                    },
+                    onQrRequestCompleted = { pendingRequest ->
+                        PosQrDeviceKeyStore.createIfSupported()
+                            ?.deleteRequestEcdhKeyPair(pendingRequest.requestId)
                     },
                     allowLegacyPlaintextCatalogKey = BuildConfig.DEBUG
                 ),
