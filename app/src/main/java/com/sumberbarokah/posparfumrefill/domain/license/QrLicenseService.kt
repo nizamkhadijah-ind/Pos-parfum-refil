@@ -414,7 +414,8 @@ class CreateQrLicenseRequestUseCase(
     private val secureRandom: SecureRandom = SecureRandom(),
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
     private val deviceKeyProvider: PosQrDeviceKeyProvider? = null,
-    private val catalogMetadataProvider: PosQrCatalogMetadataProvider? = null
+    private val catalogMetadataProvider: PosQrCatalogMetadataProvider? = null,
+    private val requireDeviceV2: Boolean = false
 ) {
     suspend fun execute(
         tenantId: TenantId,
@@ -426,6 +427,14 @@ class CreateQrLicenseRequestUseCase(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Masa berlaku challenge QR maksimal 10 menit.",
                 retryable = false
+            )
+        }
+
+        if (requireDeviceV2 && (deviceKeyProvider == null || catalogMetadataProvider == null)) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Aktivasi aman memerlukan Android 12 atau lebih baru dengan Android Keystore yang mendukung ECDH.",
+                retryable = false,
             )
         }
 
