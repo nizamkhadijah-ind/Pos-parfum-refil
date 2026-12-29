@@ -26,7 +26,7 @@ Nama berikut harus identik dengan `03-DATABASE-SCHEMA.md`; nama use case/DTO bol
 |---|---|
 | Tenant, toko, pengguna, perangkat, lisensi | `tenant`, `store_profile`, `app_user`, `user_credential`, `user_permission`, `device_binding`, `license_state`, `used_license_challenge`, `app_metadata` |
 | Katalog dan harga | `product_catalog`, `local_fragrance_profile`, `central_catalog_item`, `inventory_item`, `item_pricing`, `methanol_wash_config` |
-| Resep dan batas kasir | `refill_recipe`, `recipe_component`, `cashier_usage_limit`, `stock_usage_approval` |
+| Resep racikan | `refill_recipe`, `recipe_component` |
 | Pembelian dan inventori | `supplier`, `purchase`, `purchase_line`, `purchase_correction`, `purchase_correction_line`, `inventory_batch`, `inventory_ledger`, `stock_batch_allocation`, `stock_adjustment`, `stock_opname`, `stock_opname_line`, `non_sale_stock_out` |
 | Keranjang dan transaksi | `cart`, `cart_line`, `checkout_attempt`, `sale_transaction`, `sale_line`, `sale_line_component`, `sale_line_service`, `payment` |
 | Diskon dan promosi | `discount_policy`, `discount_application`, `promotion_rule`, `promotion_application` |
@@ -126,15 +126,6 @@ Kontrak harga:
 - Maksimal satu policy diskon dasar per transaksi. Diskon hanya dihitung atas subtotal item yang termasuk sasaran policy terpilih; transaksi boleh dilanjutkan tanpa diskon.
 - Saat checkout berhasil, simpan `discount_application` dengan `policy_name_snapshot`, `discount_type_snapshot`, `value_snapshot`, `conditions_snapshot`, dan `actual_discount`; snapshot juga harus cukup untuk mempertahankan cakupan item yang dikenai diskon.
 - Alokasikan diskon ke `sale_line.discount_allocated` hanya pada baris yang memenuhi sasaran, memakai Largest Remainder; jumlah alokasi harus sama dengan diskon aktual.
-
-### 4.4 Batas pemakaian KASIR
-**Use cases:** `SetCashierUsageLimit`, `RequestStockUsageApproval`, `DecideStockUsageApproval`.
-
-- OWNER menetapkan `cashier_usage_limit.max_ml_per_sale_line` per bahan.
-- Pemeriksaan dilakukan per bahan per sale line refill, bukan total gabungan bahan.
-- Jika permintaan melebihi batas, buat `stock_usage_approval` PENDING dan minta autentikasi OWNER untuk keputusan.
-- Pending tidak mengurangi stok. Setelah disetujui, checkout tetap memeriksa stok aktual; kekurangan stok selalu menolak checkout.
-- Persetujuan tidak mengubah resep, volume, atau kapasitas botol.
 
 ### 4.5 Pengguna Toko dan Pengelolaan Kasir (MVP Utama)
 **Use cases:** `ListCashierAccounts`, `CreateCashierAccount`, `UpdateCashierDisplayName`, `SetCashierAccountActive`, `ResetCashierPin`, `GetCashierPermissions`, `UpdateCashierPermissions`.
@@ -242,7 +233,7 @@ Precondition:
 - Semua item memiliki snapshot harga dan data wajib.
 - Volume dan komposisi valid.
 - Stok mencukupi untuk seluruh item/bahan, termasuk metanol jika layanan cuci botol dipilih.
-- Jika pemakaian satu bahan melampaui batas kasir per sale line, persetujuan OWNER harus sudah tercatat sebelum checkout; kekurangan stok selalu menolak checkout.
+- Domain menghitung kebutuhan maksimal setiap bahan dari snapshot resep × volume aktual campuran. Checkout hanya dapat dilanjutkan jika stok aktual seluruh bahan mencukupi; kapasitas wadah tetap menjadi batas maksimum volume aktual.
 - Domain menentukan policy eligible dan menghitung nominal diskon. KASIR hanya boleh mengirim ID satu policy eligible yang dipilih; nominal diskon tidak pernah dipercaya dari input KASIR.
 - Jumlah semua metode pembayaran tepat sama dengan grand total dan seluruh tagihan lunas.
 
@@ -340,7 +331,7 @@ Aturan:
 - Kedua arah wajib menyimpan actor, waktu, kategori, alasan, autentikasi OWNER, before/after balance, referensi ledger/batch, dan audit. Idempotency key mencegah adjustment ganda; kegagalan pada satu bagian me-rollback seluruh perubahan.
 - Stock opname menyimpan snapshot sistem dan jumlah fisik; selisih baru diposting setelah OWNER menyetujui, dengan rekonsiliasi ledger setelah snapshot.
 - Pengeluaran non-sale memerlukan kategori/alasan dan persetujuan OWNER sebelum membuat ledger OUT.
-- Pemakaian di atas `cashier_usage_limit.max_ml_per_sale_line` per bahan membuat `stock_usage_approval` PENDING; OWNER dapat menyetujui/menolak. Pending tidak mengurangi stok. Persetujuan hanya mengatasi batas kasir, bukan kekurangan stok.
+- Pemakaian bahan refill berasal dari hasil perhitungan resep × volume aktual dan disimpan sebagai snapshot komponen; tidak ada batas manual per aroma/bahan atau alur persetujuan pemakaian. Stok tidak boleh menjadi negatif.
 - Stok tidak boleh menjadi negatif.
 - Insufficient stock harus menolak seluruh checkout tanpa transaksi atau pengurangan parsial.
 - Bahan inventori dapat mencakup METANOL dan FIXATIVE. Pemakaian metanol untuk cuci botol dicatat terpisah dari komposisi resep.
@@ -420,7 +411,6 @@ Format byte/canonical serialization, algoritme signature, dan final key rotation
 | ENTITLEMENT_REQUIRED | Fitur membutuhkan entitlement | Setelah entitlement valid |
 | CLOCK_ANOMALY | Jam perangkat mencurigakan | Setelah revalidasi QR |
 | INSUFFICIENT_STOCK | Stok satu/lebih item atau metanol cuci botol tidak cukup | Setelah stok diperbaiki |
-| USAGE_LIMIT_EXCEEDED | Pemakaian bahan melewati batas kasir per sale line | Setelah OWNER menyetujui atau input diperbaiki |
 | PAYMENT_TOTAL_MISMATCH | Total pembayaran tidak sama dengan tagihan | Setelah nominal diperbaiki |
 | CHECKOUT_IN_PROGRESS | Attempt sedang diproses/belum direkonsiliasi | Baca status attempt; jangan buat attempt baru |
 | IDEMPOTENCY_CONFLICT | ID operasi sama dengan payload berbeda | Tidak; buat operasi baru setelah meninjau cart |
