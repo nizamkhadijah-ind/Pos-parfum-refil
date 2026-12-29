@@ -1,5 +1,6 @@
 package com.sumberbarokah.posparfumrefill.presentation.t16
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,10 +25,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -42,6 +45,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -86,6 +93,9 @@ fun T16CustomerScreen(
     onOpenRedeemBisi: (() -> Unit)? = null,
     onOpenCrmHub: (() -> Unit)? = null,
     crmDetailContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    crmNoticeContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    crmActivityContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    crmAdvancedActionsContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
     onOpenBlendAssistant: ((CustomerProfileRecord) -> Unit)? = null,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
@@ -179,6 +189,9 @@ fun T16CustomerScreen(
                             onOpenRedeemPoints = onOpenRedeemPoints,
                             onOpenRedeemBisi = onOpenRedeemBisi,
                             crmDetailContent = crmDetailContent,
+                            crmNoticeContent = crmNoticeContent,
+                            crmActivityContent = crmActivityContent,
+                            crmAdvancedActionsContent = crmAdvancedActionsContent,
                             onOpenBlendAssistant = onOpenBlendAssistant
                         )
                     } else if (state.isLoadingDetail) {
@@ -223,6 +236,9 @@ fun T16CustomerScreen(
                     onOpenRedeemPoints = onOpenRedeemPoints,
                     onOpenRedeemBisi = onOpenRedeemBisi,
                     crmDetailContent = crmDetailContent,
+                    crmNoticeContent = crmNoticeContent,
+                    crmActivityContent = crmActivityContent,
+                    crmAdvancedActionsContent = crmAdvancedActionsContent,
                     onOpenBlendAssistant = onOpenBlendAssistant,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -382,7 +398,7 @@ private fun CustomerListPane(
                         .heightIn(min = 48.dp)
                         .testTag("t19_open_crm_hub_button")
                 ) {
-                    Text("Kelola CRM (Segmen • Impor • Ekspor)")
+                    Text("Kelola Pelanggan")
                 }
             }
         }
@@ -512,21 +528,27 @@ private fun CustomerDetailPane(
     onOpenRedeemPoints: (() -> Unit)? = null,
     onOpenRedeemBisi: (() -> Unit)? = null,
     crmDetailContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    crmNoticeContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    crmActivityContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
+    crmAdvancedActionsContent: (@Composable (CustomerProfileRecord) -> Unit)? = null,
     onOpenBlendAssistant: ((CustomerProfileRecord) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val profile = detail.profile
+    var transactionsExpanded by remember(profile.id) { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
             .testTag("t16_customer_detail_pane"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Header halaman detail
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (showBackButton) {
                 IconButton(
@@ -536,83 +558,89 @@ private fun CustomerDetailPane(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Profil Pelanggan",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            CustomerStatusBadge(isActive = profile.isActive)
+        }
+
+        // Peringatan profil sudah digabung (jika ada)
+        crmNoticeContent?.invoke(profile)
+
+        // A. INFORMASI UTAMA
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = profile.name,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Text(
                     text = profile.memberNumber,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text(
-                    text = profile.name,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                )
             }
-            CustomerStatusBadge(isActive = profile.isActive)
-        }
 
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                DetailInfoRow("WhatsApp", profile.normalizedPhone?.let(CustomerPhoneNormalizer::formatForDisplay) ?: "-")
-                DetailInfoRow("Alamat", profile.address ?: "-")
-                DetailInfoRow(
-                    "Pemasaran WhatsApp",
-                    if (profile.whatsappMarketingConsent) "Disetujui" else "Tidak disetujui"
-                )
-                DetailInfoRow("Terdaftar", formatShortDateTime(profile.createdAtEpochMillis))
-            }
-        }
-
-        if (isOwner) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { onOpenEdit(profile) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("t16_edit_customer_button")
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Ubah Profil")
-                }
-                OutlinedButton(
-                    onClick = { onRequestSetActive(profile, !profile.isActive) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("t16_toggle_active_button")
-                ) {
-                    Text(if (profile.isActive) "Nonaktifkan" else "Aktifkan")
+                    DetailInfoRow(
+                        "WhatsApp",
+                        profile.normalizedPhone?.let(CustomerPhoneNormalizer::formatForDisplay) ?: "Belum diisi"
+                    )
+                    DetailInfoRow("Alamat", profile.address ?: "Belum diisi")
+                    DetailInfoRow(
+                        "Persetujuan pemasaran WA",
+                        if (profile.whatsappMarketingConsent) "Disetujui" else "Tidak disetujui"
+                    )
+                    DetailInfoRow("Terdaftar", formatShortDateTime(profile.createdAtEpochMillis))
                 }
             }
 
-            if (profile.isActive) {
-                Button(
-                    onClick = { onOpenLinkAnonymous(profile) },
-                    colors = posPrimaryButtonColors(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("t16_link_anonymous_tx_button")
+            if (isOwner) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Kaitkan Transaksi Pelanggan Umum")
+                    OutlinedButton(
+                        onClick = { onOpenEdit(profile) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("t16_edit_customer_button")
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Ubah Profil")
+                    }
+                    OutlinedButton(
+                        onClick = { onRequestSetActive(profile, !profile.isActive) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("t16_toggle_active_button")
+                    ) {
+                        Text(if (profile.isActive) "Nonaktifkan" else "Aktifkan")
+                    }
                 }
             }
         }
 
+        // B. PROGRAM LOYALITAS
         if (loyaltySummary != null && loyaltySummary.customerId == profile.id) {
             CustomerLoyaltySection(
                 summary = loyaltySummary,
@@ -623,81 +651,187 @@ private fun CustomerDetailPane(
             )
         }
 
-        if (profile.isActive && onOpenBlendAssistant != null) {
-            OutlinedButton(
-                onClick = { onOpenBlendAssistant(profile) },
+        // C. AKTIVITAS PELANGGAN (semua bagian dapat dibuka-tutup, default tertutup)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "Aktivitas Pelanggan",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Riwayat Transaksi Terkait (dapat dibuka-tutup)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("t21_open_from_customer_button")
+                    .clickable { transactionsExpanded = !transactionsExpanded }
+                    .padding(vertical = 8.dp)
+                    .testTag("t16_transactions_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Asisten Racik Aroma Pelanggan")
-            }
-        }
-
-        if (crmDetailContent != null) {
-            crmDetailContent(profile)
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-        Text(
-            text = "Riwayat Transaksi Terkait (${detail.recentTransactions.size})",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-        )
-
-        if (detail.recentTransactions.isEmpty()) {
-            Text(
-                text = "Belum ada transaksi yang terhubung dengan profil ini.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                detail.recentTransactions.forEach { tx ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Riwayat Transaksi Terkait",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = MaterialTheme.shapes.extraSmall,
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tx.transactionNumber,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                )
-                                Text(
-                                    text = "${formatShortDateTime(tx.settledAtEpochMillis)} • ${formatRupiahId(Rupiah(tx.grandTotal))}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                val memberSnap = tx.customerMemberNumberSnapshot
-                                val nameSnap = tx.customerNameSnapshot
-                                Text(
-                                    text = "Snapshot struk: ${memberSnap ?: "Tanpa nomor member"} • ${nameSnap ?: "Pelanggan Umum"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (onOpenReceipt != null) {
-                                TextButton(
-                                    onClick = { onOpenReceipt(tx.transactionId) },
+                        Text(
+                            text = "${detail.recentTransactions.size}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (transactionsExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (transactionsExpanded) "Tutup Riwayat Transaksi Terkait" else "Buka Riwayat Transaksi Terkait",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            AnimatedVisibility(visible = transactionsExpanded) {
+                if (detail.recentTransactions.isEmpty()) {
+                    Text(
+                        text = "Belum ada transaksi yang terhubung dengan profil ini.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    ) {
+                        detail.recentTransactions.forEach { tx ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("t16_open_receipt_${tx.transactionId}")
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Struk")
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tx.transactionNumber,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                        Text(
+                                            text = "${formatShortDateTime(tx.settledAtEpochMillis)} • ${formatRupiahId(Rupiah(tx.grandTotal))}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        val memberSnap = tx.customerMemberNumberSnapshot
+                                        val nameSnap = tx.customerNameSnapshot
+                                        Text(
+                                            text = "Info struk: ${memberSnap ?: "Tanpa nomor member"} • ${nameSnap ?: "Pelanggan Umum"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (onOpenReceipt != null) {
+                                        TextButton(
+                                            onClick = { onOpenReceipt(tx.transactionId) },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("t16_open_receipt_${tx.transactionId}")
+                                        ) {
+                                            Text("Struk")
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                }
+            }
+
+            // Preferensi Aroma & Segmen Pelanggan (slot dari modul lanjutan)
+            crmActivityContent?.invoke(profile)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+
+        // Backward-compatible fallback jika pemanggil lama masih mengirim crmDetailContent saja
+        if (crmActivityContent == null && crmAdvancedActionsContent == null && crmDetailContent != null) {
+            crmDetailContent(profile)
+        }
+
+        // D. PENGELOLAAN LANJUTAN (tindakan sekunder, OWNER saja)
+        val hasLinkAction = isOwner && profile.isActive
+        val hasAdvancedSlot = isOwner && crmAdvancedActionsContent != null
+        if (hasLinkAction || hasAdvancedSlot) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Pengelolaan Lanjutan",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                crmAdvancedActionsContent?.invoke(profile)
+                if (hasLinkAction) {
+                    OutlinedButton(
+                        onClick = { onOpenLinkAnonymous(profile) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("t16_link_anonymous_tx_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Hubungkan Transaksi Lama")
+                    }
+                }
+            }
+        }
+
+        // E. ASISTEN RACIK AROMA PELANGGAN (fitur tambahan terpisah dari informasi utama)
+        if (profile.isActive && onOpenBlendAssistant != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Fitur Tambahan",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Simpan formula racikan aroma khusus untuk pelanggan ini.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = { onOpenBlendAssistant(profile) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("t21_open_from_customer_button")
+                ) {
+                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Asisten Racik Aroma Pelanggan")
                 }
             }
         }

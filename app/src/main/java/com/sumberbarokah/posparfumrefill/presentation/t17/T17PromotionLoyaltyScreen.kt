@@ -1,6 +1,8 @@
 package com.sumberbarokah.posparfumrefill.presentation.t17
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,6 +41,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -503,7 +511,7 @@ private fun LoyaltyConfigTabContent(
 }
 
 /**
- * Bagian ringkasan loyalitas & progres BISI untuk ditampilkan di detail pelanggan T16.
+ * Bagian ringkasan program loyalitas untuk ditampilkan pada Profil Pelanggan.
  */
 @Composable
 fun CustomerLoyaltySection(
@@ -514,39 +522,95 @@ fun CustomerLoyaltySection(
     onOpenRedeemBisi: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var showHistory by remember(summary.customerId) { mutableStateOf(false) }
+    val hasHistory = summary.pointHistory.isNotEmpty() || summary.rewardHistory.isNotEmpty()
+
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
             .testTag("t17_customer_loyalty_section")
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Loyalitas & Program BISI",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                text = "Program Loyalitas",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
             )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Saldo Poin: ${summary.pointBalance}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-                Text("Hak BISI: ${summary.bisiRewardBalance}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Saldo Poin",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${summary.pointBalance}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Reward Tersedia",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${summary.bisiRewardBalance}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Progres Kunjungan",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${summary.bisiCycleProgress} dari ${summary.bisiRequiredVisits} kunjungan",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = {
+                        if (summary.bisiRequiredVisits > 0) {
+                            (summary.bisiCycleProgress.toFloat() / summary.bisiRequiredVisits.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            val freeRefillLimitInfo = summary.config.bisiMaxFreeRefillMl?.takeIf { it > 0 }?.let {
+                "Maks. isi ulang gratis: $it ml (kelebihan volume dihitung sebagai isi ulang berbayar saat pembayaran)."
+            } ?: "Batas isi ulang gratis belum diatur oleh pemilik toko. Penukaran reward belum dapat dilakukan."
             Text(
-                text = "Kunjungan Refill Aktif: ${summary.activeBisiVisits} (Progres siklus: ${summary.bisiCycleProgress}/${summary.bisiRequiredVisits})",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val bisiLimitInfo = summary.config.bisiMaxFreeRefillMl?.takeIf { it > 0 }?.let {
-                "Maks. refill gratis BISI: $it ml (kelebihan ml ditagih sebagai refill berbayar saat checkout)"
-            } ?: "Batas maksimal ml gratis BISI belum dikonfigurasi Pemilik Toko (penukaran diblokir)"
-            Text(
-                text = bisiLimitInfo,
+                text = freeRefillLimitInfo,
                 style = MaterialTheme.typography.labelSmall,
                 color = if ((summary.config.bisiMaxFreeRefillMl ?: 0) > 0) {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -556,26 +620,16 @@ fun CustomerLoyaltySection(
                 modifier = Modifier.testTag("t17_customer_bisi_limit_info")
             )
             Text(
-                text = "Penukaran reward BISI dilakukan langsung saat checkout transaksi refill.",
+                text = "Penukaran reward dilakukan langsung saat pembayaran transaksi isi ulang.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.testTag("t17_customer_bisi_checkout_hint")
-            )
-            LinearProgressIndicator(
-                progress = {
-                    if (summary.bisiRequiredVisits > 0) {
-                        (summary.bisiCycleProgress.toFloat() / summary.bisiRequiredVisits.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
             )
 
             if (isOwner) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (onOpenAdjustPoints != null) {
                         OutlinedButton(
@@ -597,7 +651,7 @@ fun CustomerLoyaltySection(
                                 .heightIn(min = 48.dp)
                                 .testTag("t17_customer_redeem_points_button")
                         ) {
-                            Text("Tukar Poin")
+                            Text("Gunakan Poin")
                         }
                     }
                     if (onOpenRedeemBisi != null) {
@@ -609,39 +663,64 @@ fun CustomerLoyaltySection(
                                 .heightIn(min = 48.dp)
                                 .testTag("t17_customer_redeem_bisi_button")
                         ) {
-                            Text("Tukar BISI")
+                            Text("Gunakan Reward")
                         }
                     }
                 }
             }
 
-            if (summary.pointHistory.isNotEmpty()) {
+            if (hasHistory) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "Histori Poin (${summary.pointHistory.size})",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                )
-                summary.pointHistory.take(5).forEach { entry ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { showHistory = !showHistory }
+                        .testTag("t17_loyalty_history_toggle"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = "${if (entry.pointsDelta > 0) "+" else ""}${entry.pointsDelta} poin • ${entry.movementType.displayLabel} • ${entry.reason}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Histori Poin & Reward (${summary.pointHistory.size + summary.rewardHistory.size})",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Icon(
+                        imageVector = if (showHistory) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = if (showHistory) "Tutup histori loyalitas" else "Buka histori loyalitas",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-
-            if (summary.rewardHistory.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "Histori Reward BISI (${summary.rewardHistory.size})",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                )
-                summary.rewardHistory.take(5).forEach { entry ->
-                    Text(
-                        text = "${if (entry.rewardDelta > 0) "+" else ""}${entry.rewardDelta} • ${entry.rewardType.displayLabel} • ${entry.reason}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                AnimatedVisibility(visible = showHistory) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (summary.pointHistory.isNotEmpty()) {
+                            Text(
+                                text = "Histori Poin (${summary.pointHistory.size})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                            summary.pointHistory.take(5).forEach { entry ->
+                                Text(
+                                    text = "${if (entry.pointsDelta > 0) "+" else ""}${entry.pointsDelta} poin • ${entry.movementType.displayLabel} • ${entry.reason}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (summary.rewardHistory.isNotEmpty()) {
+                            Text(
+                                text = "Histori Reward (${summary.rewardHistory.size})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                modifier = Modifier.padding(top = if (summary.pointHistory.isNotEmpty()) 4.dp else 0.dp)
+                            )
+                            summary.rewardHistory.take(5).forEach { entry ->
+                                Text(
+                                    text = "${if (entry.rewardDelta > 0) "+" else ""}${entry.rewardDelta} • ${entry.rewardType.displayLabel} • ${entry.reason}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

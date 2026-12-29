@@ -632,7 +632,7 @@ fun RedeemPointsDialog(
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         modifier = Modifier.testTag("t17_redeem_points_dialog"),
-        title = { Text("Tukar Poin: ${state.customerName}") },
+        title = { Text("Gunakan Poin: ${state.customerName}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Saldo tersedia: ${state.availablePoints} poin", style = MaterialTheme.typography.bodySmall)
@@ -658,7 +658,7 @@ fun RedeemPointsDialog(
         },
         confirmButton = {
             Button(onClick = onSubmit, enabled = !isSubmitting, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Tukar")
+                Text("Gunakan")
             }
         },
         dismissButton = {
@@ -680,10 +680,10 @@ fun RedeemBisiDialog(
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         modifier = Modifier.testTag("t17_redeem_bisi_dialog"),
-        title = { Text("Tukar Reward BISI: ${state.customerName}") },
+        title = { Text("Gunakan Reward: ${state.customerName}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Hak reward BISI tersedia: ${state.availableRewards}", style = MaterialTheme.typography.bodySmall)
+                Text("Reward tersedia: ${state.availableRewards}", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = state.reason,
                     onValueChange = { v -> onUpdate { it.copy(reason = v) } },
@@ -697,7 +697,7 @@ fun RedeemBisiDialog(
         },
         confirmButton = {
             Button(onClick = onSubmit, enabled = !isSubmitting, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Tukar 1x Reward")
+                Text("Gunakan 1x Reward")
             }
         },
         dismissButton = {

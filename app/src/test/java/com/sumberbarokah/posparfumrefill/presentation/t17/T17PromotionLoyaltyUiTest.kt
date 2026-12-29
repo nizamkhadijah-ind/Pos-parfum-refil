@@ -3,6 +3,7 @@ package com.sumberbarokah.posparfumrefill.presentation.t17
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -139,13 +140,53 @@ class T17PromotionLoyaltyUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Saldo Poin: 12").assertIsDisplayed()
-        composeRule.onNodeWithText("Hak BISI: 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Kunjungan Refill Aktif: 7 (Progres siklus: 7/10)").assertIsDisplayed()
+        composeRule.onNodeWithText("Program Loyalitas").assertIsDisplayed()
+        composeRule.onNodeWithText("Saldo Poin").assertIsDisplayed()
+        composeRule.onNodeWithText("12").assertIsDisplayed()
+        composeRule.onNodeWithText("Reward Tersedia").assertIsDisplayed()
+        composeRule.onNodeWithText("1").assertIsDisplayed()
+        composeRule.onNodeWithText("Progres Kunjungan").assertIsDisplayed()
+        composeRule.onNodeWithText("7 dari 10 kunjungan").assertIsDisplayed()
+        composeRule.onNodeWithText("Gunakan Poin").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("BISI", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("t17_customer_bisi_limit_info").assertIsDisplayed()
         composeRule.onNodeWithTag("t17_customer_bisi_checkout_hint").assertIsDisplayed()
         composeRule.onNodeWithTag("t17_customer_adjust_points_button").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("t17_customer_redeem_bisi_button").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun customerLoyaltySection_showsExactUnconfiguredFreeRefillMessageWithoutBisi() {
+        val summary = CustomerLoyaltySummary(
+            customerId = "c-1",
+            config = LoyaltyConfigRecord.defaultFor(TenantId("t-ui")).copy(bisiMaxFreeRefillMl = null),
+            pointBalance = 0L,
+            activeBisiVisits = 0,
+            bisiCycleProgress = 0,
+            bisiRequiredVisits = 10,
+            bisiRewardBalance = 0L,
+            pointHistory = emptyList(),
+            visitHistory = emptyList(),
+            rewardHistory = emptyList()
+        )
+
+        composeRule.setContent {
+            PosParfumTheme {
+                CustomerLoyaltySection(
+                    summary = summary,
+                    isOwner = true,
+                    onOpenAdjustPoints = {},
+                    onOpenRedeemPoints = {},
+                    onOpenRedeemBisi = null
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("0 dari 10 kunjungan").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Batas isi ulang gratis belum diatur oleh pemilik toko. Penukaran reward belum dapat dilakukan."
+        ).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("BISI", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
     }
 
     @Test

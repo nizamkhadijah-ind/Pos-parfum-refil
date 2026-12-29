@@ -396,7 +396,7 @@ fun MergeCustomerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Gabung Profil Pelanggan") },
+        title = { Text("Gabungkan Profil Duplikat") },
         text = {
             Column(
                 modifier = Modifier
@@ -512,17 +512,17 @@ fun MergeCustomerDialog(
                             Text("• Transaksi dipindah: ${preview.transactionsToReassign}", style = MaterialTheme.typography.bodySmall)
                             Text("• Preferensi aroma dipindah: ${preview.preferencesToMove}", style = MaterialTheme.typography.bodySmall)
                             Text("• Segmen dipindah: ${preview.segmentsToMove}", style = MaterialTheme.typography.bodySmall)
-                            Text("• Poin loyalti ditransfer (append-only): ${preview.sourcePointsBalance}", style = MaterialTheme.typography.bodySmall)
-                            Text("• Hak BISI ditransfer (append-only): ${preview.sourceBisiRewardBalance}", style = MaterialTheme.typography.bodySmall)
+                            Text("• Poin loyalitas ditransfer: ${preview.sourcePointsBalance}", style = MaterialTheme.typography.bodySmall)
+                            Text("• Reward ditransfer: ${preview.sourceBisiRewardBalance}", style = MaterialTheme.typography.bodySmall)
                             if (preview.sourceHistoricalVisitsCount > 0) {
                                 Text(
-                                    text = "• ${preview.sourceHistoricalVisitsCount} jejak kunjungan historis tetap tercatat immutable pada ${preview.sourceMemberNumber}.",
+                                    text = "• ${preview.sourceHistoricalVisitsCount} riwayat kunjungan tetap tercatat pada ${preview.sourceMemberNumber}.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = posWarningInkColor()
                                 )
                             }
                             Text(
-                                text = "Snapshot struk & nomor ${preview.sourceMemberNumber} tidak diubah dan tidak dipakai ulang. Jika terjadi gagal, semua dibatalkan (rollback).",
+                                text = "Struk lama dan nomor member ${preview.sourceMemberNumber} tidak diubah dan tidak dipakai ulang. Jika proses gagal, semua perubahan dibatalkan.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

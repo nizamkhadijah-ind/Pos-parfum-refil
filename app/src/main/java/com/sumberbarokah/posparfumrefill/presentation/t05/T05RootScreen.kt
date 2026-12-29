@@ -150,7 +150,9 @@ import com.sumberbarokah.posparfumrefill.presentation.t19.MergeCustomerDialog
 import com.sumberbarokah.posparfumrefill.presentation.t19.SegmentFormDialog
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmHubDialog
 import com.sumberbarokah.posparfumrefill.presentation.t19.T19CrmViewModel
-import com.sumberbarokah.posparfumrefill.presentation.t19.T19CustomerDetailSection
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19MergeCustomerAction
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19MergedCustomerBanner
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19PreferencesAndSegmentsContent
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantScreen
 import com.sumberbarokah.posparfumrefill.presentation.t21.T21BlendAssistantViewModel
 import com.sumberbarokah.posparfumrefill.presentation.t22.T22EssentialOilRoute
@@ -2026,9 +2028,22 @@ fun T05RootScreen(
                                         onOpenCrmHub = if (t19ViewModel != null && state.isOwner) {
                                             { t19ViewModel.openCrmHub() }
                                         } else null,
-                                        crmDetailContent = if (t19ViewModel != null && t19State != null) {
+                                        crmNoticeContent = if (t19State != null) {
                                             { profile ->
-                                                T19CustomerDetailSection(
+                                                val mergedInfo = if (t19State.selectedCustomerId == profile.id) {
+                                                    t19State.mergedIntoInfo
+                                                } else {
+                                                    null
+                                                }
+                                                T19MergedCustomerBanner(
+                                                    mergedIntoInfo = mergedInfo,
+                                                    onOpenTargetProfile = { targetId -> t16ViewModel.openCustomerDetail(targetId) }
+                                                )
+                                            }
+                                        } else null,
+                                        crmActivityContent = if (t19ViewModel != null && t19State != null) {
+                                            { profile ->
+                                                T19PreferencesAndSegmentsContent(
                                                     profile = profile,
                                                     isOwner = state.isOwner,
                                                     isLoading = t19State.isLoadingCustomerCrm,
@@ -2037,9 +2052,17 @@ fun T05RootScreen(
                                                     mergedIntoInfo = if (t19State.selectedCustomerId == profile.id) t19State.mergedIntoInfo else null,
                                                     onOpenAddPreference = { t19ViewModel.openAddPreferenceDialog(profile.id, profile.name) },
                                                     onDeletePreference = { prefId -> t19ViewModel.deletePreference(prefId, profile.id) },
-                                                    onOpenManageSegments = { t19ViewModel.openManageCustomerSegmentsDialog(profile.id, profile.name) },
-                                                    onOpenMergeCustomer = { t19ViewModel.openMergeDialog(profile, t16State.customers) },
-                                                    onOpenTargetProfile = { targetId -> t16ViewModel.openCustomerDetail(targetId) }
+                                                    onOpenManageSegments = { t19ViewModel.openManageCustomerSegmentsDialog(profile.id, profile.name) }
+                                                )
+                                            }
+                                        } else null,
+                                        crmAdvancedActionsContent = if (t19ViewModel != null && t19State != null) {
+                                            { profile ->
+                                                T19MergeCustomerAction(
+                                                    profile = profile,
+                                                    isOwner = state.isOwner,
+                                                    mergedIntoInfo = if (t19State.selectedCustomerId == profile.id) t19State.mergedIntoInfo else null,
+                                                    onOpenMergeCustomer = { t19ViewModel.openMergeDialog(profile, t16State.customers) }
                                                 )
                                             }
                                         } else null,

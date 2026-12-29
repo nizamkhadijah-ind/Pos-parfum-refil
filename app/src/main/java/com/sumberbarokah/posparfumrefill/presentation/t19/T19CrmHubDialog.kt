@@ -106,11 +106,11 @@ fun T19CrmHubDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Kelola CRM Lanjutan",
+                            text = "Kelola Pelanggan",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                         Text(
-                            text = "Segmen, Impor Offline CSV/XLSX, dan Ekspor",
+                            text = "Segmen, Impor CSV/XLSX, dan Ekspor Data",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -119,7 +119,7 @@ fun T19CrmHubDialog(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("t19_hub_close_button")
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup Kelola CRM")
+                        Icon(Icons.Rounded.Close, contentDescription = "Tutup Kelola Pelanggan")
                     }
                 }
 
@@ -614,7 +614,7 @@ private fun ExportTabContent(
     }
 
     Text(
-        text = "Hanya pemilik toko (OWNER) yang dapat mengekspor data pelanggan. Konfirmasi wajib sebelum berkas dibuat, dan aktivitas dicatat di audit log tanpa menyimpan data pribadi berlebihan.",
+        text = "Hanya pemilik toko yang dapat mengekspor data pelanggan. Konfirmasi wajib sebelum berkas dibuat, dan aktivitas dicatat di riwayat keamanan tanpa menyimpan data pribadi berlebihan.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

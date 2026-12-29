@@ -7,8 +7,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerDetailRecord
 import com.sumberbarokah.posparfumrefill.domain.customer.CustomerProfileRecord
+import com.sumberbarokah.posparfumrefill.domain.customer.CustomerTransactionSummary
 import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
 import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
@@ -17,6 +20,8 @@ import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.session.LicenseEntitlementSnapshot
 import com.sumberbarokah.posparfumrefill.domain.session.SessionContext
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19MergeCustomerAction
+import com.sumberbarokah.posparfumrefill.presentation.t19.T19PreferencesAndSegmentsContent
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosParfumTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -155,5 +160,126 @@ class T16CustomerUiTest {
         composeRule.onNodeWithTag("t16_member_number_readonly").assertIsDisplayed()
         composeRule.onNodeWithText("Otomatis (format CST...)").assertIsDisplayed()
         composeRule.onNodeWithTag("t16_customer_consent_checkbox").assertIsOff()
+    }
+
+    @Test
+    fun ownerList_showsKelolaPelangganWithoutCrmLabel() {
+        composeRule.setContent {
+            PosParfumTheme {
+                T16CustomerScreen(
+                    state = T16CustomerUiState(
+                        session = ownerSession,
+                        customers = listOf(sampleCustomer)
+                    ),
+                    isWide = false,
+                    onSearchChange = {},
+                    onSelectFilter = {},
+                    onRefresh = {},
+                    onOpenCreate = {},
+                    onSelectCustomer = {},
+                    onCloseDetail = {},
+                    onOpenEdit = {},
+                    onRequestSetActive = { _, _ -> },
+                    onOpenLinkAnonymous = {},
+                    onOpenCrmHub = {},
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Kelola Pelanggan").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("CRM", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun detailPane_keepsActivitiesCollapsedInitiallyAndExposesSecondaryAndBlendActions() {
+        val sampleTx = CustomerTransactionSummary(
+            transactionId = "tx-1",
+            transactionNumber = "TRX-001",
+            status = "SETTLED",
+            customerId = sampleCustomer.id,
+            customerMemberNumberSnapshot = sampleCustomer.memberNumber,
+            customerNameSnapshot = sampleCustomer.name,
+            customerContactSnapshot = sampleCustomer.normalizedPhone,
+            grandTotal = 50_000L,
+            settledAtEpochMillis = 1_767_300_000_000L
+        )
+        val detail = CustomerDetailRecord(
+            profile = sampleCustomer,
+            recentTransactions = listOf(sampleTx)
+        )
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T16CustomerScreen(
+                    state = T16CustomerUiState(
+                        session = ownerSession,
+                        customers = listOf(sampleCustomer),
+                        selectedDetail = detail
+                    ),
+                    isWide = false,
+                    onSearchChange = {},
+                    onSelectFilter = {},
+                    onRefresh = {},
+                    onOpenCreate = {},
+                    onSelectCustomer = {},
+                    onCloseDetail = {},
+                    onOpenEdit = {},
+                    onRequestSetActive = { _, _ -> },
+                    onOpenLinkAnonymous = {},
+                    onOpenReceipt = {},
+                    crmActivityContent = { profile ->
+                        T19PreferencesAndSegmentsContent(
+                            profile = profile,
+                            isOwner = true,
+                            isLoading = false,
+                            preferences = emptyList(),
+                            assignedSegments = emptyList(),
+                            mergedIntoInfo = null,
+                            onOpenAddPreference = {},
+                            onDeletePreference = {},
+                            onOpenManageSegments = {}
+                        )
+                    },
+                    crmAdvancedActionsContent = { profile ->
+                        T19MergeCustomerAction(
+                            profile = profile,
+                            isOwner = true,
+                            mergedIntoInfo = null,
+                            onOpenMergeCustomer = {}
+                        )
+                    },
+                    onOpenBlendAssistant = {},
+                    onDismissBanner = {}
+                )
+            }
+        }
+
+        // Judul & informasi utama langsung terlihat
+        composeRule.onNodeWithText("Profil Pelanggan").assertIsDisplayed()
+        composeRule.onNodeWithText("Sari Melati").assertIsDisplayed()
+        composeRule.onNodeWithText("CST000001").assertIsDisplayed()
+        composeRule.onNodeWithText("Persetujuan pemasaran WA").assertIsDisplayed()
+
+        // Tidak ada istilah CRM / BISI / kode milestone di UI
+        assertEquals(0, composeRule.onAllNodesWithText("CRM", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("BISI", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("T16", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("T19", substring = true).fetchSemanticsNodes().size)
+
+        // Aktivitas Pelanggan default tertutup
+        assertEquals(0, composeRule.onAllNodesWithText("TRX-001").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Belum ada preferensi aroma yang dicatat.").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Pelanggan belum dimasukkan ke segmen mana pun.").fetchSemanticsNodes().size)
+
+        // Expand Riwayat Transaksi Terkait
+        composeRule.onNodeWithTag("t16_transactions_toggle").performScrollTo().performClick()
+        composeRule.onNodeWithText("TRX-001").performScrollTo().assertIsDisplayed()
+
+        // Pengelolaan Lanjutan & Asisten Racik Aroma tetap tersedia
+        composeRule.onNodeWithText("Pengelolaan Lanjutan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Gabungkan Profil Duplikat").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Hubungkan Transaksi Lama").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Asisten Racik Aroma Pelanggan").performScrollTo().assertIsDisplayed()
     }
 }

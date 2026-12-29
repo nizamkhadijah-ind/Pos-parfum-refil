@@ -330,7 +330,7 @@ fun LinkAnonymousTransactionDialog(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Kaitkan Transaksi Umum",
+                    text = "Hubungkan Transaksi Lama",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -343,8 +343,8 @@ fun LinkAnonymousTransactionDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Kaitkan transaksi Pelanggan Umum ke ${state.targetCustomer.memberNumber} (${state.targetCustomer.name}). " +
-                        "Hanya relasi pelanggan yang diisi; snapshot historis dan isi transaksi tidak diubah.",
+                    text = "Hubungkan transaksi Pelanggan Umum ke ${state.targetCustomer.memberNumber} (${state.targetCustomer.name}). " +
+                        "Hanya data pemilik transaksi yang diperbarui; isi transaksi dan struk lama tidak diubah.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -433,7 +433,7 @@ fun LinkAnonymousTransactionDialog(
                                             val snapName = tx.customerNameSnapshot?.takeIf { it.isNotBlank() }
                                             if (snapName != null) {
                                                 Text(
-                                                    text = "Snapshot awal: $snapName",
+                                                    text = "Nama struk awal: $snapName",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -478,7 +478,7 @@ fun LinkAnonymousTransactionDialog(
                     .heightIn(min = 48.dp)
                     .testTag("t16_link_tx_confirm_button")
             ) {
-                Text("Kaitkan Transaksi")
+                Text("Hubungkan Transaksi")
             }
         },
         dismissButton = {
