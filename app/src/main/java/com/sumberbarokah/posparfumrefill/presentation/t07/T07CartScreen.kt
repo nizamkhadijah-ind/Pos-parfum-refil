@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Button
@@ -93,7 +92,6 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 fun T07CartScreen(
     state: T07UiState,
     isWide: Boolean,
-    onRefresh: () -> Unit,
     onOpenAddItem: () -> Unit,
     onCloseAddItem: () -> Unit,
     onAddCatalogItem: (CartCatalogOption, SaleItemType, Int, Int?, Boolean) -> Unit,
@@ -146,36 +144,24 @@ fun T07CartScreen(
                 )
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Keranjang Transaksi",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = if (state.isMethanolWashAvailable) {
-                            "Layanan cuci botol gratis tersedia untuk item REFILL dan BOTOL."
-                        } else {
-                            "Layanan cuci botol gratis saat ini sedang dinonaktifkan."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.testTag("t07_cart_refresh_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Muat ulang keranjang"
-                    )
-                }
+                Text(
+                    text = "Keranjang Transaksi",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = if (state.isMethanolWashAvailable) {
+                        "Layanan cuci botol gratis tersedia untuk item REFILL dan BOTOL."
+                    } else {
+                        "Layanan cuci botol gratis saat ini sedang dinonaktifkan."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Button(
@@ -382,7 +368,7 @@ fun T07CartScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Checkout Atomik")
+                                    Text("Checkout")
                                 }
                             }
                         }
@@ -1242,12 +1228,12 @@ private fun CartDiscountSelectionCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "Diskon Dasar (Maks. 1 Policy)",
+                text = "Diskon Dasar",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Pilih maksimal satu policy diskon yang memenuhi syarat keranjang saat ini.",
+                text = "Pilih maksimal satu aturan diskon yang memenuhi syarat keranjang saat ini.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1263,7 +1249,7 @@ private fun CartDiscountSelectionCard(
 
             if (eligibleDiscounts.isEmpty()) {
                 Text(
-                    text = "Belum ada policy diskon aktif yang memenuhi syarat keranjang ini.",
+                    text = "Belum ada aturan diskon aktif yang memenuhi syarat keranjang ini.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("t08_cart_discount_empty")

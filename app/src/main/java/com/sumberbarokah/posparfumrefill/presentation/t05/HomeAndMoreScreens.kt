@@ -1351,32 +1351,32 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                     T05SectionGroup(
                         title = category.title,
                         subtitle = if (state.isOwner) {
-                            "Atur diskon dasar, cuci botol gratis, dan sesi kas kasir."
+                            "Atur diskon dasar, promosi, cuci botol gratis, dan sesi kas kasir."
                         } else {
-                            "Kasir dapat mengelola Sesi Kas Kasir. Pengaturan tarif & diskon hanya tersedia untuk OWNER."
+                            "Kasir dapat mengelola Sesi Kas Kasir serta melihat promosi. Pengaturan diskon & layanan hanya tersedia untuk Pemilik Toko."
                         },
                         modifier = Modifier.testTag("t05_lainnya_transactions_group")
                     ) {
                         if (onOpenDiscounts != null) {
                             T05ActionListRow(
-                                title = "Diskon Dasar (OWNER)",
+                                title = "Diskon Dasar",
                                 subtitle = discountsSubtitle
-                                    ?: "Atur policy diskon FIXED/PERCENTAGE, periode, dan item sasaran",
+                                    ?: "Belum ada aturan diskon aktif.",
                                 icon = Icons.Rounded.Settings,
                                 onClick = onOpenDiscounts,
                                 accentColor = MaterialTheme.colorScheme.primary,
                                 enabled = state.isOwner,
                                 lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                                onDisabledClick = { onOwnerOnlyLockedClick("Diskon Dasar (OWNER)") },
+                                onDisabledClick = { onOwnerOnlyLockedClick("Diskon Dasar") },
                                 modifier = Modifier.testTag("t08_lainnya_discounts")
                             )
                         }
 
                         if (onOpenPromotionsLoyalty != null) {
                             T05ActionListRow(
-                                title = "Promosi & Loyalitas (T17)",
+                                title = "Promosi & Loyalitas",
                                 subtitle = promotionsLoyaltySubtitle
-                                    ?: "Aturan promosi otomatis, poin loyalitas, dan program kunjungan BISI",
+                                    ?: "Aturan promosi otomatis, poin loyalitas, dan program kunjungan",
                                 icon = Icons.Rounded.Star,
                                 onClick = onOpenPromotionsLoyalty,
                                 accentColor = posBrandAccentColor(),
@@ -1387,7 +1387,7 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
 
                         if (onOpenMethanolWashConfig != null) {
                             T05ActionListRow(
-                                title = "Cuci Botol Gratis (T07)",
+                                title = "Cuci Botol Gratis",
                                 subtitle = methanolWashConfigSubtitle
                                     ?: "Atur aktif/nonaktif & takaran ml metanol per botol (selalu gratis)",
                                 icon = Icons.Rounded.Settings,
@@ -1395,16 +1395,16 @@ internal fun WorkspaceLainnyaCategoryDetailScreen(
                                 accentColor = posSuccessInkColor(),
                                 enabled = state.isOwner,
                                 lockedLabel = if (state.isOwner) null else "Khusus Pemilik",
-                                onDisabledClick = { onOwnerOnlyLockedClick("Cuci Botol Gratis (T07)") },
+                                onDisabledClick = { onOwnerOnlyLockedClick("Cuci Botol Gratis") },
                                 modifier = Modifier.testTag("t07_lainnya_methanol_wash_config")
                             )
                         }
 
                         if (onOpenCashSession != null) {
                             T05ActionListRow(
-                                title = "Sesi Kas Kasir (T10)",
+                                title = "Sesi Kas Kasir",
                                 subtitle = cashSessionSubtitle
-                                    ?: "Buka kas awal, kas masuk/keluar, ekspektasi tunai, dan tutup shift",
+                                    ?: "Kelola pembukaan kas, pergerakan kas, dan penutupan sesi kasir.",
                                 icon = Icons.Rounded.DateRange,
                                 onClick = onOpenCashSession,
                                 accentColor = posBrandAccentColor(),

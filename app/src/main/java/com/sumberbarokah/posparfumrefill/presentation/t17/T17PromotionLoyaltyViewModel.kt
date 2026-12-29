@@ -42,10 +42,14 @@ class T17PromotionLoyaltyViewModel(
     private var loadJob: Job? = null
     private val submitInFlight = AtomicBoolean(false)
 
+    init {
+        loadAll()
+    }
+
     fun loadAll() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isLoading = it.rules.isEmpty() && it.loyaltyConfig == null) }
             val rulesRes = deps.listPromotionRulesUseCase(session)
             val configRes = deps.getLoyaltyConfigUseCase(session)
             val catalogRes = deps.searchCatalogUseCase?.execute(
@@ -248,6 +252,7 @@ class T17PromotionLoyaltyViewModel(
                                 isLoading = false,
                                 promotionFormDialog = null,
                                 rules = (rulesRes as? DomainResult.Success)?.data ?: it.rules,
+                                dataVersion = it.dataVersion + 1,
                                 banner = if (refreshFailedMessage == null) {
                                     T17Banner(
                                         message = if (form.editingId == null) "Promosi berhasil dibuat." else "Promosi berhasil diperbarui.",
@@ -255,7 +260,7 @@ class T17PromotionLoyaltyViewModel(
                                     )
                                 } else {
                                     T17Banner(
-                                        message = "Promosi tersimpan, tetapi daftar gagal dimuat ulang: $refreshFailedMessage. Ketuk muat ulang.",
+                                        message = "Promosi tersimpan, tetapi daftar belum tersinkron: $refreshFailedMessage. Daftar akan disegarkan otomatis.",
                                         isError = true
                                     )
                                 }
@@ -295,6 +300,7 @@ class T17PromotionLoyaltyViewModel(
                                 isSubmitting = false,
                                 isLoading = false,
                                 rules = (rulesRes as? DomainResult.Success)?.data ?: it.rules,
+                                dataVersion = it.dataVersion + 1,
                                 banner = if (refreshFailedMessage == null) {
                                     T17Banner(
                                         message = if (res.data.isActive) "Promosi diaktifkan." else "Promosi dinonaktifkan.",
@@ -302,7 +308,7 @@ class T17PromotionLoyaltyViewModel(
                                     )
                                 } else {
                                     T17Banner(
-                                        message = "Status promosi diperbarui, tetapi daftar gagal dimuat ulang: $refreshFailedMessage. Ketuk muat ulang.",
+                                        message = "Status promosi diperbarui, tetapi daftar belum tersinkron: $refreshFailedMessage. Daftar akan disegarkan otomatis.",
                                         isError = true
                                     )
                                 }
@@ -375,7 +381,8 @@ class T17PromotionLoyaltyViewModel(
                             isSubmitting = false,
                             loyaltyConfig = res.data,
                             configForm = res.data.toFormState(),
-                            banner = T17Banner("Konfigurasi loyalitas & BISI tersimpan.", isError = false)
+                            dataVersion = it.dataVersion + 1,
+                            banner = T17Banner("Konfigurasi program loyalitas tersimpan.", isError = false)
                         )
                     }
                 }

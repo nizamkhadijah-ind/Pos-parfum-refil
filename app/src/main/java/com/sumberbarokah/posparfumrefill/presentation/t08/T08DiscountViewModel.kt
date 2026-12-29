@@ -19,6 +19,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,7 @@ class T08DiscountViewModel(
     val uiState: StateFlow<T08UiState> = _uiState.asStateFlow()
 
     private var lastCartLines: List<DiscountCartLineInput> = emptyList()
+    private var loadJob: Job? = null
 
     init {
         if (session.role == com.sumberbarokah.posparfumrefill.domain.model.UserRole.OWNER) {
@@ -48,8 +50,9 @@ class T08DiscountViewModel(
     }
 
     fun loadOwnerData() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = it.policies.isEmpty()) }
             val policiesRes = deps.listDiscountPoliciesUseCase.execute(session)
             val catalogRes = deps.searchCatalogUseCase.execute(
                 session = session,
@@ -219,7 +222,8 @@ class T08DiscountViewModel(
                 showForm = true,
                 form = DiscountPolicyFormState(
                     startDateRaw = today.format(DATE_FORMATTER),
-                    endDateRaw = ""
+                    endDateRaw = "",
+                    hasNoEndDate = true
                 )
             )
         }
@@ -244,6 +248,7 @@ class T08DiscountViewModel(
                     selectedProductIds = policy.conditions.targetProductIds,
                     startDateRaw = startDate.format(DATE_FORMATTER),
                     endDateRaw = endDate?.format(DATE_FORMATTER).orEmpty(),
+                    hasNoEndDate = endDate == null,
                     isActive = policy.isActive
                 )
             )
@@ -271,11 +276,39 @@ class T08DiscountViewModel(
         }
     }
 
+    fun setHasNoEndDate(noEndDate: Boolean) {
+        _uiState.update { state ->
+            if (noEndDate) {
+                state.copy(
+                    form = state.form.copy(
+                        hasNoEndDate = true,
+                        endDateRaw = "",
+                        fieldErrors = state.form.fieldErrors - "ends_at"
+                    )
+                )
+            } else {
+                val baseDate = parseLocalDateOrNull(state.form.startDateRaw)
+                    ?: Instant.ofEpochMilli(deps.clockProvider.nowEpochMillis()).atZone(zoneId).toLocalDate()
+                val nextEndDateRaw = state.form.endDateRaw.takeIf { it.isNotBlank() }
+                    ?: baseDate.plusDays(7L).format(DATE_FORMATTER)
+                state.copy(
+                    form = state.form.copy(
+                        hasNoEndDate = false,
+                        startDateRaw = baseDate.format(DATE_FORMATTER),
+                        endDateRaw = nextEndDateRaw,
+                        fieldErrors = state.form.fieldErrors - "starts_at" - "ends_at"
+                    )
+                )
+            }
+        }
+    }
+
     fun applyEndDatePresetDays(daysFromStart: Long?) {
         _uiState.update { state ->
             if (daysFromStart == null) {
                 state.copy(
                     form = state.form.copy(
+                        hasNoEndDate = true,
                         endDateRaw = "",
                         fieldErrors = state.form.fieldErrors - "ends_at"
                     )
@@ -286,6 +319,7 @@ class T08DiscountViewModel(
                 val endDate = baseDate.plusDays(daysFromStart)
                 state.copy(
                     form = state.form.copy(
+                        hasNoEndDate = false,
                         startDateRaw = baseDate.format(DATE_FORMATTER),
                         endDateRaw = endDate.format(DATE_FORMATTER),
                         fieldErrors = state.form.fieldErrors - "starts_at" - "ends_at"
@@ -300,7 +334,7 @@ class T08DiscountViewModel(
         val errors = mutableMapOf<String, String>()
 
         val cleanName = form.name.trim()
-        if (cleanName.isEmpty()) errors["name"] = "Nama policy wajib diisi."
+        if (cleanName.isEmpty()) errors["name"] = "Nama aturan diskon wajib diisi."
 
         val value = form.valueRaw.trim().toLongOrNull()
         when {
@@ -309,14 +343,17 @@ class T08DiscountViewModel(
                 errors["value"] = "Persentase diskon harus 1 sampai 100."
         }
         if (form.scope == DiscountTargetScope.SELECTED_PRODUCTS && form.selectedProductIds.isEmpty()) {
-            errors["target_product_ids"] = "Pilih minimal satu parfum/item sasaran."
+            errors["target_product_ids"] = "Pilih minimal satu produk sasaran."
         }
 
         val startDate = parseLocalDateOrNull(form.startDateRaw)
         if (startDate == null) {
             errors["starts_at"] = "Gunakan format tanggal YYYY-MM-DD."
         }
-        val endDate = if (form.endDateRaw.isBlank()) {
+        val endDate = if (form.hasNoEndDate) {
+            null
+        } else if (form.endDateRaw.isBlank()) {
+            errors["ends_at"] = "Pilih tanggal berakhir atau aktifkan Tanpa Batas Waktu."
             null
         } else {
             parseLocalDateOrNull(form.endDateRaw).also {
@@ -324,7 +361,7 @@ class T08DiscountViewModel(
             }
         }
         if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
-            errors["ends_at"] = "Tanggal akhir tidak boleh sebelum tanggal mulai."
+            errors["ends_at"] = "Tanggal berakhir tidak boleh sebelum tanggal mulai."
         }
 
         if (errors.isNotEmpty()) {
@@ -371,9 +408,9 @@ class T08DiscountViewModel(
             when (result) {
                 is DomainResult.Success -> {
                     val msg = if (form.editingPolicyId == null) {
-                        "Policy diskon \"${result.data.name}\" berhasil dibuat."
+                        "Aturan diskon \"${result.data.name}\" berhasil dibuat."
                     } else {
-                        "Policy diskon \"${result.data.name}\" berhasil diperbarui."
+                        "Aturan diskon \"${result.data.name}\" berhasil diperbarui."
                     }
                     _uiState.update {
                         it.copy(
@@ -409,7 +446,7 @@ class T08DiscountViewModel(
                         it.copy(
                             dataVersion = it.dataVersion + 1,
                             banner = T08Banner(
-                                "Policy \"${result.data.name}\" dinonaktifkan. Histori transaksi lama tidak berubah.",
+                                "Aturan diskon \"${result.data.name}\" dinonaktifkan. Histori transaksi lama tidak berubah.",
                                 MessageSeverity.SUCCESS
                             )
                         )

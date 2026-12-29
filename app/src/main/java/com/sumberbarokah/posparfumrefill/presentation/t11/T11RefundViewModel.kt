@@ -265,7 +265,7 @@ class T11RefundViewModel(
             _uiState.update {
                 it.copy(
                     banner = T11Banner(
-                        "Hanya Pemilik Toko (OWNER) yang dapat memproses refund.",
+                        "Hanya Pemilik Toko yang dapat memproses refund.",
                         MessageSeverity.ERROR
                     )
                 )

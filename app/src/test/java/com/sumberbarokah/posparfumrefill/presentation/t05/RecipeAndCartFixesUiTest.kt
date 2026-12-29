@@ -382,7 +382,6 @@ class RecipeAndCartFixesUiTest {
                 T07CartScreen(
                     state = state,
                     isWide = false,
-                    onRefresh = cartVm::loadAll,
                     onOpenAddItem = cartVm::openAddItemDialog,
                     onCloseAddItem = cartVm::closeAddItemDialog,
                     onAddCatalogItem = cartVm::addCatalogItemToCart,

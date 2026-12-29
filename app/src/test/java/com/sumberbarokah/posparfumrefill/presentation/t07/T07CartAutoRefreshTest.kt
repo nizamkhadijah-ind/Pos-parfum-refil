@@ -2,8 +2,10 @@ package com.sumberbarokah.posparfumrefill.presentation.t07
 
 import android.content.Context
 import android.os.Looper
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
@@ -119,6 +121,9 @@ class T07CartAutoRefreshTest {
     private val clock = ClockProvider { now }
     private val ownerPin = "123456"
     private val pinHasher = Pbkdf2PinHasher()
+    private var activeT05Vm: T05ViewModel? = null
+    private var activeT06Vm: T06InventoryViewModel? = null
+    private var activeT07Vm: T07CartViewModel? = null
 
     private val ownerSession = SessionContext(
         tenantId = tenantId,
@@ -177,6 +182,21 @@ class T07CartAutoRefreshTest {
 
     @After
     fun tearDown() {
+        runCatching {
+            val start = System.currentTimeMillis()
+            while ((activeT05Vm?.uiState?.value?.isLoading == true ||
+                    activeT06Vm?.uiState?.value?.isLoading == true ||
+                    activeT07Vm?.uiState?.value?.isLoading == true) &&
+                System.currentTimeMillis() - start < 5_000L
+            ) {
+                drainLooper()
+                Thread.sleep(10)
+            }
+            drainLooper()
+        }
+        activeT05Vm = null
+        activeT06Vm = null
+        activeT07Vm = null
         database.close()
     }
 
@@ -214,7 +234,7 @@ class T07CartAutoRefreshTest {
             }
         }
 
-        val cartVm = T07CartViewModel(buildT07Deps(fakeCartRepo), ownerSession)
+        val cartVm = T07CartViewModel(buildT07Deps(fakeCartRepo), ownerSession).also { activeT07Vm = it }
         val startDeadline = System.currentTimeMillis() + 5_000
         while (System.currentTimeMillis() < startDeadline && (cartVm.uiState.value.cartId == null || cartVm.uiState.value.catalogOptions.isEmpty())) {
             drainLooper()
@@ -337,7 +357,7 @@ class T07CartAutoRefreshTest {
             session = ownerSession,
             storeName = "Toko Wangi",
             ioDispatcher = Dispatchers.Unconfined
-        )
+        ).also { activeT05Vm = it }
 
         val t06Vm = T06InventoryViewModel(
             deps = T06InventoryDependencies(
@@ -355,9 +375,9 @@ class T07CartAutoRefreshTest {
             ),
             session = ownerSession,
             ioDispatcher = Dispatchers.Unconfined
-        )
+        ).also { activeT06Vm = it }
 
-        val t07Vm = T07CartViewModel(buildT07Deps(cartRepo), ownerSession)
+        val t07Vm = T07CartViewModel(buildT07Deps(cartRepo), ownerSession).also { activeT07Vm = it }
 
         composeRule.setContent {
             PosParfumTheme {
@@ -421,11 +441,17 @@ class T07CartAutoRefreshTest {
             t06Vm.uiState.value.inventoryCatalogVersion == 2
         }
 
-        // Manual refresh button remains displayed and clickable
-        composeRule.onNodeWithTag("t07_cart_refresh_button").assertIsDisplayed().performClick()
+        // Manual refresh button has been removed in favor of automatic refresh
+        composeRule.onAllNodesWithTag("t07_cart_refresh_button").assertCountEquals(0)
+        composeRule.onNodeWithTag("t05_nav_beranda").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("t05_nav_transaksi").performClick()
         composeRule.waitUntil(5_000) {
             drainLooper()
-            !t07Vm.uiState.value.isLoading && t07Vm.uiState.value.catalogOptions.size == 2
+            !t07Vm.uiState.value.isLoading &&
+                !t05Vm.uiState.value.isLoading &&
+                !t06Vm.uiState.value.isLoading &&
+                t07Vm.uiState.value.catalogOptions.size == 2
         }
         assertNotNull(t07Vm.uiState.value.cartId)
     }

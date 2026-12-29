@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -42,9 +43,20 @@ import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.promotion.PromotionType
 import com.sumberbarokah.posparfumrefill.domain.promotion.StackingPolicy
 
+internal fun PromotionType.uiLabel(): String = when (this) {
+    PromotionType.FIXED_DISCOUNT -> "Potongan Harga Tetap"
+    PromotionType.PERCENTAGE_DISCOUNT -> "Potongan Persentase"
+    PromotionType.PRODUCT_DISCOUNT -> "Potongan Produk/Aroma"
+    PromotionType.FREE_REFILL -> "Gratis Isi Ulang/Parfum"
+    PromotionType.BONUS_FRAGRANCE -> "Bonus Aroma/Parfum"
+    PromotionType.MIN_PURCHASE_GIFT -> "Hadiah Minimal Belanja"
+    PromotionType.BUNDLING -> "Paket Bundling"
+    PromotionType.LOYALTY_REWARD -> "Hadiah Loyalitas"
+}
+
 internal fun StackingPolicy.promotionUiLabel(): String = when (this) {
-    StackingPolicy.NON_STACKABLE -> "Tidak Digabung (Disarankan)"
-    StackingPolicy.STACKABLE -> "Boleh Digabung"
+    StackingPolicy.NON_STACKABLE -> "Tidak dapat digabung (Disarankan)"
+    StackingPolicy.STACKABLE -> "Dapat digabung"
 }
 
 @Composable
@@ -61,7 +73,7 @@ fun PromotionFormDialog(
         modifier = Modifier.testTag("t17_promotion_form_dialog"),
         title = {
             Text(
-                text = if (state.editingId == null) "Tambah Aturan Promosi" else "Ubah Aturan Promosi",
+                text = if (state.editingId == null) "Buat Promosi" else "Ubah Promosi",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             )
         },
@@ -70,101 +82,69 @@ fun PromotionFormDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = state.name,
-                    onValueChange = { v -> onUpdate { it.copy(name = v) } },
-                    label = { Text("Nama Promosi") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("t17_promo_name_input")
-                )
+                // Bagian 1: Informasi Promosi
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Informasi Promosi",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
 
-                Text(
-                    text = "Jenis Promosi",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    PromotionType.entries.forEach { type ->
-                        FilterChip(
-                            selected = state.promotionType == type,
-                            onClick = {
-                                onUpdate { current ->
-                                    when (type) {
-                                        PromotionType.FIXED_DISCOUNT -> current.copy(
-                                            promotionType = type,
-                                            percentageRaw = "",
-                                            maxDiscountRaw = ""
-                                        )
-                                        PromotionType.PERCENTAGE_DISCOUNT -> current.copy(
-                                            promotionType = type,
-                                            fixedAmountRaw = ""
-                                        )
-                                        else -> current.copy(promotionType = type)
+                    OutlinedTextField(
+                        value = state.name,
+                        onValueChange = { v -> onUpdate { it.copy(name = v) } },
+                        label = { Text("Nama Promosi") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("t17_promo_name_input")
+                    )
+
+                    Text(
+                        text = "Bentuk Promosi",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PromotionType.entries.forEach { type ->
+                            FilterChip(
+                                selected = state.promotionType == type,
+                                onClick = {
+                                    onUpdate { current ->
+                                        when (type) {
+                                            PromotionType.FIXED_DISCOUNT -> current.copy(
+                                                promotionType = type,
+                                                percentageRaw = "",
+                                                maxDiscountRaw = ""
+                                            )
+                                            PromotionType.PERCENTAGE_DISCOUNT -> current.copy(
+                                                promotionType = type,
+                                                fixedAmountRaw = ""
+                                            )
+                                            else -> current.copy(promotionType = type)
+                                        }
                                     }
-                                }
-                            },
-                            label = { Text(type.displayLabel) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("t17_promo_type_${type.name.lowercase()}")
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Kebijakan Penggabungan",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                )
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val useHorizontalLayout = maxWidth >= 380.dp
-                    if (useHorizontalLayout) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StackingPolicy.entries.forEach { policy ->
-                                StackingPolicyOption(
-                                    label = policy.promotionUiLabel(),
-                                    isSelected = state.stackingPolicy == policy,
-                                    onClick = { onUpdate { it.copy(stackingPolicy = policy) } },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("t17_stacking_policy_${policy.name.lowercase()}")
-                                )
-                            }
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StackingPolicy.entries.forEach { policy ->
-                                StackingPolicyOption(
-                                    label = policy.promotionUiLabel(),
-                                    isSelected = state.stackingPolicy == policy,
-                                    onClick = { onUpdate { it.copy(stackingPolicy = policy) } },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("t17_stacking_policy_${policy.name.lowercase()}")
-                                )
-                            }
+                                },
+                                label = { Text(type.uiLabel()) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t17_promo_type_${type.name.lowercase()}")
+                            )
                         }
                     }
-                }
 
-                Text(
-                    text = "Tentukan manfaat promosi yang diterima pelanggan, seperti potongan harga, parfum gratis, produk bonus, atau poin.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    Text(
+                        text = "Tentukan manfaat yang diperoleh pelanggan, seperti potongan harga, isi ulang gratis, produk bonus, atau poin loyalitas.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 val showFixedInput = state.promotionType != PromotionType.PERCENTAGE_DISCOUNT ||
                     state.fixedAmountRaw.isNotBlank()
@@ -195,9 +175,9 @@ fun PromotionFormDialog(
                         label = {
                             Text(
                                 if (state.promotionType == PromotionType.FIXED_DISCOUNT) {
-                                    "Diskon Nominal (Rp)"
+                                    "Potongan Harga Tetap (Rp)"
                                 } else {
-                                    "Diskon Nominal (Rp, opsional)"
+                                    "Potongan Harga Tetap (Rp, opsional)"
                                 }
                             )
                         },
@@ -216,9 +196,9 @@ fun PromotionFormDialog(
                         label = {
                             Text(
                                 if (state.promotionType == PromotionType.PERCENTAGE_DISCOUNT) {
-                                    "Diskon Persen (0-100)"
+                                    "Potongan Persentase (0-100%)"
                                 } else {
-                                    "Diskon Persen (0-100, opsional)"
+                                    "Potongan Persentase (0-100%, opsional)"
                                 }
                             )
                         },
@@ -234,7 +214,7 @@ fun PromotionFormDialog(
                     OutlinedTextField(
                         value = state.maxDiscountRaw,
                         onValueChange = { v -> onUpdate { it.copy(maxDiscountRaw = v.filter(Char::isDigit)) } },
-                        label = { Text("Maks. Diskon (Rp, opsional)") },
+                        label = { Text("Maks. Potongan (Rp, opsional)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
@@ -320,110 +300,177 @@ fun PromotionFormDialog(
                     OutlinedTextField(
                         value = state.bonusLabel,
                         onValueChange = { v -> onUpdate { it.copy(bonusLabel = v) } },
-                        label = { Text("Label Bonus / Hadiah / Refill Gratis") },
+                        label = { Text("Label Bonus / Hadiah / Isi Ulang Gratis") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                OutlinedTextField(
-                    value = state.minSubtotalRaw,
-                    onValueChange = { v -> onUpdate { it.copy(minSubtotalRaw = v.filter(Char::isDigit)) } },
-                    label = { Text("Minimum Belanja (Rp)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                OutlinedTextField(
-                    value = state.minRefillMlRaw,
-                    onValueChange = { v -> onUpdate { it.copy(minRefillMlRaw = v.filter(Char::isDigit)) } },
-                    label = { Text("Minimum Refill (ml)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (showTargetProductsField) {
-                    OutlinedTextField(
-                        value = state.targetProductIdsRaw,
-                        onValueChange = { v -> onUpdate { it.copy(targetProductIdsRaw = v) } },
-                        label = { Text("ID Produk Sasaran (pisah koma)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                // Bagian 2: Ketentuan Promosi
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Ketentuan Promosi",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                }
 
-                if (showBundleProductsField) {
-                    OutlinedTextField(
-                        value = state.bundleProductIdsRaw,
-                        onValueChange = { v -> onUpdate { it.copy(bundleProductIdsRaw = v) } },
-                        label = { Text("ID Produk Bundle (min. 2, pisah koma)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        text = "Aturan Penggabungan",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
-                }
+                    Text(
+                        text = "Tentukan apakah manfaat promosi ini dapat digunakan bersama diskon atau promosi lainnya.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val useHorizontalLayout = maxWidth >= 380.dp
+                        if (useHorizontalLayout) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                StackingPolicy.entries.forEach { policy ->
+                                    StackingPolicyOption(
+                                        label = policy.promotionUiLabel(),
+                                        isSelected = state.stackingPolicy == policy,
+                                        onClick = { onUpdate { it.copy(stackingPolicy = policy) } },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("t17_stacking_policy_${policy.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                StackingPolicy.entries.forEach { policy ->
+                                    StackingPolicyOption(
+                                        label = policy.promotionUiLabel(),
+                                        isSelected = state.stackingPolicy == policy,
+                                        onClick = { onUpdate { it.copy(stackingPolicy = policy) } },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("t17_stacking_policy_${policy.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+                    }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = state.priorityRaw,
-                        onValueChange = { v -> onUpdate { it.copy(priorityRaw = v.filter { c -> c.isDigit() || c == '-' }) } },
-                        label = { Text("Prioritas") },
+                        value = state.minSubtotalRaw,
+                        onValueChange = { v -> onUpdate { it.copy(minSubtotalRaw = v.filter(Char::isDigit)) } },
+                        label = { Text("Minimal Belanja (Rp)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
+
                     OutlinedTextField(
-                        value = state.quotaRaw,
-                        onValueChange = { v -> onUpdate { it.copy(quotaRaw = v.filter(Char::isDigit)) } },
-                        label = { Text("Kuota Total") },
+                        value = state.minRefillMlRaw,
+                        onValueChange = { v -> onUpdate { it.copy(minRefillMlRaw = v.filter(Char::isDigit)) } },
+                        label = { Text("Minimal Isi Ulang (ml)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (showTargetProductsField) {
+                        OutlinedTextField(
+                            value = state.targetProductIdsRaw,
+                            onValueChange = { v -> onUpdate { it.copy(targetProductIdsRaw = v) } },
+                            label = { Text("ID Produk Sasaran (pisah koma)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    if (showBundleProductsField) {
+                        OutlinedTextField(
+                            value = state.bundleProductIdsRaw,
+                            onValueChange = { v -> onUpdate { it.copy(bundleProductIdsRaw = v) } },
+                            label = { Text("ID Produk Paket (min. 2, pisah koma)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Khusus Member Terdaftar", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = state.registeredCustomerOnly,
+                            onCheckedChange = { checked -> onUpdate { it.copy(registeredCustomerOnly = checked) } }
+                        )
+                    }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Bagian 3: Batas Penggunaan
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Batas Penggunaan",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.priorityRaw,
+                            onValueChange = { v -> onUpdate { it.copy(priorityRaw = v.filter { c -> c.isDigit() || c == '-' }) } },
+                            label = { Text("Prioritas") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = state.quotaRaw,
+                            onValueChange = { v -> onUpdate { it.copy(quotaRaw = v.filter(Char::isDigit)) } },
+                            label = { Text("Kuota Total") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
                     OutlinedTextField(
                         value = state.maxPerCustomerRaw,
                         onValueChange = { v -> onUpdate { it.copy(maxPerCustomerRaw = v.filter(Char::isDigit)) } },
-                        label = { Text("Maks/Pelanggan") },
+                        label = { Text("Batas Penggunaan per Pelanggan") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
+
                     OutlinedTextField(
                         value = state.durationDaysRaw,
                         onValueChange = { v -> onUpdate { it.copy(durationDaysRaw = v.filter(Char::isDigit)) } },
-                        label = { Text("Durasi (Hari)") },
+                        label = { Text("Lama Promosi (Hari)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Khusus Member Terdaftar", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = state.registeredCustomerOnly,
-                        onCheckedChange = { checked -> onUpdate { it.copy(registeredCustomerOnly = checked) } }
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Aktif", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = state.isActive,
-                        onCheckedChange = { checked -> onUpdate { it.copy(isActive = checked) } }
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Status Aktif", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = state.isActive,
+                            onCheckedChange = { checked -> onUpdate { it.copy(isActive = checked) } }
+                        )
+                    }
                 }
 
                 if (!state.errorMessage.isNullOrBlank()) {

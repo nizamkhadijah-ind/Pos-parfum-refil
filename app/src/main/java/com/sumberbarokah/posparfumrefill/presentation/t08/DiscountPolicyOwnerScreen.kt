@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -63,13 +62,13 @@ import java.time.ZoneId
 fun DiscountPolicyOwnerScreen(
     state: T08UiState,
     isWide: Boolean,
-    onRefresh: () -> Unit,
     onOpenCreate: () -> Unit,
     onOpenEdit: (DiscountPolicyRecord) -> Unit,
     onDeactivate: (String) -> Unit,
     onDismissBanner: () -> Unit,
     onUpdateForm: ((DiscountPolicyFormState) -> DiscountPolicyFormState) -> Unit,
     onToggleTargetProduct: (ProductId) -> Unit,
+    onSetHasNoEndDate: (Boolean) -> Unit,
     onApplyEndDatePresetDays: (Long?) -> Unit,
     onSubmitForm: () -> Unit,
     onCloseForm: () -> Unit,
@@ -117,7 +116,7 @@ fun DiscountPolicyOwnerScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Hanya akun OWNER yang dapat membuat, mengubah, atau menonaktifkan policy diskon.",
+                                text = "Hanya Pemilik Toko yang dapat membuat, mengubah, atau menonaktifkan aturan diskon.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -131,53 +130,43 @@ fun DiscountPolicyOwnerScreen(
                 T08BannerCard(banner = state.banner, onDismiss = onDismissBanner)
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Policy Diskon Dasar",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Maksimal 1 policy per transaksi (tanpa stacking). Diskon hanya memotong item sasaran.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.testTag("t08_refresh_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Muat ulang daftar policy diskon"
-                    )
-                }
+                Text(
+                    text = "Diskon Dasar",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Atur potongan harga produk dengan satu aturan diskon aktif per transaksi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            Button(
-                onClick = onOpenCreate,
-                colors = posPrimaryButtonColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("t08_create_policy_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Buat Policy Diskon Baru")
+            if (state.policies.isNotEmpty()) {
+                Button(
+                    onClick = onOpenCreate,
+                    colors = posPrimaryButtonColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("t08_create_policy_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Buat Aturan Diskon")
+                }
             }
 
             when {
-                state.isLoading -> {
+                state.isLoading && state.policies.isEmpty() -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -189,8 +178,20 @@ fun DiscountPolicyOwnerScreen(
                 }
                 state.policies.isEmpty() -> {
                     T05EmptyStateCard(
-                        title = "Belum Ada Policy Diskon",
-                        subtitle = "Tambahkan policy diskon nominal (FIXED) atau persentase (PERCENTAGE) lengkap dengan periode dan item sasaran.",
+                        title = "Belum Ada Aturan Diskon",
+                        subtitle = "Buat aturan diskon untuk memberikan potongan harga kepada pelanggan berdasarkan periode dan produk yang kamu tentukan.",
+                        action = {
+                            Button(
+                                onClick = onOpenCreate,
+                                colors = posPrimaryButtonColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("t08_create_policy_button")
+                            ) {
+                                Text("+ Buat Aturan Diskon")
+                            }
+                        },
                         testTag = "t08_empty_state"
                     )
                 }
@@ -217,6 +218,7 @@ fun DiscountPolicyOwnerScreen(
             targetOptions = state.targetProductOptions,
             onUpdateForm = onUpdateForm,
             onToggleTargetProduct = onToggleTargetProduct,
+            onSetHasNoEndDate = onSetHasNoEndDate,
             onApplyEndDatePresetDays = onApplyEndDatePresetDays,
             onSubmit = onSubmitForm,
             onDismiss = onCloseForm
@@ -237,14 +239,18 @@ private fun DiscountPolicyCard(
         .format(T08DiscountViewModel.DATE_FORMATTER)
     val endStr = policy.endsAtEpochMillis?.let {
         Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate().format(T08DiscountViewModel.DATE_FORMATTER)
-    } ?: "Tanpa batas"
+    } ?: "Tanpa Batas Waktu"
     val valueText = when (policy.discountType) {
         DiscountType.FIXED -> formatRupiahId(Rupiah(policy.value))
         DiscountType.PERCENTAGE -> "${policy.value}%"
     }
+    val typeLabel = when (policy.discountType) {
+        DiscountType.FIXED -> "Nominal Tetap"
+        DiscountType.PERCENTAGE -> "Persentase"
+    }
     val scopeText = when (policy.conditions.scope) {
-        DiscountTargetScope.ALL_SUPPORTED_ITEMS -> "Semua item yang didukung"
-        DiscountTargetScope.SELECTED_PRODUCTS -> "${policy.conditions.targetProductIds.size} produk terpilih"
+        DiscountTargetScope.ALL_SUPPORTED_ITEMS -> "Semua Produk"
+        DiscountTargetScope.SELECTED_PRODUCTS -> "${policy.conditions.targetProductIds.size} Produk Tertentu"
     }
 
     Surface(
@@ -275,7 +281,7 @@ private fun DiscountPolicyCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "$valueText (${policy.discountType.name})",
+                        text = "$valueText • $typeLabel",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -300,12 +306,12 @@ private fun DiscountPolicyCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Sasaran: $scopeText",
+                    text = "Produk: $scopeText",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Periode: $startStr s/d $endStr",
+                    text = "Masa Berlaku: $startStr s/d $endStr",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

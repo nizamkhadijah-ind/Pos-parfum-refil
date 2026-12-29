@@ -771,7 +771,6 @@ internal fun UsageLimitsScreen(
     isMutatingApproval: Boolean = false,
     t09Banner: T09Banner? = null,
     onDismissT09Banner: (() -> Unit)? = null,
-    onRefreshApprovals: (() -> Unit)? = null,
     onApproveUsage: ((String) -> Unit)? = null,
     onRejectUsage: ((String) -> Unit)? = null
 ) {
@@ -806,11 +805,10 @@ internal fun UsageLimitsScreen(
             )
         }
 
-        if (onRefreshApprovals != null && onApproveUsage != null && onRejectUsage != null) {
+        if (onApproveUsage != null && onRejectUsage != null) {
             T09OwnerPendingApprovalsCard(
                 approvals = pendingApprovals,
                 isMutating = isMutatingApproval,
-                onRefresh = onRefreshApprovals,
                 onApprove = onApproveUsage,
                 onReject = onRejectUsage
             )

@@ -48,6 +48,7 @@ data class DiscountPolicyFormState(
     val selectedProductIds: Set<ProductId> = emptySet(),
     val startDateRaw: String = "",
     val endDateRaw: String = "",
+    val hasNoEndDate: Boolean = false,
     val isActive: Boolean = true,
     val fieldErrors: Map<String, String> = emptyMap(),
     val isSaving: Boolean = false

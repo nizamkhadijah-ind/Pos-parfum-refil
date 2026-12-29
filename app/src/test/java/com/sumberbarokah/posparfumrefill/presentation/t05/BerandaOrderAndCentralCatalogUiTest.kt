@@ -559,7 +559,6 @@ class BerandaOrderAndCentralCatalogUiTest {
                         showAddItemDialog = true
                     ),
                     isWide = false,
-                    onRefresh = {},
                     onOpenAddItem = {},
                     onCloseAddItem = {},
                     onAddCatalogItem = { opt, type, qty, fillMl, wash ->

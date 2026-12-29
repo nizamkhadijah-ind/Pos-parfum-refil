@@ -358,7 +358,6 @@ class T12ReceiptFlowUiTest {
                 T11HistoryAndDetailScreen(
                     state = historyState,
                     isWide = false,
-                    onRefresh = {},
                     onSelectTransaction = {},
                     onCloseDetail = {},
                     onOpenRefundDialog = {},

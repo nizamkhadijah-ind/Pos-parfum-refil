@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,7 +79,6 @@ private val CASH_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern
 fun T10CashScreen(
     state: T10CashUiState,
     isWide: Boolean,
-    onRefresh: () -> Unit,
     onDismissBanner: () -> Unit,
     onUpdateOpeningCashRaw: (String) -> Unit,
     onSubmitOpenSession: () -> Unit,
@@ -108,32 +106,20 @@ fun T10CashScreen(
                 T10BannerCard(banner = banner, onDismiss = onDismissBanner)
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Buka dan Tutup Sesi Kas",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Catat kas awal, pergerakan kas, hitung kas ekspektasi (tunai saja), dan tutup shift.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.testTag("t10_refresh_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Muat ulang data sesi kas"
-                    )
-                }
+                Text(
+                    text = "Buka dan Tutup Sesi Kas",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Catat kas awal, pergerakan kas, hitung kas ekspektasi (tunai saja), dan tutup shift.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             if (state.isLoading && state.activeState == null) {
@@ -444,7 +430,7 @@ private fun CashSessionSummaryDetailSection(
     T05SectionGroup(
         title = "Rincian Sesi (${summary.session.cashierName})",
         subtitle = "Dibuka ${formatCashTime(summary.session.openedAtEpochMillis)}" +
-            (summary.session.closedAtEpochMillis?.let { " • Ditutup ${formatCashTime(it)}" } ?: " • Masih OPEN"),
+            (summary.session.closedAtEpochMillis?.let { " • Ditutup ${formatCashTime(it)}" } ?: " • Masih Aktif"),
         modifier = Modifier.testTag("t10_summary_detail_section")
     ) {
         Surface(
@@ -461,7 +447,7 @@ private fun CashSessionSummaryDetailSection(
             ) {
                 SummaryKeyValueRow("Kas Awal", formatRupiahId(summary.session.openingCash))
                 SummaryKeyValueRow(
-                    "Penjualan Tunai (CASH)",
+                    "Penjualan Tunai",
                     "+ ${formatRupiahId(summary.cashSalesTotal)}",
                     valueColor = posSuccessInkColor()
                 )
@@ -476,7 +462,7 @@ private fun CashSessionSummaryDetailSection(
                     valueColor = posWarningInkColor()
                 )
                 SummaryKeyValueRow(
-                    "Refund Tunai (CASH)",
+                    "Refund Tunai",
                     "- ${formatRupiahId(summary.cashRefundsTotal)}",
                     valueColor = posErrorInkColor()
                 )

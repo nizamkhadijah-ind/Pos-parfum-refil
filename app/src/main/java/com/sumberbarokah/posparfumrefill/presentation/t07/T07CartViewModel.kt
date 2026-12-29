@@ -180,7 +180,7 @@ class T07CartViewModel(
     ) {
         val cartId = _uiState.value.cartId ?: run {
             _uiState.update {
-                it.copy(banner = T07Banner("Keranjang aktif belum siap. Muat ulang halaman.", MessageSeverity.ERROR))
+                it.copy(banner = T07Banner("Keranjang aktif belum siap. Data sedang disegarkan otomatis.", MessageSeverity.ERROR))
             }
             return
         }

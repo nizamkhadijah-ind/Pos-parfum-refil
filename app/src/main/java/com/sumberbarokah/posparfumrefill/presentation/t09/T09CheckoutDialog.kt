@@ -1036,7 +1036,6 @@ fun T09OpenAttemptReconcileBanner(
 fun T09OwnerPendingApprovalsCard(
     approvals: List<StockUsageApprovalRecord>,
     isMutating: Boolean,
-    onRefresh: () -> Unit,
     onApprove: (String) -> Unit,
     onReject: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -1055,26 +1054,11 @@ fun T09OwnerPendingApprovalsCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Persetujuan Kelebihan Batas Kasir (${approvals.size})",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.testTag("t09_refresh_approvals_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Muat ulang permintaan persetujuan"
-                    )
-                }
-            }
+            Text(
+                text = "Persetujuan Kelebihan Batas Kasir (${approvals.size})",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.fillMaxWidth()
+            )
             if (approvals.isEmpty()) {
                 Text(
                     text = "Tidak ada permintaan pemakaian bahan yang menunggu persetujuan.",

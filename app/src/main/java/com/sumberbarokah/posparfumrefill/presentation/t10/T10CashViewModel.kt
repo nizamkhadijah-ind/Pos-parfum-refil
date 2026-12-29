@@ -178,7 +178,7 @@ class T10CashViewModel(
                                     T10Banner("Sesi kas dibuka. Kas awal tercatat.", MessageSeverity.SUCCESS)
                                 } else {
                                     T10Banner(
-                                        "Sesi kas dibuka, tetapi gagal memuat ulang data terbaru. Ketuk muat ulang.",
+                                        "Sesi kas dibuka, tetapi data terbaru belum tersinkron. Tampilan akan diperbarui otomatis.",
                                         MessageSeverity.WARNING
                                     )
                                 }
@@ -341,7 +341,7 @@ class T10CashViewModel(
                                     )
                                 } else {
                                     T10Banner(
-                                        "Pergerakan kas tersimpan, tetapi gagal memuat ulang data terbaru. Ketuk muat ulang.",
+                                        "Pergerakan kas tersimpan, tetapi data terbaru belum tersinkron. Tampilan akan diperbarui otomatis.",
                                         MessageSeverity.WARNING
                                     )
                                 }
@@ -466,7 +466,7 @@ class T10CashViewModel(
                                     )
                                 } else {
                                     T10Banner(
-                                        "Sesi kas ditutup, tetapi riwayat gagal dimuat ulang. Ketuk muat ulang.",
+                                        "Sesi kas ditutup, tetapi riwayat belum tersinkron. Tampilan akan diperbarui otomatis.",
                                         MessageSeverity.WARNING
                                     )
                                 }
@@ -588,7 +588,7 @@ class T10CashViewModel(
                                     )
                                 } else {
                                     T10Banner(
-                                        "Koreksi pemilik tersimpan, tetapi riwayat gagal dimuat ulang. Ketuk muat ulang.",
+                                        "Koreksi pemilik tersimpan, tetapi riwayat belum tersinkron. Tampilan akan diperbarui otomatis.",
                                         MessageSeverity.WARNING
                                     )
                                 }

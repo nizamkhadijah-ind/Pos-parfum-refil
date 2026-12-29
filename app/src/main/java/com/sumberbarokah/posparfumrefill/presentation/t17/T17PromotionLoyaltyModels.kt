@@ -32,7 +32,7 @@ data class T17Dependencies(
 
 enum class T17Tab(val label: String) {
     PROMOTIONS("Promosi"),
-    LOYALTY("Loyalitas & BISI")
+    LOYALTY("Program Loyalitas")
 }
 
 data class T17Banner(
@@ -123,7 +123,8 @@ data class T17UiState(
     val adjustPointsDialog: ManualPointAdjustDialogState? = null,
     val redeemPointsDialog: RedeemPointsDialogState? = null,
     val redeemBisiDialog: RedeemBisiDialogState? = null,
-    val banner: T17Banner? = null
+    val banner: T17Banner? = null,
+    val dataVersion: Int = 0
 ) {
     val hasOpenDialog: Boolean
         get() = promotionFormDialog != null ||

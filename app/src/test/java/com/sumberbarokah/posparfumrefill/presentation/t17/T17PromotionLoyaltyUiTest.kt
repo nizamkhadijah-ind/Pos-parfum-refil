@@ -69,7 +69,6 @@ class T17PromotionLoyaltyUiTest {
                 T17PromotionLoyaltyScreen(
                     state = T17UiState(isOwner = true, rules = listOf(sampleRule)),
                     onSelectTab = {},
-                    onRefresh = {},
                     onOpenCreatePromotion = {},
                     onOpenEditPromotion = {},
                     onTogglePromotionActive = {},
@@ -81,6 +80,8 @@ class T17PromotionLoyaltyUiTest {
         }
 
         composeRule.onNodeWithTag("t17_create_promotion_button").assertIsDisplayed()
+        composeRule.onNodeWithText("Program Loyalitas").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("t17_refresh_button").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("t17_promo_card_rule-1").assertIsDisplayed()
         composeRule.onNodeWithTag("t17_edit_promo_rule-1").assertIsDisplayed()
         composeRule.onNodeWithTag("t17_toggle_promo_rule-1").assertIsDisplayed()
@@ -94,7 +95,6 @@ class T17PromotionLoyaltyUiTest {
                 T17PromotionLoyaltyScreen(
                     state = T17UiState(isOwner = false, rules = listOf(sampleRule)),
                     onSelectTab = {},
-                    onRefresh = {},
                     onOpenCreatePromotion = {},
                     onOpenEditPromotion = {},
                     onTogglePromotionActive = {},
@@ -159,7 +159,6 @@ class T17PromotionLoyaltyUiTest {
                         configForm = LoyaltyConfigFormState(bisiMaxFreeRefillMlRaw = "")
                     ),
                     onSelectTab = {},
-                    onRefresh = {},
                     onOpenCreatePromotion = {},
                     onOpenEditPromotion = {},
                     onTogglePromotionActive = {},
@@ -185,7 +184,6 @@ class T17PromotionLoyaltyUiTest {
                         configForm = LoyaltyConfigFormState(bisiMaxFreeRefillMlRaw = "30")
                     ),
                     onSelectTab = {},
-                    onRefresh = {},
                     onOpenCreatePromotion = {},
                     onOpenEditPromotion = {},
                     onTogglePromotionActive = {},
@@ -284,12 +282,24 @@ class T17PromotionLoyaltyUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Tidak Digabung (Disarankan)").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Boleh Digabung").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Buat Promosi").assertIsDisplayed()
+        composeRule.onNodeWithText("Informasi Promosi").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bentuk Promosi").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Potongan Harga Tetap").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Potongan Persentase").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(
-            "Tentukan manfaat promosi yang diterima pelanggan, seperti potongan harga, parfum gratis, produk bonus, atau poin."
+            "Tentukan manfaat yang diperoleh pelanggan, seperti potongan harga, isi ulang gratis, produk bonus, atau poin loyalitas."
         ).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("t17_promo_fixed_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Ketentuan Promosi").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Aturan Penggabungan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Tidak dapat digabung (Disarankan)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Dapat digabung").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Minimal Belanja (Rp)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Minimal Isi Ulang (ml)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Batas Penggunaan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Batas Penggunaan per Pelanggan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Lama Promosi (Hari)").performScrollTo().assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("t17_promo_pct_input").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("t17_promo_max_discount_input").fetchSemanticsNodes().size)
     }

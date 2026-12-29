@@ -101,7 +101,7 @@ fun MethanolWashConfigScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Hanya akun OWNER yang dapat membuka dan mengubah pengaturan layanan cuci botol metanol.",
+                                text = "Hanya Pemilik Toko yang dapat membuka dan mengubah pengaturan layanan cuci botol metanol.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -281,7 +281,7 @@ fun MethanolWashConfigScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Text(
-                    text = "Catatan: Perubahan konfigurasi hanya berlaku untuk pilihan cuci botol baru. Snapshot keranjang yang sudah tersimpan tidak ikut berubah. Pengurangan stok dan pencatatan HPP metanol dilakukan atomik saat checkout (T09).",
+                    text = "Catatan: Perubahan konfigurasi hanya berlaku untuk pilihan cuci botol baru. Snapshot keranjang yang sudah tersimpan tidak ikut berubah. Pengurangan stok dan pencatatan HPP metanol dilakukan otomatis saat checkout.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp)

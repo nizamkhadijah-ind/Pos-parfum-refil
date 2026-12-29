@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,7 +70,6 @@ import java.time.format.DateTimeFormatter
 fun T11HistoryAndDetailScreen(
     state: T11RefundUiState,
     isWide: Boolean,
-    onRefresh: () -> Unit,
     onSelectTransaction: (String) -> Unit,
     onCloseDetail: () -> Unit,
     onOpenRefundDialog: () -> Unit,
@@ -91,7 +89,6 @@ fun T11HistoryAndDetailScreen(
         Row(modifier = modifier.fillMaxSize().testTag("t11_history_screen")) {
             TransactionHistoryListPane(
                 state = state,
-                onRefresh = onRefresh,
                 onSelectTransaction = onSelectTransaction,
                 onDismissBanner = onDismissBanner,
                 onSearchQueryChange = onSearchQueryChange,
@@ -124,7 +121,7 @@ fun T11HistoryAndDetailScreen(
                 ) {
                     T05EmptyStateCard(
                         title = "Pilih Transaksi",
-                        subtitle = "Ketuk salah satu transaksi di sebelah kiri untuk melihat detail snapshot, riwayat refund, dan tindakan refund OWNER.",
+                        subtitle = "Ketuk salah satu transaksi di sebelah kiri untuk melihat detail transaksi, riwayat refund, dan tindakan refund.",
                         testTag = "t11_detail_placeholder"
                     )
                 }
@@ -143,7 +140,6 @@ fun T11HistoryAndDetailScreen(
     } else {
         TransactionHistoryListPane(
             state = state,
-            onRefresh = onRefresh,
             onSelectTransaction = onSelectTransaction,
             onDismissBanner = onDismissBanner,
             onSearchQueryChange = onSearchQueryChange,
@@ -161,7 +157,6 @@ fun T11HistoryAndDetailScreen(
 @Composable
 private fun TransactionHistoryListPane(
     state: T11RefundUiState,
-    onRefresh: () -> Unit,
     onSelectTransaction: (String) -> Unit,
     onDismissBanner: () -> Unit,
     onSearchQueryChange: ((String) -> Unit)? = null,
@@ -187,7 +182,7 @@ private fun TransactionHistoryListPane(
                 )
                 Text(
                     text = if (state.canCreateRefund) {
-                        "Lihat transaksi selesai, cetak struk, & kelola refund OWNER"
+                        "Lihat transaksi selesai, cetak struk, & kelola refund"
                     } else {
                         "Cari riwayat transaksi toko & buka struk (refund khusus Pemilik)"
                     },
@@ -204,16 +199,6 @@ private fun TransactionHistoryListPane(
                 ) {
                     Text("Reset")
                 }
-            }
-            IconButton(
-                onClick = onRefresh,
-                modifier = Modifier.testTag("t11_history_refresh_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Muat ulang riwayat transaksi",
-                    modifier = Modifier.size(22.dp)
-                )
             }
         }
 
@@ -592,7 +577,7 @@ private fun TransactionDetailPane(
                     .heightIn(min = 48.dp)
                     .testTag("t11_open_refund_button")
             ) {
-                Text("Buat Refund (OWNER)")
+                Text("Buat Refund")
             }
         }
 

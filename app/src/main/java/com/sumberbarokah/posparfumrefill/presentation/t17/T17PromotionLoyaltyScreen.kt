@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,7 +54,6 @@ import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 fun T17PromotionLoyaltyScreen(
     state: T17UiState,
     onSelectTab: (T17Tab) -> Unit,
-    onRefresh: () -> Unit,
     onOpenCreatePromotion: () -> Unit,
     onOpenEditPromotion: (PromotionRuleRecord) -> Unit,
     onTogglePromotionActive: (PromotionRuleRecord) -> Unit,
@@ -81,25 +79,17 @@ fun T17PromotionLoyaltyScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    T17Tab.entries.forEach { tab ->
-                        FilterChip(
-                            selected = state.selectedTab == tab,
-                            onClick = { onSelectTab(tab) },
-                            label = { Text(tab.label) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("t17_tab_${tab.name.lowercase()}")
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.testTag("t17_refresh_button")
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Muat ulang promosi dan loyalitas")
+                T17Tab.entries.forEach { tab ->
+                    FilterChip(
+                        selected = state.selectedTab == tab,
+                        onClick = { onSelectTab(tab) },
+                        label = { Text(tab.label) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("t17_tab_${tab.name.lowercase()}")
+                    )
                 }
             }
 
@@ -123,7 +113,7 @@ fun T17PromotionLoyaltyScreen(
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = "Mode baca-saja Kasir. Promosi diterapkan otomatis saat checkout dan hanya OWNER yang dapat mengubah aturan.",
+                            text = "Mode baca-saja Kasir. Promosi diterapkan otomatis saat transaksi dan hanya Pemilik Toko yang dapat mengubah aturan.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -157,7 +147,7 @@ fun T17PromotionLoyaltyScreen(
                 }
             }
 
-            if (state.isLoading) {
+            if (state.isLoading && state.rules.isEmpty() && state.loyaltyConfig == null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -204,7 +194,7 @@ private fun PromotionsTabContent(
         ) {
             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Tambah Aturan Promosi")
+            Text("Buat Promosi")
         }
     }
 
@@ -220,7 +210,7 @@ private fun PromotionsTabContent(
             ) {
                 Icon(Icons.Rounded.Info, contentDescription = null)
                 Text(
-                    text = "Belum ada aturan promosi. Promosi aktif dievaluasi otomatis saat checkout tanpa stacking secara bawaan.",
+                    text = "Belum ada promosi aktif. Buat promosi untuk memberikan potongan harga, isi ulang gratis, atau poin loyalitas otomatis kepada pelanggan.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -251,7 +241,7 @@ private fun PromotionsTabContent(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    text = "${rule.promotionType.displayLabel} • ${rule.stackingPolicy.promotionUiLabel()}",
+                                    text = "${rule.promotionType.uiLabel()} • ${rule.stackingPolicy.promotionUiLabel()}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -265,11 +255,11 @@ private fun PromotionsTabContent(
 
                         val benefitSummary = buildString {
                             if (rule.benefit.fixedAmountRupiah > 0L) {
-                                append("Diskon ").append(formatRupiahId(Rupiah(rule.benefit.fixedAmountRupiah)))
+                                append("Potongan ").append(formatRupiahId(Rupiah(rule.benefit.fixedAmountRupiah)))
                             }
                             if (rule.benefit.percentagePoints > 0) {
                                 if (isNotEmpty()) append(" • ")
-                                append("Diskon ${rule.benefit.percentagePoints}%")
+                                append("Potongan ${rule.benefit.percentagePoints}%")
                             }
                             if (rule.benefit.bonusQuantityMl > 0 && rule.benefit.bonusProductId == null) {
                                 if (isNotEmpty()) append(" • ")

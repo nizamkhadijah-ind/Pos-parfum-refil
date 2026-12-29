@@ -56,9 +56,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -440,7 +444,7 @@ fun T05RootScreen(
     fun showOwnerOnlyNotice(featureName: String) {
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar("Menu $featureName khusus untuk Pemilik Toko (OWNER).")
+            snackbarHostState.showSnackbar("Menu $featureName khusus untuk Pemilik Toko.")
         }
     }
 
@@ -502,6 +506,76 @@ fun T05RootScreen(
 
     LaunchedEffect(t07State?.cartId, t09ViewModel) {
         t09ViewModel?.refreshOpenAttemptForCart(t07State?.cartId)
+    }
+
+    fun refreshVisibleTransactionModule() {
+        when (destination) {
+            MainWorkspaceDestination.TRANSAKSI -> {
+                t07ViewModel?.refreshOperationalData()
+                t09ViewModel?.refreshOpenAttemptForCart(t07State?.cartId)
+            }
+            MainWorkspaceDestination.RIWAYAT -> {
+                t11ViewModel?.loadTransactions()
+            }
+            MainWorkspaceDestination.LAINNYA -> {
+                when (lainnyaSubScreen) {
+                    LainnyaSubScreen.CATEGORY_DETAIL -> {
+                        if (selectedLainnyaCategory == LainnyaCategory.TRANSACTIONS_SERVICES) {
+                            t07ViewModel?.refreshOperationalData()
+                            if (state.isOwner) t08ViewModel?.loadOwnerData()
+                            t17ViewModel?.loadAll()
+                            t10ViewModel?.loadAll()
+                        }
+                    }
+                    LainnyaSubScreen.DISCOUNTS -> if (state.isOwner) t08ViewModel?.loadOwnerData()
+                    LainnyaSubScreen.PROMOTIONS_LOYALTY -> t17ViewModel?.loadAll()
+                    LainnyaSubScreen.METHANOL_WASH_CONFIG -> t07ViewModel?.refreshOperationalData()
+                    LainnyaSubScreen.CASH_SESSION -> t10ViewModel?.loadAll()
+                    LainnyaSubScreen.USAGE_LIMITS -> t09ViewModel?.loadPendingApprovals()
+                    else -> Unit
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(destination, lainnyaSubScreen, selectedLainnyaCategory) {
+        refreshVisibleTransactionModule()
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, destination, lainnyaSubScreen, selectedLainnyaCategory) {
+        var skippedInitialResume = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (skippedInitialResume) {
+                    refreshVisibleTransactionModule()
+                } else {
+                    skippedInitialResume = true
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(t08State?.dataVersion, t17State?.dataVersion) {
+        val t08Ver = t08State?.dataVersion ?: 0
+        val t17Ver = t17State?.dataVersion ?: 0
+        if (t08Ver > 0 || t17Ver > 0) {
+            t07ViewModel?.refreshOperationalData()
+            val mappedLines = t07State?.cartLines.orEmpty().mapIndexed { index, line ->
+                DiscountCartLineInput(
+                    cartLineId = line.id,
+                    productId = line.productId,
+                    lineOrder = index,
+                    lineSubtotal = line.subtotal
+                )
+            }
+            t08ViewModel?.evaluateForCart(mappedLines)
+        }
     }
 
     fun isBottomDestinationEnabled(dest: MainWorkspaceDestination): Boolean =
@@ -592,8 +666,8 @@ fun T05RootScreen(
                 when (target) {
                     LainnyaSubScreen.RECIPES -> "Resep Racikan"
                     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
-                    LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
-                    LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
+                    LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis"
+                    LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar"
                     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
                     LainnyaSubScreen.PURCHASES -> "Catat Pembelian"
                     LainnyaSubScreen.STOCK_INVENTORY -> "Manajemen Stok"
@@ -1287,7 +1361,11 @@ fun T05RootScreen(
                                             },
                                             discountsSubtitle = t08State?.takeIf { state.isOwner }?.let { ds ->
                                                 val activeCount = ds.policies.count { it.isActive }
-                                                "$activeCount policy aktif • tanpa stacking"
+                                                if (activeCount == 0) {
+                                                    "Belum ada aturan diskon aktif."
+                                                } else {
+                                                    "$activeCount aturan diskon aktif"
+                                                }
                                             },
                                             onOpenPromotionsLoyalty = if (t17ViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.PROMOTIONS_LOYALTY, preserveCategory = true) }
@@ -1296,7 +1374,11 @@ fun T05RootScreen(
                                             },
                                             promotionsLoyaltySubtitle = t17State?.let { ts ->
                                                 val activeCount = ts.rules.count { it.isActive }
-                                                "$activeCount promo aktif • BISI & poin"
+                                                if (activeCount == 0) {
+                                                    "Belum ada promosi aktif."
+                                                } else {
+                                                    "$activeCount promosi aktif • Poin & loyalitas"
+                                                }
                                             },
                                             onOpenCashSession = if (t10ViewModel != null) {
                                                 { openLainnyaSubScreen(LainnyaSubScreen.CASH_SESSION, preserveCategory = true) }
@@ -1307,7 +1389,7 @@ fun T05RootScreen(
                                                 when {
                                                     cs.ownActiveSummary != null -> "Sesi aktif • Ekspektasi ${formatRupiahId(cs.ownActiveSummary!!.expectedCash)}"
                                                     cs.activeState?.lockingOpenSession != null -> "Terkunci oleh ${cs.activeState!!.lockingOpenSession!!.cashierName}"
-                                                    else -> "Buka kas awal, kas masuk/keluar, ekspektasi tunai, dan tutup shift"
+                                                    else -> "Kelola pembukaan kas, pergerakan kas, dan penutupan sesi kasir."
                                                 }
                                             },
                                             onOpenQrActivation = onOpenQrActivation,
@@ -1490,7 +1572,6 @@ fun T05RootScreen(
                                             isMutatingApproval = t09State?.isMutatingApproval == true,
                                             t09Banner = t09State?.banner,
                                             onDismissT09Banner = t09ViewModel?.let { vm -> vm::clearBanner },
-                                            onRefreshApprovals = t09ViewModel?.let { vm -> vm::loadPendingApprovals },
                                             onApproveUsage = t09ViewModel?.let { vm ->
                                                 { approvalId -> vm.decideApproval(approvalId, approve = true) }
                                             },
@@ -1518,13 +1599,13 @@ fun T05RootScreen(
                                         DiscountPolicyOwnerScreen(
                                             state = t08State,
                                             isWide = isWide,
-                                            onRefresh = t08ViewModel::loadOwnerData,
                                             onOpenCreate = t08ViewModel::openCreateForm,
                                             onOpenEdit = t08ViewModel::openEditForm,
                                             onDeactivate = t08ViewModel::deactivatePolicy,
                                             onDismissBanner = t08ViewModel::clearBanner,
                                             onUpdateForm = t08ViewModel::updateForm,
                                             onToggleTargetProduct = t08ViewModel::toggleTargetProduct,
+                                            onSetHasNoEndDate = t08ViewModel::setHasNoEndDate,
                                             onApplyEndDatePresetDays = t08ViewModel::applyEndDatePresetDays,
                                             onSubmitForm = t08ViewModel::submitForm,
                                             onCloseForm = t08ViewModel::closeForm
@@ -1537,7 +1618,6 @@ fun T05RootScreen(
                                         T17PromotionLoyaltyScreen(
                                             state = t17State,
                                             onSelectTab = t17ViewModel::selectTab,
-                                            onRefresh = t17ViewModel::loadAll,
                                             onOpenCreatePromotion = t17ViewModel::openCreatePromotionDialog,
                                             onOpenEditPromotion = t17ViewModel::openEditPromotionDialog,
                                             onTogglePromotionActive = t17ViewModel::togglePromotionActive,
@@ -1704,7 +1784,6 @@ fun T05RootScreen(
                                         T10CashScreen(
                                             state = t10State,
                                             isWide = isWide,
-                                            onRefresh = { t10ViewModel.loadAll() },
                                             onDismissBanner = t10ViewModel::clearBanner,
                                             onUpdateOpeningCashRaw = t10ViewModel::updateOpeningCashRaw,
                                             onSubmitOpenSession = t10ViewModel::submitOpenCashSession,
@@ -1812,14 +1891,11 @@ fun T05RootScreen(
                                     t10ViewModel?.loadAll()
                                     t11ViewModel?.loadTransactions()
                                     t14ViewModel?.loadReport()
+                                    t17ViewModel?.loadAll()
                                 }
                                 T07CartScreen(
                                     state = t07State,
                                     isWide = isWide,
-                                    onRefresh = {
-                                        t07ViewModel.loadAll()
-                                        t09ViewModel?.refreshOpenAttemptForCart(t07State.cartId)
-                                    },
                                     onOpenAddItem = t07ViewModel::openAddItemDialog,
                                     onCloseAddItem = t07ViewModel::closeAddItemDialog,
                                     onAddCatalogItem = t07ViewModel::addCatalogItemToCart,
@@ -1868,7 +1944,6 @@ fun T05RootScreen(
                                 T11HistoryAndDetailScreen(
                                     state = t11State,
                                     isWide = isWide,
-                                    onRefresh = { t11ViewModel.loadTransactions(forceRefresh = true) },
                                     onSelectTransaction = t11ViewModel::openTransactionDetail,
                                     onCloseDetail = t11ViewModel::closeTransactionDetail,
                                     onOpenRefundDialog = t11ViewModel::openRefundDialog,
@@ -2263,6 +2338,7 @@ fun T05RootScreen(
                         t10ViewModel?.loadAll()
                         t11ViewModel?.loadTransactions()
                         t14ViewModel?.loadReport()
+                        t17ViewModel?.loadAll()
                     }
                 )
             },
@@ -2732,8 +2808,8 @@ private fun lainnyaSubScreenTitle(
     LainnyaSubScreen.CATALOG -> "Katalog & Harga Jual"
     LainnyaSubScreen.RECIPES -> "Resep Racikan"
     LainnyaSubScreen.USAGE_LIMITS -> "Batas Pemakaian Bahan"
-    LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis (T07)"
-    LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar (OWNER)"
+    LainnyaSubScreen.METHANOL_WASH_CONFIG -> "Cuci Botol Gratis"
+    LainnyaSubScreen.DISCOUNTS -> "Diskon Dasar"
     LainnyaSubScreen.USERS -> "Pengguna & Hak Akses"
     LainnyaSubScreen.PURCHASES -> "Catat Pembelian"
     LainnyaSubScreen.STOCK_INVENTORY -> "Manajemen Stok"
