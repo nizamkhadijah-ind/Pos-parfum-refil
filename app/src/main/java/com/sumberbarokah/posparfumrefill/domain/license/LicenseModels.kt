@@ -175,6 +175,17 @@ data class PendingQrRequest(
  * Payload respons QR lisensi bertanda tangan dari Administrator Platform.
  * Seluruh masa berlaku menggunakan tanggal absolut (validUntilEpochMillis), bukan "+30 hari".
  */
+data class QrCatalogKeyEnvelope(
+    val envelopeVersion: String,
+    val adminEphemeralPublicKeySpkiB64Url: String,
+    val saltB64Url: String,
+    val ivB64Url: String,
+    val ciphertextWithTagB64Url: String,
+    val catalogVersion: String,
+    val catalogAssetSha256: String,
+    val keyFingerprintSha256: String,
+)
+
 data class QrLicenseResponse(
     val schemaVersion: String,
     val responseId: String,
@@ -195,7 +206,8 @@ data class QrLicenseResponse(
     val signature: ByteArray,
     val catalogVersion: String? = null,
     val catalogAssetSha256: String? = null,
-    val catalogKeyB64: String? = null
+    val catalogKeyB64: String? = null,
+    val catalogEnvelope: QrCatalogKeyEnvelope? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -219,7 +231,8 @@ data class QrLicenseResponse(
             signature.contentEquals(other.signature) &&
             catalogVersion == other.catalogVersion &&
             catalogAssetSha256 == other.catalogAssetSha256 &&
-            catalogKeyB64 == other.catalogKeyB64
+            catalogKeyB64 == other.catalogKeyB64 &&
+            catalogEnvelope == other.catalogEnvelope
     }
 
     override fun hashCode(): Int {
@@ -236,7 +249,7 @@ data class QrLicenseResponse(
         "QrLicenseResponse(responseId=$responseId, requestId=$requestId, productId=$productId, " +
             "tenantId=${tenantId.value}, deviceId=${deviceId.value}, planCode=$planCode, " +
             "subscriptionStatus=$subscriptionStatus, sequenceNumber=$sequenceNumber, keyId=$keyId, " +
-            "catalogVersion=$catalogVersion, catalogKey=[REDACTED], signature=[REDACTED])"
+            "catalogVersion=$catalogVersion, catalogKey=[REDACTED], catalogEnvelope=[REDACTED], signature=[REDACTED])"
 }
 
 /**
