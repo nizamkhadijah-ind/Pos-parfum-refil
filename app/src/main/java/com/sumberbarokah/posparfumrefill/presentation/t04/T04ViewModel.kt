@@ -7,6 +7,7 @@ import com.sumberbarokah.posparfumrefill.domain.license.LicensePolicyEvaluator
 import com.sumberbarokah.posparfumrefill.domain.license.PendingQrRequest
 import com.sumberbarokah.posparfumrefill.domain.license.QrPayloadSerializer
 import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
+import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.TenantId
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
@@ -342,7 +343,134 @@ class T04ViewModel(
 
     // --- QR Activation & Revalidation ---
 
+    fun startDemoTrialOnboarding() {
+        val current = _uiState.value
+        if (current.hasUsedDemo) {
+            _uiState.update {
+                it.copy(
+                    banner = FeedbackBanner(
+                        message = "Masa percobaan demo 14 hari sudah pernah digunakan untuk toko ini.",
+                        severity = MessageSeverity.ERROR,
+                        errorCode = ErrorCode.PERMISSION_DENIED
+                    )
+                )
+            }
+            return
+        }
+        val currentDeps = deps
+        val clockNow = currentDeps?.clockProvider?.invoke() ?: current.currentTimeEpochMillis
+        val existingPending = current.pendingQr
+        val hasValidDemoQr = existingPending != null &&
+            !existingPending.isUsed &&
+            clockNow < existingPending.expiresAtEpochMillis &&
+            existingPending.pendingRequest.requestType == QrRequestType.ACTIVATE_TRIAL
+
+        _uiState.update {
+            it.copy(
+                onboardingActivationStep = OnboardingActivationStep.DEMO_QR,
+                selectedQrRequestType = QrRequestType.ACTIVATE_TRIAL,
+                qrGenerationError = null,
+                banner = null
+            )
+        }
+        if (!hasValidDemoQr && currentDeps != null) {
+            generateQrRequest()
+        }
+    }
+
+    fun startPaidLicenseOnboarding() {
+        val current = _uiState.value
+        val currentDeps = deps
+        val clockNow = currentDeps?.clockProvider?.invoke() ?: current.currentTimeEpochMillis
+        val existingPending = current.pendingQr
+        val hasValidPaidQr = existingPending != null &&
+            !existingPending.isUsed &&
+            clockNow < existingPending.expiresAtEpochMillis &&
+            existingPending.pendingRequest.requestType == QrRequestType.ACTIVATE_LICENSE
+
+        _uiState.update {
+            it.copy(
+                onboardingActivationStep = OnboardingActivationStep.PAID_QR,
+                selectedQrRequestType = QrRequestType.ACTIVATE_LICENSE,
+                qrGenerationError = null,
+                banner = null
+            )
+        }
+        if (!hasValidPaidQr && currentDeps != null) {
+            generateQrRequest()
+        }
+    }
+
+    fun backToOnboardingActivationChoice() {
+        _uiState.update {
+            it.copy(
+                onboardingActivationStep = OnboardingActivationStep.CHOICE,
+                qrGenerationError = null,
+                banner = null
+            )
+        }
+    }
+
+    fun startPaidSubscriptionFromManagement() {
+        val current = _uiState.value
+        val currentDeps = deps
+        val clockNow = currentDeps?.clockProvider?.invoke() ?: current.currentTimeEpochMillis
+        val existingPending = current.pendingQr
+        val hasValidPaidQr = existingPending != null &&
+            !existingPending.isUsed &&
+            clockNow < existingPending.expiresAtEpochMillis &&
+            existingPending.pendingRequest.requestType == QrRequestType.ACTIVATE_LICENSE
+
+        _uiState.update {
+            it.copy(
+                selectedQrRequestType = QrRequestType.ACTIVATE_LICENSE,
+                qrGenerationError = null,
+                banner = null
+            )
+        }
+        if (!hasValidPaidQr && currentDeps != null) {
+            generateQrRequest()
+        }
+    }
+
+    fun continueToLoginAfterDemo() {
+        if (!_uiState.value.canNavigateToLogin) {
+            _uiState.update {
+                it.copy(
+                    currentScreen = T04Screen.DEVICE_ACTIVATION,
+                    demoSuccessUi = null,
+                    banner = FeedbackBanner(
+                        message = "Perangkat dan lisensi belum terverifikasi. Selesaikan aktivasi QR terlebih dahulu.",
+                        severity = MessageSeverity.WARNING,
+                        errorCode = ErrorCode.QR_BINDING_MISMATCH
+                    )
+                )
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                currentScreen = T04Screen.LOGIN,
+                demoSuccessUi = null,
+                returnScreenFromActivation = null,
+                banner = null
+            )
+        }
+    }
+
     fun selectQrRequestType(type: QrRequestType) {
+        if (type == QrRequestType.ACTIVATE_TRIAL && _uiState.value.hasUsedDemo) {
+            _uiState.update {
+                it.copy(
+                    banner = FeedbackBanner(
+                        message = "Masa percobaan demo 14 hari sudah pernah digunakan untuk toko ini.",
+                        severity = MessageSeverity.ERROR,
+                        errorCode = ErrorCode.PERMISSION_DENIED
+                    )
+                )
+            }
+            return
+        }
         _uiState.update {
             it.copy(
                 selectedQrRequestType = type,
@@ -359,8 +487,8 @@ class T04ViewModel(
                 qrVerificationStatus = if (value.isNotBlank() && it.qrVerificationStatus?.state == QrVerificationResultState.FAILED) {
                     QrVerificationStatusUi(
                         state = QrVerificationResultState.WAITING,
-                        title = "Menunggu Verifikasi",
-                        detail = "Tekan Verifikasi Balasan untuk memproses kode yang dimasukkan."
+                        title = "Menunggu kode balasan.",
+                        detail = "Tekan Verifikasi Aktivasi untuk memproses kode yang dimasukkan."
                     )
                 } else {
                     it.qrVerificationStatus
@@ -381,8 +509,8 @@ class T04ViewModel(
                 banner = null,
                 qrVerificationStatus = QrVerificationStatusUi(
                     state = QrVerificationResultState.WAITING,
-                    title = "Kode QR Terbaca",
-                    detail = "Kode balasan berhasil dipindai. Tekan Verifikasi Balasan untuk menerapkan."
+                    title = "Menunggu kode balasan.",
+                    detail = "Kode balasan berhasil dipindai. Tekan Verifikasi Aktivasi untuk menerapkan."
                 )
             )
         }
@@ -424,6 +552,21 @@ class T04ViewModel(
         }
 
         val requestType = _uiState.value.selectedQrRequestType
+        if (requestType == QrRequestType.ACTIVATE_TRIAL && _uiState.value.hasUsedDemo) {
+            val message = "Masa percobaan demo 14 hari sudah pernah digunakan untuk toko ini."
+            _uiState.update {
+                it.copy(
+                    qrGenerationError = message,
+                    banner = FeedbackBanner(
+                        message = message,
+                        severity = MessageSeverity.ERROR,
+                        errorCode = ErrorCode.PERMISSION_DENIED
+                    )
+                )
+            }
+            return
+        }
+
         val existingPending = _uiState.value.pendingQr
         val currentClock = currentDeps.clockProvider()
         if (existingPending != null &&
@@ -506,7 +649,7 @@ class T04ViewModel(
                             ),
                             qrVerificationStatus = QrVerificationStatusUi(
                                 state = QrVerificationResultState.WAITING,
-                                title = "Menunggu Balasan",
+                                title = "Menunggu kode balasan.",
                                 detail = "Pindai QR di atas di aplikasi Administrator, lalu masukkan balasan di sini."
                             ),
                             banner = FeedbackBanner(
@@ -570,13 +713,14 @@ class T04ViewModel(
                 banner = null,
                 qrVerificationStatus = QrVerificationStatusUi(
                     state = QrVerificationResultState.VERIFYING,
-                    title = "Memverifikasi Balasan",
+                    title = "Memeriksa kode balasan...",
                     detail = "Sedang memeriksa tanda tangan dan kecocokan balasan administrator..."
                 )
             )
         }
 
         viewModelScope.launch {
+            val wasAuthenticated = _uiState.value.activeSession != null
             val actorId = _uiState.value.activeSession?.userId
             val result = withContext(ioDispatcher) {
                 currentDeps.verifyAndApplyQrResponseUseCase.executeWire(
@@ -602,9 +746,9 @@ class T04ViewModel(
                                     QrVerificationResultState.FAILED
                                 },
                                 title = when {
-                                    isExpired -> "Kedaluwarsa"
-                                    isReplay -> "Sudah Digunakan"
-                                    else -> "Verifikasi Gagal"
+                                    isExpired -> "Kode balasan sudah kedaluwarsa."
+                                    isReplay -> "Permintaan sudah pernah digunakan."
+                                    else -> "Kode balasan tidak valid."
                                 },
                                 detail = result.safeMessage
                             ),
@@ -617,6 +761,9 @@ class T04ViewModel(
                     }
                 }
                 is DomainResult.Success -> {
+                    val isInitialDemoActivation = !wasAuthenticated &&
+                        pending.requestType == QrRequestType.ACTIVATE_TRIAL &&
+                        result.data.subscriptionStatus == SubscriptionStatus.DEMO
                     _uiState.update {
                         it.copy(
                             pendingQr = null,
@@ -625,17 +772,22 @@ class T04ViewModel(
                             qrResponseInput = "",
                             qrVerificationStatus = QrVerificationStatusUi(
                                 state = QrVerificationResultState.SUCCESS,
-                                title = "Berhasil",
+                                title = "Aktivasi berhasil.",
                                 detail = "Perangkat dan lisensi berhasil diverifikasi."
                             )
                         )
                     }
                     refreshLocalState(
-                        preserveSession = _uiState.value.activeSession != null,
-                        bannerAfter = FeedbackBanner(
-                            message = "Lisensi dan pengikatan perangkat berhasil diverifikasi.",
-                            severity = MessageSeverity.SUCCESS
-                        )
+                        preserveSession = wasAuthenticated,
+                        routeToDemoSuccess = isInitialDemoActivation,
+                        bannerAfter = if (isInitialDemoActivation) {
+                            null
+                        } else {
+                            FeedbackBanner(
+                                message = "Lisensi dan pengikatan perangkat berhasil diverifikasi.",
+                                severity = MessageSeverity.SUCCESS
+                            )
+                        }
                     )
                 }
             }
@@ -678,13 +830,14 @@ class T04ViewModel(
                 banner = null,
                 qrVerificationStatus = QrVerificationStatusUi(
                     state = QrVerificationResultState.VERIFYING,
-                    title = "Memverifikasi Balasan",
+                    title = "Memeriksa kode balasan...",
                     detail = "Sedang memverifikasi balasan simulasi..."
                 )
             )
         }
 
         viewModelScope.launch {
+            val wasAuthenticated = _uiState.value.activeSession != null
             val actorId = _uiState.value.activeSession?.userId
             val wirePayload = withContext(ioDispatcher) {
                 bridge.simulateSignedResponseWire(
@@ -738,7 +891,11 @@ class T04ViewModel(
                                 } else {
                                     QrVerificationResultState.FAILED
                                 },
-                                title = if (isExpired) "Kedaluwarsa" else "Verifikasi Gagal",
+                                title = when {
+                                    isExpired -> "Kode balasan sudah kedaluwarsa."
+                                    isReplay -> "Permintaan sudah pernah digunakan."
+                                    else -> "Kode balasan tidak valid."
+                                },
                                 detail = result.safeMessage
                             ),
                             banner = FeedbackBanner(
@@ -750,6 +907,9 @@ class T04ViewModel(
                     }
                 }
                 is DomainResult.Success -> {
+                    val isInitialDemoActivation = !wasAuthenticated &&
+                        pendingState.pendingRequest.requestType == QrRequestType.ACTIVATE_TRIAL &&
+                        result.data.subscriptionStatus == SubscriptionStatus.DEMO
                     _uiState.update {
                         it.copy(
                             pendingQr = null,
@@ -758,13 +918,14 @@ class T04ViewModel(
                             qrResponseInput = "",
                             qrVerificationStatus = QrVerificationStatusUi(
                                 state = QrVerificationResultState.SUCCESS,
-                                title = "Berhasil",
+                                title = "Aktivasi berhasil.",
                                 detail = "Perangkat dan lisensi berhasil diverifikasi."
                             )
                         )
                     }
                     refreshLocalState(
-                        preserveSession = _uiState.value.activeSession != null,
+                        preserveSession = wasAuthenticated,
+                        routeToDemoSuccess = isInitialDemoActivation,
                         bannerAfter = bridge.debugSuccessBannerMessage?.let { msg ->
                             FeedbackBanner(
                                 message = msg,
@@ -782,6 +943,8 @@ class T04ViewModel(
         val suggestedType = when {
             current.deviceActivationState != DeviceActivationState.ACTIVE_MATCHED -> QrRequestType.TRANSFER_DEVICE
             current.licenseSummary?.clockAnomaly == true -> QrRequestType.SYNC_LICENSE_STATUS
+            current.licenseSummary?.status == SubscriptionStatus.DEMO &&
+                current.licenseState?.paidPeriodStartedAtEpochMillis == null -> QrRequestType.ACTIVATE_LICENSE
             else -> QrRequestType.RENEW_LICENSE
         }
         _uiState.update {
@@ -1158,7 +1321,8 @@ class T04ViewModel(
 
     private suspend fun refreshLocalState(
         preserveSession: Boolean,
-        bannerAfter: FeedbackBanner? = null
+        bannerAfter: FeedbackBanner? = null,
+        routeToDemoSuccess: Boolean = false
     ) {
         val currentDeps = deps ?: return
         val now = currentDeps.clockProvider()
@@ -1305,11 +1469,33 @@ class T04ViewModel(
                     null
                 }
 
+                val demoSuccessData = if (
+                    routeToDemoSuccess &&
+                    validSession == null &&
+                    snapshot.hasOwnerCredential &&
+                    snapshot.activationState == DeviceActivationState.ACTIVE_MATCHED &&
+                    snapshot.licenseState != null &&
+                    snapshot.licenseSummary != null &&
+                    snapshot.licenseSummary.status == SubscriptionStatus.DEMO
+                ) {
+                    DemoActivationSuccessUi(
+                        startedAtEpochMillis = snapshot.licenseState.demoStartedAtEpochMillis
+                            ?: snapshot.licenseState.lastVerifiedAtEpochMillis,
+                        expiresAtEpochMillis = snapshot.licenseState.demoExpiresAtEpochMillis
+                            ?: snapshot.licenseSummary.demoExpiresAtEpochMillis
+                            ?: now,
+                        remainingDays = snapshot.licenseSummary.remainingDays ?: 14L
+                    )
+                } else {
+                    null
+                }
+
                 val nextScreen = when {
                     !snapshot.hasOwnerCredential -> T04Screen.OWNER_SETUP
                     snapshot.activationState != DeviceActivationState.ACTIVE_MATCHED -> T04Screen.DEVICE_ACTIVATION
                     snapshot.licenseState == null -> T04Screen.DEVICE_ACTIVATION
                     validSession != null -> T04Screen.LICENSE_STATUS
+                    demoSuccessData != null -> T04Screen.DEMO_SUCCESS
                     else -> T04Screen.LOGIN
                 }
 
@@ -1324,6 +1510,8 @@ class T04ViewModel(
                     snapshot.activationState == DeviceActivationState.DEVICE_MISMATCH ||
                         snapshot.activationState == DeviceActivationState.REVOKED_OR_REPLACED -> QrRequestType.TRANSFER_DEVICE
                     snapshot.licenseSummary?.clockAnomaly == true -> QrRequestType.SYNC_LICENSE_STATUS
+                    snapshot.licenseSummary?.status == SubscriptionStatus.DEMO &&
+                        snapshot.licenseState?.paidPeriodStartedAtEpochMillis == null -> QrRequestType.ACTIVATE_LICENSE
                     snapshot.licenseState != null -> QrRequestType.RENEW_LICENSE
                     else -> previous.selectedQrRequestType
                 }
@@ -1348,6 +1536,12 @@ class T04ViewModel(
                         licenseState = snapshot.licenseState,
                         licenseSummary = snapshot.licenseSummary,
                         activeSession = validSession,
+                        onboardingActivationStep = if (snapshot.licenseState == null) {
+                            previous.onboardingActivationStep
+                        } else {
+                            OnboardingActivationStep.CHOICE
+                        },
+                        demoSuccessUi = demoSuccessData,
                         selectedQrRequestType = defaultQrType,
                         returnScreenFromActivation = null,
                         ownerSetupForm = if (!snapshot.hasOwnerCredential) {

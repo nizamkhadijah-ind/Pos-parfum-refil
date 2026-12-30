@@ -270,9 +270,16 @@ class T04ViewModelTest {
         )
         trustedVm.updateQrResponseInput(QrPayloadSerializer.encodeResponseToWire(demoResponse))
         trustedVm.submitQrResponse()
-        drainMain(trustedVm) { it.currentScreen == T04Screen.LOGIN }
-        assertEquals("Demo activation rejected: ${trustedVm.uiState.value.banner}", T04Screen.LOGIN, trustedVm.uiState.value.currentScreen)
+        drainMain(trustedVm) { it.currentScreen == T04Screen.DEMO_SUCCESS }
+        assertEquals("Demo activation rejected: ${trustedVm.uiState.value.banner}", T04Screen.DEMO_SUCCESS, trustedVm.uiState.value.currentScreen)
+        assertNull(trustedVm.uiState.value.activeSession)
         assertTrue(trustedVm.uiState.value.canNavigateToLogin)
+        assertNotNull(trustedVm.uiState.value.demoSuccessUi)
+
+        // Opsi A: Lanjut Masuk mengarahkan ke T04Screen.LOGIN untuk autentikasi PIN OWNER
+        trustedVm.continueToLoginAfterDemo()
+        assertEquals(T04Screen.LOGIN, trustedVm.uiState.value.currentScreen)
+        assertNull(trustedVm.uiState.value.activeSession)
 
         // Login dengan PIN OWNER -> LICENSE_STATUS menampilkan DEMO 14 hari
         trustedVm.updateLoginPin("123456")
@@ -542,8 +549,110 @@ class T04ViewModelTest {
         vm.submitQrResponse()
         drainMain(vm) { it.currentScreen == T04Screen.LOGIN }
         assertEquals(QrVerificationResultState.SUCCESS, vm.uiState.value.qrVerificationStatus?.state)
+        assertEquals("Aktivasi berhasil.", vm.uiState.value.qrVerificationStatus?.title)
         assertTrue(vm.uiState.value.isLastQrRequestUsed)
         assertEquals("Aktif", vm.uiState.value.storeActivationStatusLabel)
         assertEquals("Aktif", vm.uiState.value.deviceRegistrationStatusLabel)
+    }
+
+    @Test
+    fun onboardingChoices_reuseActiveQr_singleUseDemoEnforced_andOpsiARequiresPinLogin() {
+        val kp = generateTestKeyPair()
+        val vm = T04ViewModel(
+            dependenciesLoader = {
+                DomainResult.Success(
+                    buildDeps(
+                        listOf(
+                            TrustedPublicKeyEntry(
+                                keyId = "k-test",
+                                algorithm = EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM,
+                                spkiPublicKeyBytes = kp.public.encoded
+                            )
+                        ),
+                        "dev_onboarding_flow"
+                    )
+                )
+            },
+            ioDispatcher = Dispatchers.Unconfined
+        )
+        drainMain(vm) { it.currentScreen == T04Screen.ONBOARDING }
+        vm.updateOnboardingStoreName("Toko Melati")
+        vm.updateOnboardingOwnerName("Rina")
+        vm.updateOnboardingWhatsapp("081234567890")
+        vm.submitOnboarding()
+        drainMain(vm) { it.currentScreen == T04Screen.OWNER_SETUP }
+
+        vm.updateOwnerPin("123456")
+        vm.updateOwnerConfirmPin("123456")
+        vm.submitOwnerSetup()
+        drainMain(vm) { it.currentScreen == T04Screen.DEVICE_ACTIVATION }
+
+        assertTrue(vm.uiState.value.isOnboardingActivationMode)
+        assertEquals(OnboardingActivationStep.CHOICE, vm.uiState.value.onboardingActivationStep)
+
+        // Pilih Demo -> langsung menghasilkan QR ACTIVATE_TRIAL
+        vm.startDemoTrialOnboarding()
+        drainMain(vm) { it.pendingQr != null }
+        assertEquals(OnboardingActivationStep.DEMO_QR, vm.uiState.value.onboardingActivationStep)
+        val firstDemoQrId = vm.uiState.value.pendingQr!!.pendingRequest.requestId
+
+        // Kembali ke pilihan lalu pilih Demo lagi -> pakai QR yang sama selama belum kedaluwarsa
+        vm.backToOnboardingActivationChoice()
+        assertEquals(OnboardingActivationStep.CHOICE, vm.uiState.value.onboardingActivationStep)
+        vm.startDemoTrialOnboarding()
+        drainMain(vm)
+        assertEquals(firstDemoQrId, vm.uiState.value.pendingQr!!.pendingRequest.requestId)
+
+        // Terapkan balasan Demo -> DEMO_SUCCESS (tanpa auto-session), lalu continueToLoginAfterDemo -> LOGIN
+        val tenantId = vm.uiState.value.tenant!!.id
+        val pendingDemo = vm.uiState.value.pendingQr!!.pendingRequest
+        val demoRes = signResponse(
+            kp,
+            QrLicenseResponse(
+                schemaVersion = "v1",
+                responseId = "res-demo-opsi-a",
+                requestId = pendingDemo.requestId,
+                challengeId = pendingDemo.challengeId,
+                productId = productId,
+                tenantId = tenantId,
+                deviceId = vm.uiState.value.currentDeviceId!!,
+                licenseId = "lic-demo-opsi-a",
+                planCode = PlanCode.PREMIUM,
+                subscriptionStatus = SubscriptionStatus.DEMO,
+                entitlements = setOf("POS_TRANSACTION", "CENTRAL_CATALOG"),
+                catalogVersion = "test-catalog-v1",
+                catalogAssetSha256 = "a".repeat(64),
+                catalogKeyB64 = Base64.getEncoder().encodeToString(ByteArray(32) { 7 }),
+                issuedAtEpochMillis = now,
+                validFromEpochMillis = now,
+                validUntilEpochMillis = now + 14L * dayMillis,
+                sequenceNumber = 1L,
+                keyId = "k-test",
+                signature = ByteArray(0)
+            )
+        )
+        vm.updateQrResponseInput(QrPayloadSerializer.encodeResponseToWire(demoRes))
+        vm.submitQrResponse()
+        drainMain(vm) { it.currentScreen == T04Screen.DEMO_SUCCESS }
+
+        assertNull(vm.uiState.value.activeSession)
+        assertTrue(vm.uiState.value.hasUsedDemo)
+        assertFalse(vm.uiState.value.isOnboardingActivationMode)
+
+        vm.continueToLoginAfterDemo()
+        assertEquals(T04Screen.LOGIN, vm.uiState.value.currentScreen)
+        assertNull(vm.uiState.value.activeSession)
+
+        // Masuk dengan PIN OWNER -> LICENSE_STATUS
+        vm.updateLoginPin("123456")
+        vm.submitLogin()
+        drainMain(vm) { it.currentScreen == T04Screen.LICENSE_STATUS }
+
+        // Buka pengelolaan lisensi -> tidak bisa memilih / meminta Demo lagi
+        vm.openDeviceActivationFromGate()
+        assertEquals(T04Screen.DEVICE_ACTIVATION, vm.uiState.value.currentScreen)
+        assertFalse(vm.uiState.value.isOnboardingActivationMode)
+        vm.selectQrRequestType(QrRequestType.ACTIVATE_TRIAL)
+        assertEquals(ErrorCode.PERMISSION_DENIED, vm.uiState.value.banner?.errorCode)
     }
 }

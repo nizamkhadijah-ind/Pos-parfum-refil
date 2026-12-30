@@ -477,4 +477,62 @@ class QrLicenseServiceTest {
         val rejected = verifyUseCase.execute(zeroRes, PendingQrRequest.fromRequest(reqZero))
         assertEquals(ErrorCode.VALIDATION_ERROR, (rejected as DomainResult.Failure).code)
     }
+
+    @Test
+    fun singleUseDemo_blocksSecondDemoTrialRequestAndResponse() = runBlocking {
+        val kp = generateTestEcKeyPair()
+        val repo = InMemoryLicenseRepo()
+        val clock = ClockProvider { baseTime }
+        val createUseCase = CreateQrLicenseRequestUseCase(
+            productId = productId,
+            licenseRepository = repo,
+            deviceFingerprintProvider = FakeDeviceProvider(deviceId, deviceFingerprint),
+            clockProvider = clock
+        )
+        val verifyUseCase = VerifyAndApplyQrResponseUseCase(
+            expectedProductId = productId,
+            publicKeyRegistry = publicKeyRegistry("key-2026-01", kp),
+            signatureVerifier = EcdsaQrSignatureVerifier(),
+            licenseRepository = repo,
+            clockProvider = clock,
+            onVerifiedCatalogKeyMaterial = { _, _, _, _, _ -> DomainResult.Success(Unit) },
+            allowLegacyPlaintextCatalogKey = true
+        )
+
+        val firstReq = (createUseCase.execute(tenantId, QrRequestType.ACTIVATE_TRIAL) as DomainResult.Success).data
+        val firstRes = signForTest(
+            kp,
+            buildResponse(
+                request = firstReq,
+                sequence = 1L,
+                status = SubscriptionStatus.DEMO,
+                plan = PlanCode.PREMIUM,
+                validFrom = baseTime,
+                validUntil = baseTime + 14L * dayMillis
+            )
+        )
+        assertTrue(verifyUseCase.execute(firstRes, PendingQrRequest.fromRequest(firstReq)) is DomainResult.Success)
+
+        // Percobaan membuat request demo kedua ditolak
+        val secondReqAttempt = createUseCase.execute(tenantId, QrRequestType.ACTIVATE_TRIAL)
+        assertTrue(secondReqAttempt is DomainResult.Failure)
+        assertEquals(ErrorCode.PERMISSION_DENIED, (secondReqAttempt as DomainResult.Failure).code)
+
+        // Walau memakai tipe request berbeda, response berstatus DEMO untuk tenant yang sudah demo tetap ditolak
+        val otherReq = (createUseCase.execute(tenantId, QrRequestType.RENEW_LICENSE) as DomainResult.Success).data
+        val disguisedDemoRes = signForTest(
+            kp,
+            buildResponse(
+                request = otherReq,
+                sequence = 2L,
+                status = SubscriptionStatus.DEMO,
+                plan = PlanCode.PREMIUM,
+                validFrom = baseTime + dayMillis,
+                validUntil = baseTime + 15L * dayMillis
+            )
+        )
+        val applySecondDemo = verifyUseCase.execute(disguisedDemoRes, PendingQrRequest.fromRequest(otherReq))
+        assertTrue(applySecondDemo is DomainResult.Failure)
+        assertEquals(ErrorCode.PERMISSION_DENIED, (applySecondDemo as DomainResult.Failure).code)
+    }
 }

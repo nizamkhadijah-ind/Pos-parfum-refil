@@ -29,9 +29,16 @@ enum class T04Screen {
     ONBOARDING,
     OWNER_SETUP,
     DEVICE_ACTIVATION,
+    DEMO_SUCCESS,
     LOGIN,
     LICENSE_STATUS,
     STORE_PROFILE_EDIT
+}
+
+enum class OnboardingActivationStep {
+    CHOICE,
+    DEMO_QR,
+    PAID_QR
 }
 
 enum class DeviceActivationState {
@@ -103,6 +110,12 @@ data class QrVerificationStatusUi(
     val state: QrVerificationResultState,
     val title: String,
     val detail: String
+)
+
+data class DemoActivationSuccessUi(
+    val startedAtEpochMillis: Long,
+    val expiresAtEpochMillis: Long,
+    val remainingDays: Long
 )
 
 data class LoginFormState(
@@ -192,6 +205,8 @@ data class T04UiState(
     val onboardingForm: OnboardingFormState = OnboardingFormState(),
     val ownerSetupForm: OwnerSetupFormState = OwnerSetupFormState(),
     val storeProfileForm: StoreProfileFormState = StoreProfileFormState(),
+    val onboardingActivationStep: OnboardingActivationStep = OnboardingActivationStep.CHOICE,
+    val demoSuccessUi: DemoActivationSuccessUi? = null,
     val selectedQrRequestType: QrRequestType = QrRequestType.ACTIVATE_TRIAL,
     val pendingQr: PendingQrUiState? = null,
     val isLastQrRequestUsed: Boolean = false,
@@ -205,6 +220,12 @@ data class T04UiState(
 ) {
     val activeUser: AuthUserRecord?
         get() = activeSession?.let { session -> users.firstOrNull { it.id == session.userId } }
+
+    val hasUsedDemo: Boolean
+        get() = licenseState?.demoStartedAtEpochMillis != null
+
+    val isOnboardingActivationMode: Boolean
+        get() = licenseState == null && deviceActivationState == DeviceActivationState.UNACTIVATED
 
     val canNavigateToLogin: Boolean
         get() = tenant != null &&

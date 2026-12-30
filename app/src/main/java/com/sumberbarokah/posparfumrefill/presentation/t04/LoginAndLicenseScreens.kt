@@ -165,7 +165,7 @@ internal fun LoginScreen(
         }
 
         T04SecondaryButton(
-            text = "Revalidasi / Perpanjang Lisensi QR",
+            text = "Pengelolaan Lisensi & Perangkat",
             onClick = onOpenActivation,
             icon = Icons.Rounded.Refresh,
             testTag = "login_open_activation_button"
@@ -448,7 +448,7 @@ internal fun LicenseStatusScreen(
 
         if (state.isOwnerSession) {
             T04PrimaryButton(
-                text = "Kelola / Perpanjang Lisensi QR",
+                text = "Pengelolaan Lisensi & Perangkat",
                 onClick = onOpenActivation,
                 icon = Icons.Rounded.Refresh,
                 testTag = "status_open_activation_button"

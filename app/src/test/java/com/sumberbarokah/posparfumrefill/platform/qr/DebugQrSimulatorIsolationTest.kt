@@ -401,11 +401,15 @@ class DebugQrSimulatorIsolationTest {
 
         debugVm.selectDebugSimulationOption(SimulatedQrLicenseOption.DEMO_14_DAYS)
         debugVm.simulateDebugQrResponse()
-        drainMain(debugVm) { it.currentScreen == T04Screen.LOGIN }
+        drainMain(debugVm) { it.currentScreen == T04Screen.DEMO_SUCCESS }
 
-        assertEquals(T04Screen.LOGIN, debugVm.uiState.value.currentScreen)
+        assertEquals(T04Screen.DEMO_SUCCESS, debugVm.uiState.value.currentScreen)
+        assertNull(debugVm.uiState.value.activeSession)
         assertTrue(debugVm.uiState.value.canNavigateToLogin)
         assertTrue(debugVm.uiState.value.banner?.message?.contains("SIMULASI DEBUG") == true)
+
+        debugVm.continueToLoginAfterDemo()
+        assertEquals(T04Screen.LOGIN, debugVm.uiState.value.currentScreen)
 
         debugVm.updateLoginPin("654321")
         debugVm.submitLogin()

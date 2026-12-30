@@ -43,12 +43,21 @@ fun T04RootScreen(
 
     BackHandler(
         enabled = state.currentScreen == T04Screen.STORE_PROFILE_EDIT ||
-            (state.currentScreen == T04Screen.DEVICE_ACTIVATION && state.returnScreenFromActivation != null) ||
+            (state.currentScreen == T04Screen.DEVICE_ACTIVATION && (
+                (state.isOnboardingActivationMode && state.onboardingActivationStep != OnboardingActivationStep.CHOICE) ||
+                    state.returnScreenFromActivation != null
+                )) ||
             (state.currentScreen == T04Screen.LICENSE_STATUS && onOpenOperationalWorkspace != null)
     ) {
         when (state.currentScreen) {
             T04Screen.STORE_PROFILE_EDIT -> viewModel.closeStoreProfileEdit()
-            T04Screen.DEVICE_ACTIVATION -> viewModel.closeDeviceActivationBack()
+            T04Screen.DEVICE_ACTIVATION -> {
+                if (state.isOnboardingActivationMode && state.onboardingActivationStep != OnboardingActivationStep.CHOICE) {
+                    viewModel.backToOnboardingActivationChoice()
+                } else {
+                    viewModel.closeDeviceActivationBack()
+                }
+            }
             T04Screen.LICENSE_STATUS -> onOpenOperationalWorkspace?.invoke()
             else -> Unit
         }
@@ -106,7 +115,15 @@ fun T04RootScreen(
                     onSimulateDebugQrResponse = viewModel::simulateDebugQrResponse,
                     onGoToLogin = viewModel::goToLoginIfAllowed,
                     onBack = state.returnScreenFromActivation?.let { { viewModel.closeDeviceActivationBack() } },
-                    onDismissBanner = viewModel::clearBanner
+                    onDismissBanner = viewModel::clearBanner,
+                    onStartDemoTrial = viewModel::startDemoTrialOnboarding,
+                    onStartPaidLicense = viewModel::startPaidLicenseOnboarding,
+                    onBackToOnboardingChoice = viewModel::backToOnboardingActivationChoice,
+                    onSubscribeFromDemo = viewModel::startPaidSubscriptionFromManagement
+                )
+                T04Screen.DEMO_SUCCESS -> DemoActivationSuccessScreen(
+                    state = state,
+                    onContinueToLogin = viewModel::continueToLoginAfterDemo
                 )
                 T04Screen.LOGIN -> LoginScreen(
                     state = state,

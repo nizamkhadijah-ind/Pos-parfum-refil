@@ -439,6 +439,13 @@ class CreateQrLicenseRequestUseCase(
         }
 
         val currentState = licenseRepository.getLicenseState(tenantId)
+        if (requestType == QrRequestType.ACTIVATE_TRIAL && currentState?.demoStartedAtEpochMillis != null) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Masa percobaan demo 14 hari sudah pernah digunakan untuk toko ini.",
+                retryable = false
+            )
+        }
         val now = clockProvider.nowEpochMillis()
         val challengeBytes = ByteArray(CHALLENGE_LENGTH_BYTES)
         secureRandom.nextBytes(challengeBytes)
@@ -666,6 +673,13 @@ class VerifyAndApplyQrResponseUseCase(
             return DomainResult.Failure(
                 code = ErrorCode.QR_REPLAY,
                 safeMessage = "Nomor urut QR lisensi lebih lama atau sama dengan status lisensi saat ini.",
+                retryable = false
+            )
+        }
+        if (response.subscriptionStatus == SubscriptionStatus.DEMO && existingState?.demoStartedAtEpochMillis != null) {
+            return DomainResult.Failure(
+                code = ErrorCode.PERMISSION_DENIED,
+                safeMessage = "Masa percobaan demo 14 hari sudah pernah digunakan untuk toko ini.",
                 retryable = false
             )
         }
