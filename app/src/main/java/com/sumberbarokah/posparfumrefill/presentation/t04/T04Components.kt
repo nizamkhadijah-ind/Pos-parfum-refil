@@ -91,10 +91,10 @@ internal fun qrRequestTypeLabel(type: QrRequestType): String = when (type) {
     QrRequestType.ACTIVATE_TRIAL -> "Aktivasi Demo 14 Hari"
     QrRequestType.ACTIVATE_LICENSE -> "Aktivasi Lisensi Berbayar"
     QrRequestType.RENEW_LICENSE -> "Perpanjangan Lisensi"
-    QrRequestType.TRANSFER_DEVICE -> "Transfer / Pindah Perangkat"
+    QrRequestType.TRANSFER_DEVICE -> "Pindahkan Perangkat"
     QrRequestType.REVOKE_DEVICE -> "Cabut Perangkat"
-    QrRequestType.RECOVER_LICENSE -> "Pemulihan Lisensi"
-    QrRequestType.SYNC_LICENSE_STATUS -> "Revalidasi Status & Waktu"
+    QrRequestType.RECOVER_LICENSE -> "Pulihkan Lisensi"
+    QrRequestType.SYNC_LICENSE_STATUS -> "Pemeriksaan Status & Masa Berlaku"
 }
 
 internal fun subscriptionStatusLabel(status: SubscriptionStatus, isNotYetActive: Boolean): String =

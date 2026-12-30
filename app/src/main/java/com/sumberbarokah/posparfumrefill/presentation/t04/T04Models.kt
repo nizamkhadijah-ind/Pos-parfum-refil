@@ -9,6 +9,7 @@ import com.sumberbarokah.posparfumrefill.domain.license.QrRequestType
 import com.sumberbarokah.posparfumrefill.domain.model.DeviceId
 import com.sumberbarokah.posparfumrefill.domain.model.PlanCode
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
+import com.sumberbarokah.posparfumrefill.domain.model.TenantStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
 import com.sumberbarokah.posparfumrefill.domain.result.ErrorCode
@@ -87,6 +88,21 @@ data class PendingQrUiState(
     val expiresAtEpochMillis: Long,
     val currentSequence: Long,
     val pairingCode: String? = null,
+    val isUsed: Boolean = false
+)
+
+enum class QrVerificationResultState {
+    WAITING,
+    VERIFYING,
+    SUCCESS,
+    EXPIRED,
+    FAILED
+}
+
+data class QrVerificationStatusUi(
+    val state: QrVerificationResultState,
+    val title: String,
+    val detail: String
 )
 
 data class LoginFormState(
@@ -178,8 +194,10 @@ data class T04UiState(
     val storeProfileForm: StoreProfileFormState = StoreProfileFormState(),
     val selectedQrRequestType: QrRequestType = QrRequestType.ACTIVATE_TRIAL,
     val pendingQr: PendingQrUiState? = null,
+    val isLastQrRequestUsed: Boolean = false,
     val qrGenerationError: String? = null,
     val qrResponseInput: String = "",
+    val qrVerificationStatus: QrVerificationStatusUi? = null,
     val isDebugSimulationAvailable: Boolean = false,
     val selectedDebugSimulationOption: SimulatedQrLicenseOption = SimulatedQrLicenseOption.DEMO_14_DAYS,
     val loginForm: LoginFormState = LoginFormState(),
@@ -196,4 +214,23 @@ data class T04UiState(
 
     val isOwnerSession: Boolean
         get() = activeSession?.isAuthenticated == true && activeSession.role == UserRole.OWNER
+
+    val isStoreActivated: Boolean
+        get() = tenant != null &&
+            tenant.status == TenantStatus.ACTIVE &&
+            licenseState != null &&
+            licenseSummary != null &&
+            !licenseSummary.isNotYetActive &&
+            licenseSummary.status != SubscriptionStatus.EXPIRED &&
+            licenseSummary.status != SubscriptionStatus.RECOVERY_MODE
+
+    val storeActivationStatusLabel: String
+        get() = if (isStoreActivated) "Aktif" else "Belum Diaktifkan"
+
+    val deviceRegistrationStatusLabel: String
+        get() = when {
+            deviceActivationState == DeviceActivationState.ACTIVE_MATCHED -> "Aktif"
+            pendingQr != null && !pendingQr.isUsed -> "Menunggu Aktivasi"
+            else -> "Belum Terdaftar"
+        }
 }

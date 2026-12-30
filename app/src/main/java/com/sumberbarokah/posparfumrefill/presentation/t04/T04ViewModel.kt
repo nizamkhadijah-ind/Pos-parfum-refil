@@ -354,7 +354,53 @@ class T04ViewModel(
 
     fun updateQrResponseInput(value: String) {
         _uiState.update {
-            it.copy(qrResponseInput = value)
+            it.copy(
+                qrResponseInput = value,
+                qrVerificationStatus = if (value.isNotBlank() && it.qrVerificationStatus?.state == QrVerificationResultState.FAILED) {
+                    QrVerificationStatusUi(
+                        state = QrVerificationResultState.WAITING,
+                        title = "Menunggu Verifikasi",
+                        detail = "Tekan Verifikasi Balasan untuk memproses kode yang dimasukkan."
+                    )
+                } else {
+                    it.qrVerificationStatus
+                }
+            )
+        }
+    }
+
+    fun onQrResponseScanned(scannedCode: String) {
+        val trimmed = scannedCode.trim()
+        if (trimmed.isEmpty()) {
+            onQrScanFailed("Kode QR kosong dan tidak dapat diproses.")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                qrResponseInput = trimmed,
+                banner = null,
+                qrVerificationStatus = QrVerificationStatusUi(
+                    state = QrVerificationResultState.WAITING,
+                    title = "Kode QR Terbaca",
+                    detail = "Kode balasan berhasil dipindai. Tekan Verifikasi Balasan untuk menerapkan."
+                )
+            )
+        }
+    }
+
+    fun onQrScanFailed(message: String) {
+        _uiState.update {
+            it.copy(
+                qrVerificationStatus = QrVerificationStatusUi(
+                    state = QrVerificationResultState.FAILED,
+                    title = "Pemindaian Gagal",
+                    detail = message
+                ),
+                banner = FeedbackBanner(
+                    message = message,
+                    severity = MessageSeverity.WARNING
+                )
+            )
         }
     }
 
@@ -363,7 +409,7 @@ class T04ViewModel(
         if (_uiState.value.isSubmitting) return
         val tenant = _uiState.value.tenant
         if (tenant == null) {
-            val message = "Data toko belum tersedia untuk membuat permintaan QR."
+            val message = "Data toko belum tersedia untuk membuat permintaan aktivasi."
             _uiState.update {
                 it.copy(
                     qrGenerationError = message,
@@ -378,6 +424,24 @@ class T04ViewModel(
         }
 
         val requestType = _uiState.value.selectedQrRequestType
+        val existingPending = _uiState.value.pendingQr
+        val currentClock = currentDeps.clockProvider()
+        if (existingPending != null &&
+            !existingPending.isUsed &&
+            currentClock < existingPending.expiresAtEpochMillis &&
+            existingPending.pendingRequest.requestType == requestType
+        ) {
+            _uiState.update {
+                it.copy(
+                    banner = FeedbackBanner(
+                        message = "Permintaan QR masih aktif dan berlaku. Gunakan QR tersebut hingga masa berlakunya berakhir.",
+                        severity = MessageSeverity.INFO
+                    )
+                )
+            }
+            return
+        }
+
         _uiState.update {
             it.copy(
                 isSubmitting = true,
@@ -412,7 +476,7 @@ class T04ViewModel(
                     val req = result.data
                     val wire = runCatching { QrPayloadSerializer.encodeRequestToWire(req) }.getOrNull()
                     if (wire.isNullOrBlank()) {
-                        val message = "Payload permintaan QR gagal disusun. Silakan coba lagi."
+                        val message = "Kode permintaan QR gagal disusun. Silakan coba lagi."
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -429,6 +493,7 @@ class T04ViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            isLastQrRequestUsed = false,
                             qrGenerationError = null,
                             pendingQr = PendingQrUiState(
                                 pendingRequest = PendingQrRequest.fromRequest(req),
@@ -437,9 +502,15 @@ class T04ViewModel(
                                 expiresAtEpochMillis = req.expiresAtEpochMillis,
                                 currentSequence = req.currentSequence,
                                 pairingCode = req.pairingCode,
+                                isUsed = false
+                            ),
+                            qrVerificationStatus = QrVerificationStatusUi(
+                                state = QrVerificationResultState.WAITING,
+                                title = "Menunggu Balasan",
+                                detail = "Pindai QR di atas di aplikasi Administrator, lalu masukkan balasan di sini."
                             ),
                             banner = FeedbackBanner(
-                                message = "Permintaan QR berhasil dibuat dan berlaku 10 menit. Pindai melalui Aplikasi Administrator Platform.",
+                                message = "Permintaan aktivasi berhasil dibuat dan berlaku 10 menit.",
                                 severity = MessageSeverity.SUCCESS
                             )
                         )
@@ -455,10 +526,16 @@ class T04ViewModel(
 
         val pending = _uiState.value.pendingQr?.pendingRequest
         if (pending == null) {
+            val message = "Buat permintaan aktivasi terlebih dahulu sebelum memverifikasi balasan."
             _uiState.update {
                 it.copy(
+                    qrVerificationStatus = QrVerificationStatusUi(
+                        state = QrVerificationResultState.FAILED,
+                        title = "Belum Ada Permintaan Aktif",
+                        detail = message
+                    ),
                     banner = FeedbackBanner(
-                        message = "Buat permintaan QR aktif terlebih dahulu sebelum memverifikasi balasan.",
+                        message = message,
                         severity = MessageSeverity.ERROR,
                         errorCode = ErrorCode.VALIDATION_ERROR
                     )
@@ -469,10 +546,16 @@ class T04ViewModel(
 
         val rawResponse = _uiState.value.qrResponseInput.trim()
         if (rawResponse.isEmpty()) {
+            val message = "Pindai QR balasan atau tempelkan kode balasan dari Administrator."
             _uiState.update {
                 it.copy(
+                    qrVerificationStatus = QrVerificationStatusUi(
+                        state = QrVerificationResultState.FAILED,
+                        title = "Kode Balasan Kosong",
+                        detail = message
+                    ),
                     banner = FeedbackBanner(
-                        message = "Tempelkan payload QR balasan resmi dari Administrator Platform.",
+                        message = message,
                         severity = MessageSeverity.ERROR,
                         errorCode = ErrorCode.FIELD_REQUIRED
                     )
@@ -481,7 +564,17 @@ class T04ViewModel(
             return
         }
 
-        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        _uiState.update {
+            it.copy(
+                isSubmitting = true,
+                banner = null,
+                qrVerificationStatus = QrVerificationStatusUi(
+                    state = QrVerificationResultState.VERIFYING,
+                    title = "Memverifikasi Balasan",
+                    detail = "Sedang memeriksa tanda tangan dan kecocokan balasan administrator..."
+                )
+            )
+        }
 
         viewModelScope.launch {
             val actorId = _uiState.value.activeSession?.userId
@@ -495,9 +588,26 @@ class T04ViewModel(
 
             when (result) {
                 is DomainResult.Failure -> {
+                    val isReplay = result.code == ErrorCode.QR_REPLAY
+                    val isExpired = result.code == ErrorCode.QR_EXPIRED
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            pendingQr = if (isReplay) it.pendingQr?.copy(isUsed = true) else it.pendingQr,
+                            isLastQrRequestUsed = if (isReplay) true else it.isLastQrRequestUsed,
+                            qrVerificationStatus = QrVerificationStatusUi(
+                                state = if (isExpired) {
+                                    QrVerificationResultState.EXPIRED
+                                } else {
+                                    QrVerificationResultState.FAILED
+                                },
+                                title = when {
+                                    isExpired -> "Kedaluwarsa"
+                                    isReplay -> "Sudah Digunakan"
+                                    else -> "Verifikasi Gagal"
+                                },
+                                detail = result.safeMessage
+                            ),
                             banner = FeedbackBanner(
                                 message = result.safeMessage,
                                 severity = MessageSeverity.ERROR,
@@ -510,8 +620,14 @@ class T04ViewModel(
                     _uiState.update {
                         it.copy(
                             pendingQr = null,
+                            isLastQrRequestUsed = true,
                             qrGenerationError = null,
-                            qrResponseInput = ""
+                            qrResponseInput = "",
+                            qrVerificationStatus = QrVerificationStatusUi(
+                                state = QrVerificationResultState.SUCCESS,
+                                title = "Berhasil",
+                                detail = "Perangkat dan lisensi berhasil diverifikasi."
+                            )
                         )
                     }
                     refreshLocalState(
@@ -546,7 +662,7 @@ class T04ViewModel(
             _uiState.update {
                 it.copy(
                     banner = FeedbackBanner(
-                        message = "Buat permintaan QR aktif terlebih dahulu sebelum menjalankan simulasi DEBUG.",
+                        message = "Buat permintaan aktivasi terlebih dahulu sebelum menjalankan simulasi DEBUG.",
                         severity = MessageSeverity.ERROR,
                         errorCode = ErrorCode.VALIDATION_ERROR
                     )
@@ -556,7 +672,17 @@ class T04ViewModel(
         }
 
         val option = _uiState.value.selectedDebugSimulationOption
-        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        _uiState.update {
+            it.copy(
+                isSubmitting = true,
+                banner = null,
+                qrVerificationStatus = QrVerificationStatusUi(
+                    state = QrVerificationResultState.VERIFYING,
+                    title = "Memverifikasi Balasan",
+                    detail = "Sedang memverifikasi balasan simulasi..."
+                )
+            )
+        }
 
         viewModelScope.launch {
             val actorId = _uiState.value.activeSession?.userId
@@ -573,6 +699,11 @@ class T04ViewModel(
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
+                        qrVerificationStatus = QrVerificationStatusUi(
+                            state = QrVerificationResultState.FAILED,
+                            title = "Simulasi Tidak Tersedia",
+                            detail = "Simulator QR hanya tersedia pada build DEBUG."
+                        ),
                         banner = FeedbackBanner(
                             message = "Simulator QR hanya tersedia pada build DEBUG.",
                             severity = MessageSeverity.ERROR,
@@ -593,10 +724,23 @@ class T04ViewModel(
 
             when (result) {
                 is DomainResult.Failure -> {
+                    val isReplay = result.code == ErrorCode.QR_REPLAY
+                    val isExpired = result.code == ErrorCode.QR_EXPIRED
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            pendingQr = if (isReplay) it.pendingQr?.copy(isUsed = true) else it.pendingQr,
+                            isLastQrRequestUsed = if (isReplay) true else it.isLastQrRequestUsed,
                             qrResponseInput = wirePayload,
+                            qrVerificationStatus = QrVerificationStatusUi(
+                                state = if (isExpired) {
+                                    QrVerificationResultState.EXPIRED
+                                } else {
+                                    QrVerificationResultState.FAILED
+                                },
+                                title = if (isExpired) "Kedaluwarsa" else "Verifikasi Gagal",
+                                detail = result.safeMessage
+                            ),
                             banner = FeedbackBanner(
                                 message = result.safeMessage,
                                 severity = MessageSeverity.ERROR,
@@ -609,8 +753,14 @@ class T04ViewModel(
                     _uiState.update {
                         it.copy(
                             pendingQr = null,
+                            isLastQrRequestUsed = true,
                             qrGenerationError = null,
-                            qrResponseInput = ""
+                            qrResponseInput = "",
+                            qrVerificationStatus = QrVerificationStatusUi(
+                                state = QrVerificationResultState.SUCCESS,
+                                title = "Berhasil",
+                                detail = "Perangkat dan lisensi berhasil diverifikasi."
+                            )
                         )
                     }
                     refreshLocalState(
@@ -639,6 +789,7 @@ class T04ViewModel(
                 currentScreen = T04Screen.DEVICE_ACTIVATION,
                 selectedQrRequestType = suggestedType,
                 qrGenerationError = null,
+                qrVerificationStatus = null,
                 returnScreenFromActivation = it.currentScreen,
                 banner = null
             )

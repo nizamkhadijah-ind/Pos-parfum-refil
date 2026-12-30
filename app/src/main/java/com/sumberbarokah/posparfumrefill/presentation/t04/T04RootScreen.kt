@@ -99,6 +99,8 @@ fun T04RootScreen(
                     onSelectRequestType = viewModel::selectQrRequestType,
                     onGenerateQrRequest = viewModel::generateQrRequest,
                     onQrResponseChange = viewModel::updateQrResponseInput,
+                    onQrResponseScanned = viewModel::onQrResponseScanned,
+                    onQrScanFailed = viewModel::onQrScanFailed,
                     onSubmitQrResponse = viewModel::submitQrResponse,
                     onSelectDebugSimulationOption = viewModel::selectDebugSimulationOption,
                     onSimulateDebugQrResponse = viewModel::simulateDebugQrResponse,

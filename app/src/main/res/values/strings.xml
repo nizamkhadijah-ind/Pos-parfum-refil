@@ -15,8 +15,8 @@
     <string name="t04_owner_setup_title">Buat Akun &amp; PIN Pemilik</string>
     <string name="t04_owner_setup_subtitle">Siapkan akun OWNER pertama dan PIN pribadi yang di-hash aman.</string>
     <string name="t04_owner_setup_submit">Simpan Akun &amp; PIN Pemilik</string>
-    <string name="t04_activation_title">Aktivasi Perangkat &amp; Lisensi QR</string>
-    <string name="t04_activation_subtitle">Binding perangkat dan status lisensi hanya diterapkan melalui balasan QR resmi yang lolos verifikasi.</string>
+    <string name="t04_activation_title">Aktivasi &amp; Lisensi</string>
+    <string name="t04_activation_subtitle">Aktifkan toko dan perangkat melalui kode QR resmi dari Aplikasi Administrator.</string>
     <string name="t04_login_title">Masuk ke POS Parfum</string>
     <string name="t04_login_subtitle">Pilih akun terdaftar dan masukkan PIN Anda untuk melihat status lisensi.</string>
     <string name="t04_license_status_title">Status Aktivasi &amp; Lisensi</string>
