@@ -7,6 +7,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val releaseKeystoreBase64 = providers.environmentVariable("ANDROID_RELEASE_KEYSTORE_BASE64").orNull?.trim().orEmpty()
+val releaseStorePassword = providers.environmentVariable("ANDROID_RELEASE_STORE_PASSWORD").orNull.orEmpty()
+val releaseKeyAlias = providers.environmentVariable("ANDROID_RELEASE_KEY_ALIAS").orNull.orEmpty()
+val releaseKeyPassword = providers.environmentVariable("ANDROID_RELEASE_KEY_PASSWORD").orNull.orEmpty()
+val releaseSigningReady = listOf(releaseKeystoreBase64, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { it.isNotBlank() }
+
 android {
     namespace = "com.sumberbarokah.posparfumrefill"
     compileSdk = 36
@@ -22,11 +28,6 @@ android {
     }
 
     val repoDebugKeystore = file("${rootDir}/debug.keystore")
-    val releaseKeystoreBase64 = providers.environmentVariable("ANDROID_RELEASE_KEYSTORE_BASE64").orNull?.trim().orEmpty()
-    val releaseStorePassword = providers.environmentVariable("ANDROID_RELEASE_STORE_PASSWORD").orNull.orEmpty()
-    val releaseKeyAlias = providers.environmentVariable("ANDROID_RELEASE_KEY_ALIAS").orNull.orEmpty()
-    val releaseKeyPassword = providers.environmentVariable("ANDROID_RELEASE_KEY_PASSWORD").orNull.orEmpty()
-    val releaseSigningReady = listOf(releaseKeystoreBase64, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { it.isNotBlank() }
     val releaseKeystoreFile = layout.buildDirectory.file("secure-signing/release-keystore.p12").get().asFile
 
     signingConfigs {
@@ -60,12 +61,9 @@ android {
             }
         }
         release {
-            if (!releaseSigningReady) {
-                throw GradleException(
-                    "RELEASE APK signing blocked: configure ANDROID_RELEASE_KEYSTORE_BASE64, ANDROID_RELEASE_STORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS, and ANDROID_RELEASE_KEY_PASSWORD GitHub secrets."
-                )
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("releaseConfig")
             }
-            signingConfig = signingConfigs.getByName("releaseConfig")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -439,3 +437,29 @@ tasks.matching { task ->
     dependsOn(verifyDebugCentralCatalog)
 }
 
+val validateReleaseSigning by tasks.registering {
+    group = "verification"
+    description = "Validates mandatory RELEASE signing credentials before signing or packaging a RELEASE artifact."
+    doLast {
+        if (!releaseSigningReady) {
+            throw GradleException(
+                "RELEASE APK signing blocked: configure ANDROID_RELEASE_KEYSTORE_BASE64, ANDROID_RELEASE_STORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS, and ANDROID_RELEASE_KEY_PASSWORD GitHub secrets."
+            )
+        }
+    }
+}
+
+tasks.matching { task ->
+    task.name in setOf(
+        "validateSigningRelease",
+        "packageRelease",
+        "assembleRelease",
+        "createReleaseApkListingFileRedirect",
+        "packageReleaseBundle",
+        "signReleaseBundle",
+        "bundleRelease",
+        "packageReleaseUniversalApk"
+    )
+}.configureEach {
+    dependsOn(validateReleaseSigning)
+}
