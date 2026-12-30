@@ -178,6 +178,7 @@ data class T04UiState(
     val storeProfileForm: StoreProfileFormState = StoreProfileFormState(),
     val selectedQrRequestType: QrRequestType = QrRequestType.ACTIVATE_TRIAL,
     val pendingQr: PendingQrUiState? = null,
+    val qrGenerationError: String? = null,
     val qrResponseInput: String = "",
     val isDebugSimulationAvailable: Boolean = false,
     val selectedDebugSimulationOption: SimulatedQrLicenseOption = SimulatedQrLicenseOption.DEMO_14_DAYS,

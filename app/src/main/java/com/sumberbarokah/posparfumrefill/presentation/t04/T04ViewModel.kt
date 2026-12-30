@@ -346,6 +346,7 @@ class T04ViewModel(
         _uiState.update {
             it.copy(
                 selectedQrRequestType = type,
+                qrGenerationError = null,
                 banner = null
             )
         }
@@ -359,11 +360,31 @@ class T04ViewModel(
 
     fun generateQrRequest() {
         val currentDeps = deps ?: return
-        val tenant = _uiState.value.tenant ?: return
         if (_uiState.value.isSubmitting) return
+        val tenant = _uiState.value.tenant
+        if (tenant == null) {
+            val message = "Data toko belum tersedia untuk membuat permintaan QR."
+            _uiState.update {
+                it.copy(
+                    qrGenerationError = message,
+                    banner = FeedbackBanner(
+                        message = message,
+                        severity = MessageSeverity.ERROR,
+                        errorCode = ErrorCode.VALIDATION_ERROR
+                    )
+                )
+            }
+            return
+        }
 
         val requestType = _uiState.value.selectedQrRequestType
-        _uiState.update { it.copy(isSubmitting = true, banner = null) }
+        _uiState.update {
+            it.copy(
+                isSubmitting = true,
+                qrGenerationError = null,
+                banner = null
+            )
+        }
 
         viewModelScope.launch {
             val result = withContext(ioDispatcher) {
@@ -378,6 +399,7 @@ class T04ViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            qrGenerationError = result.safeMessage,
                             banner = FeedbackBanner(
                                 message = result.safeMessage,
                                 severity = MessageSeverity.ERROR,
@@ -388,10 +410,26 @@ class T04ViewModel(
                 }
                 is DomainResult.Success -> {
                     val req = result.data
-                    val wire = QrPayloadSerializer.encodeRequestToWire(req)
+                    val wire = runCatching { QrPayloadSerializer.encodeRequestToWire(req) }.getOrNull()
+                    if (wire.isNullOrBlank()) {
+                        val message = "Payload permintaan QR gagal disusun. Silakan coba lagi."
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                qrGenerationError = message,
+                                banner = FeedbackBanner(
+                                    message = message,
+                                    severity = MessageSeverity.ERROR,
+                                    errorCode = ErrorCode.VALIDATION_ERROR
+                                )
+                            )
+                        }
+                        return@launch
+                    }
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            qrGenerationError = null,
                             pendingQr = PendingQrUiState(
                                 pendingRequest = PendingQrRequest.fromRequest(req),
                                 wirePayload = wire,
@@ -401,7 +439,7 @@ class T04ViewModel(
                                 pairingCode = req.pairingCode,
                             ),
                             banner = FeedbackBanner(
-                                message = "Permintaan QR berhasil dibuat dan berlaku 10 menit. Kirimkan ke Aplikasi Administrator Platform.",
+                                message = "Permintaan QR berhasil dibuat dan berlaku 10 menit. Pindai melalui Aplikasi Administrator Platform.",
                                 severity = MessageSeverity.SUCCESS
                             )
                         )
@@ -472,6 +510,7 @@ class T04ViewModel(
                     _uiState.update {
                         it.copy(
                             pendingQr = null,
+                            qrGenerationError = null,
                             qrResponseInput = ""
                         )
                     }
@@ -570,6 +609,7 @@ class T04ViewModel(
                     _uiState.update {
                         it.copy(
                             pendingQr = null,
+                            qrGenerationError = null,
                             qrResponseInput = ""
                         )
                     }
@@ -598,6 +638,7 @@ class T04ViewModel(
             it.copy(
                 currentScreen = T04Screen.DEVICE_ACTIVATION,
                 selectedQrRequestType = suggestedType,
+                qrGenerationError = null,
                 returnScreenFromActivation = it.currentScreen,
                 banner = null
             )
