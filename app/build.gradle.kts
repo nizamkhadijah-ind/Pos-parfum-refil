@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.util.Base64
 
 plugins {
     alias(libs.plugins.android.application)
@@ -33,7 +34,7 @@ android {
             create("releaseConfig") {
                 if (!releaseKeystoreFile.isFile) {
                     releaseKeystoreFile.parentFile.mkdirs()
-                    releaseKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(releaseKeystoreBase64))
+                    releaseKeystoreFile.writeBytes(Base64.getDecoder().decode(releaseKeystoreBase64))
                 }
                 storeFile = releaseKeystoreFile
                 storeType = "PKCS12"
