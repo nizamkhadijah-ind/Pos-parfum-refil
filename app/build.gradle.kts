@@ -21,7 +21,27 @@ android {
     }
 
     val repoDebugKeystore = file("${rootDir}/debug.keystore")
+    val releaseKeystoreBase64 = providers.environmentVariable("ANDROID_RELEASE_KEYSTORE_BASE64").orNull?.trim().orEmpty()
+    val releaseStorePassword = providers.environmentVariable("ANDROID_RELEASE_STORE_PASSWORD").orNull.orEmpty()
+    val releaseKeyAlias = providers.environmentVariable("ANDROID_RELEASE_KEY_ALIAS").orNull.orEmpty()
+    val releaseKeyPassword = providers.environmentVariable("ANDROID_RELEASE_KEY_PASSWORD").orNull.orEmpty()
+    val releaseSigningReady = listOf(releaseKeystoreBase64, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { it.isNotBlank() }
+    val releaseKeystoreFile = layout.buildDirectory.file("secure-signing/release-keystore.p12").get().asFile
+
     signingConfigs {
+        if (releaseSigningReady) {
+            create("releaseConfig") {
+                if (!releaseKeystoreFile.isFile) {
+                    releaseKeystoreFile.parentFile.mkdirs()
+                    releaseKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(releaseKeystoreBase64))
+                }
+                storeFile = releaseKeystoreFile
+                storeType = "PKCS12"
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
         if (repoDebugKeystore.exists()) {
             create("debugConfig") {
                 storeFile = repoDebugKeystore
@@ -39,6 +59,12 @@ android {
             }
         }
         release {
+            if (!releaseSigningReady) {
+                throw GradleException(
+                    "RELEASE APK signing blocked: configure ANDROID_RELEASE_KEYSTORE_BASE64, ANDROID_RELEASE_STORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS, and ANDROID_RELEASE_KEY_PASSWORD GitHub secrets."
+                )
+            }
+            signingConfig = signingConfigs.getByName("releaseConfig")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
