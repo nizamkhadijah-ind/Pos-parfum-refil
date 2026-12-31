@@ -575,8 +575,6 @@ class T21BlendAssistantViewModel(
                 when (result) {
                     is DomainResult.Success -> {
                         val savedDetail = result.data
-                        submissionInFlight.set(false)
-                        released = true
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -584,22 +582,23 @@ class T21BlendAssistantViewModel(
                                 editingBaseVersionNumber = savedDetail.summary.latestVersionNumber,
                                 selectedFormulaDetail = savedDetail,
                                 showSaveRequiresCustomerNotice = false,
-                                activeIdempotencyKey = UUID.randomUUID().toString(),
+                                activeIdempotencyKey = idempotencyKey,
                                 banner = T05Banner(
                                     message = "Formula \"${savedDetail.summary.formulaName}\" tersimpan (v${savedDetail.summary.latestVersionNumber}).",
                                     severity = MessageSeverity.SUCCESS
                                 )
                             )
                         }
+                        submissionInFlight.set(false)
+                        released = true
                         loadCustomerFormulas(customer.id)
                     }
 
                     is DomainResult.Failure -> {
-                        submissionInFlight.set(false)
-                        released = true
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
+                                activeIdempotencyKey = idempotencyKey,
                                 banner = T05Banner(
                                     message = result.safeMessage,
                                     severity = MessageSeverity.ERROR,
@@ -607,6 +606,8 @@ class T21BlendAssistantViewModel(
                                 )
                             )
                         }
+                        submissionInFlight.set(false)
+                        released = true
                     }
                 }
             } finally {
@@ -633,8 +634,6 @@ class T21BlendAssistantViewModel(
                 ) {
                     is DomainResult.Success -> {
                         val detail = res.data
-                        submissionInFlight.set(false)
-                        released = true
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -649,12 +648,12 @@ class T21BlendAssistantViewModel(
                                 )
                             )
                         }
+                        submissionInFlight.set(false)
+                        released = true
                         _uiState.value.selectedCustomer?.let { loadCustomerFormulas(it.id) }
                     }
 
                     is DomainResult.Failure -> {
-                        submissionInFlight.set(false)
-                        released = true
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -665,6 +664,8 @@ class T21BlendAssistantViewModel(
                                 )
                             )
                         }
+                        submissionInFlight.set(false)
+                        released = true
                     }
                 }
             } finally {
@@ -683,8 +684,8 @@ class T21BlendAssistantViewModel(
     }
 
     private fun releaseSubmission() {
-        submissionInFlight.set(false)
         _uiState.update { if (it.isSubmitting) it.copy(isSubmitting = false) else it }
+        submissionInFlight.set(false)
     }
 
     private fun buildComponentInputs(drafts: List<T21DraftComponentUi>): List<BlendComponentInput> =
