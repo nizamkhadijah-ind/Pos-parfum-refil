@@ -29,6 +29,7 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
@@ -51,12 +52,16 @@ class QrPosV2InteroperabilityTest {
 
     private companion object {
         const val PRODUCT_ID = "pos-parfum-refill"
-        const val TENANT_ID = "tenant-interop-synthetic-001"
+        const val TENANT_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
         const val DEVICE_ID = "dev-interop-synthetic-0001"
         const val DEVICE_FINGERPRINT = "fp-synthetic-0123456789abcdef0123456789abcdef"
-        const val REQUEST_ID = "req-interop-synthetic-0001"
+        const val REQUEST_ID = "11111111-2222-4333-8444-555555555555"
         const val RESPONSE_ID = "res-interop-synthetic-0001"
         const val LICENSE_ID = "lic-interop-synthetic-0001"
+        val CANONICAL_UUID_REGEX = Regex(
+            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        )
+        val DEVICE_ID_REGEX = Regex("^dev-[a-z0-9-]{4,60}$")
         const val ADMIN_KEY_ID = "adm-test-synthetic-p256-001"
         const val CATALOG_VERSION = "2026.12.30-synthetic.1"
         const val ISSUED_AT_MS = 1_767_052_800_000L
@@ -132,6 +137,11 @@ class QrPosV2InteroperabilityTest {
 
         fun sha256Hex(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+        fun isValidCanonicalUuid(value: String): Boolean {
+            if (!CANONICAL_UUID_REGEX.matches(value)) return false
+            return runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)
+        }
     }
 
     private fun generateEcP256KeyPair(): KeyPair {
@@ -162,13 +172,15 @@ class QrPosV2InteroperabilityTest {
     }
 
     private fun loadFixtureText(relativePath: String): String {
+        val file = resolveFixtureFile(relativePath)
+        if (file.isFile) {
+            return file.readText(StandardCharsets.UTF_8)
+        }
         val stream = javaClass.classLoader?.getResourceAsStream(relativePath)
         if (stream != null) {
             return stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
         }
-        val file = resolveFixtureFile(relativePath)
-        check(file.isFile) { "Fixture tidak ditemukan: $relativePath (dicari di ${file.absolutePath})" }
-        return file.readText(StandardCharsets.UTF_8)
+        error("Fixture tidak ditemukan: $relativePath (dicari di ${file.absolutePath})")
     }
 
     private class SyntheticDeviceKeyProvider(
@@ -295,6 +307,15 @@ class QrPosV2InteroperabilityTest {
             "Urutan field Request v2 tidak sesuai kontrak. Ditemukan: ${fields.keys.toList()}"
         }
         require(fields["schema_version"] == "v2") { "schema_version harus v2." }
+        require(isValidCanonicalUuid(fields.getValue("request_id"))) {
+            "request_id harus berupa UUID valid: ${fields.getValue("request_id")}"
+        }
+        require(isValidCanonicalUuid(fields.getValue("tenant_id"))) {
+            "tenant_id harus berupa UUID valid: ${fields.getValue("tenant_id")}"
+        }
+        require(DEVICE_ID_REGEX.matches(fields.getValue("device_id"))) {
+            "device_id tidak valid: ${fields.getValue("device_id")}"
+        }
 
         val base16 = EXPECTED_REQUEST_V2_FIELD_ORDER.subList(0, 16).map { it to fields.getValue(it) }
         val canonicalForPairing = encodeCanonical(base16)
@@ -888,6 +909,21 @@ class QrPosV2InteroperabilityTest {
 
         assertEquals("v2", extractJsonString(json, "schema_version"))
         assertEquals(EXPECTED_REQUEST_V2_FIELD_ORDER, extractJsonStringArray(json, "field_order"))
+        assertTrue(
+            "request_id harus UUID valid",
+            isValidCanonicalUuid(verified.fields.getValue("request_id")),
+        )
+        assertTrue(
+            "tenant_id harus UUID valid",
+            isValidCanonicalUuid(verified.fields.getValue("tenant_id")),
+        )
+        assertEquals(REQUEST_ID, verified.fields.getValue("request_id"))
+        assertEquals(TENANT_ID, verified.fields.getValue("tenant_id"))
+        assertTrue(
+            "device_id harus valid",
+            DEVICE_ID_REGEX.matches(verified.fields.getValue("device_id")),
+        )
+        assertEquals(DEVICE_ID, verified.fields.getValue("device_id"))
         assertEquals(b64Std(verified.canonicalPayloadBytes), extractJsonString(json, "canonical_payload_bytes_b64"))
         assertEquals(b64Std(verified.canonicalForPairingBytes), extractJsonString(json, "canonical_for_pairing_b64"))
         assertEquals(b64Std(verified.canonicalForSignatureBytes), extractJsonString(json, "canonical_for_signature_b64"))
@@ -926,6 +962,27 @@ class QrPosV2InteroperabilityTest {
         val decoded = (decodedResult as DomainResult.Success).data
         assertEquals("v2", decoded.schemaVersion)
         assertNotNull(decoded.catalogEnvelope)
+
+        assertTrue("request_id response harus UUID valid", isValidCanonicalUuid(decoded.requestId))
+        assertTrue("tenant_id response harus UUID valid", isValidCanonicalUuid(decoded.tenantId.value))
+        assertTrue("bound_request_id harus UUID valid", isValidCanonicalUuid(extractJsonString(json, "bound_request_id")))
+        assertEquals(REQUEST_ID, decoded.requestId)
+        assertEquals(TENANT_ID, decoded.tenantId.value)
+        assertEquals(DEVICE_ID, decoded.deviceId.value)
+        assertTrue("device_id response harus valid", DEVICE_ID_REGEX.matches(decoded.deviceId.value))
+
+        // Verifikasi konsistensi silang antara golden vector Request dan fixture Response
+        val requestJson = loadFixtureText(REQUEST_FIXTURE_PATH)
+        val requestVerified = verifyRequestV2WireStrict(extractJsonString(requestJson, "wire_request")).getOrThrow()
+        assertEquals(requestVerified.fields.getValue("request_id"), extractJsonString(json, "bound_request_id"))
+        assertEquals(requestVerified.fields.getValue("challenge_id"), extractJsonString(json, "bound_challenge_id"))
+        assertEquals(requestVerified.fields.getValue("request_id"), decoded.requestId)
+        assertEquals(requestVerified.fields.getValue("challenge_id"), decoded.challengeId)
+        assertEquals(requestVerified.fields.getValue("tenant_id"), decoded.tenantId.value)
+        assertEquals(requestVerified.fields.getValue("device_id"), decoded.deviceId.value)
+        assertEquals(requestVerified.fields.getValue("product_id"), decoded.productId)
+        assertEquals(requestVerified.fields.getValue("catalog_version"), decoded.catalogEnvelope?.catalogVersion)
+        assertEquals(requestVerified.fields.getValue("catalog_asset_sha256"), decoded.catalogEnvelope?.catalogAssetSha256)
 
         val canonical = QrPayloadSerializer.canonicalResponseBytes(decoded)
         assertEquals(b64Std(canonical), extractJsonString(json, "canonical_payload_bytes_b64"))
