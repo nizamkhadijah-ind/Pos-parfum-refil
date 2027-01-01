@@ -216,7 +216,8 @@ class ReleaseIsolationBoundaryTest {
 
         assertTrue(releaseEnv.contains("isDebugSimulationAvailable: Boolean = false"))
         assertTrue(releaseEnv.contains("trustedPublicKeysForBuild(): List<TrustedPublicKeyEntry>"))
-        assertTrue(releaseEnv.contains("adm-a88d1f1c78ca"))
+        assertTrue(releaseEnv.contains("adm-5633038704d0"))
+        assertFalse(releaseEnv.contains("adm-a88d1f1c78ca"))
         assertTrue(releaseEnv.contains("SHA256withECDSA"))
         assertTrue(releaseEnv.contains("Base64.getDecoder().decode(ADMIN_PUBLIC_KEY_SPKI_BASE64)"))
         assertTrue(releaseEnv.contains("): String? = null"))
@@ -250,17 +251,23 @@ class ReleaseIsolationBoundaryTest {
             ?.let { Regex(""""([^"]+)"""").findAll(it).joinToString("") { match -> match.groupValues[1] } }
             ?: error("Release trusted public key Base64 tidak ditemukan.")
 
-        assertEquals("adm-a88d1f1c78ca", keyId)
+        assertEquals("adm-5633038704d0", keyId)
         assertEquals(EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM, algorithm)
         assertTrue(releaseEnv.contains("listOf(trustedAdministratorKey)"))
         assertFalse(releaseEnv.contains("emptyList()"))
 
         val spkiBytes = java.util.Base64.getDecoder().decode(keyB64)
+        val parsedPublicKey = java.security.KeyFactory
+            .getInstance(EcdsaQrSignatureVerifier.KEY_ALGORITHM_EC)
+            .generatePublic(java.security.spec.X509EncodedKeySpec(spkiBytes))
+        val ecPublicKey = parsedPublicKey as java.security.interfaces.ECPublicKey
+        assertEquals(256, ecPublicKey.params.order.bitLength())
+
         val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
             .digest(spkiBytes)
             .joinToString("") { "%02x".format(it) }
         assertEquals(
-            "19aadc59724bf21f7deb03c1ecc6594a0d0435244c2ef7be63bbce109cc01483",
+            "5633038704d00fccc7b2bc2e10789152ce24723caf484f6da92b1eeb4306b145",
             fingerprint
         )
 
@@ -270,15 +277,44 @@ class ReleaseIsolationBoundaryTest {
             spkiPublicKeyBytes = spkiBytes,
             revoked = false
         )
+        val verifier = EcdsaQrSignatureVerifier()
         assertFalse(
-            EcdsaQrSignatureVerifier().verify(
+            verifier.verify(
                 payloadBytes = "POSQR-RES|v1|test".toByteArray(),
                 signatureBytes = byteArrayOf(1, 2, 3),
                 keyEntry = entry
             )
         )
+
+        // Simulasi verifikasi ECDSA P-256 dengan pasangan kunci uji: signature valid diterima untuk public key-nya,
+        // dan signature dari kunci lain ditolak oleh public key RELEASE yang baru maupun ditolak key registry lama.
+        val keyPairGenerator = java.security.KeyPairGenerator.getInstance(EcdsaQrSignatureVerifier.KEY_ALGORITHM_EC)
+        keyPairGenerator.initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
+        val otherKeyPair = keyPairGenerator.generateKeyPair()
+        val samplePayload = "POSQR-RES|v2|test-payload".toByteArray()
+        val signer = java.security.Signature.getInstance(EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM)
+        signer.initSign(otherKeyPair.private)
+        signer.update(samplePayload)
+        val otherKeySignature = signer.sign()
+
+        val otherEntry = TrustedPublicKeyEntry(
+            keyId = "adm-other-test",
+            algorithm = EcdsaQrSignatureVerifier.SUPPORTED_ALGORITHM,
+            spkiPublicKeyBytes = otherKeyPair.public.encoded,
+            revoked = false
+        )
+        assertTrue(verifier.verify(samplePayload, otherKeySignature, otherEntry))
+        assertFalse(verifier.verify(samplePayload, otherKeySignature, entry))
+
+        val oldAdminSpkiBytes = java.util.Base64.getDecoder().decode(
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXf2fLc/5ITm8UKHbyo3Bqst8whI6" +
+                "cwzv/OaWmRIOj2A4A4JWmoMAdNSvwtsVdFN1WrHaYANz/rioK5kM7TenaQ=="
+        )
+        assertFalse(spkiBytes.contentEquals(oldAdminSpkiBytes))
+
         val registry = com.sumberbarokah.posparfumrefill.domain.license.TrustedPublicKeyRegistry(listOf(entry))
         assertEquals(null, registry.findActive("unknown-admin-key"))
+        assertEquals(null, registry.findActive("adm-a88d1f1c78ca"))
         assertEquals(entry, registry.findActive(entry.keyId))
     }
 

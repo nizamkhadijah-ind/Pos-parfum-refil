@@ -13,11 +13,11 @@ import java.util.Base64
  */
 object PlatformQrLicenseEnvironment {
 
-    private const val ADMIN_KEY_ID = "adm-a88d1f1c78ca"
+    private const val ADMIN_KEY_ID = "adm-5633038704d0"
     private const val ADMIN_SIGNATURE_ALGORITHM = "SHA256withECDSA"
     private const val ADMIN_PUBLIC_KEY_SPKI_BASE64 =
-        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXf2fLc/5ITm8UKHbyo3Bqst8whI6" +
-            "cwzv/OaWmRIOj2A4A4JWmoMAdNSvwtsVdFN1WrHaYANz/rioK5kM7TenaQ=="
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBxHlODepqOcHjFPyGeLvpYVnq97k" +
+            "5lyQoqi+O/fZ0MdvC1HXgdLQb+jLtvzs26MHFToufbcFqgyJqEBxLiMZjQ=="
 
     private val trustedAdministratorKey = TrustedPublicKeyEntry(
         keyId = ADMIN_KEY_ID,
