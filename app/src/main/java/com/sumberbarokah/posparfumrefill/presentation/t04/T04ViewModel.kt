@@ -617,7 +617,7 @@ class T04ViewModel(
                 }
                 is DomainResult.Success -> {
                     val req = result.data
-                    val wire = runCatching { QrPayloadSerializer.encodeRequestToWire(req) }.getOrNull()
+                    val wire = runCatching { QrPayloadSerializer.encodeRequestForPos(req) }.getOrNull()
                     if (wire.isNullOrBlank()) {
                         val message = "Kode permintaan QR gagal disusun. Silakan coba lagi."
                         _uiState.update {

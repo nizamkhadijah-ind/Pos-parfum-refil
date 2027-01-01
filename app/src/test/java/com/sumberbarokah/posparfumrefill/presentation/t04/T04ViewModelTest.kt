@@ -242,7 +242,10 @@ class T04ViewModelTest {
         trustedVm.selectQrRequestType(QrRequestType.ACTIVATE_TRIAL)
         trustedVm.generateQrRequest()
         drainMain(trustedVm) { it.pendingQr != null }
-        val reqDemo = trustedVm.uiState.value.pendingQr!!.pendingRequest
+        val pendingQrUi = trustedVm.uiState.value.pendingQr!!
+        assertTrue(pendingQrUi.wirePayload.startsWith("POSQR-REQ|v1|"))
+        assertTrue(QrPayloadSerializer.decodeRequestFromWire(pendingQrUi.wirePayload) is DomainResult.Success)
+        val reqDemo = pendingQrUi.pendingRequest
         val demoResponse = signResponse(
             kp,
             QrLicenseResponse(

@@ -3,11 +3,12 @@ package com.sumberbarokah.posparfumrefill.platform.qr
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.WriterException
-import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.google.zxing.qrcode.decoder.Mode
+import com.google.zxing.qrcode.encoder.Encoder
+import com.sumberbarokah.posparfumrefill.domain.license.Base45Codec
 import com.sumberbarokah.posparfumrefill.domain.license.QrPayloadSerializer
 import java.nio.charset.StandardCharsets
 
@@ -35,8 +36,19 @@ internal data class QrCodeMatrix(
     }
 }
 
+internal data class QrCodeEncodeMetadata(
+    val version: Int,
+    val errorCorrectionLevel: ErrorCorrectionLevel,
+    val mode: Mode,
+    val matrixDimension: Int
+)
+
 internal sealed interface QrCodeEncodeResult {
-    data class Success(val matrix: QrCodeMatrix) : QrCodeEncodeResult
+    data class Success(
+        val matrix: QrCodeMatrix,
+        val metadata: QrCodeEncodeMetadata? = null
+    ) : QrCodeEncodeResult
+
     data class Failure(val message: String) : QrCodeEncodeResult
 }
 
@@ -71,7 +83,7 @@ internal object QrCodeEncoder {
         matrix: QrCodeMatrix,
         quietZoneModules: Int = DEFAULT_QUIET_ZONE_MODULES
     ): ImageBitmap {
-        val margin = quietZoneModules.coerceAtLeast(0)
+        val margin = quietZoneModules.coerceAtLeast(DEFAULT_QUIET_ZONE_MODULES)
         val totalSize = matrix.size + margin * 2
         val pixels = IntArray(totalSize * totalSize) { COLOR_WHITE }
 
@@ -93,20 +105,16 @@ internal object QrCodeEncoder {
         level: ErrorCorrectionLevel
     ): QrCodeEncodeResult.Success? {
         return try {
-            val hints = mapOf(
-                EncodeHintType.CHARACTER_SET to StandardCharsets.UTF_8.name(),
-                EncodeHintType.ERROR_CORRECTION to level,
-                EncodeHintType.MARGIN to 0
-            )
-            val bitMatrix = QRCodeWriter().encode(
-                payload,
-                BarcodeFormat.QR_CODE,
-                0,
-                0,
-                hints
-            )
-            val width = bitMatrix.width
-            val height = bitMatrix.height
+            val hints = buildMap<EncodeHintType, Any> {
+                put(EncodeHintType.ERROR_CORRECTION, level)
+                if (!Base45Codec.isValidAlphabetString(payload)) {
+                    put(EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name())
+                }
+            }
+            val qrCode = Encoder.encode(payload, level, hints)
+            val byteMatrix = qrCode.matrix ?: return null
+            val width = byteMatrix.width
+            val height = byteMatrix.height
             if (width <= 0 || width != height) {
                 return null
             }
@@ -114,10 +122,18 @@ internal object QrCodeEncoder {
             for (y in 0 until height) {
                 val rowOffset = y * width
                 for (x in 0 until width) {
-                    modules[rowOffset + x] = bitMatrix.get(x, y)
+                    modules[rowOffset + x] = byteMatrix.get(x, y).toInt() == 1
                 }
             }
-            QrCodeEncodeResult.Success(QrCodeMatrix(size = width, modules = modules))
+            QrCodeEncodeResult.Success(
+                matrix = QrCodeMatrix(size = width, modules = modules),
+                metadata = QrCodeEncodeMetadata(
+                    version = qrCode.version.versionNumber,
+                    errorCorrectionLevel = qrCode.ecLevel,
+                    mode = qrCode.mode,
+                    matrixDimension = width
+                )
+            )
         } catch (_: WriterException) {
             null
         } catch (_: IllegalArgumentException) {

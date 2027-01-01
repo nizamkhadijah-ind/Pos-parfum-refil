@@ -71,20 +71,74 @@ fun interface PosQrCatalogMetadataProvider {
     fun getMetadata(): DomainResult<PosQrCatalogAssetMetadata>
 }
 
+enum class QrRequestTransportVersion {
+    V1,
+    V2,
+    V3,
+}
+
+data class DecodedQrLicenseRequest(
+    val transportVersion: QrRequestTransportVersion,
+    val request: QrLicenseRequest,
+    val canonicalBytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is DecodedQrLicenseRequest) return false
+        return transportVersion == other.transportVersion &&
+            request == other.request &&
+            canonicalBytes.contentEquals(other.canonicalBytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = transportVersion.hashCode()
+        result = 31 * result + request.hashCode()
+        result = 31 * result + canonicalBytes.contentHashCode()
+        return result
+    }
+}
+
 /**
- * Serialisasi kanonik deterministik versi v1 untuk permintaan dan balasan QR lisensi.
+ * Serialisasi kanonik deterministik versi v1/v2/v3 untuk permintaan dan balasan QR lisensi.
  * Menggunakan format length-prefixed UTF-8 untuk mencegah tabrakan delimiter.
  *
- * Catatan sesuai docs/05-API-CONTRACT.md 9.2:
- * Format byte kanonik final, algoritma signature, dan rotasi keyId wajib diselaraskan
- * dengan Aplikasi Administrator Platform sebelum rilis produksi.
+ * Transport QR Request v3: "POSQR3:" + Base45(ZLIB(canonicalRequestBytesV2))
+ * Transport QR Request v2: "POSQR-REQ|v2|" + Base64URL_NoPad(canonicalRequestBytesV2)
  */
 object QrPayloadSerializer {
     const val SUPPORTED_SCHEMA_VERSION = "v1"
     const val MAX_QR_PAYLOAD_BYTES = 4_096
+    const val MAX_DECOMPRESSED_REQUEST_BYTES = ZlibTransportCodec.DEFAULT_MAX_DECOMPRESSED_BYTES
+    const val MAX_V3_WIRE_CHARS = 8_192
+    const val WIRE_PREFIX_REQ_V3 = "POSQR3:"
 
     private const val WIRE_PREFIX_REQ = "POSQR-REQ"
     private const val WIRE_PREFIX_RES = "POSQR-RES"
+    private const val PAIRING_DOMAIN_V2 = "POS-PARFUM-PAIRING-V2\n"
+
+    private val REQUEST_V1_FIELD_ORDER = listOf(
+        "schema_version",
+        "request_id",
+        "challenge_id",
+        "issued_at",
+        "expires_at",
+        "product_id",
+        "tenant_id",
+        "device_id",
+        "device_fingerprint",
+        "request_type",
+        "current_sequence",
+    )
+
+    private val REQUEST_V2_FIELD_ORDER = REQUEST_V1_FIELD_ORDER + listOf(
+        "device_signing_public_key_spki_b64",
+        "device_signing_key_fingerprint_sha256",
+        "request_ecdh_public_key_spki_b64",
+        "catalog_version",
+        "catalog_asset_sha256",
+        "pairing_code",
+        "request_signature_b64url",
+    )
 
     private fun requestV1Fields(request: QrLicenseRequest): List<Pair<String, String>> = listOf(
         "schema_version" to request.schemaVersion,
@@ -169,9 +223,238 @@ object QrPayloadSerializer {
         return encodeCanonical(pairs)
     }
 
-    fun encodeRequestToWire(request: QrLicenseRequest): String {
+    fun computePairingCodeV2(request: QrLicenseRequest): String {
+        val pairingInput = PAIRING_DOMAIN_V2.toByteArray(StandardCharsets.UTF_8) +
+            canonicalRequestBytesForPairing(request)
+        val pairingDigest = MessageDigest.getInstance("SHA-256").digest(pairingInput)
+        val pairingNumber = (
+            ((pairingDigest[0].toLong() and 0xffL) shl 24) or
+                ((pairingDigest[1].toLong() and 0xffL) shl 16) or
+                ((pairingDigest[2].toLong() and 0xffL) shl 8) or
+                (pairingDigest[3].toLong() and 0xffL)
+            ) % 100_000_000L
+        return pairingNumber.toString().padStart(8, '0')
+    }
+
+    fun encodeRequestToWire(request: QrLicenseRequest): String = encodeRequestToWireV2(request)
+
+    fun encodeRequestToWire(
+        request: QrLicenseRequest,
+        transportVersion: QrRequestTransportVersion
+    ): String = when (transportVersion) {
+        QrRequestTransportVersion.V1 -> {
+            require(request.schemaVersion == "v1") { "Transport v1 hanya untuk schemaVersion v1." }
+            val body = Base64.getUrlEncoder().withoutPadding().encodeToString(canonicalRequestBytes(request))
+            "$WIRE_PREFIX_REQ|v1|$body"
+        }
+        QrRequestTransportVersion.V2 -> encodeRequestToWireV2(request)
+        QrRequestTransportVersion.V3 -> encodeRequestToWireV3(request)
+    }
+
+    fun encodeRequestForPos(request: QrLicenseRequest): String =
+        if (request.schemaVersion == "v2") {
+            encodeRequestToWireV3(request)
+        } else {
+            encodeRequestToWireV2(request)
+        }
+
+    fun encodeRequestToWireV2(request: QrLicenseRequest): String {
         val body = Base64.getUrlEncoder().withoutPadding().encodeToString(canonicalRequestBytes(request))
         return "$WIRE_PREFIX_REQ|${request.schemaVersion}|$body"
+    }
+
+    fun encodeRequestToWireV3(request: QrLicenseRequest): String {
+        require(request.schemaVersion == "v2") { "Transport QR Request v3 memerlukan schemaVersion v2." }
+        val canonicalBytes = canonicalRequestBytes(request)
+        val compressed = ZlibTransportCodec.compress(
+            input = canonicalBytes,
+            maxInputBytes = MAX_DECOMPRESSED_REQUEST_BYTES
+        ).getOrThrow()
+        val encoded = Base45Codec.encode(compressed)
+        return "$WIRE_PREFIX_REQ_V3$encoded"
+    }
+
+    fun decodeRequestFromWire(wireText: String): DomainResult<DecodedQrLicenseRequest> {
+        val trimmed = wireText.trim()
+        if (trimmed.isEmpty()) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Muatan QR permintaan lisensi kosong.",
+                retryable = false
+            )
+        }
+
+        val transportVersion: QrRequestTransportVersion
+        val canonicalBytes: ByteArray
+        val expectedSchemaVersion: String
+
+        if (trimmed.startsWith(WIRE_PREFIX_REQ_V3)) {
+            if (trimmed.length > MAX_V3_WIRE_CHARS) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Ukuran wire QR permintaan v3 melebihi batas maksimum.",
+                    retryable = false
+                )
+            }
+            val body = trimmed.removePrefix(WIRE_PREFIX_REQ_V3)
+            if (body.isEmpty()) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Body Base45 pada QR permintaan v3 kosong.",
+                    retryable = false
+                )
+            }
+            val compressed = Base45Codec.decode(body).getOrElse {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Body Base45 QR permintaan v3 tidak valid.",
+                    retryable = false
+                )
+            }
+            canonicalBytes = ZlibTransportCodec.decompress(
+                compressed = compressed,
+                maxDecompressedBytes = MAX_DECOMPRESSED_REQUEST_BYTES
+            ).getOrElse { err ->
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = err.message ?: "Stream ZLIB QR permintaan v3 tidak valid.",
+                    retryable = false
+                )
+            }
+            transportVersion = QrRequestTransportVersion.V3
+            expectedSchemaVersion = "v2"
+        } else {
+            val byteLength = trimmed.toByteArray(StandardCharsets.UTF_8).size
+            if (byteLength > MAX_QR_PAYLOAD_BYTES) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Ukuran wire QR permintaan melebihi batas maksimum.",
+                    retryable = false
+                )
+            }
+            val parts = trimmed.split('|')
+            if (parts.size != 3 || parts[0] != WIRE_PREFIX_REQ) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Format QR permintaan lisensi tidak dikenali.",
+                    retryable = false
+                )
+            }
+            expectedSchemaVersion = parts[1]
+            if (expectedSchemaVersion !in setOf("v1", "v2")) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Versi format QR permintaan tidak didukung.",
+                    retryable = false
+                )
+            }
+            if (parts[2].isEmpty()) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Muatan Base64URL QR permintaan kosong.",
+                    retryable = false
+                )
+            }
+            canonicalBytes = try {
+                Base64.getUrlDecoder().decode(parts[2])
+            } catch (_: IllegalArgumentException) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Muatan QR permintaan rusak atau tidak dapat didekode.",
+                    retryable = false
+                )
+            }
+            transportVersion = if (expectedSchemaVersion == "v2") {
+                QrRequestTransportVersion.V2
+            } else {
+                QrRequestTransportVersion.V1
+            }
+        }
+
+        val fields = decodeCanonical(canonicalBytes)
+            ?: return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Struktur data kanonik QR permintaan tidak valid.",
+                retryable = false
+            )
+
+        val expectedOrder = if (expectedSchemaVersion == "v2") {
+            REQUEST_V2_FIELD_ORDER
+        } else {
+            REQUEST_V1_FIELD_ORDER
+        }
+        if (fields.keys.toList() != expectedOrder) {
+            return DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Urutan field QR permintaan tidak sesuai kontrak.",
+                retryable = false
+            )
+        }
+
+        return try {
+            val schemaVersion = requireField(fields, "schema_version")
+            if (schemaVersion != expectedSchemaVersion) {
+                return DomainResult.Failure(
+                    code = ErrorCode.VALIDATION_ERROR,
+                    safeMessage = "Versi schema QR permintaan tidak cocok dengan format transport.",
+                    retryable = false
+                )
+            }
+            val request = if (expectedSchemaVersion == "v2") {
+                val signatureB64 = requireField(fields, "request_signature_b64url")
+                val signatureBytes = Base64.getUrlDecoder().decode(signatureB64)
+                if (signatureBytes.isEmpty()) {
+                    throw IllegalArgumentException("Empty request signature")
+                }
+                QrLicenseRequest(
+                    schemaVersion = schemaVersion,
+                    requestId = requireField(fields, "request_id"),
+                    challengeId = requireField(fields, "challenge_id"),
+                    issuedAtEpochMillis = requireField(fields, "issued_at").toLong(),
+                    expiresAtEpochMillis = requireField(fields, "expires_at").toLong(),
+                    productId = requireField(fields, "product_id"),
+                    tenantId = TenantId(requireField(fields, "tenant_id")),
+                    deviceId = DeviceId(requireField(fields, "device_id")),
+                    deviceFingerprint = requireField(fields, "device_fingerprint"),
+                    requestType = QrRequestType.valueOf(requireField(fields, "request_type")),
+                    currentSequence = requireField(fields, "current_sequence").toLong(),
+                    deviceSigningPublicKeySpkiB64 = requireField(fields, "device_signing_public_key_spki_b64"),
+                    deviceSigningKeyFingerprintSha256 = requireField(fields, "device_signing_key_fingerprint_sha256"),
+                    requestEcdhPublicKeySpkiB64 = requireField(fields, "request_ecdh_public_key_spki_b64"),
+                    pairingCode = requireField(fields, "pairing_code"),
+                    requestSignature = signatureBytes,
+                    catalogVersion = requireField(fields, "catalog_version"),
+                    catalogAssetSha256 = requireField(fields, "catalog_asset_sha256"),
+                )
+            } else {
+                QrLicenseRequest(
+                    schemaVersion = schemaVersion,
+                    requestId = requireField(fields, "request_id"),
+                    challengeId = requireField(fields, "challenge_id"),
+                    issuedAtEpochMillis = requireField(fields, "issued_at").toLong(),
+                    expiresAtEpochMillis = requireField(fields, "expires_at").toLong(),
+                    productId = requireField(fields, "product_id"),
+                    tenantId = TenantId(requireField(fields, "tenant_id")),
+                    deviceId = DeviceId(requireField(fields, "device_id")),
+                    deviceFingerprint = requireField(fields, "device_fingerprint"),
+                    requestType = QrRequestType.valueOf(requireField(fields, "request_type")),
+                    currentSequence = requireField(fields, "current_sequence").toLong(),
+                )
+            }
+            DomainResult.Success(
+                DecodedQrLicenseRequest(
+                    transportVersion = transportVersion,
+                    request = request,
+                    canonicalBytes = canonicalBytes,
+                )
+            )
+        } catch (_: IllegalArgumentException) {
+            DomainResult.Failure(
+                code = ErrorCode.VALIDATION_ERROR,
+                safeMessage = "Isi field QR permintaan tidak sesuai kontrak.",
+                retryable = false
+            )
+        }
     }
 
     fun encodeResponseToWire(response: QrLicenseResponse): String {
@@ -355,26 +638,25 @@ object QrPayloadSerializer {
     }
 
     private fun decodeCanonical(bytes: ByteArray): Map<String, String>? {
-        val text = String(bytes, StandardCharsets.UTF_8)
+        if (bytes.isEmpty()) return null
         val result = linkedMapOf<String, String>()
-        val utf8 = text.toByteArray(StandardCharsets.UTF_8)
         var cursor = 0
 
-        while (cursor < utf8.size) {
-            val keyColon = indexOfByte(utf8, ':'.code.toByte(), cursor) ?: return null
-            val keyLen = parseLength(utf8, cursor, keyColon) ?: return null
+        while (cursor < bytes.size) {
+            val keyColon = indexOfByte(bytes, ':'.code.toByte(), cursor) ?: return null
+            val keyLen = parseLength(bytes, cursor, keyColon) ?: return null
             val keyStart = keyColon + 1
             val keyEnd = keyStart + keyLen
-            if (keyEnd >= utf8.size || utf8[keyEnd] != '='.code.toByte()) return null
-            val key = String(utf8, keyStart, keyLen, StandardCharsets.UTF_8)
+            if (keyEnd >= bytes.size || bytes[keyEnd] != '='.code.toByte()) return null
+            val key = String(bytes, keyStart, keyLen, StandardCharsets.UTF_8)
 
             val valLenStart = keyEnd + 1
-            val valColon = indexOfByte(utf8, ':'.code.toByte(), valLenStart) ?: return null
-            val valLen = parseLength(utf8, valLenStart, valColon) ?: return null
+            val valColon = indexOfByte(bytes, ':'.code.toByte(), valLenStart) ?: return null
+            val valLen = parseLength(bytes, valLenStart, valColon) ?: return null
             val valStart = valColon + 1
             val valEnd = valStart + valLen
-            if (valEnd >= utf8.size || utf8[valEnd] != '\n'.code.toByte()) return null
-            val value = String(utf8, valStart, valLen, StandardCharsets.UTF_8)
+            if (valEnd >= bytes.size || bytes[valEnd] != '\n'.code.toByte()) return null
+            val value = String(bytes, valStart, valLen, StandardCharsets.UTF_8)
 
             if (result.containsKey(key)) return null
             result[key] = value
@@ -485,16 +767,9 @@ class CreateQrLicenseRequestUseCase(
                 catalogVersion = catalogMetadata.catalogVersion,
                 catalogAssetSha256 = catalogMetadata.catalogAssetSha256,
             )
-            val pairingInput = "POS-PARFUM-PAIRING-V2\n".toByteArray(StandardCharsets.UTF_8) +
-                QrPayloadSerializer.canonicalRequestBytesForPairing(unsigned)
-            val pairingDigest = MessageDigest.getInstance("SHA-256").digest(pairingInput)
-            val pairingNumber = (
-                ((pairingDigest[0].toLong() and 0xffL) shl 24) or
-                    ((pairingDigest[1].toLong() and 0xffL) shl 16) or
-                    ((pairingDigest[2].toLong() and 0xffL) shl 8) or
-                    (pairingDigest[3].toLong() and 0xffL)
-                ) % 100_000_000L
-            val withPairing = unsigned.copy(pairingCode = pairingNumber.toString().padStart(8, '0'))
+            val withPairing = unsigned.copy(
+                pairingCode = QrPayloadSerializer.computePairingCodeV2(unsigned)
+            )
             val signature = provider.signRequest(
                 QrPayloadSerializer.canonicalRequestBytesForSignature(withPairing),
             )

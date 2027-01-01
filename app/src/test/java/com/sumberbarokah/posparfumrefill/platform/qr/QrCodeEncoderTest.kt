@@ -80,6 +80,44 @@ class QrCodeEncoderTest {
     }
 
     @Test
+    fun encode_v3RequestPayload_usesAlphanumericModeAndErrorCorrectionM_andDecodesExactString() {
+        val sampleSpki = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(91) { (it + 1).toByte() })
+        val sampleSig = ByteArray(71) { (it + 7).toByte() }
+        val request = QrLicenseRequest(
+            schemaVersion = "v2",
+            requestId = "req-v3-001",
+            challengeId = "ch-v3-xyz987",
+            issuedAtEpochMillis = 1_760_000_000_000L,
+            expiresAtEpochMillis = 1_760_000_600_000L,
+            productId = "pos-parfum-matrix",
+            tenantId = TenantId("tenant-003"),
+            deviceId = DeviceId("dev-003"),
+            deviceFingerprint = "fp-hash-003",
+            requestType = QrRequestType.ACTIVATE_LICENSE,
+            currentSequence = 4L,
+            deviceSigningPublicKeySpkiB64 = sampleSpki,
+            deviceSigningKeyFingerprintSha256 = "a".repeat(64),
+            requestEcdhPublicKeySpkiB64 = sampleSpki,
+            catalogVersion = "2026.12.28-prod.1",
+            catalogAssetSha256 = "b".repeat(64),
+            pairingCode = "48291037",
+            requestSignature = sampleSig
+        )
+        val wireV3 = QrPayloadSerializer.encodeRequestForPos(request)
+        assertTrue(wireV3.startsWith("POSQR3:"))
+
+        val result = QrCodeEncoder.encode(wireV3)
+        assertTrue(result is QrCodeEncodeResult.Success)
+        val success = result as QrCodeEncodeResult.Success
+        val metadata = requireNotNull(success.metadata)
+        assertEquals(com.google.zxing.qrcode.decoder.Mode.ALPHANUMERIC, metadata.mode)
+        assertEquals(com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M, metadata.errorCorrectionLevel)
+
+        val decoded = decodeMatrixWithQuietZone(success.matrix)
+        assertEquals(wireV3, decoded)
+    }
+
+    @Test
     fun encode_blankPayload_returnsFailure() {
         assertTrue(QrCodeEncoder.encode("") is QrCodeEncodeResult.Failure)
         assertTrue(QrCodeEncoder.encode("   \n  ") is QrCodeEncodeResult.Failure)
