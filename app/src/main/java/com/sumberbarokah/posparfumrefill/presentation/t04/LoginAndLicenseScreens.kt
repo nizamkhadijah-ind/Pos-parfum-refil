@@ -1,9 +1,12 @@
 package com.sumberbarokah.posparfumrefill.presentation.t04
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,25 +14,35 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -44,9 +57,14 @@ import com.sumberbarokah.posparfumrefill.domain.license.LicenseEntitlement
 import com.sumberbarokah.posparfumrefill.domain.model.SubscriptionStatus
 import com.sumberbarokah.posparfumrefill.domain.model.UserId
 import com.sumberbarokah.posparfumrefill.domain.model.UserRole
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosError
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
+import com.sumberbarokah.posparfumrefill.presentation.theme.PosWarning
 import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoBorderColor
+import com.sumberbarokah.posparfumrefill.presentation.theme.posInfoSoftContainerColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
@@ -248,6 +266,7 @@ private fun UserSelectionRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LicenseStatusScreen(
     state: T04UiState,
@@ -265,6 +284,7 @@ internal fun LicenseStatusScreen(
     val summary = state.licenseSummary
     val activeUser = state.activeUser
     val roleLabel = state.activeSession?.role?.name ?: "-"
+    var isDeviceDetailsExpanded by rememberSaveable { mutableStateOf(false) }
 
     T04AdaptiveContainer(
         modifier = modifier.testTag("license_status_screen"),
@@ -276,20 +296,17 @@ internal fun LicenseStatusScreen(
 
             if (tenant != null) {
                 T04SectionCard(title = "Sesi & Identitas Toko") {
+                    Text(
+                        text = "Identitas Toko",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = posBrandAccentColor()
+                    )
                     T04InfoRow(
                         label = "Pengguna Aktif",
                         value = "${activeUser?.displayName ?: "-"} ($roleLabel)"
                     )
                     T04InfoRow(label = "Nama Toko", value = tenant.storeName)
                     T04InfoRow(label = "Kode Toko", value = tenant.tenantCode)
-                    T04InfoRow(label = "Tenant ID (Permanen)", value = tenant.id.value)
-                    T04InfoRow(label = "Device ID Terikat", value = state.currentDeviceId?.value ?: "-")
-                    if (state.activeDeviceBinding != null) {
-                        T04InfoRow(
-                            label = "Status Binding Perangkat",
-                            value = "Aktif • Ref: ${state.activeDeviceBinding.authorizationReference}"
-                        )
-                    }
                     if (profile != null) {
                         profile.receiptStoreName?.takeIf { it.isNotBlank() }?.let { receiptName ->
                             T04InfoRow(label = "Nama pada Struk", value = receiptName)
@@ -299,6 +316,79 @@ internal fun LicenseStatusScreen(
                         }
                         profile.storeWhatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
                             T04InfoRow(label = "WhatsApp Toko", value = wa)
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { isDeviceDetailsExpanded = !isDeviceDetailsExpanded }
+                            .padding(vertical = 4.dp)
+                            .testTag("license_status_device_details_toggle"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Lihat Detail Perangkat",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Informasi Perangkat & Identitas Teknis",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = if (isDeviceDetailsExpanded) {
+                                Icons.Rounded.KeyboardArrowUp
+                            } else {
+                                Icons.Rounded.KeyboardArrowDown
+                            },
+                            contentDescription = if (isDeviceDetailsExpanded) {
+                                "Tutup detail perangkat"
+                            } else {
+                                "Lihat detail perangkat"
+                            },
+                            tint = posBrandAccentColor()
+                        )
+                    }
+
+                    AnimatedVisibility(visible = isDeviceDetailsExpanded) {
+                        SelectionContainer {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .testTag("license_status_device_details_content"),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                T04InfoRow(
+                                    label = "Tenant ID (Permanen)",
+                                    value = tenant.id.value
+                                )
+                                T04InfoRow(
+                                    label = "Device ID Terikat",
+                                    value = state.currentDeviceId?.value ?: "-"
+                                )
+                                T04InfoRow(
+                                    label = "Status Binding Perangkat",
+                                    value = deviceBindingStatusLabel(
+                                        activationState = state.deviceActivationState,
+                                        hasActiveBinding = state.activeDeviceBinding != null
+                                    )
+                                )
+                                T04InfoRow(
+                                    label = "QR Reference",
+                                    value = state.activeDeviceBinding?.authorizationReference
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?: "-"
+                                )
+                            }
                         }
                     }
                 }
@@ -312,10 +402,10 @@ internal fun LicenseStatusScreen(
         if (summary != null) {
             val severity = licenseStatusSeverity(summary)
             T04SectionCard(title = "Status Aktivasi & Lisensi Terverifikasi") {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     T04StatusChip(
                         text = subscriptionStatusLabel(summary.status, summary.isNotYetActive),
@@ -325,6 +415,54 @@ internal fun LicenseStatusScreen(
                         text = "Paket ${summary.planCode.name}",
                         severity = MessageSeverity.INFO
                     )
+                }
+
+                if (summary.remainingDays != null) {
+                    val heroColors = when {
+                        summary.clockAnomaly ||
+                            summary.status == SubscriptionStatus.GRACE_PERIOD ||
+                            summary.status == SubscriptionStatus.RECOVERY_MODE -> Triple(
+                            PosWarning.copy(alpha = 0.12f),
+                            PosWarning.copy(alpha = 0.35f),
+                            posWarningInkColor()
+                        )
+                        summary.status == SubscriptionStatus.EXPIRED -> Triple(
+                            PosError.copy(alpha = 0.12f),
+                            PosError.copy(alpha = 0.35f),
+                            posErrorInkColor()
+                        )
+                        else -> Triple(
+                            posInfoSoftContainerColor(),
+                            posInfoBorderColor(),
+                            posBrandAccentColor()
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("license_status_remaining_days_hero"),
+                        shape = MaterialTheme.shapes.medium,
+                        color = heroColors.first,
+                        border = BorderStroke(1.dp, heroColors.second)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Sisa Masa Berlaku",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${summary.remainingDays} hari",
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                color = heroColors.third
+                            )
+                        }
+                    }
                 }
 
                 val statusNotice = when {
@@ -350,12 +488,6 @@ internal fun LicenseStatusScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
-                if (summary.remainingDays != null) {
-                    T04InfoRow(
-                        label = "Sisa Masa Berlaku",
-                        value = "${summary.remainingDays} hari"
-                    )
-                }
                 if (summary.demoExpiresAtEpochMillis != null) {
                     T04InfoRow(
                         label = "Batas Demo 14 Hari",
@@ -387,48 +519,51 @@ internal fun LicenseStatusScreen(
             }
 
             T04SectionCard(title = "Hak Akses Fitur (Entitlement)") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LicenseEntitlement.entries.forEach { entitlement ->
-                        val allowed = entitlement in summary.entitlements
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (allowed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
-                                contentDescription = if (allowed) "Diizinkan" else "Terkunci",
-                                tint = if (allowed) posSuccessInkColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ENTITLEMENT_CATEGORIES.forEachIndexed { index, group ->
+                        if (index > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = entitlementLabel(entitlement),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (allowed) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.weight(1f)
+                                text = group.title,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            Text(
-                                text = if (allowed) "Aktif" else "Terkunci",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (allowed) posSuccessInkColor() else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            group.entitlements.forEach { entitlement ->
+                                val allowed = entitlement in summary.entitlements
+                                EntitlementStatusRow(
+                                    label = entitlementLabel(entitlement),
+                                    allowed = allowed
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        T04SectionCard(title = "Cakupan Modul Terverifikasi") {
+        val readiness = evaluateAppReadinessUi(
+            state = state,
+            summary = summary,
+            hasOperationalWorkspace = onOpenOperationalWorkspace != null
+        )
+        T04SectionCard(
+            title = "Kesiapan Aplikasi",
+            modifier = Modifier.testTag("license_status_app_readiness_card")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                T04StatusChip(
+                    text = readiness.badgeText,
+                    severity = readiness.severity
+                )
+            }
             Text(
-                text = if (onOpenOperationalWorkspace != null) {
-                    "Tenant, perangkat, lisensi, dan sesi pengguna telah diverifikasi. Modul Katalog Lokal, Harga Jual, Resep Racikan, dan Batas Kasir (T05) siap dibuka; modul keranjang dan checkout POS tersedia pada T07."
-                } else {
-                    "Tenant, perangkat, lisensi, dan sesi pengguna telah diverifikasi."
-                },
+                text = readiness.description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -447,12 +582,32 @@ internal fun LicenseStatusScreen(
         }
 
         if (state.isOwnerSession) {
-            T04PrimaryButton(
-                text = "Pengelolaan Lisensi & Perangkat",
+            OutlinedButton(
                 onClick = onOpenActivation,
-                icon = Icons.Rounded.Refresh,
-                testTag = "status_open_activation_button"
-            )
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = posInfoSoftContainerColor(),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                border = BorderStroke(1.25.dp, posBrandAccentColor()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag("status_open_activation_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = posBrandAccentColor(),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Pengelolaan Lisensi & Perangkat",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+
             T04SecondaryButton(
                 text = "Edit Profil Toko",
                 onClick = onOpenStoreProfile,
@@ -476,15 +631,190 @@ internal fun LicenseStatusScreen(
             testTag = "status_refresh_button"
         )
 
-        T04SecondaryButton(
-            text = "Keluar dari Sesi",
-            onClick = onLogout,
-            icon = Icons.AutoMirrored.Rounded.ExitToApp,
-            testTag = "status_logout_button"
+        HorizontalDivider(
+            modifier = Modifier.padding(top = 4.dp),
+            color = MaterialTheme.colorScheme.outline
         )
+
+        val logoutInk = posErrorInkColor()
+        OutlinedButton(
+            onClick = onLogout,
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = logoutInk
+            ),
+            border = BorderStroke(1.dp, logoutInk.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp)
+                .testTag("status_logout_button")
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Keluar dari Sesi",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+            )
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
     }
+}
+
+private data class EntitlementCategoryGroup(
+    val title: String,
+    val entitlements: List<LicenseEntitlement>
+)
+
+private val ENTITLEMENT_CATEGORIES: List<EntitlementCategoryGroup> = listOf(
+    EntitlementCategoryGroup(
+        title = "A. Fitur Operasional",
+        entitlements = listOf(
+            LicenseEntitlement.POS_TRANSACTION,
+            LicenseEntitlement.SHIFT_CASH_MANAGEMENT,
+            LicenseEntitlement.STOCK_MANAGEMENT
+        )
+    ),
+    EntitlementCategoryGroup(
+        title = "B. Katalog dan Penjualan",
+        entitlements = listOf(
+            LicenseEntitlement.LOCAL_CATALOG,
+            LicenseEntitlement.VIEW_HISTORY
+        )
+    ),
+    EntitlementCategoryGroup(
+        title = "C. Laporan dan Pengelolaan",
+        entitlements = listOf(
+            LicenseEntitlement.EXPORT_REPORT,
+            LicenseEntitlement.EXPORT_BACKUP,
+            LicenseEntitlement.RENEW_LICENSE
+        )
+    ),
+    EntitlementCategoryGroup(
+        title = "D. Fitur Premium",
+        entitlements = listOf(
+            LicenseEntitlement.CENTRAL_CATALOG,
+            LicenseEntitlement.ADVANCED_REPORTS,
+            LicenseEntitlement.MULTI_USER_MANAGEMENT,
+            LicenseEntitlement.PROMOTIONS_AND_DISCOUNTS,
+            LicenseEntitlement.CUSTOMER_LOYALTY
+        )
+    )
+)
+
+@Composable
+private fun EntitlementStatusRow(
+    label: String,
+    allowed: Boolean
+) {
+    val activeInk = posSuccessInkColor()
+    val inactiveInk = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = if (allowed) Icons.Rounded.CheckCircle else Icons.Rounded.Lock,
+            contentDescription = if (allowed) "Aktif" else "Tidak Aktif",
+            tint = if (allowed) activeInk else inactiveInk,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (allowed) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                inactiveInk
+            },
+            modifier = Modifier.weight(1f)
+        )
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = if (allowed) {
+                PosSuccess.copy(alpha = 0.12f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            }
+        ) {
+            Text(
+                text = if (allowed) "Aktif" else "Tidak Aktif",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (allowed) activeInk else inactiveInk,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
+    }
+}
+
+private data class AppReadinessUi(
+    val badgeText: String,
+    val severity: MessageSeverity,
+    val description: String
+)
+
+private fun evaluateAppReadinessUi(
+    state: T04UiState,
+    summary: LicenseSummaryUi?,
+    hasOperationalWorkspace: Boolean
+): AppReadinessUi {
+    return when {
+        state.deviceActivationState != DeviceActivationState.ACTIVE_MATCHED -> AppReadinessUi(
+            badgeText = "Perlu Verifikasi Perangkat",
+            severity = MessageSeverity.WARNING,
+            description = "Perangkat ini belum terverifikasi aktif untuk toko ini. Selesaikan aktivasi atau pemindahan perangkat agar fitur toko dapat digunakan."
+        )
+        summary == null -> AppReadinessUi(
+            badgeText = "Menunggu Status Lisensi",
+            severity = MessageSeverity.WARNING,
+            description = "Status lisensi belum tersedia pada sesi ini. Muat ulang status lokal atau lakukan aktivasi lisensi terlebih dahulu."
+        )
+        summary.clockAnomaly -> AppReadinessUi(
+            badgeText = "Terbatas (Anomali Waktu)",
+            severity = MessageSeverity.WARNING,
+            description = "Perubahan waktu perangkat terdeteksi. Pembuatan transaksi baru ditahan sementara sampai lisensi diverifikasi ulang melalui QR, sedangkan riwayat dan ekspor data tetap tersedia."
+        )
+        summary.status == SubscriptionStatus.RECOVERY_MODE -> AppReadinessUi(
+            badgeText = "Mode Pemulihan",
+            severity = MessageSeverity.WARNING,
+            description = "Aplikasi berada dalam mode pemulihan. Perpanjangan lisensi dan ekspor cadangan data tetap tersedia untuk menjaga keamanan data toko."
+        )
+        summary.status == SubscriptionStatus.GRACE_PERIOD -> AppReadinessUi(
+            badgeText = "Masa Tenggang",
+            severity = MessageSeverity.WARNING,
+            description = "Masa aktif lisensi telah selesai dan berada dalam masa tenggang. Transaksi baru dikunci sementara, sedangkan riwayat, laporan, dan cadangan data tetap dapat diakses."
+        )
+        summary.status == SubscriptionStatus.EXPIRED || summary.isNotYetActive -> AppReadinessUi(
+            badgeText = "Lisensi Tidak Aktif",
+            severity = MessageSeverity.ERROR,
+            description = "Lisensi belum aktif untuk transaksi baru. Periksa masa berlaku atau lakukan perpanjangan agar fitur kasir kembali siap digunakan."
+        )
+        else -> AppReadinessUi(
+            badgeText = "Siap Digunakan",
+            severity = MessageSeverity.SUCCESS,
+            description = if (hasOperationalWorkspace) {
+                "Data toko, perangkat, dan lisensi berhasil diverifikasi. Fitur yang tersedia pada paket aktif siap digunakan secara offline di perangkat ini."
+            } else {
+                "Data toko, perangkat, dan lisensi berhasil diverifikasi untuk perangkat ini."
+            }
+        )
+    }
+}
+
+private fun deviceBindingStatusLabel(
+    activationState: DeviceActivationState,
+    hasActiveBinding: Boolean
+): String = when (activationState) {
+    DeviceActivationState.ACTIVE_MATCHED -> if (hasActiveBinding) "Aktif" else "Terverifikasi"
+    DeviceActivationState.UNACTIVATED -> "Belum Diaktifkan"
+    DeviceActivationState.DEVICE_MISMATCH -> "Tidak Cocok dengan Perangkat Ini"
+    DeviceActivationState.MULTIPLE_ACTIVE_CONFLICT -> "Konflik Perangkat Aktif"
+    DeviceActivationState.REVOKED_OR_REPLACED -> "Dicabut atau Diganti"
 }
 
 @Composable
