@@ -1,7 +1,6 @@
 package com.sumberbarokah.posparfumrefill.presentation.t05
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -34,7 +32,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,10 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
@@ -69,11 +64,8 @@ import com.sumberbarokah.posparfumrefill.presentation.t06.T06InventoryUiState
 import com.sumberbarokah.posparfumrefill.presentation.theme.posActiveMenuColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posBrandAccentColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posErrorInkColor
-import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipBorder
-import com.sumberbarokah.posparfumrefill.presentation.theme.posFilterChipColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posOutlinedTextFieldColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posPrimaryButtonColors
-import com.sumberbarokah.posparfumrefill.presentation.theme.posSuccessInkColor
 import com.sumberbarokah.posparfumrefill.presentation.theme.posWarningInkColor
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -659,191 +651,7 @@ internal fun CatalogDetailPane(
                 }
             }
         }
-
-        if (detail.product.productType.supportsFragranceProfile) {
-            RefillPreviewSection(
-                state = state,
-                onSelectRecipe = onSelectPreviewRecipe,
-                onSetPureSeedMode = onSetPureSeedMode,
-                onUpdateCapacityMl = onUpdateCapacityMl,
-                onUpdateActualFillMl = onUpdateActualFillMl
-            )
-        }
-
         Spacer(modifier = Modifier.height(16.dp))
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RefillPreviewSection(
-    state: T05UiState,
-    onSelectRecipe: (RecipeId) -> Unit,
-    onSetPureSeedMode: (Boolean) -> Unit,
-    onUpdateCapacityMl: (String) -> Unit,
-    onUpdateActualFillMl: (String) -> Unit
-) {
-    val previewState = state.refillPreview
-    val activeRecipes = state.recipes.filter { it.isActive }
-
-    T05SectionCard(title = "Simulasi Takaran Refill & Bibit Murni") {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = !previewState.isPureSeedMode,
-                onClick = { onSetPureSeedMode(false) },
-                label = { Text("Pakai Resep") },
-                colors = posFilterChipColors(),
-                border = posFilterChipBorder(selected = !previewState.isPureSeedMode),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("t05_preview_mode_recipe")
-            )
-            FilterChip(
-                selected = previewState.isPureSeedMode,
-                onClick = { onSetPureSeedMode(true) },
-                label = { Text("Bibit Murni (Tanpa Resep)") },
-                colors = posFilterChipColors(),
-                border = posFilterChipBorder(selected = previewState.isPureSeedMode),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("t05_preview_mode_pure")
-            )
-        }
-
-        if (!previewState.isPureSeedMode) {
-            if (activeRecipes.isEmpty()) {
-                Text(
-                    text = "Belum ada resep racikan aktif. Gunakan mode Bibit Murni atau buat resep terlebih dahulu.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = posWarningInkColor()
-                )
-            } else {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    activeRecipes.forEach { recipe ->
-                        val recipeSelected = previewState.selectedRecipeId == recipe.id
-                        FilterChip(
-                            selected = recipeSelected,
-                            onClick = { onSelectRecipe(recipe.id) },
-                            label = { Text("${recipe.recipeName} (v${recipe.versionNumber})") },
-                            colors = posFilterChipColors(),
-                            border = posFilterChipBorder(selected = recipeSelected),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("t05_preview_recipe_${recipe.id.value}")
-                        )
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedTextField(
-                value = previewState.containerCapacityMlRaw,
-                onValueChange = onUpdateCapacityMl,
-                label = { Text("Kapasitas (ml)") },
-                singleLine = true,
-                isError = previewState.fieldErrors.containsKey("container_capacity_ml"),
-                supportingText = previewState.fieldErrors["container_capacity_ml"]?.let { err -> { Text(err) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors = posOutlinedTextFieldColors(),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("t05_capacity_ml_input")
-            )
-            OutlinedTextField(
-                value = previewState.actualFillMlRaw,
-                onValueChange = onUpdateActualFillMl,
-                label = { Text("Isi Aktual (ml)") },
-                singleLine = true,
-                isError = previewState.fieldErrors.containsKey("actual_fill_ml"),
-                supportingText = previewState.fieldErrors["actual_fill_ml"]?.let { err -> { Text(err) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors = posOutlinedTextFieldColors(),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("t05_actual_fill_ml_input")
-            )
-        }
-
-        previewState.errorMessage?.let { err ->
-            Text(
-                text = err,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("t05_preview_error_text")
-            )
-        }
-
-        previewState.preview?.let { preview ->
-            T05SubtleDivider()
-            preview.components.forEach { line ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${line.allocated.componentName} (${line.allocated.percentage.value}%)",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "${line.allocated.quantityMl.value} ml",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        val billLabel = if (line.isFreeForCustomer) "Gratis" else formatRupiahId(line.billedAmount)
-                        Text(
-                            text = billLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Total Terukur (${preview.totalAllocatedMl} ml)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = formatRupiahId(preview.totalBilledAmount),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = posSuccessInkColor(),
-                        modifier = Modifier.testTag("t05_preview_total_billed")
-                    )
-                }
-            }
-            Text(
-                text = "Simulasi pembulatan Largest Remainder (ml bulat). Keranjang dan checkout tersedia pada tahap T07.",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 

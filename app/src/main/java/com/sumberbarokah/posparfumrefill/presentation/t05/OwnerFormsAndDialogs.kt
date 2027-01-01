@@ -76,11 +76,11 @@ private val MATERIAL_CATEGORIES = listOf(
 )
 
 private fun materialCategoryDropdownLabel(category: InventoryCategory): String = when (category) {
-    InventoryCategory.ALCOHOL -> "Alkohol (ML)"
-    InventoryCategory.DPG -> "DPG (ML)"
-    InventoryCategory.FIXATIVE -> "Fixative (ML)"
-    InventoryCategory.METANOL -> "Metanol (ML)"
-    InventoryCategory.OTHER -> "Lainnya (PCS)"
+    InventoryCategory.ALCOHOL -> "Alkohol"
+    InventoryCategory.DPG -> "DPG"
+    InventoryCategory.FIXATIVE -> "Fixative"
+    InventoryCategory.METANOL -> "Metanol"
+    InventoryCategory.OTHER -> "Lainnya"
     else -> inventoryCategoryLabel(category)
 }
 

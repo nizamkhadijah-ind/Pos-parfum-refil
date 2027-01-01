@@ -25,13 +25,16 @@ import com.sumberbarokah.posparfumrefill.data.repository.RoomCatalogPricingRepos
 import com.sumberbarokah.posparfumrefill.data.repository.RoomRecipeUsageRepository
 import com.sumberbarokah.posparfumrefill.domain.auth.ClockProvider
 import com.sumberbarokah.posparfumrefill.domain.auth.PermissionCatalog
+import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogItemDetail
 import com.sumberbarokah.posparfumrefill.domain.catalog.CatalogSearchItem
 import com.sumberbarokah.posparfumrefill.domain.catalog.CreateLocalCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.DeleteCatalogItemUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.GetCatalogItemDetailUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.InventoryCategory
 import com.sumberbarokah.posparfumrefill.domain.catalog.ListInventoryItemsUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.LocalFragranceProfileRecord
 import com.sumberbarokah.posparfumrefill.domain.catalog.ManageProductAliasesUseCase
+import com.sumberbarokah.posparfumrefill.domain.catalog.ProductCatalogRecord
 import com.sumberbarokah.posparfumrefill.domain.catalog.ProductType
 import com.sumberbarokah.posparfumrefill.domain.catalog.SearchCatalogUseCase
 import com.sumberbarokah.posparfumrefill.domain.catalog.SetCatalogItemActiveUseCase
@@ -228,19 +231,25 @@ class CatalogUiRefinementTest {
         composeRule.onNodeWithText("Satuan: mengikuti jenis bahan").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Harga Jual (Rp)").performScrollTo().assertIsDisplayed()
 
-        // Open Jenis Bahan dropdown -> verify all 5 material categories appear
+        // Open Jenis Bahan dropdown -> verify all 5 material categories appear WITHOUT (ML)/(PCS) suffixes
         composeRule.onNodeWithTag("t05_form_material_cat_dropdown").performScrollTo().performClick()
         composeRule.onNodeWithTag("t05_form_material_cat_alcohol").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_form_material_cat_dpg").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_form_material_cat_fixative").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_form_material_cat_metanol").assertIsDisplayed()
         composeRule.onNodeWithTag("t05_form_material_cat_other").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Alkohol (ML)").assertCountEquals(0)
+        composeRule.onAllNodesWithText("DPG (ML)").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Fixative (ML)").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Metanol (ML)").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Lainnya (PCS)").assertCountEquals(0)
 
-        // Select Metanol -> closes dropdown, shows Metanol (ML), Satuan: ml, Harga Jual per ml (Rp)
+        // Select Metanol -> closes dropdown, shows Metanol, Satuan: ml, Harga Jual per ml (Rp)
         composeRule.onNodeWithTag("t05_form_material_cat_metanol").performClick()
         assertEquals(InventoryCategory.METANOL, formState.inventoryCategory)
+        assertEquals(UnitType.ML, formState.inventoryCategory.defaultUnitType)
         composeRule.onAllNodesWithTag("t05_form_material_cat_alcohol").assertCountEquals(0)
-        composeRule.onNodeWithText("Metanol (ML)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Metanol").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Satuan: ml").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Harga Jual per ml (Rp)").performScrollTo().assertIsDisplayed()
 
@@ -248,20 +257,22 @@ class CatalogUiRefinementTest {
         composeRule.onNodeWithTag("t05_form_material_cat_dropdown").performScrollTo().performClick()
         composeRule.onNodeWithTag("t05_form_material_cat_other").performClick()
         assertEquals(InventoryCategory.OTHER, formState.inventoryCategory)
+        assertEquals(UnitType.UNIT, formState.inventoryCategory.defaultUnitType)
         composeRule.onAllNodesWithTag("t05_form_material_cat_dpg").assertCountEquals(0)
-        composeRule.onNodeWithText("Lainnya (PCS)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Lainnya").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Satuan: pcs").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Harga Jual per pcs (Rp)").performScrollTo().assertIsDisplayed()
 
         // Select Alkohol, DPG, Fixative in turn and verify Satuan: ml + Harga Jual per ml (Rp)
         listOf(
-            InventoryCategory.ALCOHOL to "Alkohol (ML)",
-            InventoryCategory.DPG to "DPG (ML)",
-            InventoryCategory.FIXATIVE to "Fixative (ML)"
+            InventoryCategory.ALCOHOL to "Alkohol",
+            InventoryCategory.DPG to "DPG",
+            InventoryCategory.FIXATIVE to "Fixative"
         ).forEach { (cat, label) ->
             composeRule.onNodeWithTag("t05_form_material_cat_dropdown").performScrollTo().performClick()
             composeRule.onNodeWithTag("t05_form_material_cat_${cat.name.lowercase()}").performClick()
             assertEquals(cat, formState.inventoryCategory)
+            assertEquals(UnitType.ML, cat.defaultUnitType)
             composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("Satuan: ml").performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("Harga Jual per ml (Rp)").performScrollTo().assertIsDisplayed()
@@ -465,5 +476,81 @@ class CatalogUiRefinementTest {
         } finally {
             database.close()
         }
+    }
+
+    @Test
+    fun catalogDetailPane_hidesRefillSimulationAndPreservesIdentityAndOperationalInfo() {
+        val now = 1_798_000_000_000L
+        val detail = CatalogItemDetail(
+            product = ProductCatalogRecord(
+                id = ProductId("seed-1"),
+                tenantId = ownerSession.tenantId,
+                productType = ProductType.SEED,
+                productName = "Oud Royal",
+                brand = "Al Haramain",
+                isActive = true,
+                createdAtEpochMillis = now,
+                updatedAtEpochMillis = now
+            ),
+            fragranceProfile = LocalFragranceProfileRecord(
+                id = "prof-1",
+                tenantId = ownerSession.tenantId,
+                productId = ProductId("seed-1"),
+                localDisplayName = null,
+                localAlias = null,
+                releaseYear = 2024,
+                gender = "Unisex",
+                fragranceFamily = "Oriental Woody",
+                topNotes = "Saffron",
+                middleNotes = "Oud",
+                baseNotes = "Amber",
+                overallNotes = "Warm woody oud",
+                seasonRecommendation = "Musim Dingin",
+                timeOfDayRecommendation = "Malam Hari",
+                isActive = true
+            ),
+            aliases = emptyList(),
+            linkedInventoryItem = null,
+            activePricing = null,
+            pricingHistory = emptyList(),
+            isUsedInTransactions = false
+        )
+
+        composeRule.setContent {
+            PosParfumTheme {
+                CatalogDetailPane(
+                    detail = detail,
+                    state = T05UiState(
+                        session = ownerSession,
+                        storeName = "Toko Wangi",
+                        selectedDetail = detail
+                    ),
+                    inventoryBalance = null,
+                    onBack = {},
+                    onOpenEdit = {},
+                    onOpenPriceEditor = {},
+                    onToggleActive = {},
+                    onAttemptDelete = {},
+                    onSelectPreviewRecipe = {},
+                    onSetPureSeedMode = {},
+                    onUpdateCapacityMl = {},
+                    onUpdateActualFillMl = {}
+                )
+            }
+        }
+
+        // Core detail sections remain visible
+        composeRule.onNodeWithTag("t05_detail_identity_section").assertIsDisplayed()
+        composeRule.onNodeWithTag("t05_detail_operational_section").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Saffron").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Warm woody oud").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Atur Harga Jual").performScrollTo().assertIsDisplayed()
+
+        // Refill dosing simulation section and inputs must NOT appear
+        composeRule.onAllNodesWithText("Simulasi Takaran Refill & Bibit Murni").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_preview_mode_recipe").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_preview_mode_pure").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_capacity_ml_input").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t05_actual_fill_ml_input").assertCountEquals(0)
     }
 }

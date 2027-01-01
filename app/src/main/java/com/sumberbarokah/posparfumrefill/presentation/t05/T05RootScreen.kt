@@ -1484,7 +1484,7 @@ fun T05RootScreen(
                                                 ) {
                                                     T05EmptyStateCard(
                                                         title = "Pilih Item Katalog",
-                                                        subtitle = "Ketuk salah satu item di sebelah kiri untuk melihat identitas parfum, notes, harga jual, dan simulasi takaran.",
+                                                        subtitle = "Ketuk salah satu item di sebelah kiri untuk melihat identitas parfum, notes, dan harga jual.",
                                                         testTag = "t05_detail_placeholder"
                                                     )
                                                 }
