@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,7 +72,6 @@ import com.sumberbarokah.posparfumrefill.presentation.t05.T05EmptyStateCard
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05SectionCard
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05StatusChip
 import com.sumberbarokah.posparfumrefill.presentation.t05.T05SubtleDivider
-import com.sumberbarokah.posparfumrefill.presentation.t05.inventoryCategoryLabel
 import com.sumberbarokah.posparfumrefill.presentation.theme.PosSuccess
 import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownItemColors
 import com.sumberbarokah.posparfumrefill.presentation.theme.posDropdownItemSelectedContainerColor
@@ -462,7 +461,7 @@ internal fun PurchaseFormDialog(
     onDismiss: () -> Unit,
     onOpenAddAlcohol: ((String?) -> Unit)? = null,
     onSelectLineType: ((String, PurchaseInventoryTypeFilter) -> Unit)? = null,
-    onUpdateLineSearch: ((String, String) -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onUpdateLineSearch: ((String, String) -> Unit)? = null,
     onOpenAddMasterItem: ((InventoryCategory, String?) -> Unit)? = null
 ) {
     BackHandler(enabled = true) {
@@ -486,7 +485,7 @@ internal fun PurchaseFormDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .testTag("t06_purchase_form_dialog"),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (form.showConfirmation) {
                     Text(
@@ -641,26 +640,27 @@ internal fun PurchaseFormDialog(
                     )
 
                     form.lines.forEachIndexed { index, line ->
+                        val lineTypeFilter = line.inventoryTypeFilter
                         PurchaseLineEditorCard(
                             index = index,
                             line = line,
                             preview = form.preview.linePreviews[line.draftId],
                             selectableItems = selectableItems,
                             canRemove = form.lines.size > 1,
+                            typeError = form.fieldErrors["${line.draftId}_type"],
                             itemError = form.fieldErrors["${line.draftId}_item"],
                             qtyError = form.fieldErrors["${line.draftId}_qty"],
                             priceError = form.fieldErrors["${line.draftId}_price"],
                             onSelectType = { type -> onSelectLineType?.invoke(line.draftId, type) },
-                            onSearchChange = { query -> onUpdateLineSearch?.invoke(line.draftId, query) },
                             onSelectItem = { onSelectLineItem(line.draftId, it) },
                             onQuantityChange = { onUpdateLineFields(line.draftId, it, null) },
                             onPriceChange = { onUpdateLineFields(line.draftId, null, it) },
                             onCreateMasterItem = when {
-                                !line.inventoryTypeFilter.canCreateMasterItem -> null
+                                lineTypeFilter == null || !lineTypeFilter.canCreateMasterItem -> null
                                 onOpenAddMasterItem != null -> {
-                                    { onOpenAddMasterItem(line.inventoryTypeFilter.category, line.draftId) }
+                                    { onOpenAddMasterItem(lineTypeFilter.category, line.draftId) }
                                 }
-                                line.inventoryTypeFilter == PurchaseInventoryTypeFilter.ALCOHOL && onOpenAddAlcohol != null -> {
+                                lineTypeFilter == PurchaseInventoryTypeFilter.ALCOHOL && onOpenAddAlcohol != null -> {
                                     { onOpenAddAlcohol(line.draftId) }
                                 }
                                 else -> null
@@ -680,33 +680,6 @@ internal fun PurchaseFormDialog(
                         Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Tambah Baris Item")
-                    }
-
-                    if (onOpenAddMasterItem != null || onOpenAddAlcohol != null) {
-                        OutlinedButton(
-                            onClick = {
-                                val targetLine = form.lines.lastOrNull()
-                                val targetCategory = if (targetLine?.inventoryTypeFilter?.canCreateMasterItem == true) {
-                                    targetLine.inventoryTypeFilter.category
-                                } else {
-                                    InventoryCategory.ALCOHOL
-                                }
-                                if (onOpenAddMasterItem != null) {
-                                    onOpenAddMasterItem(targetCategory, targetLine?.draftId)
-                                } else {
-                                    onOpenAddAlcohol?.invoke(targetLine?.draftId)
-                                }
-                            },
-                            enabled = !isSubmitting,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("t06_purchase_add_alcohol_button")
-                        ) {
-                            Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Buat Master Item Baru")
-                        }
                     }
 
                     Surface(
@@ -789,7 +762,7 @@ internal fun PurchaseFormDialog(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PurchaseLineEditorCard(
     index: Int,
@@ -797,29 +770,29 @@ private fun PurchaseLineEditorCard(
     preview: PurchaseLinePreview?,
     selectableItems: List<InventoryItemRecord>,
     canRemove: Boolean,
+    typeError: String?,
     itemError: String?,
     qtyError: String?,
     priceError: String?,
     onSelectType: (PurchaseInventoryTypeFilter) -> Unit,
-    onSearchChange: (String) -> Unit,
     onSelectItem: (InventoryItemRecord) -> Unit,
     onQuantityChange: (String) -> Unit,
     onPriceChange: (String) -> Unit,
     onCreateMasterItem: (() -> Unit)?,
     onRemove: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var typeExpanded by remember { mutableStateOf(false) }
+    var itemExpanded by remember { mutableStateOf(false) }
     val fieldColors = posOutlinedTextFieldColors()
-    val chipColors = posFilterChipColors()
     val typeFilter = line.inventoryTypeFilter
-    val lockedUnitLabel = unitTypeShortLabel(typeFilter.lockedUnit).uppercase()
+    val lockedUnitLabel = typeFilter?.let { unitTypeShortLabel(it.lockedUnit).uppercase() }
 
     val itemsInType = remember(selectableItems, typeFilter) {
-        selectableItems.filter { it.inventoryCategory == typeFilter.category }
-    }
-    val filteredItems = remember(itemsInType, line.searchQuery) {
-        val q = line.searchQuery.trim()
-        if (q.isEmpty()) itemsInType else itemsInType.filter { it.itemName.contains(q, ignoreCase = true) }
+        if (typeFilter == null) {
+            emptyList()
+        } else {
+            selectableItems.filter { it.inventoryCategory == typeFilter.category }
+        }
     }
 
     Surface(
@@ -845,7 +818,7 @@ private fun PurchaseLineEditorCard(
                         style = MaterialTheme.typography.labelLarge
                     )
                     T05StatusChip(
-                        text = "Satuan: $lockedUnitLabel",
+                        text = "Satuan: ${lockedUnitLabel ?: "ML / PCS"}",
                         severity = MessageSeverity.INFO
                     )
                 }
@@ -863,191 +836,178 @@ private fun PurchaseLineEditorCard(
                 }
             }
 
-            Text(
-                text = "1. Pilih Jenis Inventori",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                PurchaseInventoryTypeFilter.entries.forEach { option ->
-                    val selected = option == typeFilter
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectType(option) },
-                        label = { Text(option.label) },
-                        colors = chipColors,
-                        border = posFilterChipBorder(selected = selected),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("t06_purchase_line_${index}_type_${option.name.lowercase()}")
-                    )
-                }
-            }
-
-            Text(
-                text = if (typeFilter == PurchaseInventoryTypeFilter.BIBIT_PARFUM) {
-                    "2. Cari Aroma dari Katalog Toko (satuan otomatis ML)"
-                } else {
-                    "2. Cari Master Item ${typeFilter.label} (satuan otomatis $lockedUnitLabel)"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            OutlinedTextField(
-                value = line.searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = {
-                    Text(
-                        if (typeFilter == PurchaseInventoryTypeFilter.BIBIT_PARFUM) {
-                            "Cari aroma parfum..."
-                        } else {
-                            "Cari ${typeFilter.label.lowercase()}..."
-                        }
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Cari item",
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                singleLine = true,
-                colors = fieldColors,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("t06_purchase_line_search_$index")
-            )
-
             ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded }
+                expanded = typeExpanded,
+                onExpandedChange = { typeExpanded = !typeExpanded }
             ) {
                 OutlinedTextField(
-                    value = if (line.itemName.isBlank()) {
-                        "Pilih ${typeFilter.label}"
-                    } else {
-                        "${line.itemName} ($lockedUnitLabel)"
-                    },
+                    value = typeFilter?.label ?: "Pilih jenis inventori",
                     onValueChange = {},
                     readOnly = true,
-                    label = {
-                        Text(
-                            if (typeFilter == PurchaseInventoryTypeFilter.BIBIT_PARFUM) {
-                                "Aroma Terpilih"
-                            } else {
-                                "Master Item Terpilih"
-                            }
-                        )
-                    },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    isError = itemError != null,
-                    supportingText = itemError?.let { err -> { Text(err) } },
+                    singleLine = true,
+                    label = { Text("Jenis Inventori") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
+                    isError = typeError != null,
+                    supportingText = typeError?.let { err -> { Text(err) } },
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        .testTag("t06_purchase_line_item_$index")
+                        .testTag("t06_purchase_line_type_$index")
                 )
                 ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
+                    expanded = typeExpanded,
+                    onDismissRequest = { typeExpanded = false },
                     containerColor = posDropdownMenuContainerColor(),
                     border = posDropdownMenuBorder(),
-                    modifier = Modifier.testTag("t06_purchase_line_dropdown_menu_$index")
+                    modifier = Modifier.testTag("t06_purchase_line_type_menu_$index")
                 ) {
-                    if (filteredItems.isEmpty()) {
+                    PurchaseInventoryTypeFilter.entries.forEach { option ->
+                        val isSelected = option == typeFilter
+                        val optionUnit = unitTypeShortLabel(option.lockedUnit).uppercase()
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = if (itemsInType.isEmpty()) {
-                                        if (typeFilter == PurchaseInventoryTypeFilter.BIBIT_PARFUM) {
-                                            "Belum ada aroma bibit aktif di katalog toko."
-                                        } else {
-                                            "Belum ada master item ${typeFilter.label}. Buat terlebih dahulu."
-                                        }
-                                    } else {
-                                        "Tidak ada item cocok dengan \"${line.searchQuery.trim()}\"."
-                                    },
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = option.label,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             },
-                            enabled = false,
-                            onClick = {}
-                        )
-                    } else {
-                        filteredItems.take(50).forEach { item ->
-                            val isSelected = item.id.value == line.inventoryItemId
-                            DropdownMenuItem(
-                                text = {
+                            trailingIcon = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Text(
-                                        text = "${item.itemName} • ${inventoryCategoryLabel(item.inventoryCategory)}",
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                        text = optionUnit,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                },
-                                trailingIcon = if (isSelected) {
-                                    {
+                                    if (isSelected) {
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
-                                            contentDescription = "Item terpilih"
+                                            contentDescription = "Jenis inventori terpilih"
                                         )
                                     }
-                                } else {
-                                    null
-                                },
-                                colors = posDropdownItemColors(selected = isSelected),
-                                modifier = Modifier
-                                    .background(if (isSelected) posDropdownItemSelectedContainerColor() else Color.Transparent)
-                                    .testTag("t06_purchase_line_${index}_option_${item.id.value}"),
-                                onClick = {
-                                    onSelectItem(item)
-                                    expanded = false
                                 }
-                            )
-                        }
+                            },
+                            colors = posDropdownItemColors(selected = isSelected),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .background(if (isSelected) posDropdownItemSelectedContainerColor() else Color.Transparent)
+                                .testTag("t06_purchase_line_${index}_type_${option.name.lowercase()}"),
+                            onClick = {
+                                typeExpanded = false
+                                itemExpanded = false
+                                onSelectType(option)
+                            }
+                        )
                     }
                 }
             }
 
-            if (itemsInType.isEmpty()) {
-                Text(
-                    text = if (typeFilter == PurchaseInventoryTypeFilter.BIBIT_PARFUM) {
-                        "Belum ada bibit parfum di katalog toko. Aktifkan aroma dari Katalog Pusat atau tambah di menu Katalog terlebih dahulu."
-                    } else {
-                        "Belum ada Master Item kategori ${typeFilter.label}. Buat Master Item terlebih dahulu sebelum memilih."
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else if (filteredItems.isEmpty()) {
-                Text(
-                    text = "Tidak ditemukan item \"${line.searchQuery.trim()}\" pada kategori ${typeFilter.label}.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else if (filteredItems.size > 50) {
-                Text(
-                    text = "Menampilkan 50 dari ${filteredItems.size} item. Persempit kata kunci pencarian.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (onCreateMasterItem != null) {
-                OutlinedButton(
-                    onClick = onCreateMasterItem,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("t06_purchase_line_${index}_create_master_button")
+            if (typeFilter != null) {
+                ExposedDropdownMenuBox(
+                    expanded = itemExpanded,
+                    onExpandedChange = { itemExpanded = !itemExpanded }
                 ) {
-                    Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Buat Master Item ${typeFilter.label} ($lockedUnitLabel)")
+                    OutlinedTextField(
+                        value = if (line.itemName.isBlank()) {
+                            "Pilih Master Item"
+                        } else {
+                            "${line.itemName} (${lockedUnitLabel.orEmpty()})"
+                        },
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Pilih Master Item") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = itemExpanded) },
+                        isError = itemError != null,
+                        supportingText = itemError?.let { err -> { Text(err) } },
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .testTag("t06_purchase_line_item_$index")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = itemExpanded,
+                        onDismissRequest = { itemExpanded = false },
+                        containerColor = posDropdownMenuContainerColor(),
+                        border = posDropdownMenuBorder(),
+                        modifier = Modifier.testTag("t06_purchase_line_dropdown_menu_$index")
+                    ) {
+                        if (itemsInType.isEmpty()) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Belum ada Master Item untuk jenis inventori ini.",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                enabled = false,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                onClick = {}
+                            )
+                        } else {
+                            itemsInType.forEach { item ->
+                                val isSelected = item.id.value == line.inventoryItemId
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = item.itemName,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = "Item terpilih"
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    colors = posDropdownItemColors(selected = isSelected),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .background(if (isSelected) posDropdownItemSelectedContainerColor() else Color.Transparent)
+                                        .testTag("t06_purchase_line_${index}_option_${item.id.value}"),
+                                    onClick = {
+                                        onSelectItem(item)
+                                        itemExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (itemsInType.isEmpty()) {
+                    Text(
+                        text = "Belum ada Master Item untuk jenis inventori ini.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (typeFilter == PurchaseInventoryTypeFilter.BIBIT_PARFUM) {
+                        Text(
+                            text = "Tambahkan atau aktifkan aroma di menu Katalog.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (onCreateMasterItem != null) {
+                    OutlinedButton(
+                        onClick = onCreateMasterItem,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("t06_purchase_line_${index}_create_master_button")
+                    ) {
+                        Text("+ Buat Master Item Baru")
+                    }
                 }
             }
 
@@ -1058,27 +1018,39 @@ private fun PurchaseLineEditorCard(
                 OutlinedTextField(
                     value = line.quantityRaw,
                     onValueChange = { onQuantityChange(it.filter(Char::isDigit)) },
-                    label = { Text("Qty ($lockedUnitLabel)") },
+                    label = {
+                        Text(
+                            text = "Qty (${lockedUnitLabel ?: "ML/PCS"})",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     isError = qtyError != null,
                     supportingText = qtyError?.let { err -> { Text(err) } },
                     colors = fieldColors,
                     modifier = Modifier
-                        .weight(0.42f)
+                        .weight(0.40f)
                         .testTag("t06_purchase_line_qty_$index")
                 )
                 OutlinedTextField(
                     value = line.purchasePriceTotalRaw,
                     onValueChange = { onPriceChange(it.filter(Char::isDigit)) },
-                    label = { Text("Harga Beli (Rp)") },
+                    label = {
+                        Text(
+                            text = "Harga Beli (Rp)",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     isError = priceError != null,
                     supportingText = priceError?.let { err -> { Text(err) } },
                     colors = fieldColors,
                     modifier = Modifier
-                        .weight(0.58f)
+                        .weight(0.60f)
                         .testTag("t06_purchase_line_price_$index")
                 )
             }

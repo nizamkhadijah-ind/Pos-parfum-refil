@@ -240,8 +240,7 @@ class T06InventoryViewModel(
             )
         } else {
             PurchaseFormLineDraft(
-                inventoryTypeFilter = PurchaseInventoryTypeFilter.BIBIT_PARFUM,
-                unitType = PurchaseInventoryTypeFilter.BIBIT_PARFUM.lockedUnit
+                inventoryTypeFilter = null
             )
         }
         val form = PurchaseFormState(lines = listOf(initialLine))
@@ -379,7 +378,7 @@ class T06InventoryViewModel(
                             val rebuilt = prev.purchaseForm.copy(
                                 lines = updatedLines,
                                 fieldErrors = prev.purchaseForm.fieldErrors.filterKeys { key ->
-                                    targetDraftId == null || key != "${targetDraftId}_item"
+                                    targetDraftId == null || (key != "${targetDraftId}_item" && key != "${targetDraftId}_type")
                                 }
                             )
                             rebuilt.copy(preview = T06PreviewCalculator.recalculatePurchasePreview(rebuilt))
@@ -449,8 +448,7 @@ class T06InventoryViewModel(
     fun addPurchaseLine() {
         updatePurchaseForm { form ->
             val next = PurchaseFormLineDraft(
-                inventoryTypeFilter = PurchaseInventoryTypeFilter.BIBIT_PARFUM,
-                unitType = PurchaseInventoryTypeFilter.BIBIT_PARFUM.lockedUnit
+                inventoryTypeFilter = null
             )
             form.copy(lines = form.lines + next, showConfirmation = false)
         }
@@ -1092,8 +1090,10 @@ class T06InventoryViewModel(
             errors["lines"] = "Minimal satu baris item pembelian wajib diisi."
         }
         form.lines.forEach { line ->
-            if (line.inventoryItemId.isNullOrBlank()) {
-                errors["${line.draftId}_item"] = "Pilih item bahan/produk."
+            if (line.inventoryTypeFilter == null) {
+                errors["${line.draftId}_type"] = "Pilih jenis inventori terlebih dahulu."
+            } else if (line.inventoryItemId.isNullOrBlank()) {
+                errors["${line.draftId}_item"] = "Pilih master item."
             }
             val qty = line.quantityRaw.trim().toIntOrNull()
             if (qty == null || qty <= 0) {

@@ -140,7 +140,7 @@ enum class PurchaseInventoryTypeFilter(
 
 data class PurchaseFormLineDraft(
     val draftId: String = UUID.randomUUID().toString(),
-    val inventoryTypeFilter: PurchaseInventoryTypeFilter = PurchaseInventoryTypeFilter.BIBIT_PARFUM,
+    val inventoryTypeFilter: PurchaseInventoryTypeFilter? = null,
     val searchQuery: String = "",
     val inventoryItemId: String? = null,
     val itemName: String = "",
