@@ -135,7 +135,7 @@ object ZlibTransportCodec {
                 val count = deflater.deflate(buffer)
                 if (count > 0) {
                     out.write(buffer, 0, count)
-                } else if (deflater.needsInput()) {
+                } else if (!deflater.finished()) {
                     return Result.failure(IllegalStateException("Kompresi ZLIB gagal diselesaikan."))
                 }
             }
@@ -154,6 +154,16 @@ object ZlibTransportCodec {
     fun decompress(
         compressed: ByteArray,
         maxDecompressedBytes: Int = DEFAULT_MAX_DECOMPRESSED_BYTES
+    ): Result<ByteArray> = decompress(
+        compressed = compressed,
+        maxDecompressedBytes = maxDecompressedBytes,
+        inflaterFactory = { Inflater(false) }
+    )
+
+    internal fun decompress(
+        compressed: ByteArray,
+        maxDecompressedBytes: Int,
+        inflaterFactory: () -> Inflater
     ): Result<ByteArray> {
         if (compressed.isEmpty()) {
             return Result.failure(IllegalArgumentException("Stream ZLIB kosong."))
@@ -162,7 +172,7 @@ object ZlibTransportCodec {
             return Result.failure(IllegalArgumentException("Batas ukuran dekompresi harus lebih dari nol."))
         }
 
-        val inflater = Inflater(false)
+        val inflater = inflaterFactory()
         return try {
             inflater.setInput(compressed)
             val out = ByteArrayOutputStream(minOf(compressed.size * 2, maxDecompressedBytes))
@@ -182,12 +192,18 @@ object ZlibTransportCodec {
                     }
                     out.write(buffer, 0, count)
                 } else {
+                    if (inflater.finished()) {
+                        break
+                    }
                     if (inflater.needsInput()) {
                         return Result.failure(IllegalArgumentException("Stream ZLIB terpotong atau tidak lengkap."))
                     }
                     if (inflater.needsDictionary()) {
                         return Result.failure(IllegalArgumentException("Stream ZLIB memerlukan dictionary yang tidak didukung."))
                     }
+                    return Result.failure(
+                        IllegalArgumentException("Dekompresi ZLIB berhenti tanpa kemajuan pada stream tidak valid.")
+                    )
                 }
             }
 

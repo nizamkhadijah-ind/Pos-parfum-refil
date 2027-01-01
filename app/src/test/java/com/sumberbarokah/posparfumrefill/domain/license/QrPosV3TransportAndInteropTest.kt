@@ -40,6 +40,7 @@ import java.security.spec.ECGenParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.zip.Deflater
+import java.util.zip.Inflater
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
@@ -440,6 +441,130 @@ class QrPosV3TransportAndInteropTest {
         assertTrue(ZlibTransportCodec.decompress(withMultipleTrailingBytes).isFailure)
         assertTrue(
             QrPayloadSerializer.decodeRequestFromWire("POSQR3:${Base45Codec.encode(withMultipleTrailingBytes)}") is DomainResult.Failure
+        )
+    }
+
+    @Test
+    fun requestV3_preservesBase45Spaces_rejectsOuterWhitespace_andKeepsV2TrimCompatibility() {
+        val v3Json = loadFixtureText(V3_GOLDEN_VECTOR_PATH)
+        val v3Wire = extractJsonString(v3Json, "wire_request_v3")
+        val v3Body = v3Wire.removePrefix(QrPayloadSerializer.WIRE_PREFIX_REQ_V3)
+        val expectedCanonical = Base64.getDecoder().decode(extractJsonString(v3Json, "canonical_payload_bytes_b64"))
+
+        // 1. Body Base45 yang karakter pertamanya berupa spasi (karakter sah indeks 36 pada RFC 9285)
+        val leadingSpaceBytes = byteArrayOf(0x00, 0x24)
+        val leadingSpaceBase45 = Base45Codec.encode(leadingSpaceBytes)
+        assertTrue("Hasil Base45 untuk [0x00, 0x24] harus diawali spasi", leadingSpaceBase45.startsWith(" "))
+        assertEquals(" 00", leadingSpaceBase45)
+        assertArrayEquals(leadingSpaceBytes, Base45Codec.decode(leadingSpaceBase45).getOrThrow())
+
+        val prefixedWithLeadingSpaceBytes = leadingSpaceBytes + "POSQR".toByteArray(StandardCharsets.US_ASCII)
+        val prefixedWithLeadingSpaceBase45 = Base45Codec.encode(prefixedWithLeadingSpaceBytes)
+        assertTrue(prefixedWithLeadingSpaceBase45.startsWith(" "))
+        assertArrayEquals(
+            prefixedWithLeadingSpaceBytes,
+            Base45Codec.decode(prefixedWithLeadingSpaceBase45).getOrThrow(),
+        )
+
+        // Spasi di awal body v3 TIDAK boleh dihapus (tidak di-trim)
+        val wireWithLeadingSpaceInBody = "${QrPayloadSerializer.WIRE_PREFIX_REQ_V3} $v3Body"
+        assertTrue(QrPayloadSerializer.decodeRequestFromWire(wireWithLeadingSpaceInBody) is DomainResult.Failure)
+
+        val wireWithValidLeadingSpaceBase45Body = "${QrPayloadSerializer.WIRE_PREFIX_REQ_V3} 00$v3Body"
+        val leadingSpaceZlibFailure = QrPayloadSerializer.decodeRequestFromWire(wireWithValidLeadingSpaceBase45Body)
+        assertTrue(leadingSpaceZlibFailure is DomainResult.Failure)
+        assertFalse(
+            "Spasi awal body Base45 valid harus masuk sampai ZLIB dan tidak dianggap karakter Base45 tidak valid",
+            (leadingSpaceZlibFailure as DomainResult.Failure).safeMessage.contains("Base45", ignoreCase = true),
+        )
+
+        // 2. Body Base45 yang karakter terakhirnya berupa spasi TIDAK boleh dihapus oleh trim
+        assertTrue(Base45Codec.decode("BB8 ").isFailure)
+        assertTrue(Base45Codec.decode("BB ").isFailure)
+        assertTrue(
+            "Trailing space pada wire v3 tidak boleh di-trim lalu lolos sebagai payload valid",
+            QrPayloadSerializer.decodeRequestFromWire("$v3Wire ") is DomainResult.Failure,
+        )
+
+        // 3. Payload v3 produksi yang valid tetap identik setelah parsing & re-encoding
+        val parsedV3Result = QrPayloadSerializer.decodeRequestFromWire(v3Wire)
+        assertTrue("Fixture produksi v3 harus sukses didekode: $parsedV3Result", parsedV3Result is DomainResult.Success)
+        val parsedV3 = (parsedV3Result as DomainResult.Success).data
+        assertEquals(QrRequestTransportVersion.V3, parsedV3.transportVersion)
+        assertArrayEquals(expectedCanonical, parsedV3.canonicalBytes)
+        assertEquals(v3Wire, QrPayloadSerializer.encodeRequestForPos(parsedV3.request))
+
+        // 4. Whitespace tambahan sebelum prefix atau setelah payload ditolak
+        val invalidOuterWhitespaceWires = listOf(
+            " $v3Wire",
+            "\t$v3Wire",
+            "\n$v3Wire",
+            "\r\n$v3Wire",
+            "$v3Wire ",
+            "$v3Wire\t",
+            "$v3Wire\n",
+            "$v3Wire\r",
+            "$v3Wire\r\n",
+            "  $v3Wire\n",
+        )
+        for (invalidWire in invalidOuterWhitespaceWires) {
+            val result = QrPayloadSerializer.decodeRequestFromWire(invalidWire)
+            assertTrue("Wire v3 dengan whitespace luar harus ditolak: ${invalidWire.take(20)}", result is DomainResult.Failure)
+        }
+
+        // 5. Kompatibilitas v2 lama tetap dipertahankan
+        val v2Json = loadFixtureText(V2_GOLDEN_VECTOR_PATH)
+        val v2Wire = extractJsonString(v2Json, "wire_request")
+        val decodedV2Exact = QrPayloadSerializer.decodeRequestFromWire(v2Wire) as DomainResult.Success
+        val decodedV2Trimmed = QrPayloadSerializer.decodeRequestFromWire("  $v2Wire\n") as DomainResult.Success
+        assertEquals(QrRequestTransportVersion.V2, decodedV2Exact.data.transportVersion)
+        assertEquals(QrRequestTransportVersion.V2, decodedV2Trimmed.data.transportVersion)
+        assertArrayEquals(decodedV2Exact.data.canonicalBytes, decodedV2Trimmed.data.canonicalBytes)
+    }
+
+    @Test
+    fun zlibDecompress_stopsImmediatelyWhenInflaterMakesZeroProgress_andRejectsDictionary() {
+        // 1. Deterministic guard: jika inflate() mengembalikan 0 sementara !finished(), !needsInput(), !needsDictionary()
+        var inflateCalls = 0
+        val stalledInflater = object : Inflater(false) {
+            override fun inflate(b: ByteArray, off: Int, len: Int): Int {
+                inflateCalls++
+                return 0
+            }
+
+            override fun finished(): Boolean = false
+            override fun needsInput(): Boolean = false
+            override fun needsDictionary(): Boolean = false
+        }
+        val dummyZlib = byteArrayOf(0x78, 0x9C.toByte(), 0x03, 0x00, 0x00, 0x00, 0x00, 0x01)
+        val stalledResult = ZlibTransportCodec.decompress(
+            compressed = dummyZlib,
+            maxDecompressedBytes = ZlibTransportCodec.DEFAULT_MAX_DECOMPRESSED_BYTES,
+            inflaterFactory = { stalledInflater },
+        )
+        assertTrue("Dekompresi harus gagal segera tanpa loop tak terbatas", stalledResult.isFailure)
+        assertEquals(1, inflateCalls)
+
+        // 2. Stream ZLIB dengan preset dictionary (FDICT=1, CMF=0x78 FLG=0xBB -> (0x78*256 + 0xBB) % 31 == 0) ditolak
+        val dictFlagStream = byteArrayOf(
+            0x78,
+            0xBB.toByte(),
+            0x00,
+            0x00,
+            0x00,
+            0x01,
+            0x03,
+            0x00,
+            0x00,
+            0x00,
+            0x00,
+            0x01,
+        )
+        val dictResult = ZlibTransportCodec.decompress(dictFlagStream)
+        assertTrue("Stream ZLIB dengan dictionary harus ditolak", dictResult.isFailure)
+        assertTrue(
+            "Pesan error harus menjelaskan dictionary tidak didukung",
+            dictResult.exceptionOrNull()?.message?.contains("dictionary", ignoreCase = true) == true,
         )
     }
 

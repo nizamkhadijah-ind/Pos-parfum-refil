@@ -275,8 +275,7 @@ object QrPayloadSerializer {
     }
 
     fun decodeRequestFromWire(wireText: String): DomainResult<DecodedQrLicenseRequest> {
-        val trimmed = wireText.trim()
-        if (trimmed.isEmpty()) {
+        if (wireText.isBlank()) {
             return DomainResult.Failure(
                 code = ErrorCode.VALIDATION_ERROR,
                 safeMessage = "Muatan QR permintaan lisensi kosong.",
@@ -288,15 +287,15 @@ object QrPayloadSerializer {
         val canonicalBytes: ByteArray
         val expectedSchemaVersion: String
 
-        if (trimmed.startsWith(WIRE_PREFIX_REQ_V3)) {
-            if (trimmed.length > MAX_V3_WIRE_CHARS) {
+        if (wireText.startsWith(WIRE_PREFIX_REQ_V3)) {
+            if (wireText.length > MAX_V3_WIRE_CHARS) {
                 return DomainResult.Failure(
                     code = ErrorCode.VALIDATION_ERROR,
                     safeMessage = "Ukuran wire QR permintaan v3 melebihi batas maksimum.",
                     retryable = false
                 )
             }
-            val body = trimmed.removePrefix(WIRE_PREFIX_REQ_V3)
+            val body = wireText.removePrefix(WIRE_PREFIX_REQ_V3)
             if (body.isEmpty()) {
                 return DomainResult.Failure(
                     code = ErrorCode.VALIDATION_ERROR,
@@ -324,6 +323,7 @@ object QrPayloadSerializer {
             transportVersion = QrRequestTransportVersion.V3
             expectedSchemaVersion = "v2"
         } else {
+            val trimmed = wireText.trim()
             val byteLength = trimmed.toByteArray(StandardCharsets.UTF_8).size
             if (byteLength > MAX_QR_PAYLOAD_BYTES) {
                 return DomainResult.Failure(
