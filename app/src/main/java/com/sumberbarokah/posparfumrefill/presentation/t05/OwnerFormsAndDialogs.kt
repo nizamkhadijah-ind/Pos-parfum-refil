@@ -28,6 +28,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,6 +75,15 @@ private val MATERIAL_CATEGORIES = listOf(
     InventoryCategory.OTHER
 )
 
+private fun materialCategoryDropdownLabel(category: InventoryCategory): String = when (category) {
+    InventoryCategory.ALCOHOL -> "Alkohol (ML)"
+    InventoryCategory.DPG -> "DPG (ML)"
+    InventoryCategory.FIXATIVE -> "Fixative (ML)"
+    InventoryCategory.METANOL -> "Metanol (ML)"
+    InventoryCategory.OTHER -> "Lainnya (PCS)"
+    else -> inventoryCategoryLabel(category)
+}
+
 private val COMMON_GENDERS = listOf("Pria", "Wanita", "Unisex")
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -90,6 +101,12 @@ internal fun CatalogItemFormDialog(
     val isEdit = form.editingProductId != null
     val chipColors = posFilterChipColors()
     var typeDropdownExpanded by remember { mutableStateOf(false) }
+    var materialCategoryDropdownExpanded by remember { mutableStateOf(false) }
+    val selectedMaterialCategory = if (form.productType == ProductType.MATERIAL) {
+        form.inventoryCategory.takeIf { it in MATERIAL_CATEGORIES }
+    } else {
+        form.inventoryCategory
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -110,12 +127,12 @@ internal fun CatalogItemFormDialog(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = if (isEdit) "Edit Katalog Parfum / Item" else "Tambah Katalog Manual",
+                            text = if (isEdit) "Edit Katalog Parfum / Item" else "Tambah Produk ke Katalog",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -123,17 +140,17 @@ internal fun CatalogItemFormDialog(
                             text = if (isEdit) {
                                 "Identitas internal & transaksi historis tetap terjaga saat data diubah."
                             } else {
-                                "Tanda (*) wajib diisi. Kolom tanpa tanda bersifat opsional."
+                                "Kolom bertanda (*) wajib diisi."
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    // Bagian 1: Identitas Parfum (Standar 11 Kolom — ID Parfum/PMTX & UUID internal disembunyikan)
+                    // Bagian 1: Identitas Produk (Standar 11 Kolom — ID Parfum/PMTX & UUID internal disembunyikan)
                     T05SubtleDivider()
                     Text(
-                        text = "Identitas Parfum / Produk",
+                        text = "Identitas Produk",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -180,10 +197,15 @@ internal fun CatalogItemFormDialog(
                                         colors = posDropdownItemColors(selected = selected),
                                         onClick = {
                                             typeDropdownExpanded = false
+                                            materialCategoryDropdownExpanded = false
                                             onUpdateForm {
                                                 it.copy(
                                                     productType = type,
-                                                    inventoryCategory = type.defaultInventoryCategory,
+                                                    inventoryCategory = if (type == ProductType.MATERIAL) {
+                                                        InventoryCategory.SEED
+                                                    } else {
+                                                        type.defaultInventoryCategory
+                                                    },
                                                     fieldErrors = emptyMap()
                                                 )
                                             }
@@ -196,53 +218,105 @@ internal fun CatalogItemFormDialog(
                             }
                         }
 
-                        val autoUnitLabel = when (form.inventoryCategory.defaultUnitType) {
+                        val autoUnitLabel = when (selectedMaterialCategory?.defaultUnitType) {
                             UnitType.ML -> "ml"
                             UnitType.UNIT -> "pcs"
+                            null -> null
                         }
                         Text(
-                            text = "Satuan otomatis: $autoUnitLabel",
+                            text = if (autoUnitLabel != null) {
+                                "Satuan: $autoUnitLabel"
+                            } else {
+                                "Satuan: mengikuti jenis bahan"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("t05_form_auto_unit_label")
                         )
 
                         if (form.productType == ProductType.MATERIAL) {
-                            Text(
-                                text = "Kategori Bahan Campuran *",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ExposedDropdownMenuBox(
+                                expanded = materialCategoryDropdownExpanded,
+                                onExpandedChange = {
+                                    if (!isSubmitting) {
+                                        materialCategoryDropdownExpanded = !materialCategoryDropdownExpanded
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                MATERIAL_CATEGORIES.forEach { cat ->
-                                    val selected = form.inventoryCategory == cat
-                                    FilterChip(
-                                        selected = selected,
-                                        onClick = { onUpdateForm { it.copy(inventoryCategory = cat) } },
-                                        label = { Text(inventoryCategoryLabel(cat)) },
-                                        colors = chipColors,
-                                        border = posFilterChipBorder(selected = selected),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("t05_form_material_cat_${cat.name.lowercase()}")
-                                    )
+                                OutlinedTextField(
+                                    value = selectedMaterialCategory
+                                        ?.let(::materialCategoryDropdownLabel)
+                                        ?: "Pilih jenis bahan",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Jenis Bahan *") },
+                                    textStyle = LocalTextStyle.current.copy(
+                                        color = if (selectedMaterialCategory == null) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            Color.Unspecified
+                                        }
+                                    ),
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = materialCategoryDropdownExpanded
+                                        )
+                                    },
+                                    isError = form.fieldErrors.containsKey("inventory_category"),
+                                    supportingText = {
+                                        Text(
+                                            form.fieldErrors["inventory_category"]
+                                                ?: "Satuan mengikuti jenis bahan. Nama bahan yang sama dalam kategori yang sama tidak dapat ditambahkan dua kali."
+                                        )
+                                    },
+                                    shape = MaterialTheme.shapes.medium,
+                                    colors = posOutlinedTextFieldColors(),
+                                    modifier = Modifier
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                        .fillMaxWidth()
+                                        .testTag("t05_form_material_cat_dropdown")
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = materialCategoryDropdownExpanded,
+                                    onDismissRequest = { materialCategoryDropdownExpanded = false },
+                                    containerColor = posDropdownMenuContainerColor(),
+                                    border = posDropdownMenuBorder()
+                                ) {
+                                    MATERIAL_CATEGORIES.forEach { cat ->
+                                        val selected = selectedMaterialCategory == cat
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = materialCategoryDropdownLabel(cat),
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                                )
+                                            },
+                                            colors = posDropdownItemColors(selected = selected),
+                                            onClick = {
+                                                materialCategoryDropdownExpanded = false
+                                                onUpdateForm {
+                                                    it.copy(
+                                                        inventoryCategory = cat,
+                                                        fieldErrors = it.fieldErrors - "inventory_category"
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("t05_form_material_cat_${cat.name.lowercase()}")
+                                        )
+                                    }
                                 }
                             }
-                            Text(
-                                text = "Alkohol, DPG, Fixative, Metanol = ml; Lainnya = pcs. Nama duplikat dalam kategori sama ditolak otomatis.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
 
                     OutlinedTextField(
                         value = form.brand,
                         onValueChange = { value -> onUpdateForm { it.copy(brand = value) } },
-                        label = { Text("Brand (opsional)") },
+                        label = { Text("Merek (opsional)") },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
                         colors = posOutlinedTextFieldColors(),
@@ -256,7 +330,7 @@ internal fun CatalogItemFormDialog(
                         onValueChange = { value ->
                             onUpdateForm { it.copy(productName = value, fieldErrors = it.fieldErrors - "product_name") }
                         },
-                        label = { Text("Nama Parfum / Produk *") },
+                        label = { Text("Nama Produk *") },
                         singleLine = true,
                         isError = form.fieldErrors.containsKey("product_name"),
                         supportingText = form.fieldErrors["product_name"]?.let { err -> { Text(err) } },
@@ -386,19 +460,19 @@ internal fun CatalogItemFormDialog(
                         )
                     }
 
-                    // Bagian 2: Data Operasional Toko (terpisah dari identitas katalog pusat)
+                    // Bagian 2: Pengaturan Harga (terpisah dari identitas katalog pusat)
                     T05SubtleDivider()
                     Text(
-                        text = "Data Operasional Toko",
+                        text = "Pengaturan Harga",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary
                     )
 
                     if (!isEdit) {
-                        val priceLabel = when (form.inventoryCategory.expectedPriceType) {
-                            PriceType.SEED_SELL_PER_ML -> "Harga Jual per ml bibit/refill (Rp, opsional)"
-                            PriceType.MATERIAL_SELL_PER_ML -> "Harga Jual Bahan per ml (Rp, 0 = Gratis, opsional)"
-                            PriceType.UNIT_SELL -> "Harga Jual Satuan per pcs (Rp, opsional)"
+                        val priceLabel = when (selectedMaterialCategory?.defaultUnitType) {
+                            UnitType.ML -> "Harga Jual per ml (Rp)"
+                            UnitType.UNIT -> "Harga Jual per pcs (Rp)"
+                            null -> "Harga Jual (Rp)"
                         }
                         OutlinedTextField(
                             value = form.initialSellPriceRaw,
@@ -406,13 +480,13 @@ internal fun CatalogItemFormDialog(
                                 onUpdateForm { it.copy(initialSellPriceRaw = v, fieldErrors = it.fieldErrors - "sell_price") }
                             },
                             label = { Text(priceLabel) },
-                            placeholder = { Text("Kosongkan jika belum ditetapkan") },
+                            placeholder = { Text("Kosongkan jika belum ditentukan") },
                             singleLine = true,
                             isError = form.fieldErrors.containsKey("sell_price"),
                             supportingText = {
                                 Text(
                                     form.fieldErrors["sell_price"]
-                                        ?: "Masukkan angka Rupiah bulat tanpa titik/koma. Jika kosong, item masuk daftar Harga Belum Diatur (bukan Rp 0)."
+                                        ?: "Masukkan nominal Rupiah tanpa titik atau koma. Kosongkan jika harga belum ditentukan. Masukkan 0 jika bahan diberikan gratis. Produk tanpa harga belum dapat digunakan dalam transaksi."
                                 )
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -479,7 +553,7 @@ internal fun CatalogItemFormDialog(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Stok & Pemasok (Inventori Terpisah)",
+                                    text = "Stok dan Pemasok Dikelola Terpisah",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -495,7 +569,7 @@ internal fun CatalogItemFormDialog(
                             }
 
                             Text(
-                                text = "Stok dan pemasok tidak disimpan di halaman Katalog. Penambahan stok, pembelian, dan saldo batch FIFO dikelola melalui menu Manajemen Stok.",
+                                text = "Pengelolaan stok, pembelian, dan pemasok dilakukan melalui menu Manajemen Stok, bukan dari halaman Katalog.",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

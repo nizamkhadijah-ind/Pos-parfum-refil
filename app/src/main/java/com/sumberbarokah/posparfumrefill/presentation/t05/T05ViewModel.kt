@@ -59,6 +59,14 @@ class T05ViewModel(
 
     private var catalogRefreshJob: Job? = null
 
+    private val materialCategories = setOf(
+        InventoryCategory.ALCOHOL,
+        InventoryCategory.DPG,
+        InventoryCategory.FIXATIVE,
+        InventoryCategory.METANOL,
+        InventoryCategory.OTHER
+    )
+
     init {
         loadAll()
     }
@@ -541,8 +549,14 @@ class T05ViewModel(
 
         val editingId = form.editingProductId
         val localValidationErrors = linkedMapOf<String, String>()
+        if (editingId == null &&
+            form.productType == ProductType.MATERIAL &&
+            form.inventoryCategory !in materialCategories
+        ) {
+            localValidationErrors["inventory_category"] = "Jenis bahan wajib dipilih."
+        }
         if (form.productName.trim().isEmpty()) {
-            localValidationErrors["product_name"] = "Nama parfum / produk wajib diisi."
+            localValidationErrors["product_name"] = "Nama produk wajib diisi."
         }
         val initialPriceParsed = if (editingId == null && form.initialSellPriceRaw.isNotBlank()) {
             val rupiahRes = DomainValidators.validateRupiahInput(form.initialSellPriceRaw, "sell_price")
@@ -620,7 +634,9 @@ class T05ViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            catalogForm = it.catalogForm.copy(fieldErrors = mapFieldErrors(result.fieldErrors)),
+                            catalogForm = it.catalogForm.copy(
+                                fieldErrors = mapFieldErrors(result.fieldErrors, result.safeMessage)
+                            ),
                             banner = T05Banner(result.safeMessage, MessageSeverity.ERROR, result.code)
                         )
                     }
@@ -1230,10 +1246,15 @@ class T05ViewModel(
         }
     }
 
-    private fun mapFieldErrors(errors: Map<String, FieldValidationCode>): Map<String, String> =
+    private fun mapFieldErrors(
+        errors: Map<String, FieldValidationCode>,
+        safeMessage: String? = null
+    ): Map<String, String> =
         errors.mapValues { (field, code) ->
             when {
-                field == "product_name" -> "Nama produk wajib diisi."
+                field == "product_name" && code == FieldValidationCode.REQUIRED -> "Nama produk wajib diisi."
+                field == "product_name" -> safeMessage ?: "Nama produk sudah terdaftar atau belum valid."
+                field == "inventory_category" -> safeMessage ?: "Jenis bahan wajib dipilih."
                 field == "recipe_name" -> "Nama resep wajib diisi."
                 field == "actual_fill_ml" && code == FieldValidationCode.EXCEEDS_CAPACITY ->
                     "Volume aktual tidak boleh melebihi kapasitas wadah."
@@ -1241,7 +1262,7 @@ class T05ViewModel(
                 code == FieldValidationCode.NEGATIVE_NOT_ALLOWED -> "Nilai tidak boleh negatif."
                 code == FieldValidationCode.MUST_BE_POSITIVE -> "Nilai harus lebih besar dari 0."
                 code == FieldValidationCode.RECIPE_TOTAL_NOT_100 -> "Total persentase resep wajib tepat 100%."
-                else -> "Input belum valid."
+                else -> safeMessage ?: "Input belum valid."
             }
         }
 
