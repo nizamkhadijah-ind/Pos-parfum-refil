@@ -932,4 +932,162 @@ class BerandaOrderAndCentralCatalogUiTest {
         composeRule.onNodeWithTag("t15_added_item_status").performClick()
         assertEquals("uuid-selected", openedDetailUuid)
     }
+
+    @Test
+    fun centralCatalogFilterSheet_multiSelectFamilySearchDraftResetAndCloseWithoutApply() {
+        val state = T15UiState(
+            accessState = CentralCatalogAccessState.Unlocked(
+                catalogVersion = "2026.01",
+                recordCount = 4577,
+                isSimulationBadgeVisible = false,
+                simulationBadgeText = null
+            ),
+            items = emptyList(),
+            totalMatching = 0,
+            totalCatalogRecords = 4577,
+            availableGenders = listOf("female", "male", "unisex"),
+            availableFamilies = listOf("aldehydic", "floral", "white floral", "woody"),
+            availableSeasons = listOf("Musim Dingin", "Musim Gugur", "Musim Panas", "Musim Semi"),
+            availableTimes = listOf("Malam Hari", "Siang Hari"),
+            selectedGender = "female",
+            selectedFamilies = setOf("floral")
+        )
+
+        var appliedCalls = 0
+        var appliedStatus: Boolean? = null
+        var appliedGender: String? = null
+        var appliedFamilies: Set<String> = emptySet()
+        var appliedSeasons: Set<String> = emptySet()
+        var appliedTimes: Set<String> = emptySet()
+        var legacyResetCalls = 0
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T15CentralCatalogScreen(
+                    state = state,
+                    isWide = false,
+                    onRefresh = {},
+                    onSearchQueryChange = {},
+                    onSelectStatusFilter = {},
+                    onSelectGender = {},
+                    onSelectFamily = {},
+                    onSelectSeason = {},
+                    onSelectTime = {},
+                    onResetFilters = { legacyResetCalls += 1 },
+                    onLoadNextPage = {},
+                    onOpenDetail = {},
+                    onCloseDetail = {},
+                    onToggleSelection = { _, _ -> },
+                    onOpenUnpricedScreen = {},
+                    onOpenQrActivation = null,
+                    onDismissBanner = {},
+                    onApplyMultiFilters = { status, gender, families, seasons, times ->
+                        appliedCalls += 1
+                        appliedStatus = status
+                        appliedGender = gender
+                        appliedFamilies = families
+                        appliedSeasons = seasons
+                        appliedTimes = times
+                    }
+                )
+            }
+        }
+
+        // Open sheet -> press Reset (draft-only) -> Close without Terapkan
+        composeRule.onNodeWithTag("t15_filter_button").performClick()
+        composeRule.onNodeWithTag("t15_filter_bottom_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_filter_reset_button").performClick()
+        composeRule.onNodeWithText("0 aktif").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_filter_close_button").performClick()
+        composeRule.waitForIdle()
+
+        // Applied filters must NOT be altered when closing without Terapkan
+        assertEquals(0, appliedCalls)
+        assertEquals(0, legacyResetCalls)
+        composeRule.onNodeWithTag("t15_active_filter_summary").assertIsDisplayed()
+        composeRule.onNodeWithText("Filter aktif (2)").assertIsDisplayed()
+
+        // Re-open sheet -> verify draft initialized from applied state, test dedicated family search & multi-select
+        composeRule.onNodeWithTag("t15_filter_button").performClick()
+        composeRule.onNodeWithText("2 aktif").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("t15_filter_time_malam_hari").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_time_siang_hari").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_season_musim_panas").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t15_filter_season_musim_semi").performScrollTo().performClick()
+
+        // Dedicated family term search shows empty state when no term matches
+        composeRule.onNodeWithTag("t15_filter_family_search").performScrollTo().performTextReplacement("zzzz-unknown")
+        composeRule.onNodeWithTag("t15_filter_family_empty_search").performScrollTo().assertIsDisplayed()
+
+        // Search "wood" reveals Woody checkbox and keeps previously selected Floral in draft
+        composeRule.onNodeWithTag("t15_filter_family_search").performScrollTo().performTextReplacement("wood")
+        composeRule.onNodeWithTag("t15_filter_family_woody").performScrollTo().performClick()
+
+        composeRule.onNodeWithTag("t15_filter_apply_button").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, appliedCalls)
+        assertEquals(null, appliedStatus)
+        assertEquals("female", appliedGender)
+        assertEquals(setOf("floral", "woody"), appliedFamilies)
+        assertEquals(setOf("Musim Panas", "Musim Semi"), appliedSeasons)
+        assertEquals(setOf("Malam Hari", "Siang Hari"), appliedTimes)
+    }
+
+    @Test
+    fun centralCatalogScreen_activeSummaryRemovalAndEmptyFilterState() {
+        var removedFamily: String? = null
+        var clearedFiltersCount = 0
+        val state = T15UiState(
+            accessState = CentralCatalogAccessState.Unlocked(
+                catalogVersion = "2026.01",
+                recordCount = 4577,
+                isSimulationBadgeVisible = false,
+                simulationBadgeText = null
+            ),
+            items = emptyList(),
+            totalMatching = 0,
+            totalCatalogRecords = 4577,
+            selectedGender = "female",
+            selectedFamilies = setOf("floral", "woody")
+        )
+
+        composeRule.setContent {
+            PosParfumTheme {
+                T15CentralCatalogScreen(
+                    state = state,
+                    isWide = false,
+                    onRefresh = {},
+                    onSearchQueryChange = {},
+                    onSelectStatusFilter = {},
+                    onSelectGender = {},
+                    onSelectFamily = { removedFamily = it },
+                    onSelectSeason = {},
+                    onSelectTime = {},
+                    onResetFilters = {},
+                    onLoadNextPage = {},
+                    onOpenDetail = {},
+                    onCloseDetail = {},
+                    onToggleSelection = { _, _ -> },
+                    onOpenUnpricedScreen = {},
+                    onOpenQrActivation = null,
+                    onDismissBanner = {},
+                    onClearFiltersOnly = { clearedFiltersCount += 1 }
+                )
+            }
+        }
+
+        // Active summary displays count and removable per-item controls
+        composeRule.onNodeWithTag("t15_active_filter_summary").assertIsDisplayed()
+        composeRule.onNodeWithText("Filter aktif (3)").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_summary_remove_family_woody").performClick()
+        assertEquals("woody", removedFamily)
+
+        // Neutral empty state displays message and Hapus Filter action
+        composeRule.onNodeWithTag("t15_empty_state_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Tidak ada parfum yang sesuai dengan filter.").assertIsDisplayed()
+        composeRule.onNodeWithTag("t15_empty_clear_filters_button").performClick()
+        assertEquals(1, clearedFiltersCount)
+    }
 }

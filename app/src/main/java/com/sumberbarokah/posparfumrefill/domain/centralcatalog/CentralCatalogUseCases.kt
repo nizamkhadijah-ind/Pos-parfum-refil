@@ -115,30 +115,77 @@ class SearchEmbeddedCentralCatalogUseCase(
 
         return withContext(Dispatchers.Default) {
             val normalizedQuery = filter.query.trim().lowercase()
-            val genderFilter = filter.gender?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            val familyFilter = filter.fragranceFamily?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            val seasonFilter = filter.season?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            val timeFilter = filter.timeOfDay?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            val genderFilterKey = filter.gender
+                ?.let(CentralCatalogMetadataParser::normalizeKey)
+                ?.takeIf { it.isNotEmpty() }
 
-            val genders = sortedSetOf<String>()
-            val families = sortedSetOf<String>()
-            val seasons = sortedSetOf<String>()
-            val times = sortedSetOf<String>()
+            val familyFilterKeys = buildSet {
+                filter.fragranceFamilies.forEach { term ->
+                    val key = CentralCatalogMetadataParser.normalizeKey(term)
+                    if (key.isNotEmpty()) add(key)
+                }
+                filter.fragranceFamily?.let { term ->
+                    val key = CentralCatalogMetadataParser.normalizeKey(term)
+                    if (key.isNotEmpty()) add(key)
+                }
+            }
+            val seasonFilterKeys = buildSet {
+                filter.seasons.forEach { term ->
+                    val key = CentralCatalogMetadataParser.normalizeKey(term)
+                    if (key.isNotEmpty()) add(key)
+                }
+                filter.season?.let { term ->
+                    val key = CentralCatalogMetadataParser.normalizeKey(term)
+                    if (key.isNotEmpty()) add(key)
+                }
+            }
+            val timeFilterKeys = buildSet {
+                filter.timesOfDay.forEach { term ->
+                    val key = CentralCatalogMetadataParser.normalizeKey(term)
+                    if (key.isNotEmpty()) add(key)
+                }
+                filter.timeOfDay?.let { term ->
+                    val key = CentralCatalogMetadataParser.normalizeKey(term)
+                    if (key.isNotEmpty()) add(key)
+                }
+            }
+
+            // Key = normalized lowercase term, Value = clean original display term (deduped)
+            val gendersByKey = LinkedHashMap<String, String>()
+            val familiesByKey = LinkedHashMap<String, String>()
+            val seasonsByKey = LinkedHashMap<String, String>()
+            val timesByKey = LinkedHashMap<String, String>()
 
             val matched = ArrayList<CentralCatalogItem>(256)
             for (item in allItems) {
-                if (item.gender.isNotBlank()) genders += item.gender.trim()
-                if (item.fragranceFamily.isNotBlank()) families += item.fragranceFamily.trim()
-                if (item.seasonRecommendation.isNotBlank()) seasons += item.seasonRecommendation.trim()
-                if (item.timeOfDayRecommendation.isNotBlank()) times += item.timeOfDayRecommendation.trim()
+                val itemGenderCleaned = CentralCatalogMetadataParser.normalizeTerm(item.gender)
+                val itemGenderKey = itemGenderCleaned.lowercase()
+                if (itemGenderKey.isNotEmpty()) {
+                    gendersByKey.putIfAbsent(itemGenderKey, itemGenderCleaned)
+                }
+
+                val itemFamilies = CentralCatalogMetadataParser.parseFragranceFamilies(item.fragranceFamily)
+                for (term in itemFamilies) {
+                    familiesByKey.putIfAbsent(term.lowercase(), term)
+                }
+
+                val itemSeasons = CentralCatalogMetadataParser.parseSeasons(item.seasonRecommendation)
+                for (term in itemSeasons) {
+                    seasonsByKey.putIfAbsent(term.lowercase(), term)
+                }
+
+                val itemTimes = CentralCatalogMetadataParser.parseTimesOfDay(item.timeOfDayRecommendation)
+                for (term in itemTimes) {
+                    timesByKey.putIfAbsent(term.lowercase(), term)
+                }
 
                 val isSelected = item.id in selectedUuids
                 if (filter.selectedOnly == true && !isSelected) continue
                 if (filter.selectedOnly == false && isSelected) continue
-                if (genderFilter != null && item.gender.trim().lowercase() != genderFilter) continue
-                if (familyFilter != null && !item.fragranceFamily.lowercase().contains(familyFilter)) continue
-                if (seasonFilter != null && !item.seasonRecommendation.lowercase().contains(seasonFilter)) continue
-                if (timeFilter != null && !item.timeOfDayRecommendation.lowercase().contains(timeFilter)) continue
+                if (genderFilterKey != null && itemGenderKey != genderFilterKey) continue
+                if (timeFilterKeys.isNotEmpty() && itemTimes.none { it.lowercase() in timeFilterKeys }) continue
+                if (seasonFilterKeys.isNotEmpty() && itemSeasons.none { it.lowercase() in seasonFilterKeys }) continue
+                if (familyFilterKeys.isNotEmpty() && itemFamilies.none { it.lowercase() in familyFilterKeys }) continue
 
                 if (normalizedQuery.isNotEmpty()) {
                     val overall = item.displayOverallNotes
@@ -190,10 +237,10 @@ class SearchEmbeddedCentralCatalogUseCase(
                     page = safePage,
                     pageSize = safePageSize,
                     catalogVersion = metadata.catalogVersion,
-                    availableGenders = genders.toList(),
-                    availableFamilies = families.toList(),
-                    availableSeasons = seasons.toList(),
-                    availableTimes = times.toList()
+                    availableGenders = gendersByKey.entries.sortedBy { it.key }.map { it.value },
+                    availableFamilies = familiesByKey.entries.sortedBy { it.key }.map { it.value },
+                    availableSeasons = seasonsByKey.entries.sortedBy { it.key }.map { it.value },
+                    availableTimes = timesByKey.entries.sortedBy { it.key }.map { it.value }
                 )
             )
         }

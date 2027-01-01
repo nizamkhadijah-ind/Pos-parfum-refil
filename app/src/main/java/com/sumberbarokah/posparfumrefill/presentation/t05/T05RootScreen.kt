@@ -1799,7 +1799,9 @@ fun T05RootScreen(
                                             },
                                             onOpenQrActivation = onOpenQrActivation,
                                             onDismissBanner = t15ViewModel::clearBanner,
-                                            onApplyFilters = t15ViewModel::applyFilters
+                                            onApplyFilters = t15ViewModel::applyFilters,
+                                            onApplyMultiFilters = t15ViewModel::applyMultiFilters,
+                                            onClearFiltersOnly = t15ViewModel::clearActiveFilters
                                         )
                                     }
                                 }

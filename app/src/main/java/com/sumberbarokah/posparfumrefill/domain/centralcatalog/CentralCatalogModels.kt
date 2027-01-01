@@ -92,7 +92,67 @@ data class CentralCatalogKeyMaterial(
 }
 
 /**
+ * Utilitas parsing & normalisasi metadata katalog pusat per istilah individual
+ * tanpa mengubah teks asli metadata pada item katalog.
+ *
+ * Delimiter mengikuti format sumber aktual (`Katalog_Pusat.csv`):
+ * - Keluarga Aroma (`Karakter / Keluarga Aroma`): `;`
+ * - Rekomendasi Musim & Waktu Pemakaian: `,` (dan `;` sebagai fallback defensif)
+ */
+object CentralCatalogMetadataParser {
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val FAMILY_DELIMITERS = charArrayOf(';')
+    private val MULTI_VALUE_DELIMITERS = charArrayOf(',', ';')
+
+    fun normalizeTerm(raw: String): String =
+        raw.trim().replace(WHITESPACE_REGEX, " ")
+
+    fun normalizeKey(raw: String): String =
+        normalizeTerm(raw).lowercase()
+
+    fun parseFragranceFamilies(raw: String): List<String> =
+        parseTerms(raw, FAMILY_DELIMITERS)
+
+    fun parseSeasons(raw: String): List<String> =
+        parseTerms(raw, MULTI_VALUE_DELIMITERS)
+
+    fun parseTimesOfDay(raw: String): List<String> =
+        parseTerms(raw, MULTI_VALUE_DELIMITERS)
+
+    fun parseTerms(raw: String, delimiters: CharArray): List<String> {
+        if (raw.isBlank()) return emptyList()
+        val seenKeys = LinkedHashSet<String>()
+        val result = ArrayList<String>()
+        for (part in raw.split(*delimiters)) {
+            val cleaned = normalizeTerm(part)
+            if (cleaned.isEmpty()) continue
+            val key = cleaned.lowercase()
+            if (seenKeys.add(key)) {
+                result += cleaned
+            }
+        }
+        return result
+    }
+
+    fun formatDisplayLabel(term: String): String {
+        val cleaned = normalizeTerm(term)
+        if (cleaned.isEmpty()) return cleaned
+        return cleaned.split(' ').joinToString(" ") { word ->
+            word.replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+            }
+        }
+    }
+}
+
+/**
  * Filter pencarian & paginasi offline katalog pusat tertanam.
+ *
+ * Aturan logika:
+ * - `selectedOnly` dan `gender` bersifat pilihan tunggal.
+ * - `fragranceFamilies`, `seasons`, dan `timesOfDay` bersifat multi-pilihan (OR di dalam kelompok).
+ * - Antar kelompok filter digabung dengan logika AND.
+ * - Field tunggal lama (`fragranceFamily`, `season`, `timeOfDay`) tetap didukung agar kompatibel mundur.
  */
 data class CentralCatalogFilter(
     val query: String = "",
@@ -102,7 +162,10 @@ data class CentralCatalogFilter(
     val timeOfDay: String? = null,
     val selectedOnly: Boolean? = null,
     val page: Int = 0,
-    val pageSize: Int = 40
+    val pageSize: Int = 40,
+    val fragranceFamilies: Set<String> = emptySet(),
+    val seasons: Set<String> = emptySet(),
+    val timesOfDay: Set<String> = emptySet()
 )
 
 /**

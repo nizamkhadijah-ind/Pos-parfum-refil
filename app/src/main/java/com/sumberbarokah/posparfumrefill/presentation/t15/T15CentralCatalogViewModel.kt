@@ -49,6 +49,9 @@ data class T15UiState(
     val selectedFamily: String? = null,
     val selectedSeason: String? = null,
     val selectedTime: String? = null,
+    val selectedFamilies: Set<String> = emptySet(),
+    val selectedSeasons: Set<String> = emptySet(),
+    val selectedTimes: Set<String> = emptySet(),
     val selectedStatusFilter: Boolean? = null,
     val items: List<CentralCatalogDisplayItem> = emptyList(),
     val totalMatching: Int = 0,
@@ -68,14 +71,21 @@ data class T15UiState(
     val banner: T15Banner? = null,
     val dataVersion: Int = 0
 ) {
+    val effectiveSelectedFamilies: Set<String>
+        get() = selectedFamilies.ifEmpty { setOfNotNull(selectedFamily) }
+
+    val effectiveSelectedSeasons: Set<String>
+        get() = selectedSeasons.ifEmpty { setOfNotNull(selectedSeason) }
+
+    val effectiveSelectedTimes: Set<String>
+        get() = selectedTimes.ifEmpty { setOfNotNull(selectedTime) }
+
     val activeFilterCount: Int
-        get() = listOfNotNull(
-            selectedStatusFilter,
-            selectedGender,
-            selectedFamily,
-            selectedSeason,
-            selectedTime
-        ).size
+        get() = (if (selectedStatusFilter != null) 1 else 0) +
+            (if (!selectedGender.isNullOrBlank()) 1 else 0) +
+            effectiveSelectedTimes.size +
+            effectiveSelectedSeasons.size +
+            effectiveSelectedFamilies.size
 }
 
 class T15CentralCatalogViewModel(
@@ -120,22 +130,53 @@ class T15CentralCatalogViewModel(
     }
 
     fun selectGender(gender: String?) {
-        _uiState.update { it.copy(selectedGender = if (it.selectedGender == gender) null else gender) }
+        val cleaned = gender?.trim()?.takeIf { it.isNotEmpty() }
+        _uiState.update { it.copy(selectedGender = if (it.selectedGender.equals(cleaned, ignoreCase = true)) null else cleaned) }
         launchReload()
     }
 
     fun selectFamily(family: String?) {
-        _uiState.update { it.copy(selectedFamily = if (it.selectedFamily == family) null else family) }
+        val cleaned = family?.trim()?.takeIf { it.isNotEmpty() }
+        _uiState.update { st ->
+            if (cleaned == null) {
+                st.copy(selectedFamily = null, selectedFamilies = emptySet())
+            } else {
+                val current = st.effectiveSelectedFamilies
+                val match = current.firstOrNull { it.equals(cleaned, ignoreCase = true) }
+                val next = if (match != null) current - match else current + cleaned
+                st.copy(selectedFamily = next.firstOrNull(), selectedFamilies = next)
+            }
+        }
         launchReload()
     }
 
     fun selectSeason(season: String?) {
-        _uiState.update { it.copy(selectedSeason = if (it.selectedSeason == season) null else season) }
+        val cleaned = season?.trim()?.takeIf { it.isNotEmpty() }
+        _uiState.update { st ->
+            if (cleaned == null) {
+                st.copy(selectedSeason = null, selectedSeasons = emptySet())
+            } else {
+                val current = st.effectiveSelectedSeasons
+                val match = current.firstOrNull { it.equals(cleaned, ignoreCase = true) }
+                val next = if (match != null) current - match else current + cleaned
+                st.copy(selectedSeason = next.firstOrNull(), selectedSeasons = next)
+            }
+        }
         launchReload()
     }
 
     fun selectTime(time: String?) {
-        _uiState.update { it.copy(selectedTime = if (it.selectedTime == time) null else time) }
+        val cleaned = time?.trim()?.takeIf { it.isNotEmpty() }
+        _uiState.update { st ->
+            if (cleaned == null) {
+                st.copy(selectedTime = null, selectedTimes = emptySet())
+            } else {
+                val current = st.effectiveSelectedTimes
+                val match = current.firstOrNull { it.equals(cleaned, ignoreCase = true) }
+                val next = if (match != null) current - match else current + cleaned
+                st.copy(selectedTime = next.firstOrNull(), selectedTimes = next)
+            }
+        }
         launchReload()
     }
 
@@ -151,13 +192,52 @@ class T15CentralCatalogViewModel(
         selectedSeason: String?,
         selectedTime: String?
     ) {
+        applyMultiFilters(
+            selectedStatusFilter = selectedStatusFilter,
+            selectedGender = selectedGender,
+            selectedFamilies = setOfNotNull(selectedFamily?.trim()?.takeIf { it.isNotEmpty() }),
+            selectedSeasons = setOfNotNull(selectedSeason?.trim()?.takeIf { it.isNotEmpty() }),
+            selectedTimes = setOfNotNull(selectedTime?.trim()?.takeIf { it.isNotEmpty() })
+        )
+    }
+
+    fun applyMultiFilters(
+        selectedStatusFilter: Boolean?,
+        selectedGender: String?,
+        selectedFamilies: Set<String>,
+        selectedSeasons: Set<String>,
+        selectedTimes: Set<String>
+    ) {
+        val cleanFamilies = normalizeFilterSet(selectedFamilies)
+        val cleanSeasons = normalizeFilterSet(selectedSeasons)
+        val cleanTimes = normalizeFilterSet(selectedTimes)
+        val cleanGender = selectedGender?.trim()?.takeIf { it.isNotEmpty() }
         _uiState.update {
             it.copy(
                 selectedStatusFilter = selectedStatusFilter,
-                selectedGender = selectedGender,
-                selectedFamily = selectedFamily,
-                selectedSeason = selectedSeason,
-                selectedTime = selectedTime
+                selectedGender = cleanGender,
+                selectedFamily = cleanFamilies.firstOrNull(),
+                selectedSeason = cleanSeasons.firstOrNull(),
+                selectedTime = cleanTimes.firstOrNull(),
+                selectedFamilies = cleanFamilies,
+                selectedSeasons = cleanSeasons,
+                selectedTimes = cleanTimes
+            )
+        }
+        launchReload()
+    }
+
+    fun clearActiveFilters() {
+        _uiState.update {
+            it.copy(
+                selectedGender = null,
+                selectedFamily = null,
+                selectedSeason = null,
+                selectedTime = null,
+                selectedFamilies = emptySet(),
+                selectedSeasons = emptySet(),
+                selectedTimes = emptySet(),
+                selectedStatusFilter = null
             )
         }
         launchReload()
@@ -171,10 +251,26 @@ class T15CentralCatalogViewModel(
                 selectedFamily = null,
                 selectedSeason = null,
                 selectedTime = null,
+                selectedFamilies = emptySet(),
+                selectedSeasons = emptySet(),
+                selectedTimes = emptySet(),
                 selectedStatusFilter = null
             )
         }
         launchReload()
+    }
+
+    private fun normalizeFilterSet(raw: Set<String>): Set<String> {
+        val seenKeys = LinkedHashSet<String>()
+        val result = LinkedHashSet<String>()
+        for (item in raw) {
+            val cleaned = item.trim()
+            if (cleaned.isEmpty()) continue
+            if (seenKeys.add(cleaned.lowercase())) {
+                result.add(cleaned)
+            }
+        }
+        return result
     }
 
     fun loadNextPage() {
@@ -402,9 +498,9 @@ class T15CentralCatalogViewModel(
             filter = CentralCatalogFilter(
                 query = st.searchQuery,
                 gender = st.selectedGender,
-                fragranceFamily = st.selectedFamily,
-                season = st.selectedSeason,
-                timeOfDay = st.selectedTime,
+                fragranceFamilies = st.effectiveSelectedFamilies,
+                seasons = st.effectiveSelectedSeasons,
+                timesOfDay = st.effectiveSelectedTimes,
                 selectedOnly = st.selectedStatusFilter,
                 page = page,
                 pageSize = PAGE_SIZE
@@ -431,9 +527,9 @@ class T15CentralCatalogViewModel(
                         hasNextPage = p.hasNextPage,
                         catalogVersion = p.catalogVersion,
                         availableGenders = p.availableGenders,
-                        availableFamilies = p.availableFamilies.take(40),
-                        availableSeasons = p.availableSeasons.take(30),
-                        availableTimes = p.availableTimes.take(20)
+                        availableFamilies = p.availableFamilies,
+                        availableSeasons = p.availableSeasons,
+                        availableTimes = p.availableTimes
                     )
                 }
             }
