@@ -459,17 +459,19 @@ internal fun PurchaseFormDialog(
     onBackToEdit: () -> Unit,
     onSubmitConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    onOpenAddAlcohol: ((String?) -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onOpenAddAlcohol: ((String?) -> Unit)? = null,
     onSelectLineType: ((String, PurchaseInventoryTypeFilter) -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") onUpdateLineSearch: ((String, String) -> Unit)? = null,
-    onOpenAddMasterItem: ((InventoryCategory, String?) -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onOpenAddMasterItem: ((InventoryCategory, String?) -> Unit)? = null
 ) {
     BackHandler(enabled = true) {
         if (form.showConfirmation) onBackToEdit() else onDismiss()
     }
 
     val fieldColors = posOutlinedTextFieldColors()
-    val selectableItems = remember(activeItems) { activeItems.filter { it.isActive } }
+    val selectableItems = remember(activeItems) {
+        activeItems.filter { it.isActive && it.productId != null && it.productId.value.isNotBlank() }
+    }
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
@@ -640,7 +642,6 @@ internal fun PurchaseFormDialog(
                     )
 
                     form.lines.forEachIndexed { index, line ->
-                        val lineTypeFilter = line.inventoryTypeFilter
                         PurchaseLineEditorCard(
                             index = index,
                             line = line,
@@ -655,16 +656,6 @@ internal fun PurchaseFormDialog(
                             onSelectItem = { onSelectLineItem(line.draftId, it) },
                             onQuantityChange = { onUpdateLineFields(line.draftId, it, null) },
                             onPriceChange = { onUpdateLineFields(line.draftId, null, it) },
-                            onCreateMasterItem = when {
-                                lineTypeFilter == null || !lineTypeFilter.canCreateMasterItem -> null
-                                onOpenAddMasterItem != null -> {
-                                    { onOpenAddMasterItem(lineTypeFilter.category, line.draftId) }
-                                }
-                                lineTypeFilter == PurchaseInventoryTypeFilter.ALCOHOL && onOpenAddAlcohol != null -> {
-                                    { onOpenAddAlcohol(line.draftId) }
-                                }
-                                else -> null
-                            },
                             onRemove = { onRemoveLine(line.draftId) }
                         )
                     }
@@ -778,14 +769,17 @@ private fun PurchaseLineEditorCard(
     onSelectItem: (InventoryItemRecord) -> Unit,
     onQuantityChange: (String) -> Unit,
     onPriceChange: (String) -> Unit,
-    onCreateMasterItem: (() -> Unit)?,
     onRemove: () -> Unit
 ) {
     var typeExpanded by remember { mutableStateOf(false) }
     var itemExpanded by remember { mutableStateOf(false) }
     val fieldColors = posOutlinedTextFieldColors()
     val typeFilter = line.inventoryTypeFilter
-    val lockedUnitLabel = typeFilter?.let { unitTypeShortLabel(it.lockedUnit).uppercase() }
+    val selectedUnitLabel = if (line.inventoryItemId != null) {
+        unitTypeShortLabel(line.unitType).uppercase()
+    } else {
+        typeFilter?.let { unitTypeShortLabel(it.lockedUnit).uppercase() }
+    }
 
     val itemsInType = remember(selectableItems, typeFilter) {
         if (typeFilter == null) {
@@ -818,7 +812,7 @@ private fun PurchaseLineEditorCard(
                         style = MaterialTheme.typography.labelLarge
                     )
                     T05StatusChip(
-                        text = "Satuan: ${lockedUnitLabel ?: "ML / PCS"}",
+                        text = "Satuan: ${selectedUnitLabel ?: "ML / PCS"}",
                         severity = MessageSeverity.INFO
                     )
                 }
@@ -911,15 +905,11 @@ private fun PurchaseLineEditorCard(
                     onExpandedChange = { itemExpanded = !itemExpanded }
                 ) {
                     OutlinedTextField(
-                        value = if (line.itemName.isBlank()) {
-                            "Pilih Master Item"
-                        } else {
-                            "${line.itemName} (${lockedUnitLabel.orEmpty()})"
-                        },
+                        value = line.itemName.ifBlank { "Pilih Produk" },
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("Pilih Master Item") },
+                        label = { Text("Pilih Produk") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = itemExpanded) },
                         isError = itemError != null,
                         supportingText = itemError?.let { err -> { Text(err) } },
@@ -940,7 +930,7 @@ private fun PurchaseLineEditorCard(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = "Belum ada Master Item untuk jenis inventori ini.",
+                                        text = "Belum ada produk untuk jenis inventori ini. Tambahkan produk melalui Katalog Toko.",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 },
@@ -962,7 +952,7 @@ private fun PurchaseLineEditorCard(
                                         {
                                             Icon(
                                                 imageVector = Icons.Rounded.Check,
-                                                contentDescription = "Item terpilih"
+                                                contentDescription = "Produk terpilih"
                                             )
                                         }
                                     } else {
@@ -985,29 +975,10 @@ private fun PurchaseLineEditorCard(
 
                 if (itemsInType.isEmpty()) {
                     Text(
-                        text = "Belum ada Master Item untuk jenis inventori ini.",
+                        text = "Belum ada produk untuk jenis inventori ini. Tambahkan produk melalui Katalog Toko.",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (typeFilter == PurchaseInventoryTypeFilter.BIBIT_PARFUM) {
-                        Text(
-                            text = "Tambahkan atau aktifkan aroma di menu Katalog.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                if (onCreateMasterItem != null) {
-                    OutlinedButton(
-                        onClick = onCreateMasterItem,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("t06_purchase_line_${index}_create_master_button")
-                    ) {
-                        Text("+ Buat Master Item Baru")
-                    }
                 }
             }
 
@@ -1020,7 +991,7 @@ private fun PurchaseLineEditorCard(
                     onValueChange = { onQuantityChange(it.filter(Char::isDigit)) },
                     label = {
                         Text(
-                            text = "Qty (${lockedUnitLabel ?: "ML/PCS"})",
+                            text = "Qty (${selectedUnitLabel ?: "ML/PCS"})",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

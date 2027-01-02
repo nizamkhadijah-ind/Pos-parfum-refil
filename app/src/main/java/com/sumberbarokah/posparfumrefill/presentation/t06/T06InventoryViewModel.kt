@@ -117,9 +117,17 @@ class T06InventoryViewModel(
                     ?: (ledgerRes as? DomainResult.Failure)?.safeMessage
                     ?: (adjRes as? DomainResult.Failure)?.safeMessage
 
+                val catalogSelectableIds = activeItems
+                    .filter { it.isActive && it.productId != null && it.productId.value.isNotBlank() }
+                    .map { it.id.value }
+                    .toSet()
                 val targetId = pendingPreselectedPurchaseItemId
-                val updatedForm = if (targetId != null && prev.purchaseForm != null) {
-                    val matched = activeItems.firstOrNull { it.isActive && it.id.value == targetId }
+                val updatedForm = if (prev.purchaseForm != null) {
+                    val matched = targetId?.let { id ->
+                        activeItems.firstOrNull {
+                            it.isActive && it.productId != null && it.productId.value.isNotBlank() && it.id.value == id
+                        }
+                    }
                     if (matched != null) {
                         pendingPreselectedPurchaseItemId = null
                         val updatedLines = prev.purchaseForm.lines.mapIndexed { idx, line ->
@@ -136,11 +144,32 @@ class T06InventoryViewModel(
                         }
                         val nextForm = prev.purchaseForm.copy(lines = updatedLines)
                         nextForm.copy(preview = T06PreviewCalculator.recalculatePurchasePreview(nextForm))
+                    } else if (itemsRes is DomainResult.Success) {
+                        var cleared = false
+                        val sanitizedLines = prev.purchaseForm.lines.map { line ->
+                            val selectedId = line.inventoryItemId
+                            if (selectedId != null && selectedId !in catalogSelectableIds) {
+                                cleared = true
+                                line.copy(
+                                    inventoryItemId = null,
+                                    itemName = "",
+                                    unitType = line.inventoryTypeFilter?.lockedUnit ?: line.unitType
+                                )
+                            } else {
+                                line
+                            }
+                        }
+                        if (cleared) {
+                            val nextForm = prev.purchaseForm.copy(lines = sanitizedLines, showConfirmation = false)
+                            nextForm.copy(preview = T06PreviewCalculator.recalculatePurchasePreview(nextForm))
+                        } else {
+                            prev.purchaseForm
+                        }
                     } else {
                         prev.purchaseForm
                     }
                 } else {
-                    prev.purchaseForm
+                    null
                 }
 
                 val syncedAdjustmentForm = prev.adjustmentForm?.let { adj ->
@@ -224,7 +253,9 @@ class T06InventoryViewModel(
         if (!ensureOwnerPermission(InventoryCostConstants.PERMISSION_MANAGE_PURCHASES)) return
         val activeItems = _uiState.value.activeItems
         val matchedItem = preselectedItemId?.let { targetId ->
-            activeItems.firstOrNull { it.isActive && it.id.value == targetId }
+            activeItems.firstOrNull {
+                it.isActive && it.productId != null && it.productId.value.isNotBlank() && it.id.value == targetId
+            }
         }
         pendingPreselectedPurchaseItemId = if (preselectedItemId != null && matchedItem == null) {
             preselectedItemId
@@ -502,6 +533,7 @@ class T06InventoryViewModel(
     }
 
     fun selectPurchaseLineItem(draftId: String, item: InventoryItemRecord) {
+        if (!item.isActive || item.productId == null || item.productId.value.isBlank()) return
         updatePurchaseForm { form ->
             form.copy(
                 lines = form.lines.map { line ->
@@ -1093,7 +1125,7 @@ class T06InventoryViewModel(
             if (line.inventoryTypeFilter == null) {
                 errors["${line.draftId}_type"] = "Pilih jenis inventori terlebih dahulu."
             } else if (line.inventoryItemId.isNullOrBlank()) {
-                errors["${line.draftId}_item"] = "Pilih master item."
+                errors["${line.draftId}_item"] = "Pilih produk."
             }
             val qty = line.quantityRaw.trim().toIntOrNull()
             if (qty == null || qty <= 0) {

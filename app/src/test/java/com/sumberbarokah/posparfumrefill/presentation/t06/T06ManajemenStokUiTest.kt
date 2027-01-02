@@ -403,12 +403,25 @@ class T06ManajemenStokUiTest {
         composeRule.onNodeWithTag("t06_stock_tab_ledger").assertTextContains("Riwayat Stok")
         composeRule.onAllNodesWithText("Riwayat Ledger").assertCountEquals(0)
 
-        // Open Purchase Form directly from Manajemen Stok, verify no category auto-selected & no search field
+        // Seed an active Alkohol product registered in Katalog Toko so the purchase form can select it
+        runBlocking {
+            database.catalogStockCoreDao().insertProduct(
+                ProductCatalogEntity("p-alc-nav", tenantId.value, "MATERIAL", "Alkohol 96%", null, 1, now, now)
+            )
+            database.catalogStockCoreDao().insertInventoryItem(
+                InventoryItemEntity("i-alc-nav", tenantId.value, "p-alc-nav", "Alkohol 96%", "ALCOHOL", "ML", 1, 1, now, now)
+            )
+        }
+        t06Vm.loadAll()
+        awaitState { t06Vm.uiState.value.activeItems.any { it.id.value == "i-alc-nav" } }
+
+        // Open Purchase Form directly from Manajemen Stok, verify no category auto-selected, no search field, and no Master Item affordances
         composeRule.onNodeWithTag("t06_open_purchase_form_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_form_dialog").assertIsDisplayed()
         composeRule.onAllNodesWithTag("t06_purchase_line_search_0").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t06_purchase_line_item_0").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Master Item", substring = true).assertCountEquals(0)
         composeRule.onNodeWithTag("t06_purchase_line_type_0")
             .performScrollTo()
             .assertTextContains("Pilih jenis inventori", substring = true)
@@ -416,26 +429,22 @@ class T06ManajemenStokUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_0_type_alcohol").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t06_purchase_line_0_create_master_button").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t06_alcohol_form_dialog").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t06_purchase_line_0_create_master_button").assertCountEquals(0)
+        composeRule.onAllNodesWithText("+ Buat Master Item Baru").assertCountEquals(0)
 
-        // Empty submit shows validation error
-        composeRule.onNodeWithTag("t06_alcohol_submit_button").performClick()
+        // Select Alkohol 96% from Katalog Toko via "Pilih Produk" dropdown
+        composeRule.onNodeWithTag("t06_purchase_line_item_0")
+            .performScrollTo()
+            .assertTextContains("Pilih Produk", substring = true)
+            .performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Nama item alkohol wajib diisi.").assertIsDisplayed()
-
-        // Valid Alcohol submit auto-selects it on purchase line 0
-        composeRule.onNodeWithTag("t06_alcohol_name_input").performTextInput("Alkohol 96%")
-        composeRule.onNodeWithTag("t06_alcohol_submit_button").performClick()
-        awaitState {
-            t06Vm.uiState.value.alcoholForm == null &&
-                t06Vm.uiState.value.purchaseForm?.lines?.firstOrNull()?.itemName == "Alkohol 96%"
-        }
+        composeRule.onNodeWithTag("t06_purchase_line_0_option_i-alc-nav").performScrollTo().performClick()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("t06_purchase_line_item_0")
             .performScrollTo()
             .assertTextContains("Alkohol 96%", substring = true)
+        composeRule.onNodeWithText("Satuan: ML").performScrollTo().assertIsDisplayed()
 
         // Enter qty 400ml @ Rp 120.000 on line 0
         composeRule.onNodeWithTag("t06_purchase_line_qty_0").performScrollTo().performTextInput("400")
@@ -622,11 +631,22 @@ class T06ManajemenStokUiTest {
     @Test
     fun purchaseFormInventoryTypeDropdown_filtersStrictly_handlesEmptyCategory_andSupportsLongInputs() {
         runBlocking {
-            database.catalogStockCoreDao().insertProduct(
+        database.catalogStockCoreDao().insertProduct(
             ProductCatalogEntity("p-alc-1", tenantId.value, "ALCOHOL", "Alkohol 96%", null, 1, now, now)
         )
         database.catalogStockCoreDao().insertInventoryItem(
             InventoryItemEntity("i-alc-1", tenantId.value, "p-alc-1", "Alkohol 96%", "ALCOHOL", "ML", 1, 1, now, now)
+        )
+        // Inactive Alkohol product must NOT appear in Pilih Produk
+        database.catalogStockCoreDao().insertProduct(
+            ProductCatalogEntity("p-alc-inactive", tenantId.value, "MATERIAL", "Alkohol Nonaktif", null, 0, now, now)
+        )
+        database.catalogStockCoreDao().insertInventoryItem(
+            InventoryItemEntity("i-alc-inactive", tenantId.value, "p-alc-inactive", "Alkohol Nonaktif", "ALCOHOL", "ML", 1, 0, now, now)
+        )
+        // Unlinked non-catalog Alkohol item (productId = null) must NOT appear in Pilih Produk
+        database.catalogStockCoreDao().insertInventoryItem(
+            InventoryItemEntity("i-alc-nocat", tenantId.value, null, "Alkohol Non Katalog", "ALCOHOL", "ML", 1, 1, now, now)
         )
         database.catalogStockCoreDao().insertProduct(
             ProductCatalogEntity("p-oth-1", tenantId.value, "OTHER", "Botol 30ml", null, 1, now, now)
@@ -708,9 +728,10 @@ class T06ManajemenStokUiTest {
         t06Vm.openPurchaseForm()
         awaitState { t06Vm.uiState.value.purchaseForm != null }
 
-        // 1. Nothing auto-selected, no search field, Master Item dropdown hidden until category chosen
+        // 1. Nothing auto-selected, no search field, product dropdown hidden until category chosen, no Master Item wording
         composeRule.onAllNodesWithTag("t06_purchase_line_search_0").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t06_purchase_line_item_0").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Master Item", substring = true).assertCountEquals(0)
         composeRule.onNodeWithTag("t06_purchase_line_type_0")
             .performScrollTo()
             .assertTextContains("Pilih jenis inventori", substring = true)
@@ -724,47 +745,40 @@ class T06ManajemenStokUiTest {
         composeRule.onNodeWithTag("t06_purchase_line_0_type_fixative").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("t06_purchase_line_0_type_other").performScrollTo().assertIsDisplayed()
 
-        // 2. Select Alkohol -> Master Item dropdown shows ONLY Alkohol items (not Seed or Other)
+        // 2. Select Alkohol -> Pilih Produk dropdown shows ONLY active catalog-linked Alkohol items
         composeRule.onNodeWithTag("t06_purchase_line_0_type_alcohol").performScrollTo().performClick()
         awaitState {
             t06Vm.uiState.value.purchaseForm?.lines?.firstOrNull()?.inventoryTypeFilter == PurchaseInventoryTypeFilter.ALCOHOL
         }
-        composeRule.onNodeWithTag("t06_purchase_line_item_0").performScrollTo().performClick()
+        composeRule.onNodeWithTag("t06_purchase_line_item_0")
+            .performScrollTo()
+            .assertTextContains("Pilih Produk", substring = true)
+            .performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_0_option_i-alc-1").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t06_purchase_line_0_option_i-alc-inactive").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("t06_purchase_line_0_option_i-alc-nocat").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t06_purchase_line_0_option_i-seed-1").assertCountEquals(0)
         composeRule.onAllNodesWithTag("t06_purchase_line_0_option_i-oth-1").assertCountEquals(0)
         composeRule.onNodeWithTag("t06_purchase_line_0_option_i-alc-1").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Satuan: ML").performScrollTo().assertIsDisplayed()
 
-        // 3. Switch to Fixative (empty category) -> shows empty state + compact "+ Buat Master Item Baru" button
+        // 3. Switch to Fixative (empty category) -> clears selected product, shows Katalog Toko empty message, NO create button
         composeRule.onNodeWithTag("t06_purchase_line_type_0").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_0_type_fixative").performScrollTo().performClick()
         awaitState {
-            t06Vm.uiState.value.purchaseForm?.lines?.firstOrNull()?.inventoryTypeFilter == PurchaseInventoryTypeFilter.FIXATIVE
+            val line = t06Vm.uiState.value.purchaseForm?.lines?.firstOrNull()
+            line?.inventoryTypeFilter == PurchaseInventoryTypeFilter.FIXATIVE && line.inventoryItemId == null
         }
-        composeRule.onNodeWithText("Belum ada Master Item untuk jenis inventori ini.").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("t06_purchase_line_0_create_master_button")
-            .performScrollTo()
-            .assertTextContains("+ Buat Master Item Baru")
-            .performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("t06_alcohol_form_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Belum ada produk untuk jenis inventori ini. Tambahkan produk melalui Katalog Toko."
+        ).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("t06_purchase_line_0_create_master_button").assertCountEquals(0)
+        composeRule.onAllNodesWithText("+ Buat Master Item Baru").assertCountEquals(0)
 
-        // Create Fixative item inside open purchase flow -> remains in purchase form & item is auto-selected
-        composeRule.onNodeWithTag("t06_alcohol_name_input").performTextInput("Fixative Premium")
-        composeRule.onNodeWithTag("t06_alcohol_submit_button").performClick()
-        awaitState {
-            t06Vm.uiState.value.alcoholForm == null &&
-                t06Vm.uiState.value.purchaseForm?.lines?.firstOrNull()?.itemName == "Fixative Premium"
-        }
-        composeRule.onNodeWithTag("t06_purchase_form_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("t06_purchase_line_item_0")
-            .performScrollTo()
-            .assertTextContains("Fixative Premium (ML)", substring = true)
-
-        // 4. Select Lainnya (PCS) & test long numeric inputs + Tinjau & Konfirmasi
+        // 4. Select Lainnya (PCS) & verify automatic PCS badge + long numeric inputs + Tinjau & Konfirmasi
         composeRule.onNodeWithTag("t06_purchase_line_type_0").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_0_type_other").performScrollTo().performClick()
@@ -775,6 +789,7 @@ class T06ManajemenStokUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("t06_purchase_line_0_option_i-oth-1").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Satuan: PCS").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("t06_purchase_line_qty_0").performScrollTo().performTextInput("1250")
         composeRule.onNodeWithTag("t06_purchase_line_price_0").performScrollTo().performTextInput("15000000")
         composeRule.onNodeWithTag("t06_purchase_review_button").performClick()

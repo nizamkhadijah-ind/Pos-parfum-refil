@@ -2253,12 +2253,8 @@ fun T05RootScreen(
                 onBackToEdit = t06ViewModel::backFromPurchaseConfirmation,
                 onSubmitConfirm = t06ViewModel::submitPurchase,
                 onDismiss = t06ViewModel::closePurchaseForm,
-                onOpenAddAlcohol = { targetDraftId -> t06ViewModel.openAlcoholForm(targetDraftId) },
                 onSelectLineType = t06ViewModel::selectPurchaseLineType,
-                onUpdateLineSearch = t06ViewModel::updatePurchaseLineSearch,
-                onOpenAddMasterItem = { category, targetDraftId ->
-                    t06ViewModel.openMasterItemForm(category, targetDraftId)
-                }
+                onUpdateLineSearch = t06ViewModel::updatePurchaseLineSearch
             )
         }
 
